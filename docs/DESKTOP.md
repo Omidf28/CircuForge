@@ -17,10 +17,9 @@ The export uses the same [audited report generator](COMPARISON_REPORT.md) as
 the CLI. It reads saved results without running ngspice. It shares the desktop's
 single background job slot with circuit design, preserves the last measured
 design and chart, and refuses to overwrite an existing file. The message below
-the results shows the saved path or the reason the export failed. Open the HTML
-file in your browser when ready.
+the results shows the saved path or the reason the export failed.
 
-On `codex/desktop-open-comparison`, **Open last report** appears after the
+In 0.4.4, **Open last report** appears after the
 first successful export. It opens the most recent HTML saved in the current
 session with the operating system's default handler. Opening requires a click.
 The button is temporarily disabled during a

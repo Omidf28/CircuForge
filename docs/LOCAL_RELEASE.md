@@ -1,5 +1,36 @@
 # Local handoff bundles
 
+## CircuForge 0.4.4 Windows handoff — 2026-11-25
+
+The local artifact workspace contains `Releases/CircuForge-0.4.4-local-6bb2b8e-py312.zip`
+(664,905 bytes). SHA-256 is `0279be598eae5fa88c82e01e92b4f07b8394c08f28fbd3ef7c3a2c0ac3f51fd8`.
+It includes the wheel, source snapshot, tested constraints, quickstart and a
+complete saved comparison. After exporting that sample in the desktop, choose
+**Open last report**. A failed later export leaves the last successful report
+available during the session. The saved sample works offline. New comparisons
+and circuit designs use a separately installed ngspice console executable.
+
+Source `6bb2b8e1ff5eed442a678970b6104bcb0bb0ad78` passed 549 core tests without skips,
+27 real installed CLI/HTTP calls and a withdrawn desktop export test. Two
+independent builds produced identical wheels, all 38 runtime files matched
+and all 26 listed ZIP checksums matched after independent extraction.
+
+Both a clean `[gui]` install from the ZIP and an upgrade from 0.4.3 passed
+dependency checks. Each installation sent the intended Unicode HTML path to
+the Windows handler in a withdrawn widget test. Each then completed an audited
+design and retained separate actions for the last report and the design folder.
+The handler was intercepted during verification so the test stayed off screen.
+Eight archived comparisons produced byte-identical HTML without new simulator
+calls. Withdrawn widgets also verified normal close during export and the
+low-pass and high-pass design workflow, including a retained target miss.
+
+On this workstation, `Releases/v044/Open CircuForge 0.4.4.cmd` opens the
+separate checked installation using the local Tcl/Tk and ngspice. Its
+`--check` mode passed both from the release directory and from the project
+directory without opening a window. The launcher depends on these workstation
+files and accompanies the ZIP. Use the ZIP's quickstart for another machine.
+The final evidence is in `Releases/v044/final-proof.json`.
+
 ## CircuForge 0.4.3 Windows handoff — 2026-11-25
 
 The local artifact workspace contains `Releases/CircuForge-0.4.3-local-4c1031f-py312.zip`

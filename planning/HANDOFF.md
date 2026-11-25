@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.4 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-open-comparison` packages `6bb2b8e` as 0.4.4.
+The ZIP includes the new **Open last report** action and a saved comparison
+to try. The 549-test core suite and 27-call installed CLI/HTTP gate passed.
+Two independent builds produced identical wheels, and the unpacked ZIP matched
+all listed digests. A clean install and an upgrade from 0.4.3 passed withdrawn
+checks for Unicode report paths and separate design-folder actions after a real
+design. The companion launcher passed its check mode without opening a window.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Open the last comparison from the desktop — 2026-11-25
 
 Local branch `codex/desktop-open-comparison` at `3bedb0a` adds **Open last

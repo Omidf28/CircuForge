@@ -1,8 +1,8 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.3 handoff** completes comparison HTML before giving it
-the selected filename. It includes **Export saved comparison…** and a saved
-example. See the [installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-043-windows-handoff--2026-11-25).
+The **local Windows 0.4.4 handoff** adds **Open last report** after a successful
+desktop comparison export. It includes a saved example. See the
+[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-044-windows-handoff--2026-11-25).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
