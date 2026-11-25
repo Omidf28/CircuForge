@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Desktop design request files — 2026-11-25
+
+Local branch `codex/desktop-request-files` at `6c77359` adds **Load request…**
+and **Save request…** to the existing RC form. Both use the same typed JSON
+contract as the CLI. A loaded request keeps its exact settings until a circuit
+field is edited. Saving uses the same staged writer as comparison HTML and
+protects any existing file. Loading invalid or unsupported data keeps the
+previous valid form.
+
+The 46 focused tests and 553 core tests passed without skips. The isolated
+install completed 27 real CLI/HTTP calls. Withdrawn source and installed tests
+each ran one real design using the loaded request. The installed CLI replayed
+that request and reproduced the waveform exactly with one further call. The
+edited request made one additional call and retained its measured target miss.
+The withdrawn comparison checks also passed on source and installed code.
+See [desktop request files](../docs/DESKTOP.md#load-and-save-design-requests)
+and `Automatic_Acceptance/desktop-request-files-2026-11-25/final-proof.json`.
+The 0.4.4 handoff below records its separately packaged source.
+
 ## CircuForge 0.4.4 Windows handoff — 2026-11-25
 
 Local branch `codex/desktop-open-comparison` packages `6bb2b8e` as 0.4.4.

@@ -141,6 +141,28 @@ If Tk is absent or the display cannot be opened, the GUI exits with a dependency
 display error and status 2. The CLI remains usable. Matplotlib is optional for
 core imports; installing `[gui]` supplies the plotting dependency.
 
+## Load and save design requests
+
+On `codex/desktop-request-files`, **Load request…** reads a request from the
+CLI or a previous run's `request.json`. The form shows the filter, target,
+tolerance and component values. **Run measured design** and **Save request…**
+use the full loaded request, including its sweep, source amplitude, seed and
+timeout, until you edit a circuit field. An edit uses the form's sweep and
+defaults. Changing the results folder or simulator path keeps the loaded
+request active.
+
+The desktop accepts the same typed request format with its existing local
+limits of `simulate` or `analytic_rc`, one call, at most two seconds per call
+and at most 1,001 AC samples. The [analytic RC example](../examples/design-analytic-rc.json)
+fits these limits. An invalid file leaves the current form in place.
+**Save request…** writes a new JSON file without running a simulation or
+replacing an existing file. Results and executable paths stay in the desktop
+settings. Run a saved file from the CLI with the same simulator:
+
+```text
+python -m circuforge design --request request.json --output measured-run
+```
+
 ## Design and inspect
 
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
