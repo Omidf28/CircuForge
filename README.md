@@ -1,5 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
+**v0.4.0** adds audited HTML reports for baseline comparisons, including the
+saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
+the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).
+
 **v0.3.1** fixes compact windows: scrollable settings, pinned Run/progress and
 responsive result text. Acceptance passed with **525 core tests, four separate
 Tk layout checks** and independently audited source/installed widget runs.

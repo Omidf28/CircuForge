@@ -534,7 +534,7 @@ Status: done · Estimate: 10 active hours · Optional
 
 **Depends on:** P5-C2
 
-**Evidence:** Local comparison-report CLI prototype on 9fa34c4: side-by-side actual calls, best target outcomes and per-candidate audit status/failure reasons. 531 tests without skips; five historical comparisons with 771 raw-audited calls replayed byte-identically from the installed wheel; six fresh installed compare calls cover measured passes and unverified failures. Rendering makes zero simulator calls. See docs/COMPARISON_REPORT.md.
+**Evidence:** Local comparison-report CLI prototype on 9fa34c4: side-by-side actual calls, best target outcomes and per-candidate audit status/failure reasons. 531 tests without skips; five historical comparisons with 771 raw-audited calls replayed byte-identically from the installed wheel; six fresh installed compare calls cover measured passes and unverified failures. Rendering makes zero simulator calls. See docs/COMPARISON_REPORT.md. The local f73b829 desktop follow-up adds export from saved evidence. Its source and installed withdrawn widget checks produced the same HTML as a direct render. 539 core tests without skips and 27 installed CLI/HTTP calls passed. See docs/DESKTOP.md.
 
 #### P5-H1 · Human · User acceptance walkthrough
 

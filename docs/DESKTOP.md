@@ -1,9 +1,34 @@
-# Simple local desktop — v0.3.1
+# Simple local desktop
 
 The owner selected this bounded local graphical interface on 2026-11-22.
 It calls the same measured design engine as the CLI. Tkinter provides the window
 and existing Matplotlib provides the chart; there is no web server or model in
-this flow. Full optimizer-comparison dashboard P5-C3 remains deferred.
+this flow. The local comparison report opens as a standalone HTML file.
+
+## Export a saved comparison
+
+On the `codex/desktop-comparison-export` branch, choose **Export saved
+comparison…** in the app header. Select a folder created by `compare`, then
+choose a new `.html` filename. Keep the saved comparison's JSON and raw call
+files together so the report can check the underlying evidence.
+
+The export uses the same [audited report generator](COMPARISON_REPORT.md) as
+the CLI. It reads saved results without running ngspice. It shares the desktop's
+single background job slot with circuit design, preserves the last measured
+design and chart, and refuses to overwrite an existing file. The message below
+the results shows the saved path or the reason the export failed. Open the HTML
+file in your browser when ready.
+
+Automatic verification of `f73b829` passed 539 core tests without skips and
+the fresh-install walkthrough with 27 real CLI and loopback HTTP calls.
+`tests/gui/comparison_checks.py` passed both from the source archive and from
+the installed wheel with withdrawn Tk widgets and simulated file selections.
+The two checks audited six saved comparison calls and two prior design calls.
+Both produced HTML identical to a direct render. A separate installed widget
+check audited low-pass and high-pass passes and a retained manual target miss.
+All 38 packaged Python files matched the archive and installation. Evidence is
+in `Automatic_Acceptance/desktop-compare-2026-11-25/milestone.json` in the local
+artifact workspace. Native dialogs and pixel layout were outside these checks.
 
 ## Screen-independent maintenance — v0.3.1
 
