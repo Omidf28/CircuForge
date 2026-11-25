@@ -72,8 +72,13 @@ def audit_evaluation(root: Path, folder: str, spec: DesignSpec, evaluation: Eval
     require(evidence_file(root, folder + "/circuit.cir").read_text(encoding="ascii") ==
             netlist(spec, evaluation.candidate), f"untrusted/different netlist: {folder}")
     evidence_file(root, folder + "/stderr.log")
-    raw = parse_ac(evidence_file(root, folder + "/stdout.log").read_text(encoding="utf-8"),
-                   spec.source_amplitude_v, spec.sweep.expected_points)
+    log_name = f"{folder}/stdout.log"
+    log_file = evidence_file(root, log_name)
+    try:
+        raw = parse_ac(log_file.read_text(encoding="utf-8"),
+                       spec.source_amplitude_v, spec.sweep.expected_points)
+    except ValueError as exc:
+        raise AcceptanceError(f"{log_name}: {exc}") from exc
     with evidence_file(root, folder + "/response.csv").open(encoding="utf-8", newline="") as stream:
         data = list(csv.DictReader(stream))
     csv_response = Response([float(r["frequency_hz"]) for r in data],

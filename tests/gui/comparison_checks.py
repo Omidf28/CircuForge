@@ -1,5 +1,6 @@
 """Exercise comparison export with the app's own withdrawn Tk widgets."""
 from pathlib import Path
+from shutil import copytree
 from threading import Event
 import time
 import tkinter as tk
@@ -83,5 +84,23 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
         assert output.read_bytes() == expected.read_bytes()
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
         assert str(app.run_button.cget("state")) == str(app.comparison_button.cget("state")) == "normal"
+
+        damaged = tmp_path / "damaged comparison"
+        copytree(source, damaged)
+        raw = Path("grid/evaluations/call-0001/stdout.log")
+        (damaged / raw).write_text("no AC data", encoding="utf-8")
+        retry_output = tmp_path / "retry.html"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(damaged))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(retry_output))
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert raw.as_posix() in app.comparison_notice.get()
+        assert not retry_output.exists()
+
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(source))
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert retry_output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
     finally:
         root.destroy()

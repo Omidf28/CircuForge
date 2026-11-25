@@ -62,7 +62,10 @@ def test_comparison_report_displays_three_raw_audited_candidates(fixed_compariso
 @pytest.mark.integration
 @pytest.mark.parametrize("tamper,reason", [
     ("summary", "differs from the method reports"),
+    ("invalid_summary", "invalid JSON: comparison.json"),
+    ("invalid_method", "invalid method report: grid/report.json"),
     ("raw", "CSV/raw output mismatch"),
+    ("invalid_stdout", "grid/evaluations/call-0001/stdout.log: expected 601 AC points"),
     ("missing", "missing/unsafe evidence file"),
 ])
 def test_comparison_report_rejects_incomplete_or_contradictory_evidence(
@@ -74,6 +77,12 @@ def test_comparison_report_rejects_incomplete_or_contradictory_evidence(
         payload = json.loads(summary.read_bytes())
         payload["matched_actual_calls"] = False
         summary.write_text(json.dumps(payload), encoding="utf-8")
+    elif tamper == "invalid_summary":
+        (copied / "comparison.json").write_text("{", encoding="utf-8")
+    elif tamper == "invalid_method":
+        (copied / "grid/report.json").write_text('{"history": "invalid"}', encoding="utf-8")
+    elif tamper == "invalid_stdout":
+        (copied / "grid/evaluations/call-0001/stdout.log").write_text("no AC data", encoding="utf-8")
     else:
         csv = copied / "grid/evaluations/call-0001/response.csv"
         if tamper == "missing":
@@ -87,6 +96,14 @@ def test_comparison_report_rejects_incomplete_or_contradictory_evidence(
     output = tmp_path / "must not exist.html"
     code, captured = _render(copied, output, capsys)
     assert code == 2 and reason in captured.err
+    assert not output.exists()
+
+
+def test_comparison_report_identifies_a_folder_without_a_comparison(tmp_path, capsys):
+    output = tmp_path / "must not exist.html"
+    code, captured = _render(tmp_path, output, capsys)
+    assert code == 2
+    assert json.loads(captured.err)["error"] == "missing/unsafe evidence file: comparison.json"
     assert not output.exists()
 
 
