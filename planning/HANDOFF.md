@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.3 Windows handoff — 2026-11-25
+
+Local branch `codex/atomic-comparison-export` packages `4c1031f` as 0.4.3.
+The final ZIP passed both a clean desktop install and an upgrade from 0.4.2.
+Two process-exit checks in the upgraded installation left the HTML name
+available for retry. The clean install preserved a competing report and
+recovered three actual calls for offline export. A normal desktop close
+completed the saved report first. The 549-test core and 27-call installed
+interface gate passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the
+digest and the tested companion launcher on this workstation.
+
 ## Staged comparison exports — 2026-11-25
 
 Local branch `codex/atomic-comparison-export` at `6a77f48` closes a temporary

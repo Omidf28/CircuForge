@@ -51,8 +51,8 @@ refers to the file this attempt created before removing it. The same filename
 can be used after successful cleanup. Abrupt process termination can still
 leave a partial file because the report is written directly to its destination.
 
-The local `codex/atomic-comparison-export` follow-up writes and closes a
-temporary file in the destination folder before it publishes the HTML name.
+Version 0.4.3 writes and closes a temporary file in the destination folder
+before it publishes the HTML name.
 Windows renames the completed file and preserves any existing destination.
 Other platforms use a hard link for the same no-overwrite publication. If
 the filesystem lacks hard-link support, the exporter uses the earlier

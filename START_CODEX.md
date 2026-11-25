@@ -2,8 +2,8 @@
 
 ## Current continuation (2026-11-25)
 
-The local 0.4.2 Windows handoff includes desktop comparison export, evidence
-diagnostics and recovery from a failed write. Read planning/HANDOFF.md and
+The local 0.4.3 Windows handoff includes desktop comparison export and completes
+the report before publishing its HTML filename. Read planning/HANDOFF.md and
 docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)

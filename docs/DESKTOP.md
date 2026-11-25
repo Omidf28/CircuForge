@@ -25,6 +25,11 @@ error leaves an incomplete file from the current attempt, the exporter checks
 its identity before cleanup. After successful cleanup, you can retry with the
 same filename. The previous design stays available during a retry.
 
+In 0.4.3 on Windows, the exporter completes a temporary file before publishing
+the HTML name. An interruption before publication leaves the HTML name available
+for retry and may leave a `.circuforge-report-*.tmp` file. A normal close waits
+for an active export to finish.
+
 Automatic verification of `f73b829` passed 539 core tests without skips and
 the fresh-install walkthrough with 27 real CLI and loopback HTTP calls.
 `tests/gui/comparison_checks.py` passed both from the source archive and from

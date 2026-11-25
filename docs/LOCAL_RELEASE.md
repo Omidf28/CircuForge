@@ -1,5 +1,41 @@
 # Local handoff bundles
 
+## CircuForge 0.4.3 Windows handoff — 2026-11-25
+
+The local artifact workspace contains `Releases/CircuForge-0.4.3-local-4c1031f-py312.zip`
+(662,502 bytes). SHA-256 is `59204242686ecd4e4bccaa2d6b0e54eb62975a0e62676328ffb1d40ca938787e`.
+It includes the wheel, source snapshot, tested constraints, a quickstart and a
+complete saved comparison. Follow `QUICKSTART.md` with Python 3.12 and Tcl/Tk.
+The sample exports offline. New designs and comparisons use a separately
+installed ngspice console executable.
+
+Version 0.4.3 completes the HTML in a temporary file before it publishes the
+filename on Windows. The exporter preserves existing output files, and the name
+can be reused after an interruption before publication. An abrupt stop may leave
+a temporary sibling. A normal desktop close waits for export to finish.
+
+Source `4c1031f6bba210b742ad38cc2d741bc5663c7c91` passed 549 core tests without skips,
+an installed withdrawn desktop export test and 27 real installed CLI/HTTP calls.
+Two independent builds produced identical wheels. All 38 runtime files matched
+source, wheel and installation, and all 26 listed ZIP digests matched after
+independent extraction.
+
+Both a clean `[gui]` install from the ZIP and an upgrade from 0.4.2 passed
+the dependency check. The upgraded install retried the same Unicode HTML name
+after two controlled process exits. The clean install preserved a competing
+report, recovered the three raw calls for offline export and reproduced eight
+archived comparisons byte for byte. Its withdrawn desktop checks verified
+normal close after export and low-pass/high-pass design, with the manual
+target miss retained. The per-run auditor also checked 4,596 archived calls
+from Phases 3 and 4 without rerunning simulations.
+
+On this workstation, `Releases/v043/Open CircuForge 0.4.3.cmd` starts the
+separate checked installation with its staged Tcl/Tk and ngspice. The launcher
+is a companion to the ZIP and depends on these workstation files. Its
+`--check` mode confirmed 0.4.3, Tcl/Tk and ngspice without opening a window.
+See `Releases/v043/final-proof.json` for the evidence. Screen-independent
+verification used withdrawn widgets and simulated file selections.
+
 ## CircuForge 0.4.2 Windows handoff — 2026-11-25
 
 The local artifact workspace contains `Releases/CircuForge-0.4.2-local-ae93fea-py312.zip`
