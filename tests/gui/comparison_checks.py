@@ -6,6 +6,7 @@ from threading import Event
 import time
 import tkinter as tk
 
+from circuforge import artifacts
 from circuforge.desktop import app as desktop, model
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.domain.specs import DesignSpec
@@ -118,7 +119,7 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
 
         recovered_output = tmp_path / "recovered.html"
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered_output))
-        temporary_file = comparison_report.NamedTemporaryFile
+        temporary_file = artifacts.NamedTemporaryFile
 
         @contextmanager
         def failed_close(*args, **kwargs):
@@ -127,7 +128,7 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
             raise OSError("controlled storage failure")
 
         with monkeypatch.context() as fault:
-            fault.setattr(comparison_report, "NamedTemporaryFile", failed_close)
+            fault.setattr(artifacts, "NamedTemporaryFile", failed_close)
             app.comparison_button.invoke()
             wait_until_idle(root, app)
         assert "controlled storage failure" in app.comparison_notice.get()

@@ -6,7 +6,8 @@ import time
 
 import pytest
 
-from circuforge.desktop.model import FormValues, RunController, build_request
+from circuforge.application import load_request
+from circuforge.desktop.model import FormValues, RunController, build_request, load_form_request, save_form_request
 
 
 def completed(controller, timeout=3):
@@ -17,6 +18,40 @@ def completed(controller, timeout=3):
             return event
         time.sleep(.01)
     raise AssertionError("worker did not publish a completion")
+
+
+def test_desktop_request_file_preserves_the_exact_typed_request(tmp_path):
+    request = build_request(FormValues(topology="High-pass", mode="Simulate R/C", capacitance_nf="47"))
+    request = request.model_copy(update={"seed": 7})
+    path = tmp_path / "saved request.JSON"
+    save_form_request(request, path)
+    original = path.read_bytes()
+    loaded, values = load_form_request(path)
+    assert loaded == load_request(path) == request
+    assert (values.topology, values.mode, values.capacitance_nf) == ("High-pass", "Simulate R/C", "47")
+    with pytest.raises(FileExistsError, match="already exists"):
+        save_form_request(build_request(FormValues()), path)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("contents,error", [
+    (b"{}" + b" " * 16_384, "16 KiB"),
+    (b"{", "Invalid JSON"),
+])
+def test_desktop_request_file_rejects_bad_input(tmp_path, contents, error):
+    path = tmp_path / "bad.json"
+    path.write_bytes(contents)
+    with pytest.raises(ValueError, match=error):
+        load_form_request(path)
+
+
+def test_desktop_request_load_rejects_valid_cli_only_method(tmp_path):
+    request = build_request(FormValues()).model_copy(update={"method": "grid"})
+    path = tmp_path / "cli-only.json"
+    path.write_text(request.model_dump_json(), encoding="utf-8")
+    assert load_request(path) == request
+    with pytest.raises(ValueError, match="Desktop runs require"):
+        load_form_request(path)
 
 
 @pytest.mark.parametrize("topology,expected", [("Low-pass", "rc_lowpass"), ("High-pass", "rc_highpass")])

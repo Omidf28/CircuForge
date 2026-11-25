@@ -16,7 +16,9 @@ except ImportError:
 from pydantic import ValidationError
 
 from circuforge import __version__
-from circuforge.desktop.model import FormValues, MODES, TOPOLOGIES, RunController, build_request
+from circuforge.contracts import DesignRequest
+from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, RunController,
+                                     build_request, load_form_request, save_form_request)
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 
@@ -36,6 +38,8 @@ class DesktopApp:
         self.root, self.controller = root, RunController()
         self.closing, self.output, self.result = False, None, None
         self.comparison_output: Path | None = None
+        self.loaded_request: DesignRequest | None = None
+        self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
         self.output_root = tk.StringVar(root, value=str(output_root.expanduser().resolve()))
         self.executable = tk.StringVar(root, value=executable or "")
@@ -44,6 +48,7 @@ class DesktopApp:
         self.details = tk.StringVar(root, value="Choose a target and component bounds, then run a measured design.")
         self.saved = tk.StringVar(root, value="Measured results are saved as JSON, CSV, PNG and ZIP.")
         self.comparison_notice = tk.StringVar(root)
+        self.request_notice = tk.StringVar(root)
         self.root.title("CircuForge — Local RC Studio")
         self.root.configure(bg=BG)
         self.root.geometry(f"{min(1280, root.winfo_screenwidth() - 80)}x{min(900, root.winfo_screenheight() - 100)}")
@@ -128,7 +133,9 @@ class DesktopApp:
             foot, text="Open last report", command=self.open_comparison, state="disabled",
         )
         right.bind("<Configure>", self._right_width)
-        for variable in (*self.variables.values(), self.output_root, self.executable):
+        for variable in self.variables.values():
+            variable.trace_add("write", self._form_changed)
+        for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
 
@@ -177,6 +184,13 @@ class DesktopApp:
             control = ttk.Combobox(choices, textvariable=self.variables[key], values=values, state="readonly", width=17)
             control.grid(row=1, column=column, sticky="ew", pady=(3, 0), padx=(0, 7) if column == 0 else (0, 0))
             self.controls.append((control, "readonly"))
+        self.load_request_button = ttk.Button(choices, text="Load request…", command=self.load_request)
+        self.save_request_button = ttk.Button(choices, text="Save request…", command=self.save_request)
+        for column, button in enumerate((self.load_request_button, self.save_request_button)):
+            button.grid(row=2, column=column, sticky="ew", padx=(0, 7) if column == 0 else (0, 0), pady=(7, 0))
+            self.controls.append((button, "normal"))
+        self.request_label = tk.Label(choices, textvariable=self.request_notice, bg="white", fg=MUTED,
+                                      anchor="w", justify="left", wraplength=280, font=("Segoe UI", 9))
         target = tk.Frame(left, bg="white")
         target.grid(row=2, column=0, sticky="ew", pady=8)
         target.columnconfigure((0, 1), weight=1)
@@ -276,6 +290,68 @@ class DesktopApp:
                 self.details.set("The chart and metrics below belong to the last saved run, not the edited settings.")
                 self._diagram(self.result.best.candidate if self.result.best else None)
 
+    def _form_changed(self, *args):
+        if self._applying_request:
+            return
+        if self.loaded_request is not None:
+            self.loaded_request = None
+            self._request_message("Circuit settings edited. Using the form's sweep and defaults.")
+        self._changed()
+
+    def _request_message(self, message):
+        self.request_notice.set(message)
+        self.request_label.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+
+    def _request_error(self, heading, error):
+        if isinstance(error, ValidationError):
+            issue = error.errors(include_url=False, include_input=False)[0]
+            location = ".".join(map(str, issue["loc"]))
+            message = " ".join(part for part in (location, issue["msg"]) if part)
+        else:
+            message = str(error)
+        self._request_message(f"{heading}. {' '.join(message.split())[:240]}")
+
+    def _active_request(self) -> DesignRequest:
+        if self.loaded_request is not None:
+            return self.loaded_request
+        return build_request(FormValues(**{key: value.get() for key, value in self.variables.items()}))
+
+    def load_request(self):
+        if self.controller.busy:
+            return
+        chosen = filedialog.askopenfilename(parent=self.root, title="Load a design request",
+                                             filetypes=(("Design request", "*.json"),))
+        if not chosen:
+            return
+        try:
+            request, values = load_form_request(Path(chosen))
+        except (ValueError, OSError) as exc:
+            self._request_error("Could not load request", exc)
+            return
+        self._applying_request = True
+        try:
+            for key, value in asdict(values).items():
+                self.variables[key].set(value)
+        finally:
+            self._applying_request = False
+        self.loaded_request = request
+        self._changed()
+        self._request_message(f"Loaded {Path(chosen).name}\nUsing the full request until a circuit field is edited.")
+
+    def save_request(self):
+        if self.controller.busy:
+            return
+        try:
+            request = self._active_request()
+            chosen = filedialog.asksaveasfilename(parent=self.root, title="Save a design request",
+                                                  initialfile="request.json", defaultextension=".json",
+                                                  confirmoverwrite=False, filetypes=(("Design request", "*.json"),))
+            if chosen:
+                save_form_request(request, Path(chosen))
+                self._request_message(f"Saved {Path(chosen).name}")
+        except (ValueError, OSError) as exc:
+            self._request_error("Could not save request", exc)
+
     def _browse_output(self):
         value = filedialog.askdirectory(parent=self.root, title="Choose a results directory")
         if value:
@@ -325,7 +401,7 @@ class DesktopApp:
         if self.controller.busy:
             return
         try:
-            request = build_request(FormValues(**{key: variable.get() for key, variable in self.variables.items()}))
+            request = self._active_request()
             if not self.output_root.get().strip():
                 raise ValueError("Choose a directory in which to save results")
             output = self.controller.start(request, Path(self.output_root.get()), self.executable.get().strip() or None)

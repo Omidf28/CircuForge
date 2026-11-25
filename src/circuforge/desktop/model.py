@@ -8,7 +8,8 @@ from threading import Thread
 from typing import Callable, Literal
 from uuid import uuid4
 
-from circuforge.application import run_design
+from circuforge.application import load_request, run_design
+from circuforge.artifacts import write_new_text
 from circuforge.contracts import DesignRequest, DesignResult
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.simulation.metrics import analytic_cutoff
@@ -83,6 +84,35 @@ def validate_desktop_request(request: DesignRequest) -> DesignRequest:
             request.spec.timeout_s > 2 or request.spec.sweep.expected_points > 1001):
         raise ValueError("Desktop runs require simulate/analytic_rc, one call, <=2 seconds/call and <=1001 AC samples")
     return request
+
+
+def load_form_request(path: Path) -> tuple[DesignRequest, FormValues]:
+    if not path.is_file():
+        raise ValueError("Choose a saved design request file")
+    request = validate_desktop_request(load_request(path))
+    spec = request.spec
+    candidate = request.candidate or CircuitCandidate(topology=spec.filter_type)
+    topology = next(label for label, value in TOPOLOGIES.items() if value == spec.filter_type)
+    values = FormValues(
+        topology=topology,
+        mode="Simulate R/C" if request.method == "simulate" else "Analytic design",
+        target_hz=f"{spec.cutoff_hz:.15g}",
+        tolerance_pct=f"{100 * spec.relative_error_tolerance:.15g}",
+        r_min_ohm=f"{spec.resistance_ohm.minimum:.15g}",
+        r_max_ohm=f"{spec.resistance_ohm.maximum:.15g}",
+        c_min_nf=f"{1e9 * spec.capacitance_f.minimum:.15g}",
+        c_max_nf=f"{1e9 * spec.capacitance_f.maximum:.15g}",
+        resistance_ohm=f"{candidate.resistance_ohm:.15g}",
+        capacitance_nf=f"{1e9 * candidate.capacitance_f:.15g}",
+    )
+    return request, values
+
+
+def save_form_request(request: DesignRequest, path: Path) -> None:
+    if path.suffix.lower() != ".json":
+        raise ValueError("Choose a new .json file")
+    data = validate_desktop_request(request).model_dump_json(indent=2) + "\n"
+    write_new_text(path, data, temporary_prefix=".circuforge-request-")
 
 
 def execute_run(request: DesignRequest, output: Path, executable: str | None) -> DesignResult:

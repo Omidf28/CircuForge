@@ -1,14 +1,12 @@
 """Render a saved three-method comparison as a self-contained local report."""
 
-import errno
 from html import escape
 import json
-import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from pydantic import ValidationError
 
+from circuforge.artifacts import require_new_path, write_new_text
 from circuforge.evaluation.acceptance import METHODS, audit_evaluation, evidence_file, require
 from circuforge.optimization.base import Evaluation
 from circuforge.optimization.baselines import BaselineResult, comparison_summary
@@ -245,58 +243,9 @@ def _render(runs: list[BaselineResult]) -> str:
 """
 
 
-def _write_exclusive(output: Path, page: str) -> None:
-    """Retain support for filesystems without hard links outside Windows."""
-    identity = None
-    try:
-        with output.open("x", encoding="utf-8", newline="\n") as stream:
-            identity = os.fstat(stream.fileno())
-            stream.write(page)
-    except BaseException as exc:
-        # The stream is closed first so cleanup can also run on Windows.
-        if identity is not None and identity.st_ino:
-            try:
-                if os.path.samestat(identity, output.lstat()):
-                    output.unlink()
-            except FileNotFoundError:
-                pass
-            except OSError as cleanup:
-                message = f"could not remove incomplete report {output}: {cleanup}"
-                if isinstance(exc, Exception):
-                    raise OSError(f"{exc}. {message}") from cleanup
-                exc.add_note(message)
-        raise
-
-
-def _publish_report(staged: Path, output: Path, page: str) -> None:
-    if os.name == "nt":
-        # Windows rename fails if the destination exists, including on FAT.
-        staged.rename(output)
-        return
-    try:
-        os.link(staged, output)
-    except OSError as exc:
-        if exc.errno not in {errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EPERM}:
-            raise
-        _write_exclusive(output, page)
-
-
 def write_comparison_report(root: Path, output: Path) -> None:
     """Check the saved comparison and write a new report without calling ngspice."""
     require(output.suffix.lower() == ".html", "output must be a new .html file")
-    if os.path.lexists(output):
-        raise FileExistsError(f"output already exists: {output}")
+    require_new_path(output)
     page = _render(_load_comparison(root.resolve()))
-    staged = None
-    try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=output.parent,
-                                prefix=".circuforge-report-", suffix=".tmp", delete=False) as stream:
-            staged = Path(stream.name)
-            stream.write(page)
-        try:
-            _publish_report(staged, output, page)
-        except FileExistsError as exc:
-            raise FileExistsError(f"output already exists: {output}") from exc
-    finally:
-        if staged is not None:
-            staged.unlink(missing_ok=True)
+    write_new_text(output, page, temporary_prefix=".circuforge-report-")

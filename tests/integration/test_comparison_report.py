@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from circuforge import artifacts
 from circuforge.cli import main
 from circuforge.domain.specs import DesignSpec
 from circuforge.evaluation import comparison_report
@@ -121,7 +122,7 @@ def filesystem_without_hard_links(monkeypatch):
         raise OSError(errno.EOPNOTSUPP, "controlled unsupported hard link")
 
     platform = SimpleNamespace(name="posix", path=os.path, fstat=os.fstat, link=unavailable)
-    monkeypatch.setattr(comparison_report, "os", platform)
+    monkeypatch.setattr(artifacts, "os", platform)
 
 
 @pytest.mark.integration
@@ -226,6 +227,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, sys.argv[1])
+from circuforge import artifacts
 from circuforge.evaluation import comparison_report
 
 def stop_before_publish(staged, output, page):
@@ -239,10 +241,10 @@ def stop_during_write(*args, **kwargs):
         os._exit(71)
 
 if sys.argv[4] == 'writing':
-    temporary_file = comparison_report.NamedTemporaryFile
-    comparison_report.NamedTemporaryFile = stop_during_write
+    temporary_file = artifacts.NamedTemporaryFile
+    artifacts.NamedTemporaryFile = stop_during_write
 else:
-    comparison_report._publish_report = stop_before_publish
+    artifacts._publish_text = stop_before_publish
 comparison_report.write_comparison_report(Path(sys.argv[2]), Path(sys.argv[3]))
 """
     result = subprocess.run(
