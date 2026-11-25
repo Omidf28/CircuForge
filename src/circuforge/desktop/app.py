@@ -35,6 +35,7 @@ class DesktopApp:
         self.status = tk.StringVar(root, value="Ready to design")
         self.details = tk.StringVar(root, value="Choose a target and component bounds, then run a measured design.")
         self.saved = tk.StringVar(root, value="Measured results are saved as JSON, CSV, PNG and ZIP.")
+        self.comparison_notice = tk.StringVar(root)
         self.root.title("CircuForge — Local RC Studio")
         self.root.configure(bg=BG)
         self.root.geometry(f"{min(1280, root.winfo_screenwidth() - 80)}x{min(900, root.winfo_screenheight() - 100)}")
@@ -47,6 +48,8 @@ class DesktopApp:
         tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 23, "bold")).pack(side="left", padx=(25, 14))
         tk.Label(header, text="LOCAL RC STUDIO", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="left")
         tk.Label(header, text=f"Research edition  ·  {__version__}", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="right", padx=25)
+        self.comparison_button = ttk.Button(header, text="Export saved comparison…", command=self.export_comparison)
+        self.comparison_button.pack(side="right")
         body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=20, pady=18)
         body.columnconfigure(1, weight=1)
@@ -109,6 +112,10 @@ class DesktopApp:
         self.saved_label.grid(row=0, column=0, sticky="ew")
         self.open_button = ttk.Button(foot, text="Open results folder", command=self.open_results, state="disabled")
         self.open_button.grid(row=0, column=1, padx=(10, 0))
+        self.comparison_label = tk.Label(
+            foot, textvariable=self.comparison_notice, bg=BG, fg=MUTED,
+            font=("Segoe UI", 9), anchor="w", justify="left", wraplength=420,
+        )
         right.bind("<Configure>", self._right_width)
         for variable in (*self.variables.values(), self.output_root, self.executable):
             variable.trace_add("write", self._changed)
@@ -138,6 +145,7 @@ class DesktopApp:
     def _right_width(self, event):
         self.details_label.configure(wraplength=max(200, event.width - 12))
         self.saved_label.configure(wraplength=max(200, event.width - self.open_button.winfo_reqwidth() - 20))
+        self.comparison_label.configure(wraplength=max(200, event.width - 12))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -270,6 +278,34 @@ class DesktopApp:
         for widget, normal in self.controls:
             widget.configure(state=normal if enabled else "disabled")
         self.run_button.configure(state="normal" if enabled else "disabled")
+        self.comparison_button.configure(state="normal" if enabled else "disabled")
+
+    def _comparison_message(self, text):
+        self.comparison_notice.set(text)
+        self.comparison_label.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+
+    def export_comparison(self):
+        if self.controller.busy:
+            return
+        source = filedialog.askdirectory(parent=self.root, mustexist=True,
+                                         title="Choose a folder created by compare")
+        if not source:
+            return
+        output = filedialog.asksaveasfilename(
+            parent=self.root, title="Save audited comparison", initialdir=source,
+            initialfile="comparison.html", defaultextension=".html", confirmoverwrite=False,
+            filetypes=(("HTML report", "*.html"),),
+        )
+        if not output:
+            return
+        try:
+            self.controller.start_comparison(Path(source), Path(output))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._comparison_message(f"Comparison export could not start: {exc}")
+            return
+        self._comparison_message("Checking saved comparison evidence…")
+        self._enable(False)
+        self.progress.start(12)
 
     def run(self):
         if self.controller.busy:
@@ -311,18 +347,30 @@ class DesktopApp:
                 self.root.destroy()
                 return
             self._enable(True)
-            self.output, self.result = event.output, event.result
-            if event.error:
-                self.status.set("Run could not complete")
-                self.details.set(event.error)
-                self.badge.configure(bg="#fee8e7", fg="#a83229")
-                self.saved.set(f"Partial output: {event.output}" if event.output.exists() else "No result was produced. Check ngspice and the output directory.")
+            if event.kind == "comparison":
+                if event.error:
+                    message = " ".join(event.error.split())
+                    if len(message) > 320:
+                        message = message[:319] + "…"
+                    self._comparison_message(f"Comparison export failed: {message}")
+                else:
+                    self._comparison_message(f"Comparison saved to {event.output}")
             else:
-                self._show_result(event.result)
-                formats = "diagnostic JSON / ZIP" if event.result.waveform is None else "JSON / CSV / PNG / ZIP"
-                self.saved.set(f"Saved {formats}\n{event.output}")
-            self.open_button.configure(state="normal" if event.output.is_dir() else "disabled")
+                self._finish_design(event)
         self.root.after(80, self._poll)
+
+    def _finish_design(self, event):
+        self.output, self.result = event.output, event.result
+        if event.error:
+            self.status.set("Run could not complete")
+            self.details.set(event.error)
+            self.badge.configure(bg="#fee8e7", fg="#a83229")
+            self.saved.set(f"Partial output: {event.output}" if event.output.exists() else "No result was produced. Check ngspice and the output directory.")
+        else:
+            self._show_result(event.result)
+            formats = "diagnostic JSON / ZIP" if event.result.waveform is None else "JSON / CSV / PNG / ZIP"
+            self.saved.set(f"Saved {formats}\n{event.output}")
+        self.open_button.configure(state="normal" if event.output.is_dir() else "disabled")
 
     def _show_result(self, result):
         labels = {"passed": ("PASSED — measured target met", "#ddf3ec", "#08705c"),
@@ -372,7 +420,7 @@ class DesktopApp:
         if self.controller.busy:
             self.closing = True
             self._enable(False)
-            self.status.set("Finishing the current run before closing…")
+            self.status.set("Finishing the current job before closing…")
         else:
             self.root.destroy()
 

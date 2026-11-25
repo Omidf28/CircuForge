@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from typing import Callable
+from typing import Callable, Literal
 from uuid import uuid4
 
 from circuforge.application import run_design
@@ -97,14 +97,15 @@ class RunEvent:
     output: Path
     result: DesignResult | None = None
     error: str | None = None
+    kind: Literal["design", "comparison"] = "design"
 
 
 class RunController:
     """One job at a time; the worker never reads or writes a Tk object.
 
     start/poll belong to the UI thread. Busy stays true until the UI consumes the
-    completion, even if the worker has already stopped. Closing waits for this
-    bounded simulation rather than interrupting evidence export.
+    completion, even if the worker has already stopped. Design and comparison
+    export share the slot, and closing waits for the current job.
     """
     def __init__(self, runner: Callable = execute_run):
         self._runner = runner
@@ -113,25 +114,43 @@ class RunController:
 
     def start(self, request: DesignRequest, root: Path, executable: str | None = None) -> Path:
         if self.busy:
-            raise RuntimeError("A simulation is already running")
+            raise RuntimeError("A desktop job is already running")
         request = validate_desktop_request(request)
         root = root.expanduser().resolve()
         output = root / f"run-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
+        self._launch(output, lambda: self._runner(request, output, executable), "design")
+        return output
+
+    def start_comparison(self, comparison: Path, output: Path) -> Path:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        comparison = comparison.expanduser().resolve()
+        output = output.expanduser().absolute()
+
+        def render():
+            from circuforge.evaluation.comparison_report import write_comparison_report
+
+            write_comparison_report(comparison, output)
+
+        self._launch(output, render, "comparison")
+        return output
+
+    def _launch(self, output: Path, run: Callable[[], DesignResult | None],
+                kind: Literal["design", "comparison"]) -> None:
         self.busy = True
 
         def work():
             try:
-                event = RunEvent(output, result=self._runner(request, output, executable))
+                event = RunEvent(output, result=run(), kind=kind)
             except Exception as exc:
-                event = RunEvent(output, error=f"{type(exc).__name__}: {exc}")
+                event = RunEvent(output, error=f"{type(exc).__name__}: {exc}", kind=kind)
             self._events.put(event)
 
         try:
-            Thread(target=work, name="circuforge-desktop-design", daemon=True).start()
+            Thread(target=work, name=f"circuforge-desktop-{kind}", daemon=True).start()
         except RuntimeError:
             self.busy = False
             raise
-        return output
 
     def poll(self) -> RunEvent | None:
         try:
