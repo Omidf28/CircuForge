@@ -1,5 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
+The **local Windows 0.4.1 handoff** adds **Export saved comparison…** to the
+desktop and includes a saved comparison to try. See the
+[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-041-windows-handoff--2026-11-25).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).

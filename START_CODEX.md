@@ -1,5 +1,12 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-11-25)
+
+The local 0.4.1 Windows handoff adds desktop export of saved comparisons and
+includes a complete sample. Fresh install and upgrade tests passed with withdrawn
+Tk widgets. Read planning/HANDOFF.md and docs/LOCAL_RELEASE.md. Keep the laptop
+screen free during development.
+
 ## Current continuation (2026-11-24)
 
 P5-C3 has a tested local HTML prototype for archived baseline comparisons.

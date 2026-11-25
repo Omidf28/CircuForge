@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.1 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-comparison-export` packages `f07c416` as 0.4.1
+with a full sample for the desktop export action. Both a fresh install from the
+final ZIP and an upgrade from 0.4.0 passed. The 539-test source suite and 27-call
+installed CLI/HTTP gate passed again. Both installed environments matched the
+same 38 runtime files, and two independent builds produced identical wheels.
+The withdrawn desktop check reproduced three 0.4.0 and five historical Phase 2
+comparison reports, and refused an altered sample before writing. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the archive digest and evidence.
+
 ## Desktop comparison export — 2026-11-25
 
 [PR #5](https://github.com/Omidf28/CircuForge/pull/5) merged v0.4.0 source into

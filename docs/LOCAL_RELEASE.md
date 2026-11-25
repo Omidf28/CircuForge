@@ -1,5 +1,37 @@
 # Local handoff bundles
 
+## CircuForge 0.4.1 Windows handoff — 2026-11-25
+
+The local artifact workspace contains `Releases/CircuForge-0.4.1-local-f07c416-py312.zip`
+(655,702 bytes). SHA-256 is `f0b49d5b495f324d79ca6fe4856ebc1b6093cef88e8e3b3acac65a52bc7b612b`.
+Extract it and follow `QUICKSTART.md` for Python 3.12 with Tcl/Tk and a separately
+installed ngspice console executable. The ZIP includes the wheel, source snapshot,
+tested constraints and a complete three-call example in `examples/saved-comparison`.
+Select that folder with **Export saved comparison…** to try the desktop action.
+
+Source `f07c4164592defbd6464b26d1d4bf68161abffbd` passed 539 tests without skips,
+the installed walkthrough with 27 real CLI/HTTP calls, and an installed withdrawn
+Tk export test. An independent rebuild produced the same wheel bytes. All 38
+runtime Python files matched source, wheel and installation.
+
+After independent extraction, all 26 listed checksums matched. A clean `[gui]`
+install and an upgrade from 0.4.0 each passed `pip check`. The clean install
+reproduced the included sample with three real calls and verified three further
+desktop design calls, preserving the observed manual target miss. Withdrawn
+desktop widgets reproduced the sample and the 0.4.0 fixed, diagnostic and free
+comparison reports byte for byte. The free comparison retained three method target
+misses and 29 unverified attempts. An altered raw log prevented export, and a
+valid retry succeeded. The clean install also reproduced all five historical
+Phase 2 HTML reports, auditing 771 saved calls and retaining 768 verified
+target misses. These exports made zero simulator calls.
+
+Evidence is in `Releases/v041`: `release-proof.json`, `accept/acceptance.json`,
+`fresh-zip-proof/proof.json`, `upgrade-zip-proof/proof.json`,
+`legacy-and-retry-proof/proof.json`, `phase2-desktop-replay/proof.json` and
+`final-design-proof/background.json`.
+Widget tests used withdrawn windows and simulated file selections. Native dialogs
+and pixel layout were outside the verification. The package and feature branch are local.
+
 ## CircuForge 0.4.0 Windows handoff — 2026-11-25
 
 The artifact workspace contains

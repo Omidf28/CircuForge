@@ -7,10 +7,11 @@ this flow. The local comparison report opens as a standalone HTML file.
 
 ## Export a saved comparison
 
-On the `codex/desktop-comparison-export` branch, choose **Export saved
-comparison…** in the app header. Select a folder created by `compare`, then
-choose a new `.html` filename. Keep the saved comparison's JSON and raw call
-files together so the report can check the underlying evidence.
+In the [local 0.4.1 Windows handoff](LOCAL_RELEASE.md), choose **Export saved
+comparison…** in the app header. Select the bundled `examples/saved-comparison`
+folder or a folder created by `compare`, then choose a new `.html` filename.
+Keep the saved comparison's JSON and raw call files together so the report can
+check the underlying evidence.
 
 The export uses the same [audited report generator](COMPARISON_REPORT.md) as
 the CLI. It reads saved results without running ngspice. It shares the desktop's
