@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Open the last comparison from the desktop — 2026-11-25
+
+Local branch `codex/desktop-open-comparison` at `3bedb0a` adds **Open last
+report** after a successful export. The action opens the current session's
+last successful HTML by an explicit click. It keeps the previous report
+available after a failed export and keeps the design results folder separate.
+If the saved HTML is gone, the app reports its path and retires the action.
+
+The 549-test core suite and 27-call installed CLI/HTTP gate passed. Two
+withdrawn export tests independently accounted for eight raw ngspice calls
+used to prepare comparisons and measured designs. The installed action check
+recorded the Windows handler paths for two Unicode filenames, preserved the
+last report through a new raw-audited design, and checked the macOS/Linux
+command arguments on Windows. No external app opened. Installed design and
+controlled failure/retry checks also passed. Evidence is in
+`Automatic_Acceptance/desktop-open-comparison-2026-11-25/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md). The 0.4.3 ZIP below records its own source.
+
 ## CircuForge 0.4.3 Windows handoff — 2026-11-25
 
 Local branch `codex/atomic-comparison-export` packages `4c1031f` as 0.4.3.

@@ -20,6 +20,15 @@ design and chart, and refuses to overwrite an existing file. The message below
 the results shows the saved path or the reason the export failed. Open the HTML
 file in your browser when ready.
 
+On `codex/desktop-open-comparison`, **Open last report** appears after the
+first successful export. It opens the most recent HTML saved in the current
+session with the operating system's default handler. Opening requires a click.
+The button is temporarily disabled during a
+job. After a failed export, the previous report remains available. If the
+file was moved or removed, the app shows its saved path and hides the action
+until another report is saved. **Open results folder** still refers to the
+circuit design output.
+
 Version 0.4.2 identifies damaged input files in the export message. If a storage
 error leaves an incomplete file from the current attempt, the exporter checks
 its identity before cleanup. After successful cleanup, you can retry with the
