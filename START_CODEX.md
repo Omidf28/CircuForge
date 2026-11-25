@@ -2,9 +2,9 @@
 
 ## Current continuation (2026-11-25)
 
-The local 0.4.4 Windows handoff adds **Open last report** to desktop comparison
-export. Read planning/HANDOFF.md and docs/LOCAL_RELEASE.md. Keep the laptop
-screen free during development.
+The local 0.4.5 Windows handoff adds desktop design request files and a
+sample for the desktop and CLI. Read planning/HANDOFF.md and
+docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)
 

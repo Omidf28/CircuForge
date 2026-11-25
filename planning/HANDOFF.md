@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.5 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-request-files` packages `80a49ca` as 0.4.5.
+The ZIP adds **Load request…**, **Save request…** and a compatible design
+request sample alongside the saved comparison. The 553-test core suite and
+27-call installed CLI/HTTP gate passed. The two independent wheels and all
+39 runtime files matched. The clean install and the upgrade from 0.4.4
+replayed saved requests from the desktop and CLI with identical waveforms.
+The upgraded result retained the earlier measured miss. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the ZIP and local launcher.
+
 ## Desktop design request files — 2026-11-25
 
 Local branch `codex/desktop-request-files` at `6c77359` adds **Load request…**

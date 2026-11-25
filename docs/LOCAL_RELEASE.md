@@ -1,5 +1,32 @@
 # Local handoff bundles
 
+## CircuForge 0.4.5 Windows handoff — 2026-11-25
+
+The local artifact workspace contains `Releases/CircuForge-0.4.5-local-80a49ca-py312.zip`
+(671,119 bytes). SHA-256 is `c7216abb499a802dcd74deb91af2fccf242344c6fe2277653a39957a2ce201de`.
+The ZIP includes the wheel, source snapshot, tested constraints, quickstart,
+`example-request.json` and a complete saved comparison. **Load request…** and
+**Save request…** use the same JSON as the CLI. A loaded request keeps its full
+settings until you edit a circuit field. Use Python 3.12 with Tcl/Tk and a
+separately installed ngspice console executable for measurements.
+
+Source `80a49ca57bc4198b6b6e1f127926b9e801534334` passed 553 core tests without skips,
+27 real installed CLI/HTTP calls and a withdrawn desktop request test. Two
+independent builds produced identical wheels, all 39 runtime files matched,
+and all 27 listed ZIP checksums matched after independent extraction.
+
+A clean `[gui]` install and an upgrade from 0.4.4 each passed `pip check`.
+The clean install loaded the bundled sample, saved it to a Unicode filename
+and measured the same waveform in the desktop and CLI. The upgraded install
+replayed a request saved by 0.4.4 in both interfaces and retained the measured
+target miss. All four calls were audited. File loading and saving themselves
+made zero calls. Tests used withdrawn widgets with simulated file selections.
+
+On this workstation, `Releases/v045/Open CircuForge 0.4.5.cmd` starts the
+separate checked install with the local Tcl/Tk and ngspice. Its `--check` mode
+passed without opening a window. The launcher is a workstation companion to
+the ZIP. Final evidence is in `Releases/v045/final-proof.json`.
+
 ## CircuForge 0.4.4 Windows handoff — 2026-11-25
 
 The local artifact workspace contains `Releases/CircuForge-0.4.4-local-6bb2b8e-py312.zip`
