@@ -21,6 +21,13 @@ from circuforge.desktop.model import FormValues, MODES, TOPOLOGIES, RunControlle
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 
 
+def _open_path(path: Path) -> None:
+    if os.name == "nt":
+        os.startfile(path)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+
+
 class DesktopApp:
     def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -28,6 +35,7 @@ class DesktopApp:
 
         self.root, self.controller = root, RunController()
         self.closing, self.output, self.result = False, None, None
+        self.comparison_output: Path | None = None
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
         self.output_root = tk.StringVar(root, value=str(output_root.expanduser().resolve()))
         self.executable = tk.StringVar(root, value=executable or "")
@@ -116,6 +124,9 @@ class DesktopApp:
             foot, textvariable=self.comparison_notice, bg=BG, fg=MUTED,
             font=("Segoe UI", 9), anchor="w", justify="left", wraplength=420,
         )
+        self.open_report_button = ttk.Button(
+            foot, text="Open last report", command=self.open_comparison, state="disabled",
+        )
         right.bind("<Configure>", self._right_width)
         for variable in (*self.variables.values(), self.output_root, self.executable):
             variable.trace_add("write", self._changed)
@@ -144,8 +155,10 @@ class DesktopApp:
 
     def _right_width(self, event):
         self.details_label.configure(wraplength=max(200, event.width - 12))
-        self.saved_label.configure(wraplength=max(200, event.width - self.open_button.winfo_reqwidth() - 20))
-        self.comparison_label.configure(wraplength=max(200, event.width - 12))
+        action_width = max(self.open_button.winfo_reqwidth(), self.open_report_button.winfo_reqwidth())
+        footer_width = max(200, event.width - action_width - 20)
+        self.saved_label.configure(wraplength=footer_width)
+        self.comparison_label.configure(wraplength=footer_width)
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -279,10 +292,11 @@ class DesktopApp:
             widget.configure(state=normal if enabled else "disabled")
         self.run_button.configure(state="normal" if enabled else "disabled")
         self.comparison_button.configure(state="normal" if enabled else "disabled")
+        self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
 
     def _comparison_message(self, text):
         self.comparison_notice.set(text)
-        self.comparison_label.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.comparison_label.grid(row=1, column=0, sticky="ew", pady=(5, 0))
 
     def export_comparison(self):
         if self.controller.busy:
@@ -346,7 +360,6 @@ class DesktopApp:
             if self.closing:
                 self.root.destroy()
                 return
-            self._enable(True)
             if event.kind == "comparison":
                 if event.error:
                     message = " ".join(event.error.split())
@@ -354,9 +367,12 @@ class DesktopApp:
                         message = message[:319] + "…"
                     self._comparison_message(f"Comparison export failed: {message}")
                 else:
+                    self.comparison_output = event.output
+                    self.open_report_button.grid(row=1, column=1, padx=(10, 0), pady=(5, 0))
                     self._comparison_message(f"Comparison saved to {event.output}")
             else:
                 self._finish_design(event)
+            self._enable(True)
         self.root.after(80, self._poll)
 
     def _finish_design(self, event):
@@ -409,12 +425,26 @@ class DesktopApp:
     def open_results(self):
         if self.output and self.output.is_dir():
             try:
-                if os.name == "nt":
-                    os.startfile(self.output)
-                else:
-                    subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(self.output)])
+                _open_path(self.output)
             except OSError as exc:
                 self.details.set(f"Could not open the folder: {exc}. Saved results remain at {self.output}")
+
+    def open_comparison(self):
+        report = self.comparison_output
+        if self.controller.busy or report is None:
+            return
+        try:
+            if not report.is_file():
+                self.comparison_output = None
+                self.open_report_button.configure(state="disabled")
+                self.open_report_button.grid_remove()
+                self._comparison_message(f"The last saved report is no longer available. {report}")
+                return
+            _open_path(report)
+        except OSError as exc:
+            self._comparison_message(f"Could not open {report}.\n{exc}")
+        else:
+            self._comparison_message(f"Opening {report}")
 
     def close(self):
         if self.controller.busy:

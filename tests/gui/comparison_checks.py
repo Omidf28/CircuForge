@@ -6,7 +6,7 @@ from threading import Event
 import time
 import tkinter as tk
 
-from circuforge.desktop import model
+from circuforge.desktop import app as desktop, model
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.domain.specs import DesignSpec
 from circuforge.evaluation import comparison_report
@@ -37,9 +37,15 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
     root.withdraw()
     try:
         app = DesktopApp(root, output_root=tmp_path / "desktop run", executable=simulator.info.executable)
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append, raising=False)
+        assert str(app.open_report_button.cget("state")) == "disabled"
         app.run_button.invoke()
         wait_until_idle(root, app)
         assert app.result.status == "passed" and app.result.simulator_calls == 1
+        app.open_button.invoke()
+        assert opened == [app.output]
+        opened.clear()
         design_state = (app.result, app.output, app.status.get(), app.saved.get())
         metrics = {key: var.get() for key, var in app.metrics.items()}
 
@@ -67,6 +73,7 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
                 app.comparison_button.invoke()
                 assert entered.wait(5) and app.controller.busy
                 assert str(app.comparison_button.cget("state")) == "disabled"
+                assert str(app.open_report_button.cget("state")) == "disabled"
                 assert str(app.run_button.cget("state")) == "disabled"
                 app.run_button.invoke()
                 app.comparison_button.invoke()
@@ -76,12 +83,17 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
 
         assert output.read_bytes() == expected.read_bytes()
         assert app.comparison_notice.get() == f"Comparison saved to {output}"
+        assert not opened
+        app.open_report_button.invoke()
+        assert opened == [output]
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
         assert {key: var.get() for key, var in app.metrics.items()} == metrics
 
         app.comparison_button.invoke()
         wait_until_idle(root, app)
         assert "output already exists" in app.comparison_notice.get()
+        app.open_report_button.invoke()
+        assert opened == [output, output]
         assert output.read_bytes() == expected.read_bytes()
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
         assert str(app.run_button.cget("state")) == str(app.comparison_button.cget("state")) == "normal"
@@ -125,6 +137,25 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
         app.comparison_button.invoke()
         wait_until_idle(root, app)
         assert recovered_output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+
+        def unavailable_handler(path):
+            assert path == recovered_output
+            raise OSError("controlled handler failure")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(desktop, "_open_path", unavailable_handler)
+            app.open_report_button.invoke()
+        assert "controlled handler failure" in app.comparison_notice.get()
+        assert str(app.open_report_button.cget("state")) == "normal"
+        app.open_report_button.invoke()
+        assert opened == [output, output, recovered_output]
+
+        recovered_output.unlink()
+        app.open_report_button.invoke()
+        assert opened == [output, output, recovered_output]
+        assert "no longer available" in app.comparison_notice.get()
+        assert str(app.open_report_button.cget("state")) == "disabled"
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
     finally:
         root.destroy()
