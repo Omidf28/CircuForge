@@ -2,6 +2,7 @@
 
 from html import escape
 import json
+import os
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -248,5 +249,22 @@ def write_comparison_report(root: Path, output: Path) -> None:
     if output.exists():
         raise FileExistsError(f"output already exists: {output}")
     page = _render(_load_comparison(root.resolve()))
-    with output.open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(page)
+    identity = None
+    try:
+        with output.open("x", encoding="utf-8", newline="\n") as stream:
+            identity = os.fstat(stream.fileno())
+            stream.write(page)
+    except BaseException as exc:
+        # The stream is closed first so cleanup can also run on Windows.
+        if identity is not None and identity.st_ino:
+            try:
+                if os.path.samestat(identity, output.lstat()):
+                    output.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as cleanup:
+                message = f"could not remove incomplete report {output}: {cleanup}"
+                if isinstance(exc, Exception):
+                    raise OSError(f"{exc}. {message}") from cleanup
+                exc.add_note(message)
+        raise

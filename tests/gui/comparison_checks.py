@@ -1,4 +1,5 @@
 """Exercise comparison export with the app's own withdrawn Tk widgets."""
+from contextlib import contextmanager
 from pathlib import Path
 from shutil import copytree
 from threading import Event
@@ -101,6 +102,32 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
         app.comparison_button.invoke()
         wait_until_idle(root, app)
         assert retry_output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+
+        recovered_output = tmp_path / "recovered.html"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered_output))
+        original_open = Path.open
+
+        @contextmanager
+        def failed_close(path, *args, **kwargs):
+            with original_open(path, *args, **kwargs) as stream:
+                yield stream
+            raise OSError("controlled storage failure")
+
+        def open_with_fault(path, *args, **kwargs):
+            opener = failed_close if path == recovered_output else original_open
+            return opener(path, *args, **kwargs)
+
+        with monkeypatch.context() as fault:
+            fault.setattr(Path, "open", open_with_fault)
+            app.comparison_button.invoke()
+            wait_until_idle(root, app)
+        assert "controlled storage failure" in app.comparison_notice.get()
+        assert not recovered_output.exists()
+
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert recovered_output.read_bytes() == expected.read_bytes()
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
     finally:
         root.destroy()

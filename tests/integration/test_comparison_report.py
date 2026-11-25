@@ -1,15 +1,19 @@
 """Actual ngspice exports and CLI checks for the offline baseline report."""
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from hashlib import sha256
 import json
 from pathlib import Path
 from shutil import copytree
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
 
 from circuforge.cli import main
 from circuforge.domain.specs import DesignSpec
+from circuforge.evaluation import comparison_report
 from circuforge.optimization.baselines import BaselineResult, compare, comparison_summary
 from circuforge.simulation.ngspice import Ngspice, SimulationError
 
@@ -105,6 +109,95 @@ def test_comparison_report_identifies_a_folder_without_a_comparison(tmp_path, ca
     assert code == 2
     assert json.loads(captured.err)["error"] == "missing/unsafe evidence file: comparison.json"
     assert not output.exists()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("when", ["write", "close"])
+def test_comparison_report_can_retry_after_partial_output(
+        fixed_comparison, tmp_path, capsys, monkeypatch, when):
+    output = tmp_path / "retry.html"
+    original_open = Path.open
+
+    class PartialWrite:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def fileno(self):
+            return self.stream.fileno()
+
+        def write(self, text):
+            self.stream.write(text[:32])
+            raise OSError("controlled write failure")
+
+    @contextmanager
+    def faulty_open(path, *args, **kwargs):
+        with original_open(path, *args, **kwargs) as stream:
+            yield PartialWrite(stream) if when == "write" else stream
+        if when == "close":
+            raise OSError("controlled close failure")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(Path, "open", lambda path, *args, **kwargs: (
+            faulty_open(path, *args, **kwargs) if path == output else original_open(path, *args, **kwargs)
+        ))
+        code, captured = _render(fixed_comparison, output, capsys)
+    assert code == 2 and f"controlled {when} failure" in captured.err
+    assert not output.exists()
+
+    code, _ = _render(fixed_comparison, output, capsys)
+    assert code == 0 and output.read_bytes().endswith(b"</html>\n")
+
+
+@pytest.mark.integration
+def test_comparison_report_keeps_a_replacement_after_write_failure(
+        fixed_comparison, tmp_path, capsys, monkeypatch):
+    output = tmp_path / "shared.html"
+    abandoned = tmp_path / "moved.html"
+    original_open = Path.open
+
+    @contextmanager
+    def replaced_open(path, *args, **kwargs):
+        with original_open(path, *args, **kwargs) as stream:
+            yield stream
+        path.rename(abandoned)
+        with original_open(path, "x", encoding="utf-8") as replacement:
+            replacement.write("existing report from another writer")
+        raise OSError("controlled close failure after replacement")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(Path, "open", lambda path, *args, **kwargs: (
+            replaced_open(path, *args, **kwargs) if path == output else original_open(path, *args, **kwargs)
+        ))
+        code, captured = _render(fixed_comparison, output, capsys)
+    assert code == 2 and "controlled close failure" in captured.err
+    assert output.read_text(encoding="utf-8") == "existing report from another writer"
+
+
+@pytest.mark.integration
+def test_comparison_report_concurrent_writers_keep_one_complete_output(fixed_comparison, tmp_path, monkeypatch):
+    expected = tmp_path / "expected.html"
+    output = tmp_path / "shared.html"
+    comparison_report.write_comparison_report(fixed_comparison, expected)
+    ready = Barrier(2, timeout=10)
+    render = comparison_report._render
+
+    def synchronized_render(runs):
+        page = render(runs)
+        ready.wait()
+        return page
+
+    def write():
+        try:
+            comparison_report.write_comparison_report(fixed_comparison, output)
+        except FileExistsError:
+            return "already exists"
+        return "written"
+
+    monkeypatch.setattr(comparison_report, "_render", synchronized_render)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: write(), range(2)))
+    assert sorted(results) == ["already exists", "written"]
+    assert output.read_bytes() == expected.read_bytes()
 
 
 @pytest.fixture(scope="module")
