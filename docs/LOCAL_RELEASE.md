@@ -1,5 +1,31 @@
 # Local handoff bundles
 
+## CircuForge 0.4.2 Windows handoff — 2026-11-25
+
+The local artifact workspace contains `Releases/CircuForge-0.4.2-local-ae93fea-py312.zip`
+(659,567 bytes). SHA-256 is `f101791ad04e4398335692827fd62952aac89629f6fe07349685112c9e073ffd`.
+It includes the wheel, source snapshot, tested constraints, a quickstart and a
+complete saved comparison. Install with Python 3.12 and Tcl/Tk. Use a separate
+ngspice console executable for new simulations.
+
+Version 0.4.2 identifies unreadable comparison input files and clears an
+incomplete HTML after a reported write or close error when the destination
+still identifies the file created by the attempt. Successful cleanup makes
+the name available for retry. Existing files are protected by exclusive
+creation. A forced shutdown can leave an incomplete file.
+
+Source `ae93feac0ddd3f82571b27ce5d96d21edf5e578b` passed 547 core tests without skips,
+the installed walkthrough with 27 real CLI/HTTP calls, and withdrawn desktop
+checks from source and installed code. Two independent builds produced identical
+wheels and all 38 runtime files matched the installation. After unpacking, all 26
+listed checksums matched. Fresh `[gui]` installation and an upgrade from 0.4.1
+passed `pip check` and a controlled storage-failure retry with the same filename.
+The fresh install made three real calls to reproduce the bundled comparison,
+and three more to verify desktop design, retaining the manual target miss.
+Eight archived comparisons reproduced byte-identical HTML without simulator
+calls. Widget checks kept their windows withdrawn and simulated the file
+selections. See `Releases/v042/final-proof.json` in the local artifact workspace.
+
 ## CircuForge 0.4.1 Windows handoff — 2026-11-25
 
 The local artifact workspace contains `Releases/CircuForge-0.4.1-local-f07c416-py312.zip`

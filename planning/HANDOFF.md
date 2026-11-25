@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.2 Windows handoff — 2026-11-25
+
+Local branch `codex/comparison-write-recovery` packages `ae93fea` as 0.4.2.
+It carries the comparison input diagnostics below and handles write and close
+failures so a partial report does not prevent retry after cleanup. Two tests
+reproduced the stale-output bug. Four focused cases covered write/close failure,
+replacement before cleanup and two writers targeting the same name. The 547-test
+core suite and 27-call installed CLI/HTTP gate passed. Both a clean install
+from the final ZIP and an upgrade from 0.4.1 passed the same-name retry check.
+Use the [local handoff notes](../docs/LOCAL_RELEASE.md) for the ZIP and evidence.
+
 ## Saved-comparison error diagnostics — 2026-11-25
 
 Local branch `codex/comparison-export-diagnostics` at `85533ca` identifies the

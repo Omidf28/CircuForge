@@ -2,10 +2,9 @@
 
 ## Current continuation (2026-11-25)
 
-The local 0.4.1 Windows handoff adds desktop export of saved comparisons and
-includes a complete sample. Fresh install and upgrade tests passed with withdrawn
-Tk widgets. Read planning/HANDOFF.md and docs/LOCAL_RELEASE.md. Keep the laptop
-screen free during development.
+The local 0.4.2 Windows handoff includes desktop comparison export, evidence
+diagnostics and recovery from a failed write. Read planning/HANDOFF.md and
+docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)
 

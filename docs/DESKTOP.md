@@ -7,7 +7,7 @@ this flow. The local comparison report opens as a standalone HTML file.
 
 ## Export a saved comparison
 
-In the [local 0.4.1 Windows handoff](LOCAL_RELEASE.md), choose **Export saved
+In the [local Windows handoff](LOCAL_RELEASE.md), choose **Export saved
 comparison…** in the app header. Select the bundled `examples/saved-comparison`
 folder or a folder created by `compare`, then choose a new `.html` filename.
 Keep the saved comparison's JSON and raw call files together so the report can
@@ -19,6 +19,11 @@ single background job slot with circuit design, preserves the last measured
 design and chart, and refuses to overwrite an existing file. The message below
 the results shows the saved path or the reason the export failed. Open the HTML
 file in your browser when ready.
+
+Version 0.4.2 identifies damaged input files in the export message. If a storage
+error leaves an incomplete file from the current attempt, the exporter checks
+its identity before cleanup. After successful cleanup, you can retry with the
+same filename. The previous design stays available during a retry.
 
 Automatic verification of `f73b829` passed 539 core tests without skips and
 the fresh-install walkthrough with 27 real CLI and loopback HTTP calls.

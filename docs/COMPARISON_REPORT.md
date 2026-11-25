@@ -31,7 +31,7 @@ Verification refers to the raw ngspice evidence and the ideal RC reference.
 
 The report uses the existing raw evidence auditor for every candidate marked
 verified. Missing or contradictory evidence prevents creation of the page.
-On `codex/comparison-export-diagnostics`, the export checks for `comparison.json`
+Starting in 0.4.2, the export checks for `comparison.json`
 first. If a method report is malformed, the error identifies its `report.json`.
 A raw AC table error identifies the method, call and `stdout.log` within the
 selected comparison folder, followed by the parser's reason. Use the original
@@ -46,6 +46,10 @@ These checks establish consistency within the saved export. They do not
 independently prove why the simulator stopped.
 The renderer reads at most 16 MiB per method report, 8 MiB per raw evidence
 file, and 192 MiB across the raw audit. Existing output files are preserved.
+If a write or close operation fails, 0.4.2 checks that the destination still
+refers to the file this attempt created before removing it. The same filename
+can be used after successful cleanup. Abrupt process termination can still
+leave a partial file because the report is written directly to its destination.
 The HTML has no scripts, external assets, or server dependency. Generation
 does not launch a browser or call ngspice.
 
