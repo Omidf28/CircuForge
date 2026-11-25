@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Staged comparison exports — 2026-11-25
+
+Local branch `codex/atomic-comparison-export` at `6a77f48` closes a temporary
+sibling before publishing the HTML name. In the Windows checks, two concurrent
+writers left one complete report. Process exit during writing or before
+publication left the destination available for retry. A normal desktop close
+waited for publication. The installed test of a competing destination preserved
+its existing contents and three fresh raw ngspice calls for offline replay.
+
+The acceptance run passed 549 core tests without skips, 27 real installed
+CLI/HTTP calls and both withdrawn desktop checks. Eight archived reports
+covering 849 saved attempts replayed to the same HTML. Two preliminary checks
+hit a Windows junction error in the restricted test environment. Retrying the
+same junction paths outside that restriction passed. The hard-link code path
+and unsupported-link fallback were exercised on Windows. Evidence is in
+`Automatic_Acceptance/atomic-comparison-export-2026-11-25/final-proof.json`.
+See [comparison report behavior](../docs/COMPARISON_REPORT.md).
+
 ## CircuForge 0.4.2 Windows handoff — 2026-11-25
 
 Local branch `codex/comparison-write-recovery` packages `ae93fea` as 0.4.2.

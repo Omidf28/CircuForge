@@ -50,6 +50,16 @@ If a write or close operation fails, 0.4.2 checks that the destination still
 refers to the file this attempt created before removing it. The same filename
 can be used after successful cleanup. Abrupt process termination can still
 leave a partial file because the report is written directly to its destination.
+
+The local `codex/atomic-comparison-export` follow-up writes and closes a
+temporary file in the destination folder before it publishes the HTML name.
+Windows renames the completed file and preserves any existing destination.
+Other platforms use a hard link for the same no-overwrite publication. If
+the filesystem lacks hard-link support, the exporter uses the earlier
+exclusive write with cleanup after a reported write failure. An abrupt stop
+before publication may leave a `.circuforge-report-*.tmp` sibling. A later
+export can reuse the intended HTML name.
+
 The HTML has no scripts, external assets, or server dependency. Generation
 does not launch a browser or call ngspice.
 
