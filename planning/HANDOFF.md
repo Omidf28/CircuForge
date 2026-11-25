@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Saved-comparison error diagnostics — 2026-11-25
+
+Local branch `codex/comparison-export-diagnostics` at `85533ca` identifies the
+comparison summary, method report or raw AC log that prevents export. The
+desktop and CLI use the same messages. A failed audit leaves the output path
+free so it can be reused after selecting a complete comparison.
+
+Four regressions reproduced the errors before the change. Seventeen focused
+tests, 543 core tests without skips, 27 real installed CLI/HTTP calls and
+both withdrawn desktop checks passed. All 38 runtime files matched the
+archived source, wheel and installation. Eight archived reports with 849
+saved attempts rendered byte for byte without new simulator calls. A separate
+historical recheck passed for 3,060 saved Phase 3 and 1,536 saved Phase 4 calls,
+matching the recorded benchmark outcomes and tolerance-study trial rows.
+Evidence is under `Automatic_Acceptance/comparison-diagnostics-2026-11-25`,
+including `tested-build.json` and `historical-audit.json`. The 0.4.1 handoff
+below identifies the separately packaged release source.
+
 ## CircuForge 0.4.1 Windows handoff — 2026-11-25
 
 Local branch `codex/desktop-comparison-export` packages `f07c416` as 0.4.1

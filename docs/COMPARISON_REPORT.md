@@ -31,6 +31,12 @@ Verification refers to the raw ngspice evidence and the ideal RC reference.
 
 The report uses the existing raw evidence auditor for every candidate marked
 verified. Missing or contradictory evidence prevents creation of the page.
+On `codex/comparison-export-diagnostics`, the export checks for `comparison.json`
+first. If a method report is malformed, the error identifies its `report.json`.
+A raw AC table error identifies the method, call and `stdout.log` within the
+selected comparison folder, followed by the parser's reason. Use the original
+complete export or create a new comparison if a saved file is damaged.
+
 For failed simulator attempts, the report checks that the recorded diagnostic
 matches the per-call record, simulator metadata and generated netlist. The
 saved logs must be present. If ngspice returned a response but measurement or
@@ -44,6 +50,17 @@ The HTML has no scripts, external assets, or server dependency. Generation
 does not launch a browser or call ngspice.
 
 ## Verification
+
+The diagnostic follow-up at `85533ca` reproduced four missing-context errors
+before the fix. Seventeen focused tests and 543 core tests passed afterward
+with zero skips. The wheel passed 27 real CLI and loopback HTTP calls. The
+source and installed withdrawn desktop checks both rejected a damaged log and
+then exported valid evidence on retry. Eight archived comparisons covering 849
+saved attempts produced byte-identical HTML through the installed CLI without
+new simulations. The previous target misses and failed attempts remain visible.
+The installed raw auditor also rechecked 4,596 saved simulator calls from the
+original and replay runs of Phases 3 and 4. The saved outcomes matched their
+historical records.
 
 Source commit `9fa34c45740dcc946c817860d21eaa301e3847f7` passed the full
 suite with **531 tests and zero skips**. The regression cases cover preserved
