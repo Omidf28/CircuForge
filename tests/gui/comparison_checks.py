@@ -106,24 +106,21 @@ def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path,
 
         recovered_output = tmp_path / "recovered.html"
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered_output))
-        original_open = Path.open
+        temporary_file = comparison_report.NamedTemporaryFile
 
         @contextmanager
-        def failed_close(path, *args, **kwargs):
-            with original_open(path, *args, **kwargs) as stream:
+        def failed_close(*args, **kwargs):
+            with temporary_file(*args, **kwargs) as stream:
                 yield stream
             raise OSError("controlled storage failure")
 
-        def open_with_fault(path, *args, **kwargs):
-            opener = failed_close if path == recovered_output else original_open
-            return opener(path, *args, **kwargs)
-
         with monkeypatch.context() as fault:
-            fault.setattr(Path, "open", open_with_fault)
+            fault.setattr(comparison_report, "NamedTemporaryFile", failed_close)
             app.comparison_button.invoke()
             wait_until_idle(root, app)
         assert "controlled storage failure" in app.comparison_notice.get()
         assert not recovered_output.exists()
+        assert not list(tmp_path.glob(".circuforge-report-*.tmp"))
 
         app.comparison_button.invoke()
         wait_until_idle(root, app)

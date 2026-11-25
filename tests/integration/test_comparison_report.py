@@ -2,10 +2,14 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import errno
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from shutil import copytree
+import subprocess
+import sys
 from threading import Barrier
 from types import SimpleNamespace
 
@@ -111,10 +115,19 @@ def test_comparison_report_identifies_a_folder_without_a_comparison(tmp_path, ca
     assert not output.exists()
 
 
+@pytest.fixture
+def filesystem_without_hard_links(monkeypatch):
+    def unavailable(*args):
+        raise OSError(errno.EOPNOTSUPP, "controlled unsupported hard link")
+
+    platform = SimpleNamespace(name="posix", path=os.path, fstat=os.fstat, link=unavailable)
+    monkeypatch.setattr(comparison_report, "os", platform)
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("when", ["write", "close"])
 def test_comparison_report_can_retry_after_partial_output(
-        fixed_comparison, tmp_path, capsys, monkeypatch, when):
+        fixed_comparison, tmp_path, capsys, monkeypatch, when, filesystem_without_hard_links):
     output = tmp_path / "retry.html"
     original_open = Path.open
 
@@ -143,6 +156,7 @@ def test_comparison_report_can_retry_after_partial_output(
         code, captured = _render(fixed_comparison, output, capsys)
     assert code == 2 and f"controlled {when} failure" in captured.err
     assert not output.exists()
+    assert not list(tmp_path.glob(".circuforge-report-*.tmp"))
 
     code, _ = _render(fixed_comparison, output, capsys)
     assert code == 0 and output.read_bytes().endswith(b"</html>\n")
@@ -150,7 +164,7 @@ def test_comparison_report_can_retry_after_partial_output(
 
 @pytest.mark.integration
 def test_comparison_report_keeps_a_replacement_after_write_failure(
-        fixed_comparison, tmp_path, capsys, monkeypatch):
+        fixed_comparison, tmp_path, capsys, monkeypatch, filesystem_without_hard_links):
     output = tmp_path / "shared.html"
     abandoned = tmp_path / "moved.html"
     original_open = Path.open
@@ -198,6 +212,50 @@ def test_comparison_report_concurrent_writers_keep_one_complete_output(fixed_com
         results = list(pool.map(lambda _: write(), range(2)))
     assert sorted(results) == ["already exists", "written"]
     assert output.read_bytes() == expected.read_bytes()
+    assert not list(tmp_path.glob(".circuforge-report-*.tmp"))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("when", ["writing", "publishing"])
+def test_comparison_report_process_exit_before_publication_leaves_name_free(fixed_comparison, tmp_path, when):
+    output = tmp_path / "report.html"
+    source = Path(__file__).resolve().parents[2] / "src"
+    worker = """
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from circuforge.evaluation import comparison_report
+
+def stop_before_publish(staged, output, page):
+    assert staged.read_text(encoding='utf-8') == page
+    os._exit(71)
+
+def stop_during_write(*args, **kwargs):
+    with temporary_file(*args, **kwargs) as stream:
+        stream.write('partial report')
+        stream.flush()
+        os._exit(71)
+
+if sys.argv[4] == 'writing':
+    temporary_file = comparison_report.NamedTemporaryFile
+    comparison_report.NamedTemporaryFile = stop_during_write
+else:
+    comparison_report._publish_report = stop_before_publish
+comparison_report.write_comparison_report(Path(sys.argv[2]), Path(sys.argv[3]))
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", worker, str(source), str(fixed_comparison), str(output), when],
+        capture_output=True, timeout=30, check=False,
+    )
+    assert result.returncode == 71, result.stderr.decode(errors="replace")
+    assert not output.exists()
+    staged, = tmp_path.glob(".circuforge-report-*.tmp")
+    comparison_report.write_comparison_report(fixed_comparison, output)
+    assert output.read_bytes().endswith(b"</html>\n")
+    expected = b"partial report" if when == "writing" else output.read_bytes()
+    assert staged.read_bytes() == expected
 
 
 @pytest.fixture(scope="module")

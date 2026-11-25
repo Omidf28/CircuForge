@@ -1,9 +1,11 @@
 """Render a saved three-method comparison as a self-contained local report."""
 
+import errno
 from html import escape
 import json
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from pydantic import ValidationError
 
@@ -243,12 +245,8 @@ def _render(runs: list[BaselineResult]) -> str:
 """
 
 
-def write_comparison_report(root: Path, output: Path) -> None:
-    """Check the saved comparison and write a new report without calling ngspice."""
-    require(output.suffix.lower() == ".html", "output must be a new .html file")
-    if output.exists():
-        raise FileExistsError(f"output already exists: {output}")
-    page = _render(_load_comparison(root.resolve()))
+def _write_exclusive(output: Path, page: str) -> None:
+    """Retain support for filesystems without hard links outside Windows."""
     identity = None
     try:
         with output.open("x", encoding="utf-8", newline="\n") as stream:
@@ -268,3 +266,37 @@ def write_comparison_report(root: Path, output: Path) -> None:
                     raise OSError(f"{exc}. {message}") from cleanup
                 exc.add_note(message)
         raise
+
+
+def _publish_report(staged: Path, output: Path, page: str) -> None:
+    if os.name == "nt":
+        # Windows rename fails if the destination exists, including on FAT.
+        staged.rename(output)
+        return
+    try:
+        os.link(staged, output)
+    except OSError as exc:
+        if exc.errno not in {errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EPERM}:
+            raise
+        _write_exclusive(output, page)
+
+
+def write_comparison_report(root: Path, output: Path) -> None:
+    """Check the saved comparison and write a new report without calling ngspice."""
+    require(output.suffix.lower() == ".html", "output must be a new .html file")
+    if os.path.lexists(output):
+        raise FileExistsError(f"output already exists: {output}")
+    page = _render(_load_comparison(root.resolve()))
+    staged = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=output.parent,
+                                prefix=".circuforge-report-", suffix=".tmp", delete=False) as stream:
+            staged = Path(stream.name)
+            stream.write(page)
+        try:
+            _publish_report(staged, output, page)
+        except FileExistsError as exc:
+            raise FileExistsError(f"output already exists: {output}") from exc
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
