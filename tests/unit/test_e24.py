@@ -53,14 +53,14 @@ def test_e24_rejects_empty_axes_and_non_nominal_manual_values():
         DesignSpec(value_policy="e24", resistance_ohm={"minimum": 101, "maximum": 109})
     with pytest.raises(ValueError, match="capacitance bounds contain no nominal E24"):
         DesignSpec(value_policy="e24", capacitance_f={"minimum": 1.01e-7, "maximum": 1.09e-7})
-    spec = DesignSpec(value_policy="e24", timeout_s=2.0)
+    spec = DesignSpec(value_policy="e24", max_evaluations=1, timeout_s=2.0)
     with pytest.raises(ValueError, match="not a nominal E24"):
         DesignRequest(spec=spec, candidate=CircuitCandidate(resistance_ohm=1050))
 
 
 @pytest.mark.parametrize("method", ["random", "grid", "scipy"])
 def test_existing_continuous_optimizers_refuse_e24_before_allocating(method, tmp_path):
-    spec = DesignSpec(value_policy="e24", timeout_s=2.0)
+    spec = DesignSpec(value_policy="e24", max_evaluations=1, timeout_s=2.0)
     with pytest.raises(ValueError, match="requires continuous"):
         DesignRequest(spec=spec, method=method)
     with pytest.raises(ValueError, match="requires continuous"):
