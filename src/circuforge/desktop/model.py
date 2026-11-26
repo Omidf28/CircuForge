@@ -127,15 +127,15 @@ class RunEvent:
     output: Path
     result: DesignResult | None = None
     error: str | None = None
-    kind: Literal["design", "comparison"] = "design"
+    kind: Literal["design", "comparison", "saved_design"] = "design"
 
 
 class RunController:
     """One job at a time; the worker never reads or writes a Tk object.
 
     start/poll belong to the UI thread. Busy stays true until the UI consumes the
-    completion, even if the worker has already stopped. Design and comparison
-    export share the slot, and closing waits for the current job.
+    completion, even if the worker has already stopped. Design and offline
+    jobs share the slot, and closing waits for the current job.
     """
     def __init__(self, runner: Callable = execute_run):
         self._runner = runner
@@ -165,8 +165,16 @@ class RunController:
         self._launch(output, render, "comparison")
         return output
 
+    def start_saved_design(self, folder: Path) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        from circuforge.evaluation.design_acceptance import read_saved_design
+
+        folder = folder.expanduser().resolve()
+        self._launch(folder, lambda: read_saved_design(folder), "saved_design")
+
     def _launch(self, output: Path, run: Callable[[], DesignResult | None],
-                kind: Literal["design", "comparison"]) -> None:
+                kind: Literal["design", "comparison", "saved_design"]) -> None:
         self.busy = True
 
         def work():

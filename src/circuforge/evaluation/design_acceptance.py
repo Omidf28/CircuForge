@@ -3,16 +3,19 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import stat
+from tempfile import TemporaryDirectory
 import zipfile
 
 from circuforge.application import MAX_BUNDLE_BYTES, SELECTED_FILES
-from circuforge.contracts import DesignRequest, DesignResult, Waveform
+from circuforge.contracts import MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
 from circuforge.evaluation.acceptance import audit_evaluation, evidence_file, read_json, require
 from circuforge.evaluation.records import environment
 from circuforge.optimization.baselines import BaselineResult
 from circuforge.simulation.ngspice import parse_ac
 
 POLICY = "phase5-local-interface-v1"
+MAX_SAVED_FILES_BYTES = 64 * 1024 * 1024
+MAX_SAVED_FILE_BYTES = 8 * 1024 * 1024
 
 
 def expected_files(result: DesignResult) -> set[str]:
@@ -59,13 +62,11 @@ def extract_bundle(archive: Path, destination: Path) -> None:
             target.write_bytes(stream.read(name))
 
 
-def audit_design(root: Path, request: DesignRequest) -> DesignResult:
+def _audit_measured_files(root: Path, request: DesignRequest, result: DesignResult) -> set[str]:
     from PIL import Image
 
-    result = DesignResult.model_validate(read_json(root, "report.json"))
     require(result.request == request and DesignRequest.model_validate(read_json(root, "request.json")) == request,
             "exported request differs from input")
-    require(result.environment == environment(), "stale/different code or numerical environment")
     require(result.history and result.simulator_calls == len(result.history) and result.failures == 0 and
             result.cache_hits == 0, "failed/incomplete reference trace")
     fixed = request.spec.resistance_ohm.minimum == request.spec.resistance_ohm.maximum and request.spec.capacitance_f.minimum == request.spec.capacitance_f.maximum
@@ -98,6 +99,13 @@ def audit_design(root: Path, request: DesignRequest) -> DesignResult:
         require(chart.format == "PNG" and chart.width >= 600 and chart.height >= 400, "missing/invalid response chart")
         chart.verify()
     verify_manifest(read_json(root, "manifest.json"), names, lambda name: evidence_file(root, name).read_bytes())
+    return names
+
+
+def audit_design(root: Path, request: DesignRequest) -> DesignResult:
+    result = DesignResult.model_validate(read_json(root, "report.json"))
+    require(result.environment == environment(), "stale/different code or numerical environment")
+    names = _audit_measured_files(root, request, result)
     if (root / "bundle.zip").exists():
         require((root / "bundle.zip").stat().st_size <= MAX_BUNDLE_BYTES, "oversized bundled ZIP")
         with zipfile.ZipFile(root / "bundle.zip") as archive:
@@ -109,6 +117,39 @@ def audit_design(root: Path, request: DesignRequest) -> DesignResult:
             verify_manifest(read_json(root, "manifest.json"), names, archive.read)
     require({p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} == names | {"manifest.json"} |
             ({"bundle.zip"} if (root / "bundle.zip").exists() else set()), "untracked/missing export artifact")
+    return result
+
+
+def _read_saved_file(root: Path, name: str, limit: int) -> bytes:
+    with evidence_file(root, name).open("rb") as stream:
+        data = stream.read(limit + 1)
+    require(len(data) <= limit, f"saved design evidence exceeds size limit: {name}")
+    return data
+
+
+def read_saved_design(root: Path) -> DesignResult:
+    """Audit a bounded snapshot of a saved measurement from any recorded version."""
+    root = root.resolve()
+    report = _read_saved_file(root, "report.json", MAX_SAVED_FILE_BYTES)
+    result = DesignResult.model_validate_json(report)
+    require(result.status in {"passed", "target_missed"}, "Choose a design with measured results")
+    request_data = _read_saved_file(root, "request.json", MAX_REQUEST_BYTES)
+    request = DesignRequest.model_validate_json(request_data)
+    require(result.request == request and 0 < len(result.history) <= request.spec.max_evaluations,
+            "saved request or call history differs from the report")
+    names = expected_files(result)
+    remaining = MAX_SAVED_FILES_BYTES - len(report) - len(request_data)
+    with TemporaryDirectory(prefix="circuforge-saved-design-") as directory:
+        snapshot = Path(directory)
+        (snapshot / "report.json").write_bytes(report)
+        (snapshot / "request.json").write_bytes(request_data)
+        for name in sorted((names | {"manifest.json"}) - {"request.json", "report.json"}):
+            data = _read_saved_file(root, name, min(MAX_SAVED_FILE_BYTES, remaining))
+            remaining -= len(data)
+            target = snapshot / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        _audit_measured_files(snapshot, request, result)
     return result
 
 

@@ -1,10 +1,11 @@
 """Actual single-call desktop jobs; independent raw export audits, no UI automation."""
+from shutil import copytree
 import time
 
 import pytest
 
-from circuforge.desktop.model import FormValues, RunController, build_request
-from circuforge.evaluation.design_acceptance import audit_design
+from circuforge.desktop.model import FormValues, RunController, build_request, execute_run
+from circuforge.evaluation import design_acceptance
 from circuforge.simulation.ngspice import SimulationError, executable_path
 
 
@@ -27,7 +28,8 @@ def test_real_background_desktop_job_preserves_physics_status_and_evidence(tmp_p
         time.sleep(.01)
     assert event is not None and event.error is None and not controller.busy
     assert event.result.status == status and event.result.simulator_calls == 1
-    assert audit_design(path, request) == event.result
+    assert design_acceptance.audit_design(path, request) == event.result
+    assert design_acceptance.read_saved_design(path) == event.result
     assert (path / "bundle.zip").is_file() and (path / "response.png").is_file()
 
 
@@ -41,3 +43,41 @@ def test_missing_simulator_is_an_error_not_a_design_pass(tmp_path):
         time.sleep(.01)
     assert event is not None and event.result is None and "unavailable" in event.error
     assert not path.exists()
+
+
+@pytest.fixture(scope="module")
+def measured_design(tmp_path_factory):
+    try:
+        executable = executable_path()
+    except SimulationError as exc:
+        pytest.skip(str(exc))
+    folder = tmp_path_factory.mktemp("saved design") / "original"
+    request = build_request(FormValues())
+    return folder, execute_run(request, folder, executable)
+
+
+@pytest.mark.integration
+def test_saved_design_audits_recorded_environment_without_weakening_current_gate(measured_design, monkeypatch):
+    folder, original = measured_design
+    monkeypatch.setattr(design_acceptance, "environment", lambda: {"changed": True})
+    with pytest.raises(ValueError, match="numerical environment"):
+        design_acceptance.audit_design(folder, original.request)
+    assert design_acceptance.read_saved_design(folder) == original
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("oversized", [False, True])
+def test_saved_design_refuses_damaged_or_unbounded_evidence(measured_design, tmp_path, oversized):
+    source, _ = measured_design
+    folder = tmp_path / "damaged"
+    copytree(source, folder)
+    log = folder / "engine/evaluations/call-0001/stdout.log"
+    if oversized:
+        with log.open("wb") as stream:
+            stream.truncate(design_acceptance.MAX_SAVED_FILE_BYTES + 1)
+        message = "exceeds size limit"
+    else:
+        log.write_text("no AC data", encoding="utf-8")
+        message = "expected .* AC points"
+    with pytest.raises(ValueError, match=message):
+        design_acceptance.read_saved_design(folder)

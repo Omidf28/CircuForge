@@ -63,6 +63,8 @@ class DesktopApp:
         tk.Label(header, text=f"Research edition  ·  {__version__}", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="right", padx=25)
         self.comparison_button = ttk.Button(header, text="Export saved comparison…", command=self.export_comparison)
         self.comparison_button.pack(side="right")
+        self.saved_design_button = ttk.Button(header, text="Open saved design…", command=self.open_saved_design)
+        self.saved_design_button.pack(side="right", padx=(0, 8))
         body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=20, pady=18)
         body.columnconfigure(1, weight=1)
@@ -368,6 +370,7 @@ class DesktopApp:
             widget.configure(state=normal if enabled else "disabled")
         self.run_button.configure(state="normal" if enabled else "disabled")
         self.comparison_button.configure(state="normal" if enabled else "disabled")
+        self.saved_design_button.configure(state="normal" if enabled else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
 
     def _comparison_message(self, text):
@@ -429,6 +432,21 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def open_saved_design(self):
+        if self.controller.busy:
+            return
+        folder = filedialog.askdirectory(parent=self.root, mustexist=True, title="Choose a measured design folder")
+        if not folder:
+            return
+        try:
+            self.controller.start_saved_design(Path(folder))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self.details.set(f"Could not open the saved design. {exc}")
+            return
+        self.details.set("Checking saved design evidence…")
+        self._enable(False)
+        self.progress.start(12)
+
     def _poll(self):
         event = self.controller.poll()
         if event is not None:
@@ -446,6 +464,16 @@ class DesktopApp:
                     self.comparison_output = event.output
                     self.open_report_button.grid(row=1, column=1, padx=(10, 0), pady=(5, 0))
                     self._comparison_message(f"Comparison saved to {event.output}")
+            elif event.kind == "saved_design":
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    if self.result is not None:
+                        message += "\nThe chart and metrics show the previous design."
+                    self.details.set(f"Could not open the saved design. {message}")
+                else:
+                    self._finish_design(event)
+                    self.details.set(self.details.get() + "\nShowing saved measurements. No new simulator calls.")
+                    self.saved.set(f"Opened saved design\n{event.output}")
             else:
                 self._finish_design(event)
             self._enable(True)
