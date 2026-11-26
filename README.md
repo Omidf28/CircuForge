@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.8 handoff** adds **Use measured request** to restore
-the exact form settings from a displayed measurement. The bundle includes the
-same measured example as a ZIP and a folder. Open either form and use the
-request without running ngspice. A separate Run action measures again.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-048-windows-handoff--2026-11-26).
+The **local Windows 0.4.9 handoff** adds nominal **E24** resistance and
+capacitance values to the measured RC workflow. Open the included measured
+E24 ZIP and use **Use measured request** to recover the exact settings.
+A separate Run action measures again.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-049-windows-handoff--2026-11-26).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
@@ -169,7 +169,7 @@ Windows 11 / Python 3.12.7 / ngspice-47 were actually verified. Global `--ngspic
 
 `report.json` records inputs, component values, measured/analytic/target errors, pass flags, environment, actual command, timing and call count. `response.csv` contains frequency, real/imaginary H, gain dB and phase degrees. `circuit.cir`, `stdout.log` and `stderr.log` preserve genuine simulator output. Simulator failures produce `failure.json`. Exit 0 means analytic and target acceptance passed; exit 1 means numerical acceptance failed; exit 2 means input/environment/simulator/artifact error.
 
-Default reference: 1 kohm, 100 nF, ideal zero-ohm voltage source and infinite load. Both RC topologies have fc=1/(2*pi*R*C); phase at cutoff is -45 degrees for low-pass, +45 for high-pass. All fields use SI units. Continuous values remain the default. The local E24 follow-up adds nominal parts for `analytic_rc` and `simulate`. [E24 workflow](docs/ANALYTIC_RC.md#nominal-e24-component-values).
+Default reference: 1 kohm, 100 nF, ideal zero-ohm voltage source and infinite load. Both RC topologies have fc=1/(2*pi*R*C); phase at cutoff is -45 degrees for low-pass, +45 for high-pass. All fields use SI units. Continuous values remain the default. Version 0.4.9 adds nominal E24 parts for `analytic_rc` and `simulate`. [E24 workflow](docs/ANALYTIC_RC.md#nominal-e24-component-values).
 
 Half-power cutoff is **-3.0102999566 dB**, relative to known unity passband gain, interpolated in log-frequency/dB. Default sweep: 100 points/decade, 1 Hz–1 MHz. Verified cutoff tolerance: 0.1%. Coarser user-selected grids may fail this check. Batch print rounding is allowed up to 1e-5 dB apparent nonmonotonicity.
 

@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.9 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.9` packages `be7ffb5` with nominal E24 RC
+selection and explicit simulation. The ZIP includes
+`examples/measured-e24.zip` and `example-e24-request.json`. The 2300 Hz
+example keeps its measured target miss, and an installed E24 high-pass
+example passed.
+
+The frozen source passed 573 tests without skips, 27 standard installed
+CLI/HTTP calls and six E24 interface calls. Both wheel builds matched and
+all 44 listed checksums passed. The clean install reproduced the exact
+E24 waveform and the 0.4.8 upgrade reproduced the exact continuous waveform,
+both in the desktop and CLI. A separate installed widget check rejected
+a non-nominal manual input before simulation and measured the corrected
+pair. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Nominal E24 RC design — 2026-11-26
 
 P7-C8 is complete on `codex/rc-e24` at `56326f8`. Set

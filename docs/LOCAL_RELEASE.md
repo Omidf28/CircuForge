@@ -1,5 +1,44 @@
 # Local handoff bundles
 
+## CircuForge 0.4.9 Windows handoff — 2026-11-26
+
+The local artifact workspace contains `Releases/CircuForge-0.4.9-local-be7ffb5-py312.zip`
+(1,145,807 bytes). SHA-256 is `d6c62fe289e1f646602cd86a37420317495e382532a445242d599199fbf4205b`.
+The ZIP contains the Python 3.12 wheel, tracked source, constraints, quickstart,
+and measured examples. Choose **Open design ZIP…** and select
+`examples/measured-e24.zip`. **Use measured request** restores the E24 policy
+and its exact settings. The matching request is `example-e24-request.json`.
+The previous continuous example remains available in ZIP and folder form.
+
+The E24 example targets 2300 Hz with 1 kΩ and a 62–75 nF range. One real
+ngspice call measured 2340.3989033301727 Hz with 68 nF, retaining a target miss
+under the original 0.1% tolerance. An installed high-pass E24 example passed.
+
+Source `be7ffb508d515493e521320aa163b885942ecbe8` passed 573 core tests
+without skips, the standard 27-call installed CLI/HTTP gate and six
+additional E24 interface calls. The focused desktop check used withdrawn
+widgets. Two independent wheels matched, all 40 runtime files matched the
+source archive and installation, and the unpacked ZIP passed all 44 listed
+checksums.
+
+A clean `[gui]` install and an upgrade from 0.4.8 passed dependency checks.
+Opening, applying and saving a measured request made zero simulator calls.
+An explicit desktop run and CLI run each reproduced all 401 E24 waveform
+samples in the clean install. The upgraded install reopened and replayed
+all 601 samples from the 0.4.8 continuous example. A manual E24 check
+rejected a non-nominal resistor before starting ngspice, then measured
+the corrected pair in one call. All widget tests kept the windows withdrawn.
+
+On this workstation, `Releases/v049/Open CircuForge 0.4.9.cmd` runs the
+checked local install. Its `--check` mode passed from the release directory
+and the project directory without creating a window. Final evidence is
+in `Releases/v049/final-proof.json`.
+
+The installed release also regenerated eight earlier HTML reports byte-for-byte
+from 849 saved calls. It re-audited all 4,596 stored Phase 3 and 4 calls,
+preserving the earlier pass/miss and holdout results. These checks made zero
+new simulator calls.
+
 ## CircuForge 0.4.8 Windows handoff — 2026-11-26
 
 The local artifact workspace contains `Releases/CircuForge-0.4.8-local-871db55-py312.zip`

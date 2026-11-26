@@ -219,8 +219,7 @@ Opening, applying and saving the request made zero simulator calls.
 
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
    **percent**. `0.1` means 0.1%, matching the original 0.001 relative tolerance.
-2. In the E24 development build, choose **Continuous** or **E24** under
-   **Component values**. In
+2. In 0.4.9, choose **Continuous** or **E24** under **Component values**. In
    **Analytic design**, enter R bounds in **ohm** and C bounds in **nF**.
    The existing continuous ideal-RC proposer generates one candidate and one
    actual ngspice sweep measures it. E24 chooses the nominal in-range pair

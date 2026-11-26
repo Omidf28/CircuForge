@@ -8,6 +8,11 @@ No model/provider/development-agent cycle, PCB or new circuit family is involved
 
 ## Nominal E24 component values
 
+In the 0.4.9 Windows handoff, **Open design ZIP…** opens
+`examples/measured-e24.zip`. **Use measured request** restores the E24 policy
+and exact settings. The standalone request is packaged as
+`example-e24-request.json`. [Windows installation](LOCAL_RELEASE.md).
+
 Set `"value_policy": "e24"` inside the request's `spec` and use
 `"method": "analytic_rc"`. The default policy is `continuous`. In the desktop
 app, choose **E24** under **Component values**. The same policy is available
