@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Open a measured design ZIP — 2026-11-26
+
+Local branch `codex/desktop-design-zip` at `efb84f0` adds **Open design ZIP…**
+for desktop and CLI bundles and loopback API exports. It checks a bounded
+archive snapshot, reconstructs measured gain and phase, and cleans up its
+temporary workspace. **Open ZIP folder** targets the original archive's
+containing folder. A rejected ZIP leaves the current result available.
+
+The frozen archive passed 24 focused and 560 core tests with zero skips. An
+initial focused run spanned a code edit and correctly failed provenance
+checking. The fixed-snapshot rerun passed. The installation completed 27 real
+CLI/HTTP calls. Withdrawn widget tests passed ZIP opening, requests and HTML
+comparison. Three older archives with nine recorded calls reopened without
+new simulator calls or modifications. The measured target miss was retained.
+See [desktop usage](../docs/DESKTOP.md#reopen-a-measured-design) and
+`Automatic_Acceptance/desktop-design-zip-2026-11-26/final-proof.json`.
+
 ## CircuForge 0.4.6 Windows handoff — 2026-11-26
 
 Local branch `codex/desktop-saved-design` packages `408966a` as 0.4.6 with
