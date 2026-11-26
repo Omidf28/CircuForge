@@ -18,7 +18,8 @@ from pydantic import ValidationError
 from circuforge import __version__
 from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, RunController,
-                                     build_request, load_form_request, save_form_request)
+                                     build_request, load_form_request, prepare_form_request,
+                                     save_form_request)
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 
@@ -128,8 +129,14 @@ class DesktopApp:
         self.saved_label = tk.Label(foot, textvariable=self.saved, bg=BG, fg=MUTED, font=("Segoe UI", 9),
                                     anchor="w", justify="left", wraplength=420)
         self.saved_label.grid(row=0, column=0, sticky="ew")
-        self.open_button = ttk.Button(foot, text="Open results folder", command=self.open_results, state="disabled")
-        self.open_button.grid(row=0, column=1, padx=(10, 0))
+        result_actions = tk.Frame(foot, bg=BG)
+        result_actions.grid(row=0, column=1, sticky="e")
+        self.reuse_request_button = ttk.Button(result_actions, text="Use measured request",
+                                               command=self.use_measured_request, state="disabled")
+        self.reuse_request_button.pack(side="left", padx=(10, 0))
+        self.open_button = ttk.Button(result_actions, text="Open results folder",
+                                      command=self.open_results, state="disabled")
+        self.open_button.pack(side="left", padx=(10, 0))
         self.comparison_label = tk.Label(
             foot, textvariable=self.comparison_notice, bg=BG, fg=MUTED,
             font=("Segoe UI", 9), anchor="w", justify="left", wraplength=420,
@@ -167,7 +174,8 @@ class DesktopApp:
 
     def _right_width(self, event):
         self.details_label.configure(wraplength=max(200, event.width - 12))
-        action_width = max(self.open_button.winfo_reqwidth(), self.open_report_button.winfo_reqwidth())
+        result_width = self.reuse_request_button.winfo_reqwidth() + self.open_button.winfo_reqwidth() + 20
+        action_width = max(result_width, self.open_report_button.winfo_reqwidth())
         footer_width = max(200, event.width - action_width - 20)
         self.saved_label.configure(wraplength=footer_width)
         self.comparison_label.configure(wraplength=footer_width)
@@ -283,13 +291,14 @@ class DesktopApp:
         self.axes[1].set_xlabel("Frequency · Hz", color=MUTED)
         self.canvas.draw_idle()
 
-    def _changed(self, *args):
+    def _changed(self, *args, mark_stale=True):
         manual = self.variables["mode"].get() == "Simulate R/C"
         (self.ranges if manual else self.components).grid_remove()
         (self.components if manual else self.ranges).grid(row=3, column=0, sticky="ew")
         if not self.controller.busy:
-            self._diagram()
-            if self.result is not None:
+            if self.result is None:
+                self._diagram()
+            elif mark_stale:
                 self.status.set("Settings changed — run to update")
                 self.badge.configure(bg="#fff1d6", fg="#885400")
                 self.details.set("The chart and metrics below belong to the last saved run, not the edited settings.")
@@ -333,6 +342,23 @@ class DesktopApp:
         except (ValueError, OSError) as exc:
             self._request_error("Could not load request", exc)
             return
+        self._apply_request(request, values)
+        self._request_message(f"Loaded {Path(chosen).name}\nUsing the full request until a circuit field is edited.")
+
+    def use_measured_request(self):
+        if self.controller.busy or self.result is None or self.result.waveform is None:
+            return
+        try:
+            request, values = prepare_form_request(self.result.request)
+        except ValueError as exc:
+            self._request_error("Could not use measured request", exc)
+            return
+        self._apply_request(request, values, matching_result=True)
+        self._show_result(self.result, redraw=False)
+        self._request_message("Using the measured request until a circuit field is edited. "
+                              "Run measured design to measure again.")
+
+    def _apply_request(self, request: DesignRequest, values: FormValues, *, matching_result=False):
         self._applying_request = True
         try:
             for key, value in asdict(values).items():
@@ -340,8 +366,7 @@ class DesktopApp:
         finally:
             self._applying_request = False
         self.loaded_request = request
-        self._changed()
-        self._request_message(f"Loaded {Path(chosen).name}\nUsing the full request until a circuit field is edited.")
+        self._changed(mark_stale=not matching_result)
 
     def save_request(self):
         if self.controller.busy:
@@ -375,6 +400,8 @@ class DesktopApp:
         self.comparison_button.configure(state="normal" if enabled else "disabled")
         self.saved_design_button.configure(state="normal" if enabled else "disabled")
         self.saved_zip_button.configure(state="normal" if enabled else "disabled")
+        measured = self.result is not None and self.result.waveform is not None
+        self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
 
     def _comparison_message(self, text):
@@ -504,7 +531,7 @@ class DesktopApp:
             self.saved.set(f"Saved {formats}\n{event.output}")
         self.open_button.configure(text="Open results folder", state="normal" if event.output.is_dir() else "disabled")
 
-    def _show_result(self, result):
+    def _show_result(self, result, *, redraw=True):
         labels = {"passed": ("PASSED — measured target met", "#ddf3ec", "#08705c"),
                   "target_missed": ("TARGET MISSED — measurement completed", "#fff1d6", "#885400"),
                   "simulation_failed": ("SIMULATION FAILED — no accepted result", "#fee8e7", "#a83229")}
@@ -522,6 +549,8 @@ class DesktopApp:
         spec = result.request.spec
         self.details.set(f"Target {spec.cutoff_hz:g} Hz  ·  Allowed error {spec.relative_error_tolerance * 100:g}%  ·  "
                          f"Independent RC reference checked: {'yes' if best.verified else 'no'}")
+        if not redraw:
+            return
         self._diagram(best.candidate)
         waveform = result.waveform
         if waveform is None:

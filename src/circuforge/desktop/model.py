@@ -89,7 +89,12 @@ def validate_desktop_request(request: DesignRequest) -> DesignRequest:
 def load_form_request(path: Path) -> tuple[DesignRequest, FormValues]:
     if not path.is_file():
         raise ValueError("Choose a saved design request file")
-    request = validate_desktop_request(load_request(path))
+    return prepare_form_request(load_request(path))
+
+
+def prepare_form_request(request: DesignRequest) -> tuple[DesignRequest, FormValues]:
+    """Keep the original typed settings alongside their editable form representation."""
+    request = validate_desktop_request(request)
     spec = request.spec
     candidate = request.candidate or CircuitCandidate(topology=spec.filter_type)
     topology = next(label for label, value in TOPOLOGIES.items() if value == spec.filter_type)
