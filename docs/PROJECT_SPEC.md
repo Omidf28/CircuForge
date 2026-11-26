@@ -8,7 +8,7 @@ Inverse analog circuit design: map user-defined electrical performance requireme
 
 MVP: user specifies RC low-pass desired cutoff frequency, permitted R/C ranges and ideal-source/load assumptions. System validates, generates trusted SPICE, performs ngspice AC sweep, computes complex transfer function and -3 dB cutoff, compares target, searches for better R/C values, and exports result + evidence. Extend to RC high-pass when tests pass. Each run records software/tool versions, inputs, output and reason for failures.
 
-For ideal unloaded low-pass: `H(jω)=1/(1+jωRC)`, `fc=1/(2πRC)`. State assumptions: source impedance 0 and effectively infinite load unless explicitly modeled. If finite source/load is introduced, update reference model or stop using ideal formula.
+For ideal unloaded low-pass: `H(jω)=1/(1+jωRC)`, `fc=1/(2πRC)`. Zero source resistance and infinite load are the defaults. Explicit simulation can model a series source resistor and a shunt load resistor. The pole and the half-power threshold then use the loaded transfer function. [Loaded RC model](LOADED_RC.md).
 
 Important distinctions: **circuit synthesis/optimization** ≠ **PCB placement/routing**. PCB is a later, constrained EDA research project, not a guarantee of optimal PCB for arbitrary circuits. No design should be described as physically verified from simulation alone.
 

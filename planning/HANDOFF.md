@@ -1,5 +1,28 @@
 # CircuForge — portable handoff
 
+## Simulate RC source and load resistance — 2026-11-26
+
+P7-C9 is complete on `codex/rc-source-and-load` at `e4785c1`. Explicit
+simulation handles a series source resistance and a parallel output load
+for both RC topologies. It uses the modeled passband for the half-power
+cutoff and checks the measured complex response. The desktop restores
+these settings from saved requests and ZIPs. The existing automatic
+design and comparison methods continue to use the unloaded model.
+
+The frozen checkout passed 595 core tests without skips, the standard
+27-call installed gate and six loaded CLI/loopback calls. The direct CLI
+added one call. Two withdrawn desktop checks and three boundary cases
+were separately raw-audited. The loaded low-pass example passed at
+2387.2213 Hz. The high-pass example measured 1061.1017 Hz and retained
+its miss against 1100 Hz. Both earlier continuous and E24 release ZIPs
+reopened. All 41 runtime files matched the frozen source and installed
+wheel. A negative test that intentionally bypasses typed model validation
+emitted a Pydantic warning and correctly rejected the malformed input.
+
+Evidence is in
+`Automatic_Acceptance/rc-source-load-2026-11-26/final-proof.json`.
+See [loaded RC usage](../docs/LOADED_RC.md).
+
 ## CircuForge 0.4.9 Windows handoff — 2026-11-26
 
 Local branch `codex/release-0.4.9` packages `be7ffb5` with nominal E24 RC

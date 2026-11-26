@@ -217,6 +217,10 @@ Opening, applying and saving the request made zero simulator calls.
 
 ## Design and inspect
 
+In the source/load development build, **Simulate R/C** includes
+**Source R · Ω** and **Load R · Ω**. The measured result shows the modeled
+source, load and reference passband gain. [Loaded RC model](LOADED_RC.md).
+
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
    **percent**. `0.1` means 0.1%, matching the original 0.001 relative tolerance.
 2. In 0.4.9, choose **Continuous** or **E24** under **Component values**. In

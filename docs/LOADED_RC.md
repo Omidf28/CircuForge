@@ -1,0 +1,45 @@
+# RC simulation with a resistive source and load
+
+In the development build, choose **Simulate R/C** in the desktop app.
+**Source R · Ω** is the series resistance of the source. **Load R · Ω**
+is a resistor from the output to ground. Use zero for an ideal source
+and leave the load field blank for an open circuit. The form keeps both
+values when a request is saved or restored from a measured ZIP.
+
+In the CLI and loopback API, set `spec.source_impedance_ohm` and
+`spec.load` in a request with `"method": "simulate"`. Finite resistances
+are JSON numbers in ohms from 0.001 to 10¹². The source also accepts zero.
+The load also accepts the literal `"infinite"`. An explicit R/C candidate
+can use continuous or nominal E24 values. Automatic design and the
+historical baseline comparisons use the unloaded model.
+
+```powershell
+python -m circuforge design --request examples/design-loaded-rc.json --output runs/loaded-rc
+```
+
+## Model and cutoff
+
+Let `Rs` be the source resistance and `RL` the load. The voltage gain is
+measured from the ideal source voltage before `Rs` to the output. Let
+`RT` denote the resistance seen by the capacitor with the source set to zero.
+The symbol ∥ denotes a parallel combination.
+
+| Circuit | Pole resistance `RT` | Passband magnitude |
+| --- | --- | --- |
+| Low-pass | `(Rs + R) ∥ RL` | `RL / (Rs + R + RL)` at DC |
+| High-pass | `Rs + (R ∥ RL)` | `(R ∥ RL) / (Rs + (R ∥ RL))` at high frequency |
+
+For the open-circuit load, take the limit as `RL` tends to infinity.
+The reference cutoff is `1/(2π RT C)`. ngspice produces the complex
+voltage response. The cutoff is extracted at half power relative to the
+modeled passband, 3.0103 dB below that level. CircuForge compares the
+measured cutoff and complex response with the reference and keeps gain
+in absolute dB in the plot and CSV.
+
+The example uses a low-pass filter with a 1 kΩ filter resistor,
+1 kΩ source and load resistances, and a 100 nF capacitor. Its modeled
+passband is about −9.54 dB. The installed measurement yielded 2387.2213 Hz
+against a target of 2387.3241 Hz and passed the 0.1% tolerance. A separate
+high-pass example with the same components measured 1061.1017 Hz against
+a target of 1100 Hz and retained the target miss. The components and
+terminations use ideal linear models.

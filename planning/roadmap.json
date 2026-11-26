@@ -4,6 +4,7 @@
   "date": "2026-11-26",
   "currentStableHandoff": "Local 0.4.9 Windows ZIP builds from be7ffb5 with nominal E24 RC design, a measured E24 ZIP and its matching JSON request. 573 tests, 27 standard CLI/HTTP calls and six E24 CLI/HTTP calls passed. Fresh and upgraded installations reproduced the E24 and continuous examples exactly. All 40 runtime files and both independent wheel builds matched. Archive SHA-256 d6c62fe289e1f646602cd86a37420317495e382532a445242d599199fbf4205b. See docs/LOCAL_RELEASE.md.",
   "currentNominalE24": "P7-C8 passed phase7-rc-e24-v1 at 56326f8 on codex/rc-e24. Nominal E24 selection and explicit simulation use the existing typed RC pipeline. Accepted evidence includes 573 core tests, 27 standard interface calls, six E24 interface calls and three additional raw-audited manual and withdrawn widget calls. The independent Cartesian check matched in 256 cases. See docs/ANALYTIC_RC.md and planning/HANDOFF.md.",
+  "currentLoadedRc": "P7-C9 passed phase7-loaded-rc-v1 at e4785c1 on codex/rc-source-and-load. Explicit simulation measures both RC topologies with series source resistance and shunt load, with cutoff relative to the modeled passband. 595 core tests, 27 standard installed calls, six loaded interface calls, one direct CLI call, two withdrawn GUI calls and three boundary calls passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentReleaseCandidate": "Local 0.4.0rc1 integrates P5-C3 and the desktop diagnostics fix from source 9bcc9d9. The verified Windows ZIP is Releases/CircuForge-0.4.0rc1-local-9bcc9d9-py312.zip (SHA-256 6b6a6333122a795477fb9f0225f13d66e8c71d1777c3828ef4982a2a0cabf6a6). 531 tests without skips, 37 installed candidate calls, four additional final-ZIP calls, and 38 matching runtime files. The renderer re-audited one saved 192-call comparison without running the simulator. See docs/LOCAL_RELEASE.md.",
   "latestPublication": "PR #5 merged the 0.4.0 stable source into main at 764163fab96aa4cd92ec376ee680d9080aa46c88 on 2026-11-25. The merged tree exactly matches the reviewed head 4d9519a9c6de9032b1bb9774beb807d56871e102. The Windows ZIP remains a local handoff.",
   "currentDesktopComparison": "Local 0.4.4 includes the explicit Open last report action from 3bedb0a. Failed exports retain the previous successful report, and moved or removed HTML gets an actionable message. The action stays separate from design output. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -887,6 +888,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C9",
+          "owner": "Codex",
+          "title": "Measure RC with resistive source and load",
+          "action": "Add a typed series source and shunt output load to explicit low-pass and high-pass RC simulation. Measure the cutoff relative to the modeled passband.",
+          "deliverable": "Manual desktop fields, CLI and loopback API support, measured ZIP restore and a sample request.",
+          "acceptance": "Check complex response and passband-relative cutoff against separate circuit equations and real ngspice data. Preserve a measured target miss, reopen older ZIPs, and reject loaded optimization requests before starting ngspice.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C8"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "phase7-loaded-rc-v1 passed at e4785c1. 595 core tests without skips, 27 standard installed calls, six loaded CLI/loopback calls, one direct CLI call, two withdrawn widget calls and three boundary calls. The low-pass example passed at 2387.2213 Hz. The high-pass example retained a measured target miss. Earlier continuous and E24 ZIPs reopened. All 41 runtime files matched. See docs/LOADED_RC.md and Automatic_Acceptance/rc-source-load-2026-11-26/final-proof.json."
+        },
         {
           "id": "P7-C8",
           "owner": "Codex",

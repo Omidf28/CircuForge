@@ -6,6 +6,9 @@ E24 ZIP and use **Use measured request** to recover the exact settings.
 A separate Run action measures again.
 [Installation and verification](docs/LOCAL_RELEASE.md#circuforge-049-windows-handoff--2026-11-26).
 
+The local development branch adds **source and load resistance** to
+explicit RC simulation. [Loaded RC workflow](docs/LOADED_RC.md).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).
