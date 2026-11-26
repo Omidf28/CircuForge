@@ -2,8 +2,8 @@
 
 ## Current continuation (2026-11-26)
 
-The local 0.4.6 Windows handoff adds **Open saved design…** and a measured
-example that can be opened offline. Read planning/HANDOFF.md and
+The local 0.4.7 Windows handoff adds **Open design ZIP…** and a measured
+example ZIP that can be opened offline. Read planning/HANDOFF.md and
 docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)

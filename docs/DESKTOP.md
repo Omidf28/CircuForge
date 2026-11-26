@@ -173,8 +173,9 @@ report and raw evaluation files together. Open a measured pass or target miss
 with complete, verified calls. Diagnostic-only results stay accessible as saved
 files.
 
-On `codex/desktop-design-zip`, **Open design ZIP…** opens a complete measured
-`bundle.zip` from the desktop or CLI, or a measured ZIP from the loopback API.
+In 0.4.7, **Open design ZIP…** opens the bundled `examples/measured-design.zip`,
+a complete measured `bundle.zip` from the desktop or CLI, or a measured ZIP
+from the loopback API.
 It checks the archive and reconstructs the result in a disposable workspace.
 **Open ZIP folder** opens the original ZIP's containing folder. Archive
 loading uses an 8 MiB ZIP limit, 8 MiB per member, and 64 MiB total expanded

@@ -1,5 +1,34 @@
 # Local handoff bundles
 
+## CircuForge 0.4.7 Windows handoff — 2026-11-26
+
+The local artifact workspace contains `Releases/CircuForge-0.4.7-local-bb4d8e2-py312.zip`
+(989,764 bytes). SHA-256 is `44665241a7de1bb769e439c91d35ead52fe371f16117b292f5da1832889402b5`.
+The ZIP includes the wheel, tracked source, tested constraints, quickstart,
+an example request and a saved comparison. It includes the same measured
+low-pass design as `examples/measured-design.zip` and `examples/saved-design`.
+Choose **Open design ZIP…** to view the inner ZIP offline. Use Python 3.12 with
+Tcl/Tk and a separate ngspice console executable for new measurements.
+
+Source `bb4d8e2245e7f47f58e860836198dbfd82e24eb3` passed 560 core tests without skips,
+27 real installed CLI/HTTP calls and a withdrawn ZIP-opening test. Two
+independent builds produced identical wheels and all 39 runtime files matched.
+One real ngspice call generated the measured sample. Independent extraction
+verified all 42 listed checksums, including the inner ZIP.
+
+A clean `[gui]` install and an upgrade from 0.4.6 passed `pip check`. The
+clean install opened the newer sample and verified that the saved folder and
+inner ZIP represent the same measured response. A separate one-call CLI replay
+reproduced that response exactly. The upgraded install opened a 0.4.6 API ZIP
+and retained its measured target miss. ZIP-opening checks used withdrawn
+widgets and zero simulator calls. Contradictory status and waveform cases
+were rejected.
+
+On this workstation, `Releases/v047/Open CircuForge 0.4.7.cmd` starts the
+separate checked installation with local Tcl/Tk and ngspice. Its `--check`
+mode passed without opening a window from the release directory and project
+directory. Final evidence is in `Releases/v047/final-proof.json`.
+
 ## CircuForge 0.4.6 Windows handoff — 2026-11-26
 
 The local artifact workspace contains `Releases/CircuForge-0.4.6-local-408966a-py312.zip`

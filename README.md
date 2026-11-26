@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.6 handoff** adds **Open saved design…** to show measured
-responses from a saved folder. It includes a complete measured example, a design
-request and a saved comparison. See the
-[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-046-windows-handoff--2026-11-26).
+The **local Windows 0.4.7 handoff** opens measured designs directly from ZIPs
+with **Open design ZIP…**. The bundle includes the same measured example as
+a ZIP and a folder. See the
+[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-047-windows-handoff--2026-11-26).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

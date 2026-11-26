@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.7 Windows handoff — 2026-11-26
+
+Local branch `codex/desktop-design-zip` packages `bb4d8e2` as 0.4.7. The
+bundle includes **Open design ZIP…** and one measured design in ZIP and folder
+form. The 560-test core suite and 27-call installed CLI/HTTP gate passed. Two
+independent wheels matched, and the unpacked ZIP matched all 42 listed digests.
+A clean install reopened the bundled design and matched its folder and a fresh
+CLI replay. An upgrade from 0.4.6 reopened an earlier API ZIP and kept its
+measured target miss. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Open a measured design ZIP — 2026-11-26
 
 Local branch `codex/desktop-design-zip` at `efb84f0` adds **Open design ZIP…**
