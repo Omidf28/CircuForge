@@ -15,6 +15,7 @@ Important distinctions: **circuit synthesis/optimization** ≠ **PCB placement/r
 ## Product requirements
 
 - Typed/validated target: filter kind, cutoff (Hz), source amplitude/impedance, load, R/C bounds, permitted values and max evaluations.
+- Optional E24 nominal resistance and capacitance for ideal first-order RC designs. The measured workflow preserves the requested cutoff and reports errors from the selected pair.
 - Trusted, allowlisted netlist templates and bounded local simulator; reject arbitrary SPICE directives/input paths.
 - Explainable results: response curves, cutoff interpolation, difference from target, component values, runtime, number of simulator calls, warnings and source data.
 - Repeatable algorithms with random seeds, deterministic fixtures and documented failure cases.

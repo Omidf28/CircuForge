@@ -219,9 +219,13 @@ Opening, applying and saving the request made zero simulator calls.
 
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
    **percent**. `0.1` means 0.1%, matching the original 0.001 relative tolerance.
-2. In **Analytic design**, enter R bounds in **ohm** and C bounds in **nF**.
+2. In the E24 development build, choose **Continuous** or **E24** under
+   **Component values**. In
+   **Analytic design**, enter R bounds in **ohm** and C bounds in **nF**.
    The existing continuous ideal-RC proposer generates one candidate and one
-   actual ngspice sweep measures it. Infeasible or invalid bounds are rejected.
+   actual ngspice sweep measures it. E24 chooses the nominal in-range pair
+   that minimizes the analytic cutoff error. Infeasible or invalid bounds are
+   rejected.
 3. In **Simulate R/C**, enter the actual resistor in ohm and capacitor in nF.
    The fixed candidate is measured even if it misses the target. Domain bounds
    are the existing physical R/C limits, not a claimed optimizer search domain.

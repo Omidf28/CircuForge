@@ -1,5 +1,30 @@
 # CircuForge — portable handoff
 
+## Nominal E24 RC design — 2026-11-26
+
+P7-C8 is complete on `codex/rc-e24` at `56326f8`. Set
+`spec.value_policy="e24"` in the typed request or choose **E24** in the
+desktop **Component values** control. The proposal minimizes analytic
+relative cutoff error over the in-range nominal pairs. ngspice measures one
+pair and the result keeps the original target and tolerance. Explicit
+simulation accepts nominal E24 pairs. Continuous search retains its domain.
+
+The frozen checkout passed 573 core tests without skips and 27 standard
+installed interface calls. The E24 walkthrough added six actual CLI/loopback
+calls, with four raw audits and two matching JSON traces. One manual CLI
+replay and two raw-audited withdrawn desktop checks also passed. All 40
+runtime files matched their archived, wheel and installed bytes. The
+installed low-pass example measured 2340.3989 Hz for a target of 2300 Hz
+and stayed a target miss. The high-pass example passed. All 256 independently
+enumerated cases matched the proposal's analytic error over 290834 nominal
+pairs. The previous continuous example reopened successfully.
+
+The first test fixtures reached the existing request time cap before the
+E24 validation checks. The fixture fix used one permitted call and retained
+all request limits. Final evidence is in
+`Automatic_Acceptance/rc-e24-2026-11-26/verified/final-proof.json`.
+See [E24 usage](../docs/ANALYTIC_RC.md#nominal-e24-component-values).
+
 ## CircuForge 0.4.8 Windows handoff — 2026-11-26
 
 Local branch `codex/release-0.4.8` packages `871db55` with P5-C8,

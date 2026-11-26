@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C8 · Codex · Measure designs with nominal E24 component values
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Add a nominal E24 policy to the typed one-call RC design and explicit simulation paths. Use the existing safe templates and keep the original target and tolerance.
+
+**Deliverable:** Desktop selector, typed CLI/API policy, sample request and evidence for measured pass and miss.
+
+**Acceptance:** Check E24 membership and inclusive bounds, compare the analytic proposal with exhaustive enumeration, reject incompatible search methods before simulation, preserve legacy continuous requests and audit a real pass and target miss across installed interfaces.
+
+**Depends on:** P7-C4, P5-C8
+
+**Evidence:** phase7-rc-e24-v1 passed at 56326f8. 573 core tests without skips, 27 standard installed calls, six E24 CLI/loopback calls, one manual CLI call and two withdrawn-widget calls. Independent enumeration agreed in 256 cases and 290834 nominal pairs. Both topologies were measured. The low-pass example retained its target miss. All 40 package files matched. See docs/ANALYTIC_RC.md and Automatic_Acceptance/rc-e24-2026-11-26/verified/final-proof.json.
+
 #### P7-C7 · Codex · Consistent caller paths across local acceptance tools
 
 Status: done · Estimate: 2 active hours

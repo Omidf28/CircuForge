@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-11-26)
 
+The local `codex/rc-e24` development branch adds the nominal E24 component
+policy to the existing one-measurement RC workflow. See planning/HANDOFF.md
+and docs/ANALYTIC_RC.md for usage and acceptance evidence.
+
 The local 0.4.8 Windows handoff adds **Use measured request**. It fills the
 desktop form from the displayed measurement, including one opened from a
 ZIP. Follow planning/HANDOFF.md and docs/LOCAL_RELEASE.md for verification

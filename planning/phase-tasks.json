@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C8",
+          "owner": "Codex",
+          "title": "Measure designs with nominal E24 component values",
+          "action": "Add a nominal E24 policy to the typed one-call RC design and explicit simulation paths. Use the existing safe templates and keep the original target and tolerance.",
+          "deliverable": "Desktop selector, typed CLI/API policy, sample request and evidence for measured pass and miss.",
+          "acceptance": "Check E24 membership and inclusive bounds, compare the analytic proposal with exhaustive enumeration, reject incompatible search methods before simulation, preserve legacy continuous requests and audit a real pass and target miss across installed interfaces.",
+          "effort": 4,
+          "dependsOn": ["P7-C4", "P5-C8"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "phase7-rc-e24-v1 passed at 56326f8. 573 core tests without skips, 27 standard installed calls, six E24 CLI/loopback calls, one manual CLI call and two withdrawn-widget calls. Independent enumeration agreed in 256 cases and 290834 nominal pairs. Both topologies were measured. The low-pass example retained its target miss. All 40 package files matched. See docs/ANALYTIC_RC.md and Automatic_Acceptance/rc-e24-2026-11-26/verified/final-proof.json."
+        },
+        {
           "id": "P7-C7",
           "owner": "Codex",
           "title": "Consistent caller paths across local acceptance tools",
