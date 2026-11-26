@@ -49,7 +49,7 @@
     "later": [
       "RLC and active topologies after independent fixtures and reviewer validation.",
       "LLM proposal agent with structured tools, explicit cost caps and measured comparison to non-LLM baselines.",
-      "Manufacturer SPICE models and verified compatibility registry, KiCad schematic export, then constrained 2-layer PCB placement/routing experiments.",
+      "Manufacturer SPICE models and a verified compatibility registry, followed by a KiCad schematic export proof of concept. An explicit go decision unlocks optional manual 2D placement and a 3D preview of the same simple board in CircuForge.",
       "Datasheet RAG, fine-tuning, image/OCR, full schematic editor, real-board hardware tests, production multi-user hosting."
     ]
   },

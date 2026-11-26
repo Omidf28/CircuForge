@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## Plan manual placement and a 3D board preview — 2026-11-26
+
+The owner approved adding two optional roadmap tasks after the KiCad export
+proof of concept and a positive P8-H1 decision. P8-C3 covers manual 2D placement
+in CircuForge for one exported RC design, with drag, rotation, save and reopen.
+P8-C4 uses the same placement data for an orbitable 3D preview and labels missing
+component geometry. Both tasks are pending. The current deliverable is the
+updated roadmap. Automatic routing and manufacturing validation remain outside
+the prototype.
+
 ## Restore a measured request in the desktop — 2026-11-26
 
 P5-C8 is complete on `codex/desktop-reuse-measured-request` at `f28d898`.

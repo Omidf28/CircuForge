@@ -725,8 +725,8 @@
       "number": 8,
       "title": "Decide constrained PCB research",
       "window": "After validated core",
-      "outcome": "Constrained topology extension and KiCad/PCB feasibility research.",
-      "gate": "Explicit feasibility decision with validated model, export test and no industrial claims.",
+      "outcome": "KiCad export feasibility, with optional manual component placement and a 3D preview in CircuForge.",
+      "gate": "Record an explicit feasibility decision based on a validated model and a tested KiCad export. A go decision is required before prototyping the placement editor or 3D preview.",
       "dependsOn": [
         "P7"
       ],
@@ -762,14 +762,38 @@
           "id": "P8-H1",
           "owner": "Human",
           "title": "Decide constrained PCB research",
-          "action": "Specify board layers, DRC, routing restrictions and when PCB work would be justified.",
-          "deliverable": "go/no-go decision.",
-          "acceptance": "Scope remains two-layer simple boards, not arbitrary optimal PCB.",
+          "action": "Review the export proof of concept and decide whether to prototype a CircuForge placement editor and 3D preview for a simple two-layer board.",
+          "deliverable": "Recorded go/no-go decision and supported prototype scope.",
+          "acceptance": "Record the decision and the supported board and footprints. Only a go decision allows P8-C3 and P8-C4 to start.",
           "effort": 4,
           "dependsOn": [
             "P8-C2"
           ],
           "status": "todo"
+        },
+        {
+          "id": "P8-C3",
+          "owner": "Codex",
+          "title": "Manual component placement in CircuForge",
+          "action": "Let the user drag and rotate components with verified footprints on the top side of a simple rectangular two-layer board. Save positions and orientations in board coordinates in millimetres.",
+          "deliverable": "Local 2D editor for one exported RC design with save and reopen support.",
+          "acceptance": "An automated round-trip preserves component identities, connectivity, positions and rotations. Detect out-of-board and overlapping footprints. Placement checks cover geometry only.",
+          "effort": 12,
+          "dependsOn": ["P8-H1"],
+          "status": "todo",
+          "optional": true
+        },
+        {
+          "id": "P8-C4",
+          "owner": "Codex",
+          "title": "3D preview of the placed board",
+          "action": "Render the same board and placements in a CircuForge preview with orbit and zoom. Use verified component models where available and label placeholders for missing geometry.",
+          "deliverable": "Read-only 3D preview linked to the 2D placement data.",
+          "acceptance": "Check board scale and component positions and orientations against the 2D layout. Moving a component updates its 3D placement, and reopening the layout reproduces the scene. Missing geometry remains identifiable.",
+          "effort": 12,
+          "dependsOn": ["P8-C3"],
+          "status": "todo",
+          "optional": true
         }
       ]
     }

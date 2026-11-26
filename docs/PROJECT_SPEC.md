@@ -32,6 +32,13 @@ Benchmarks: start 20 curated feasible/infeasible cases; scale toward 50–100 wh
 
 Broader passive/active topologies; constrained topology generation; SPICE model registry and licensing; data-sheet RAG; LLM tool calling; optional fine-tuning; KiCad schematic output, PCB layout/DRC and physical assembly. A symbol or footprint is not a verified SPICE model; model syntax compatibility/pin mapping must be checked.
 
+Optional P8 follow-ups cover manual component placement for one exported RC
+design and a 3D preview of the same placement. They depend on the KiCad export
+proof of concept and an explicit go decision. The prototype covers a simple
+two-layer board with top-side placements. Its checks cover placement geometry.
+Board routing, manufacturing validation and fabrication remain outside this
+prototype.
+
 ## Practical constraints
 
 Two students, Codex-assisted implementation, limited budget, primarily Windows PCs. Local CPU simulation expected; no GPU or paid model subscription is a requirement. Estimate ~12 weeks for research MVP but do not claim certainty. Separate human engineering approval from generated suggestions and verify every numerical conclusion.
