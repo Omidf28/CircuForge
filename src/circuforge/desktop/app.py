@@ -65,6 +65,9 @@ class DesktopApp:
         self.comparison_button.pack(side="right")
         self.saved_design_button = ttk.Button(header, text="Open saved design…", command=self.open_saved_design)
         self.saved_design_button.pack(side="right", padx=(0, 8))
+        self.saved_zip_button = ttk.Button(header, text="Open design ZIP…",
+                                           command=lambda: self.open_saved_design(archive=True))
+        self.saved_zip_button.pack(side="right", padx=(0, 8))
         body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=20, pady=18)
         body.columnconfigure(1, weight=1)
@@ -371,6 +374,7 @@ class DesktopApp:
         self.run_button.configure(state="normal" if enabled else "disabled")
         self.comparison_button.configure(state="normal" if enabled else "disabled")
         self.saved_design_button.configure(state="normal" if enabled else "disabled")
+        self.saved_zip_button.configure(state="normal" if enabled else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
 
     def _comparison_message(self, text):
@@ -432,14 +436,18 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
-    def open_saved_design(self):
+    def open_saved_design(self, *, archive=False):
         if self.controller.busy:
             return
-        folder = filedialog.askdirectory(parent=self.root, mustexist=True, title="Choose a measured design folder")
-        if not folder:
+        if archive:
+            chosen = filedialog.askopenfilename(parent=self.root, title="Choose a measured design ZIP",
+                                                 filetypes=(("Design ZIP", "*.zip"),))
+        else:
+            chosen = filedialog.askdirectory(parent=self.root, mustexist=True, title="Choose a measured design folder")
+        if not chosen:
             return
         try:
-            self.controller.start_saved_design(Path(folder))
+            self.controller.start_saved_design(Path(chosen), archive=archive)
         except (ValueError, OSError, RuntimeError) as exc:
             self.details.set(f"Could not open the saved design. {exc}")
             return
@@ -464,7 +472,7 @@ class DesktopApp:
                     self.comparison_output = event.output
                     self.open_report_button.grid(row=1, column=1, padx=(10, 0), pady=(5, 0))
                     self._comparison_message(f"Comparison saved to {event.output}")
-            elif event.kind == "saved_design":
+            elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]
                     if self.result is not None:
@@ -473,7 +481,11 @@ class DesktopApp:
                 else:
                     self._finish_design(event)
                     self.details.set(self.details.get() + "\nShowing saved measurements. No new simulator calls.")
-                    self.saved.set(f"Opened saved design\n{event.output}")
+                    if event.kind == "saved_zip":
+                        self.saved.set(f"Opened design ZIP\n{event.output}")
+                        self.open_button.configure(text="Open ZIP folder", state="normal" if event.output.is_file() else "disabled")
+                    else:
+                        self.saved.set(f"Opened saved design\n{event.output}")
             else:
                 self._finish_design(event)
             self._enable(True)
@@ -490,7 +502,7 @@ class DesktopApp:
             self._show_result(event.result)
             formats = "diagnostic JSON / ZIP" if event.result.waveform is None else "JSON / CSV / PNG / ZIP"
             self.saved.set(f"Saved {formats}\n{event.output}")
-        self.open_button.configure(state="normal" if event.output.is_dir() else "disabled")
+        self.open_button.configure(text="Open results folder", state="normal" if event.output.is_dir() else "disabled")
 
     def _show_result(self, result):
         labels = {"passed": ("PASSED — measured target met", "#ddf3ec", "#08705c"),
@@ -527,9 +539,12 @@ class DesktopApp:
         self.canvas.draw_idle()
 
     def open_results(self):
-        if self.output and self.output.is_dir():
+        if self.output:
+            folder = self.output.parent if self.output.is_file() else self.output
+            if not folder.is_dir():
+                return
             try:
-                _open_path(self.output)
+                _open_path(folder)
             except OSError as exc:
                 self.details.set(f"Could not open the folder: {exc}. Saved results remain at {self.output}")
 

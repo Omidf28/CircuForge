@@ -1,5 +1,6 @@
 """Independent raw-data and archive audit of the shared CLI/API design exports."""
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path, PurePosixPath
 import stat
@@ -38,28 +39,38 @@ def verify_manifest(manifest: dict, names: set[str], read_file) -> None:
                 "artifact checksum/size mismatch")
 
 
+def _extract_archive(stream: zipfile.ZipFile, destination: Path, *, member_limit: int) -> DesignResult:
+    infos = stream.infolist()
+    names = [i.filename for i in infos]
+    require(len(infos) <= 257 and len(names) == len(set(names)) and
+            sum(i.file_size for i in infos) <= MAX_SAVED_FILES_BYTES and
+            all(i.file_size <= member_limit for i in infos), "duplicate/oversized archive entries")
+    for entry in infos:
+        path = PurePosixPath(entry.filename)
+        require(not path.is_absolute() and ".." not in path.parts and ":" not in entry.filename and
+                "\\" not in entry.filename and not entry.is_dir() and
+                not stat.S_ISLNK(entry.external_attr >> 16), "unsafe archive member")
+    require({"report.json", "manifest.json"}.issubset(names), "missing design report or manifest in ZIP")
+    result = DesignResult.model_validate_json(stream.read("report.json"))
+    require(result.status in {"passed", "target_missed"} and
+            0 < len(result.history) <= result.request.spec.max_evaluations,
+            "Choose a ZIP with complete measured results")
+    expected = expected_files(result)
+    require(set(names) == expected | {"manifest.json"}, "archive contents differ from typed trace")
+    verify_manifest(json.loads(stream.read("manifest.json")), expected, stream.read)
+    destination.mkdir(parents=True, exist_ok=False)
+    for name in names:
+        target = destination / name
+        require(target.resolve().is_relative_to(destination.resolve()), "unsafe extraction path")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(stream.read(name))
+    return result
+
+
 def extract_bundle(archive: Path, destination: Path) -> None:
     require(archive.stat().st_size <= MAX_BUNDLE_BYTES, "oversized ZIP")
     with zipfile.ZipFile(archive) as stream:
-        infos = stream.infolist()
-        names = [i.filename for i in infos]
-        require(len(infos) <= 257 and len(names) == len(set(names)) and
-                sum(i.file_size for i in infos) <= 64 * 1024 * 1024, "duplicate/oversized archive entries")
-        for entry in infos:
-            path = PurePosixPath(entry.filename)
-            require(not path.is_absolute() and ".." not in path.parts and ":" not in entry.filename and
-                    "\\" not in entry.filename and not entry.is_dir() and
-                    not stat.S_ISLNK(entry.external_attr >> 16), "unsafe archive member")
-        result = DesignResult.model_validate_json(stream.read("report.json"))
-        expected = expected_files(result)
-        require(set(names) == expected | {"manifest.json"}, "archive contents differ from typed trace")
-        verify_manifest(json.loads(stream.read("manifest.json")), expected, stream.read)
-        destination.mkdir(parents=True, exist_ok=False)
-        for name in names:
-            target = destination / name
-            require(target.resolve().is_relative_to(destination.resolve()), "unsafe extraction path")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(stream.read(name))
+        _extract_archive(stream, destination, member_limit=MAX_SAVED_FILES_BYTES)
 
 
 def _audit_measured_files(root: Path, request: DesignRequest, result: DesignResult) -> set[str]:
@@ -149,6 +160,24 @@ def read_saved_design(root: Path) -> DesignResult:
             target = snapshot / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+        _audit_measured_files(snapshot, request, result)
+    return result
+
+
+def read_saved_design_zip(archive: Path) -> DesignResult:
+    """Read a ZIP snapshot and audit its measurements in a disposable folder."""
+    require(archive.is_file(), "Choose a saved design ZIP file")
+    with archive.open("rb") as file:
+        data = file.read(MAX_BUNDLE_BYTES + 1)
+    require(len(data) <= MAX_BUNDLE_BYTES, "oversized ZIP")
+    with TemporaryDirectory(prefix="circuforge-saved-design-") as directory:
+        snapshot = Path(directory) / "design"
+        with zipfile.ZipFile(BytesIO(data)) as stream:
+            require(all(entry.compress_type in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED} and
+                        not entry.flag_bits & 1 for entry in stream.infolist()),
+                    "unsupported ZIP compression or encryption")
+            result = _extract_archive(stream, snapshot, member_limit=MAX_SAVED_FILE_BYTES)
+        request = DesignRequest.model_validate_json(_read_saved_file(snapshot, "request.json", MAX_REQUEST_BYTES))
         _audit_measured_files(snapshot, request, result)
     return result
 

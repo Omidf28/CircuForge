@@ -127,7 +127,7 @@ class RunEvent:
     output: Path
     result: DesignResult | None = None
     error: str | None = None
-    kind: Literal["design", "comparison", "saved_design"] = "design"
+    kind: Literal["design", "comparison", "saved_design", "saved_zip"] = "design"
 
 
 class RunController:
@@ -165,16 +165,17 @@ class RunController:
         self._launch(output, render, "comparison")
         return output
 
-    def start_saved_design(self, folder: Path) -> None:
+    def start_saved_design(self, path: Path, *, archive: bool = False) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
-        from circuforge.evaluation.design_acceptance import read_saved_design
+        from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
 
-        folder = folder.expanduser().resolve()
-        self._launch(folder, lambda: read_saved_design(folder), "saved_design")
+        path = path.expanduser().resolve()
+        reader = read_saved_design_zip if archive else read_saved_design
+        self._launch(path, lambda: reader(path), "saved_zip" if archive else "saved_design")
 
     def _launch(self, output: Path, run: Callable[[], DesignResult | None],
-                kind: Literal["design", "comparison", "saved_design"]) -> None:
+                kind: Literal["design", "comparison", "saved_design", "saved_zip"]) -> None:
         self.busy = True
 
         def work():

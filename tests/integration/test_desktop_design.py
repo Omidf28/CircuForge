@@ -1,6 +1,7 @@
 """Actual single-call desktop jobs; independent raw export audits, no UI automation."""
 from shutil import copytree
 import time
+from zipfile import BadZipFile, ZIP_BZIP2, ZipFile
 
 import pytest
 
@@ -30,6 +31,7 @@ def test_real_background_desktop_job_preserves_physics_status_and_evidence(tmp_p
     assert event.result.status == status and event.result.simulator_calls == 1
     assert design_acceptance.audit_design(path, request) == event.result
     assert design_acceptance.read_saved_design(path) == event.result
+    assert design_acceptance.read_saved_design_zip(path / "bundle.zip") == event.result
     assert (path / "bundle.zip").is_file() and (path / "response.png").is_file()
 
 
@@ -81,3 +83,34 @@ def test_saved_design_refuses_damaged_or_unbounded_evidence(measured_design, tmp
         message = "expected .* AC points"
     with pytest.raises(ValueError, match=message):
         design_acceptance.read_saved_design(folder)
+
+
+def test_saved_design_zip_rejects_an_unreadable_archive(tmp_path):
+    bundle = tmp_path / "invalid.zip"
+    bundle.write_bytes(b"empty design archive")
+    with pytest.raises(BadZipFile):
+        design_acceptance.read_saved_design_zip(bundle)
+
+
+def test_saved_design_zip_rejects_an_oversized_archive(tmp_path):
+    bundle = tmp_path / "oversized.zip"
+    with bundle.open("wb") as stream:
+        stream.truncate(design_acceptance.MAX_BUNDLE_BYTES + 1)
+    with pytest.raises(ValueError, match="oversized ZIP"):
+        design_acceptance.read_saved_design_zip(bundle)
+
+
+def test_saved_design_zip_explains_missing_report(tmp_path):
+    bundle = tmp_path / "partial.zip"
+    with ZipFile(bundle, "w") as stream:
+        stream.writestr("manifest.json", "{}")
+    with pytest.raises(ValueError, match="missing design report or manifest"):
+        design_acceptance.read_saved_design_zip(bundle)
+
+
+def test_saved_design_zip_explains_unsupported_compression(tmp_path):
+    bundle = tmp_path / "different-compression.zip"
+    with ZipFile(bundle, "w", compression=ZIP_BZIP2) as stream:
+        stream.writestr("manifest.json", "{}")
+    with pytest.raises(ValueError, match="unsupported ZIP compression"):
+        design_acceptance.read_saved_design_zip(bundle)

@@ -4,7 +4,7 @@ from shutil import copytree
 import time
 import tkinter as tk
 
-from circuforge.desktop import model
+from circuforge.desktop import app as desktop, model
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.desktop.model import FormValues, build_request, execute_run
 
@@ -56,5 +56,29 @@ def test_open_saved_design_keeps_target_miss_form_and_previous_result(tmp_path, 
         assert app.status.get().startswith("TARGET MISSED") and all(axis.lines for axis in app.axes)
         assert original == {p.relative_to(source): sha256(p.read_bytes()).digest()
                             for p in source.rglob("*") if p.is_file()}
+
+        bundle = tmp_path / "آرشیو طراحی.zip"
+        bundle_data = (source / "bundle.zip").read_bytes()
+        bundle.write_bytes(bundle_data)
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(bundle))
+        app.saved_zip_button.invoke()
+        assert app.controller.busy and str(app.saved_design_button.cget("state")) == "disabled"
+        settle()
+        assert app.result == saved and app.output == bundle
+        assert "Opened design ZIP" in app.saved.get() and all(axis.lines for axis in app.axes)
+        assert str(app.open_button.cget("text")) == "Open ZIP folder"
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        app.open_button.invoke()
+        assert opened == [bundle.parent] and bundle.read_bytes() == bundle_data
+
+        invalid_bundle = tmp_path / "invalid.zip"
+        invalid_bundle.write_bytes(b"invalid archive")
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(invalid_bundle))
+        app.saved_zip_button.invoke()
+        settle()
+        assert "Could not open" in app.details.get()
+        assert app.output == bundle and app.result == saved and all(axis.lines for axis in app.axes)
+        assert {name: value.get() for name, value in app.variables.items()} == form
     finally:
         root.destroy()
