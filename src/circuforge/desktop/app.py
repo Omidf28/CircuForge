@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -20,6 +21,7 @@ from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
+from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 
@@ -225,7 +227,11 @@ class DesktopApp:
         self.components.columnconfigure((0, 1), weight=1)
         self._entry(self.components, "resistance_ohm", "Resistance · Ω", 0)
         self._entry(self.components, "capacitance_nf", "Capacitance · nF", 0, 1)
-        tk.Label(left, text="Ideal zero-ohm source · infinite load", bg="white", fg=MUTED,
+        self._entry(self.components, "source_impedance_ohm", "Source R · Ω", 2)
+        self._entry(self.components, "load_ohm", "Load R · Ω", 2, 1)
+        ttk.Label(self.components, text="Blank load = infinite").grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(5, 0))
+        tk.Label(left, text="RC stage", bg="white", fg=MUTED,
                  justify="left", font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", pady=(12, 6))
         self.diagram = tk.Canvas(left, width=295, height=125, bg="#f4f8fb", highlightthickness=0)
         self.diagram.grid(row=5, column=0, sticky="ew", pady=(5, 10))
@@ -555,6 +561,10 @@ class DesktopApp:
         self.details.set(f"Target {spec.cutoff_hz:g} Hz  ·  Allowed error {spec.relative_error_tolerance * 100:g}%  ·  "
                          f"Independent RC reference checked: {'yes' if best.verified else 'no'}"
                          + ("  ·  Nominal E24 R/C" if spec.value_policy == "e24" else ""))
+        if spec.has_external_resistance:
+            source, load = spec.boundary_assumptions
+            gain_db = 20 * math.log10(passband_gain(best.candidate, spec))
+            self.details.set(f"{self.details.get()}\n{source} · {load} · reference passband {gain_db:.3g} dB")
         if not redraw:
             return
         self._diagram(best.candidate)

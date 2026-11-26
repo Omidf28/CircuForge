@@ -39,6 +39,7 @@ class BaselineResult(Model):
 
 class LogSpace:
     def __init__(self, spec: DesignSpec):
+        spec.require_unloaded("Log-space search")
         spec.require_continuous("Log-space search")
         self.spec = spec
         self.component_bounds = [spec.resistance_ohm, spec.capacitance_f]
@@ -76,6 +77,7 @@ class LogSpace:
 def run_baseline(spec: DesignSpec, simulator: Ngspice, method: Method, *, seed: int = 0,
                  output: Path | None = None) -> BaselineResult:
     options = Options(method=method, seed=seed)  # reject unsupported options before any SPICE call
+    spec.require_unloaded("Baseline optimization")
     space = None if method == "analytic_rc" else LogSpace(spec)
     if output is not None:
         output.mkdir(parents=True, exist_ok=False)
@@ -149,6 +151,7 @@ def comparison_summary(results: list[BaselineResult]) -> dict:
 
 def compare(spec: DesignSpec, simulator: Ngspice, *, seed: int = 0, output: Path | None = None):
     """Independent caches and identical caps; record actual calls for fair review."""
+    spec.require_unloaded("Baseline comparison")
     spec.require_continuous("Baseline comparison")
     if output is not None:
         output.mkdir(parents=True, exist_ok=False)

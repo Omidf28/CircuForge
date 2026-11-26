@@ -16,6 +16,7 @@ def analytic_candidate(spec: DesignSpec) -> CircuitCandidate:
     if not isinstance(spec, DesignSpec):
         raise TypeError("analytic RC proposal requires a validated DesignSpec")
     spec = DesignSpec.model_validate(spec.model_dump())
+    spec.require_unloaded("Analytic design")
     r, c = spec.resistance_ohm, spec.capacitance_f
     requested = 1.0 / (2.0 * math.pi * spec.cutoff_hz)
     if spec.value_policy == "e24":

@@ -14,7 +14,7 @@ import pydantic
 from circuforge import __version__
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.optimization.search import SearchFailure, search
-from circuforge.simulation.metrics import analytic_cutoff, cutoff_hz
+from circuforge.simulation.metrics import analytic_cutoff, cutoff_hz, passband_gain, response_matches_reference
 from circuforge.simulation.ngspice import Ngspice, SimulationError, preflight
 from circuforge.synthesis.rc import netlist
 
@@ -70,6 +70,7 @@ def main(argv=None) -> int:
 
             spec = DesignSpec.model_validate_json(args.spec.read_text(encoding="utf-8"))
             Options(method=getattr(args, "method", "random"), seed=args.seed)
+            spec.require_unloaded("Baseline optimization or comparison")
             if getattr(args, "method", None) != "analytic_rc":
                 spec.require_continuous("Baseline optimization or comparison")
             if args.output.exists():
@@ -99,6 +100,7 @@ def main(argv=None) -> int:
         spec = DesignSpec.model_validate_json(args.spec.read_text(encoding="utf-8"))
         candidate = CircuitCandidate(topology=spec.filter_type, resistance_ohm=args.resistance_ohm, capacitance_f=args.capacitance_f)
         if args.search:
+            spec.require_unloaded("Bisection search")
             spec.require_continuous("Bisection search")
         else:
             spec.validate_candidate(candidate)
@@ -114,18 +116,21 @@ def main(argv=None) -> int:
         (args.output / "stdout.log").write_text(result.stdout, encoding="utf-8")
         (args.output / "stderr.log").write_text(result.stderr, encoding="utf-8")
         try:
-            measured = cutoff_hz(result.response, candidate.topology)
+            measured = cutoff_hz(result.response, candidate.topology, passband=passband_gain(candidate, spec))
         except ValueError as exc:
             raise SimulationError("metric_error", str(exc), stdout=result.stdout,
                                   stderr=result.stderr, returncode=result.returncode) from exc
-        analytic = analytic_cutoff(candidate)
+        analytic = analytic_cutoff(candidate, spec)
         analytic_error = abs(measured / analytic - 1)
+        verified = analytic_error <= 0.001
+        if verified and spec.has_external_resistance:
+            verified = response_matches_reference(result.response, candidate, spec)
         target_error = abs(measured / spec.cutoff_hz - 1)
         report = {
             "status": "success", "spec": spec.model_dump(), "candidate": candidate.model_dump(),
             "measured_cutoff_hz": measured, "analytic_cutoff_hz": analytic,
             "analytic_relative_error": analytic_error, "target_relative_error": target_error,
-            "analytic_check_passed": analytic_error <= 0.001,
+            "analytic_check_passed": verified,
             "target_passed": target_error <= spec.relative_error_tolerance,
             "simulator_calls": searched.simulator_calls if searched else 1,
             "search_history": searched.history if searched else [],
@@ -135,9 +140,11 @@ def main(argv=None) -> int:
             "ngspice_version": result.version,
             "environment": {"python": platform.python_version(), "platform": platform.platform(),
                             "circuforge": __version__, "numpy": np.__version__, "pydantic": pydantic.__version__},
-            "assumptions": ["ideal zero-ohm source", "infinite load",
+            "assumptions": [*spec.boundary_assumptions,
                             "ideal nominal E24 R/C values" if spec.value_policy == "e24" else "ideal continuous R/C values"],
-            "cutoff_method": "linear dB interpolation in log-frequency at -10*log10(2), unity DC gain",
+            "cutoff_method": ("linear dB interpolation in log-frequency at half power relative to modeled passband"
+                              if spec.has_external_resistance else
+                              "linear dB interpolation in log-frequency at -10*log10(2), unity DC gain"),
         }
         (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         response = result.response

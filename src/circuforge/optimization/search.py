@@ -47,6 +47,7 @@ def search(spec: DesignSpec, simulator: Ngspice) -> SearchResult:
     product interval. The analytic model only brackets candidates inside the
     configured sweep; every objective value comes from ngspice.
     """
+    spec.require_unloaded("Bisection search")
     spec.require_continuous("Bisection search")
     log_r = math.log(spec.resistance_ohm.minimum)
     log_c = math.log(spec.capacitance_f.minimum)

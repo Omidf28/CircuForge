@@ -5,7 +5,8 @@ from pathlib import Path
 import shutil
 import zipfile
 
-from circuforge.contracts import MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
+from circuforge.contracts import (LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, UNLOADED_CUTOFF_METHOD,
+                                 DesignRequest, DesignResult, Waveform)
 from circuforge.evaluation.records import environment
 from circuforge.optimization.base import Evaluator
 from circuforge.optimization.baselines import run_baseline
@@ -23,7 +24,8 @@ def load_request(path: Path) -> DesignRequest:
     return DesignRequest.model_validate_json(data)
 
 
-def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path) -> None:
+def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path,
+                  *, loaded: bool = False) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -40,7 +42,7 @@ def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, dest
     axes[1].set_ylabel("Phase (degrees)")
     axes[1].set_xlabel("Frequency (Hz)")
     axes[0].legend()
-    fig.suptitle("Ideal RC response from recorded AC samples")
+    fig.suptitle("Loaded RC response from recorded AC samples" if loaded else "Ideal RC response from recorded AC samples")
     fig.savefig(destination, dpi=140)
 
 
@@ -92,12 +94,14 @@ def run_design(request: DesignRequest, simulator: Ngspice, output: Path) -> Desi
                             request.spec.source_amplitude_v, request.spec.sweep.expected_points)
         waveform = Waveform(frequency_hz=tuple(response.frequency_hz), transfer_real=tuple(response.transfer.real),
                             transfer_imag=tuple(response.transfer.imag), gain_db=tuple(response.gain_db), phase_deg=tuple(response.phase_deg))
-        plot_waveform(waveform, best.measured_cutoff_hz, request.spec.cutoff_hz, output / "response.png")
-    assumptions = ("ideal zero-ohm source", "infinite load",
+        plot_waveform(waveform, best.measured_cutoff_hz, request.spec.cutoff_hz, output / "response.png",
+                      loaded=request.spec.has_external_resistance)
+    assumptions = (*request.spec.boundary_assumptions,
                    "ideal nominal E24 R/C" if request.spec.value_policy == "e24" else "ideal continuous R/C")
     result = DesignResult(status=status, request=request, best=best, history=history, simulator_calls=calls,
                           proposals=proposals, cache_hits=hits, failures=failures, environment=environment(),
-                          ngspice_version=simulator.info.version, waveform=waveform, assumptions=assumptions)
+                          ngspice_version=simulator.info.version, waveform=waveform, assumptions=assumptions,
+                          cutoff_method=LOADED_CUTOFF_METHOD if request.spec.has_external_resistance else UNLOADED_CUTOFF_METHOD)
     (output / "report.json").write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
     export_bundle(output)
     return result

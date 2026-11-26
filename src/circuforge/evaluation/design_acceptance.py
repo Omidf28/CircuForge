@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from circuforge.application import MAX_BUNDLE_BYTES, SELECTED_FILES
-from circuforge.contracts import MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
+from circuforge.contracts import LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
 from circuforge.evaluation.acceptance import audit_evaluation, evidence_file, read_json, require
 from circuforge.evaluation.records import environment
 from circuforge.optimization.baselines import BaselineResult
@@ -78,6 +78,9 @@ def _audit_measured_files(root: Path, request: DesignRequest, result: DesignResu
 
     require(result.request == request and DesignRequest.model_validate(read_json(root, "request.json")) == request,
             "exported request differs from input")
+    if request.spec.has_external_resistance:
+        require(result.assumptions[:2] == request.spec.boundary_assumptions and
+                result.cutoff_method == LOADED_CUTOFF_METHOD, "source/load or cutoff description differs from input")
     require(result.history and result.simulator_calls == len(result.history) and result.failures == 0 and
             result.cache_hits == 0, "failed/incomplete reference trace")
     fixed = request.spec.resistance_ohm.minimum == request.spec.resistance_ohm.maximum and request.spec.capacitance_f.minimum == request.spec.capacitance_f.maximum

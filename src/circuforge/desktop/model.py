@@ -9,16 +9,19 @@ from threading import Thread
 from typing import Callable, Literal
 from uuid import uuid4
 
+from pydantic import TypeAdapter
+
 from circuforge.application import load_request, run_design
 from circuforge.artifacts import write_new_text
 from circuforge.contracts import DesignRequest, DesignResult
-from circuforge.domain.specs import CircuitCandidate, DesignSpec
-from circuforge.simulation.metrics import analytic_cutoff
+from circuforge.domain.rc import rc_shape
+from circuforge.domain.specs import CircuitCandidate, DesignSpec, Termination, validate_source_resistance
 from circuforge.simulation.ngspice import Ngspice
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
 MODES = ("Analytic design", "Simulate R/C")
 VALUE_POLICIES = {"Continuous": "continuous", "E24": "e24"}
+LOAD_RESISTANCE = TypeAdapter(Termination)
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,8 @@ class FormValues:
     resistance_ohm: str = "1000"
     capacitance_nf: str = "100"
     value_policy: str = "Continuous"
+    source_impedance_ohm: str = "0"
+    load_ohm: str = ""
 
 
 def number(value: str, label: str) -> float:
@@ -64,6 +69,8 @@ def build_request(values: FormValues) -> DesignRequest:
     target = number(values.target_hz, "Target cutoff")
     topology = TOPOLOGIES[values.topology]
     candidate = None
+    source = 0.0
+    load: float | Literal["infinite"] = "infinite"
     if values.mode == "Simulate R/C":
         candidate = CircuitCandidate(topology=topology,
                                      resistance_ohm=number(values.resistance_ohm, "Resistance"),
@@ -72,7 +79,10 @@ def build_request(values: FormValues) -> DesignRequest:
         # measuring that miss without relabeling it as an infeasible search.
         resistance = {"minimum": 1e-3, "maximum": 1e12}
         capacitance = {"minimum": 1e-15, "maximum": 1.0}
-        reference = analytic_cutoff(candidate)
+        source = validate_source_resistance(float(values.source_impedance_ohm))
+        if values.load_ohm.strip():
+            load = LOAD_RESISTANCE.validate_python(number(values.load_ohm, "Load resistance"))
+        reference = rc_shape(topology, candidate.resistance_ohm, source, load).cutoff_hz(candidate.capacitance_f)
     else:
         resistance = {"minimum": number(values.r_min_ohm, "Minimum resistance"),
                       "maximum": number(values.r_max_ohm, "Maximum resistance")}
@@ -85,6 +95,7 @@ def build_request(values: FormValues) -> DesignRequest:
         raise ValueError("Target cutoff must lie strictly between 1e-9 and 1e15 Hz")
     density = max(10, min(100, math.floor(1000 / math.log10(stop / start))))
     spec = DesignSpec(filter_type=topology, cutoff_hz=target, value_policy=policy,
+                      source_impedance_ohm=source, load=load,
                       resistance_ohm=resistance, capacitance_f=capacitance,
                       relative_error_tolerance=number(values.tolerance_pct, "Allowed error (%)") / 100,
                       max_evaluations=1, timeout_s=2.0,
@@ -125,6 +136,8 @@ def prepare_form_request(request: DesignRequest) -> tuple[DesignRequest, FormVal
         resistance_ohm=f"{candidate.resistance_ohm:.15g}",
         capacitance_nf=f"{1e9 * candidate.capacitance_f:.15g}",
         value_policy=policy,
+        source_impedance_ohm=f"{spec.source_impedance_ohm:.15g}",
+        load_ohm="" if spec.load == "infinite" else f"{spec.load:.15g}",
     )
     return request, values
 

@@ -94,12 +94,30 @@ def audit_evaluation(root: Path, folder: str, spec: DesignSpec, evaluation: Eval
              np.geomspace(sweep.start_hz, sweep.stop_hz, sweep.expected_points))
     require(any(np.allclose(f, g, rtol=1e-6, atol=0.) for g in grids), f"wrong sweep grid: {folder}")
     r, c = evaluation.candidate.resistance_ohm, evaluation.candidate.capacitance_f
-    z = 2j * math.pi * f * r * c
-    reference = (1 if spec.filter_type == "rc_lowpass" else z) / (1 + z)
-    require(np.allclose(raw.transfer, reference, rtol=2e-5, atol=1e-8), f"RC complex response mismatch: {folder}")
-    measured = cutoff_hz(raw, spec.filter_type)
+    gain = 1.0
+    pole_r = r
+    if spec.has_external_resistance:
+        # Audit directly from the branch admittances, independently of rc_shape.
+        conductance = 0.0 if spec.load == "infinite" else 1 / spec.load
+        capacitor = 2j * math.pi * f * c
+        if spec.filter_type == "rc_lowpass":
+            series = r + spec.source_impedance_ohm
+            gain = 1 / (1 + series * conductance)
+            pole_r = 1 / (1 / series + conductance)
+            reference = 1 / (1 + series * (conductance + capacitor))
+        else:
+            conductance += 1 / r
+            scale = 1 + spec.source_impedance_ohm * conductance
+            gain = 1 / scale
+            pole_r = spec.source_impedance_ohm + 1 / conductance
+            reference = capacitor / (conductance + scale * capacitor)
+    else:
+        z = 2j * math.pi * f * r * c
+        reference = (1 if spec.filter_type == "rc_lowpass" else z) / (1 + z)
+    require(np.allclose(raw.transfer, reference, rtol=2e-5, atol=1e-8 * gain), f"RC complex response mismatch: {folder}")
+    measured = cutoff_hz(raw, spec.filter_type, passband=gain)
     error = abs(measured / spec.cutoff_hz - 1)
-    reference_error = abs(measured * (2 * math.pi * r * c) - 1)
+    reference_error = abs(measured * (2 * math.pi * pole_r * c) - 1)
     target_passed = error <= spec.relative_error_tolerance
     require(evaluation.status == "evaluated" and evaluation.constraints_satisfied and
             evaluation.simulator_exit_ok and evaluation.verified and reference_error <= .001 and

@@ -7,6 +7,8 @@ from circuforge.domain.specs import CircuitCandidate, DesignSpec, Model
 from circuforge.optimization.base import Evaluation
 
 MAX_REQUEST_BYTES = 16 * 1024
+UNLOADED_CUTOFF_METHOD = "half-power (-10*log10(2) dB), linear dB interpolation in log frequency"
+LOADED_CUTOFF_METHOD = "half-power relative to modeled passband, linear dB interpolation in log frequency"
 
 
 class DesignRequest(Model):
@@ -21,6 +23,8 @@ class DesignRequest(Model):
             raise ValueError("design export requires <=32 calls, <=5 seconds/call and <=60 seconds configured simulator time")
         if self.spec.sweep.expected_points > 2000:
             raise ValueError("design export requires <=2000 AC samples")
+        if self.method != "simulate":
+            self.spec.require_unloaded(self.method)
         if self.method not in {"simulate", "analytic_rc"}:
             self.spec.require_continuous(self.method)
         if self.method == "simulate":
@@ -65,7 +69,7 @@ class DesignResult(Model):
     ngspice_version: str
     waveform: Waveform | None
     assumptions: tuple[str, ...] = ("ideal zero-ohm source", "infinite load", "ideal continuous R/C")
-    cutoff_method: str = "half-power (-10*log10(2) dB), linear dB interpolation in log frequency"
+    cutoff_method: str = UNLOADED_CUTOFF_METHOD
 
 
 class ServiceError(Model):
