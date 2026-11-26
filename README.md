@@ -5,6 +5,11 @@ with **Open design ZIP…**. The bundle includes the same measured example as
 a ZIP and a folder. See the
 [installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-047-windows-handoff--2026-11-26).
 
+The local desktop development branch adds **Use measured request** to restore
+the original form settings from a displayed measurement. A separate Run
+action controls when ngspice measures again.
+[Desktop instructions](docs/DESKTOP.md#use-the-request-from-a-measurement).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).

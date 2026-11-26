@@ -1,5 +1,29 @@
 # CircuForge — portable handoff
 
+## Restore a measured request in the desktop — 2026-11-26
+
+P5-C8 is complete on `codex/desktop-reuse-measured-request` at `f28d898`.
+**Use measured request** restores the typed request from the current result,
+including an opened folder or ZIP. Applying it preserves the measurement and
+does not run ngspice. Saving writes the exact JSON request. Editing a field uses
+the existing form defaults. Requests outside desktop limits stay viewable and
+are rejected before modifying the form.
+
+`scripts/accept_phase5.py` passed from the frozen source with 560 core tests,
+27 installed CLI/HTTP calls, 18 raw calls audited and nine JSON traces matched.
+All 39 Python package files matched the archive, wheel and clean installation.
+One source and three installed withdrawn GUI checks passed. The focused source
+and installed fixtures each verified three real calls, including an exact
+high-pass waveform replay with the original target miss. A separate installed
+CLI call from the restored 0.4.7 ZIP request reproduced all 601 samples at a
+measured cutoff of 2299.913312912917 Hz. The example passed even after moving
+the test copy of the ZIP once it was open. The final proof is
+`Automatic_Acceptance/desktop-reuse-measured-request-2026-11-26/final-proof.json`.
+Two earlier supplemental harness attempts are preserved: the first used a
+workspace path alias that failed during test-copy relocation, and the second
+placed the CLI's global simulator option after the subcommand. The release
+handoff below remains the packaged 0.4.7 build.
+
 ## CircuForge 0.4.7 Windows handoff — 2026-11-26
 
 Local branch `codex/desktop-design-zip` packages `bb4d8e2` as 0.4.7. The

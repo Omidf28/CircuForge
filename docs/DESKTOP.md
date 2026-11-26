@@ -186,11 +186,34 @@ the chart and shows the recorded status and call count. It reads a bounded
 temporary snapshot and opens the existing results folder from **Open results
 folder**. The operation makes zero new simulator calls and leaves the form
 ready for its current request. An invalid selection keeps the previous chart
-and metrics available. To use a previous design's settings for another run,
-load its `request.json` with **Load request…**.
+and metrics available.
 
 Older measured exports use their saved version information. The independent
 current-build acceptance command continues to require matching build provenance.
+
+### Use the request from a measurement
+
+In the development build, select **Use measured request** next to the chart's
+results-folder action. The current measurement supplies its original typed
+request, whether it came from a run, an opened folder or an opened ZIP. This
+fills the form and preserves the displayed chart and measured outcome. From
+there, **Save request…** writes the exact request to a new JSON file, and
+**Run measured design** makes a new measurement in a separate folder.
+
+The original sweep, seed, source amplitude and timeout are kept until a circuit
+field is edited. Changing a circuit field uses the form's defaults for the next
+request. The desktop validates requests against its one-call limits before
+applying them. If a measurement came from an unsupported optimizer or exceeds
+those limits, it stays viewable and the form shows the reason the request could
+not be applied.
+
+Automatic verification of `f28d898` passed 560 core tests and 27 real installed
+CLI/HTTP calls. Withdrawn source and installed widget checks each audited a
+high-pass measurement, its exact one-call replay and a grid measurement whose
+request exceeded the desktop's supported methods. Both replays retained the
+target miss. The installed check also restored a request from the 0.4.7 example
+ZIP, then reproduced all 601 frequency samples in a separate CLI run.
+Opening, applying and saving the request made zero simulator calls.
 
 ## Design and inspect
 

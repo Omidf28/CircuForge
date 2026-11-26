@@ -448,6 +448,20 @@ Status: done · Estimate: 4 active hours
 
 **Gate evidence:** phase5-local-interface-v1 passed: 279 tests, fresh isolated wheel install and real installed CLI/HTTP walkthrough. 27 actual calls, 18 archived/raw-audited plus 9 JSON traces matched; target miss preserved and server/temp cleanup verified. P5-H1 superseded by P5-C4; optional P5-C3 deferred per START_CODEX.md. No human review/deployment/push approval asserted.
 
+#### P5-C8 · Codex · Restore the request from a desktop measurement
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Fill the existing desktop form from the typed request of the current measured result, including saved folder and ZIP results.
+
+**Deliverable:** Use measured request action, exact request export and screen-independent source and installed verification.
+
+**Acceptance:** Preserve the displayed result and exact request parameters. Applying makes zero simulator calls. An explicit run reproduces the same measured waveform, including a target miss. Reject unsupported requests before mutating the form. Pass the fresh-install CLI/HTTP and core test gates.
+
+**Depends on:** P5-C7
+
+**Evidence:** phase5-measured-request-reuse-v1 passed for f28d898. 560 core tests without skips, 27 real installed CLI/HTTP calls, 18 raw audits, nine matched JSON traces and 39 matching Python package files. Withdrawn source and installed widgets reopened folders and ZIPs, preserved target misses, rejected a CLI-only grid request without changing the form, and audited six fixture calls. The previous release example's restored request reproduced all 601 samples in one installed CLI call. See docs/DESKTOP.md and Automatic_Acceptance/desktop-reuse-measured-request-2026-11-26/final-proof.json.
+
 #### P5-C7 · Codex · Keep desktop controls reachable in compact windows
 
 Status: done · Estimate: 2 active hours

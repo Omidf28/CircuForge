@@ -2,6 +2,11 @@
 
 ## Current continuation (2026-11-26)
 
+The development branch `codex/desktop-reuse-measured-request` adds
+**Use measured request**. It fills the desktop form from the currently
+displayed measurement, including one opened from a ZIP. See the newest
+entry in planning/HANDOFF.md for its automatic acceptance.
+
 The local 0.4.7 Windows handoff adds **Open design ZIP…** and a measured
 example ZIP that can be opened offline. Read planning/HANDOFF.md and
 docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
