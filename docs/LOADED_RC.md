@@ -1,10 +1,15 @@
 # RC simulation with a resistive source and load
 
-In the development build, choose **Simulate R/C** in the desktop app.
+In 0.4.10, choose **Simulate R/C** in the desktop app.
 **Source R · Ω** is the series resistance of the source. **Load R · Ω**
 is a resistor from the output to ground. Use zero for an ideal source
 and leave the load field blank for an open circuit. The form keeps both
 values when a request is saved or restored from a measured ZIP.
+
+To try the packaged measurement, choose **Open design ZIP…** and select
+`examples/measured-loaded-rc.zip`. Select **Use measured request** to
+restore the fields. The standalone matching request is packaged as
+`example-loaded-rc-request.json`. [Windows handoff](LOCAL_RELEASE.md).
 
 In the CLI and loopback API, set `spec.source_impedance_ohm` and
 `spec.load` in a request with `"method": "simulate"`. Finite resistances

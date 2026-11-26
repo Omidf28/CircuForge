@@ -1,13 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.9 handoff** adds nominal **E24** resistance and
-capacitance values to the measured RC workflow. Open the included measured
-E24 ZIP and use **Use measured request** to recover the exact settings.
-A separate Run action measures again.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-049-windows-handoff--2026-11-26).
-
-The local development branch adds **source and load resistance** to
-explicit RC simulation. [Loaded RC workflow](docs/LOADED_RC.md).
+The **local Windows 0.4.10 handoff** adds **source and load resistance** to
+explicit RC simulation. Open the included measured loaded-RC ZIP and use
+**Use measured request** to recover its settings. The bundle also includes
+continuous and E24 examples.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0410-windows-handoff--2026-11-26) ·
+[Loaded RC workflow](docs/LOADED_RC.md).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

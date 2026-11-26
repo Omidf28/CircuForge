@@ -2,14 +2,10 @@
 
 ## Current continuation (2026-11-26)
 
-The local `codex/rc-source-and-load` branch adds resistive source and load
-to **Simulate R/C**. Read docs/LOADED_RC.md and planning/HANDOFF.md for the
-model, example and verification.
-
-The local 0.4.9 Windows handoff adds **E24** nominal component selection to
-the measured RC workflow and includes a saved E24 example. Follow
-planning/HANDOFF.md and docs/LOCAL_RELEASE.md for verification. Keep the
-laptop screen free during development.
+The local 0.4.10 Windows handoff adds resistive source and load to
+**Simulate R/C** and includes a measured loaded-RC ZIP. Follow
+docs/LOADED_RC.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md for
+the example and verification. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)
 

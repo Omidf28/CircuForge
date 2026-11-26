@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.10 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.10` packages `c7211eb` with the explicit
+resistive source and load workflow. It includes `examples/measured-loaded-rc.zip`
+and `example-loaded-rc-request.json`, alongside the continuous and E24 examples.
+The loaded low-pass example passed at 2387.2213 Hz and a separate high-pass
+example retained its measured miss. The frozen source passed 595 tests
+without skips, 27 standard installed calls and six loaded interface calls.
+
+Both wheels matched. All 46 listed ZIP checksums passed. The clean installation
+reproduced the loaded sample, and the upgrade from 0.4.9 reproduced the earlier
+E24 sample with its target miss. The desktop checks stayed withdrawn. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Simulate RC source and load resistance — 2026-11-26
 
 P7-C9 is complete on `codex/rc-source-and-load` at `e4785c1`. Explicit

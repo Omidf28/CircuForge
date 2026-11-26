@@ -217,7 +217,7 @@ Opening, applying and saving the request made zero simulator calls.
 
 ## Design and inspect
 
-In the source/load development build, **Simulate R/C** includes
+In 0.4.10, **Simulate R/C** includes
 **Source R · Ω** and **Load R · Ω**. The measured result shows the modeled
 source, load and reference passband gain. [Loaded RC model](LOADED_RC.md).
 

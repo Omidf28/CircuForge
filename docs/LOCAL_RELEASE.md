@@ -1,5 +1,46 @@
 # Local handoff bundles
 
+## CircuForge 0.4.10 Windows handoff — 2026-11-26
+
+The local artifact workspace contains `Releases/CircuForge-0.4.10-local-c7211eb-py312.zip`
+(1,312,022 bytes). SHA-256 is `cb7b557f556446079e7aa860742cfc9945c7c5b070dc6d945012ff3707e1cf66`.
+The ZIP includes the Python 3.12 wheel, tracked source, tested constraints,
+quickstart, and measured loaded, continuous and E24 examples. Choose
+**Open design ZIP…**, select `examples/measured-loaded-rc.zip`, and use
+**Use measured request** to restore the exact source and load settings.
+The matching JSON is `example-loaded-rc-request.json`.
+
+The loaded low-pass example uses a 1 kΩ source, 1 kΩ load, 1 kΩ filter
+resistor and 100 nF capacitor. ngspice measured 2387.221340938365 Hz, which
+met the 0.1% tolerance. The reference passband is about −9.54 dB. A separate
+installed high-pass example retained its measured miss against 1100 Hz.
+The resistive source and load are available in explicit simulation.
+
+Source `c7211eb4b8ac7cf14e5b14254441208a2b4720bb` passed 595 core tests
+without skips, the standard 27-call installed CLI/HTTP gate and six
+additional loaded interface calls. The focused desktop check used withdrawn
+widgets. Two independent builds matched byte-for-byte, all 41 runtime files
+matched the source and installation, and the extracted ZIP passed all 46
+listed checksums.
+
+A clean `[gui]` installation and an upgrade from 0.4.9 passed dependency
+checks. Opening, applying and saving the loaded measurement made zero
+simulator calls. Separate desktop and CLI runs reproduced all 601 waveform
+samples exactly. The upgraded install reproduced all 401 samples from the
+0.4.9 E24 ZIP and retained its target miss. A manual E24 check with finite
+source and load rejected a non-nominal resistor before simulation and measured
+the corrected pair in one call. The widget checks stayed withdrawn.
+
+On this workstation, `Releases/v0410/Open CircuForge 0.4.10.cmd` opens the
+checked local install. Its `--check` mode passed from two working directories
+without creating a window. Final evidence is in
+`Releases/v0410/final-proof.json`.
+
+The installed build reopened exports from 0.4.6 through 0.4.8, regenerated
+eight earlier comparison reports from 849 saved calls, and re-audited
+4,596 stored Phase 3 and 4 calls. These checks used saved data and made
+zero new simulator calls.
+
 ## CircuForge 0.4.9 Windows handoff — 2026-11-26
 
 The local artifact workspace contains `Releases/CircuForge-0.4.9-local-be7ffb5-py312.zip`
