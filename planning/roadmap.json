@@ -1,12 +1,13 @@
 {
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
-  "date": "2026-11-25",
+  "date": "2026-11-26",
   "currentStableHandoff": "Local 0.4.5 Windows ZIP builds from 80a49ca with desktop request files, an example request and a complete saved comparison. 553 tests without skips and 27 real CLI/HTTP calls passed. Clean ZIP installation and upgrade from 0.4.4 passed with 39 matching runtime files and identical independent builds. Archive SHA-256 c7216abb499a802dcd74deb91af2fccf242344c6fe2277653a39957a2ce201de. See docs/LOCAL_RELEASE.md.",
   "currentReleaseCandidate": "Local 0.4.0rc1 integrates P5-C3 and the desktop diagnostics fix from source 9bcc9d9. The verified Windows ZIP is Releases/CircuForge-0.4.0rc1-local-9bcc9d9-py312.zip (SHA-256 6b6a6333122a795477fb9f0225f13d66e8c71d1777c3828ef4982a2a0cabf6a6). 531 tests without skips, 37 installed candidate calls, four additional final-ZIP calls, and 38 matching runtime files. The renderer re-audited one saved 192-call comparison without running the simulator. See docs/LOCAL_RELEASE.md.",
   "latestPublication": "PR #5 merged the 0.4.0 stable source into main at 764163fab96aa4cd92ec376ee680d9080aa46c88 on 2026-11-25. The merged tree exactly matches the reviewed head 4d9519a9c6de9032b1bb9774beb807d56871e102. The Windows ZIP remains a local handoff.",
   "currentDesktopComparison": "Local 0.4.4 includes the explicit Open last report action from 3bedb0a. Failed exports retain the previous successful report, and moved or removed HTML gets an actionable message. The action stays separate from design output. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopRequest": "Local 0.4.5 packages Load request and Save request from 6c77359 with the existing CLI JSON contract and desktop limits. The final ZIP's example and a request saved by 0.4.4 produced exact desktop/CLI waveforms in two installed environments. The previous target miss was retained. File operations made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.",
+  "currentSavedDesign": "Local 77b360b adds Open saved design through a bounded audit of the recorded request, raw evidence and manifest. 556 core tests without skips and 27 installed CLI/HTTP calls passed. Five archived desktop, CLI and API folders with 11 recorded calls reopened without new simulations and preserved measured misses. Tests used withdrawn widgets. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentComparisonReport": "The 0.4.0 handoff includes the audited compare --html path and failed-call metadata, netlist and required raw-file checks. Default compare retains the original JSON output. The installed release produced and replayed reports for fixed passes, measured misses and unmeasurable results with identical HTML and no additional calls by the renderer. See docs/COMPARISON_REPORT.md.",
   "screenPreference": "Owner needs the laptop screen free: no native mouse/keyboard automation, screen capture or visible test windows without a new explicit request. Continue coding and program-owned withdrawn Tk tests. Do not claim visual/pixel QA from logical UI tests.",
   "currentDesktopWork": "P5-C7/v0.3.1 compact desktop maintenance accepted 2026-11-23 under phase5-desktop-background-v1 on codex/local-desktop-ui. Fixes clipped Run with scrollable settings, pinned actions and responsive text. Owner requested screen-free work; final source/installed UI widgets remained withdrawn, no native input/capture and no pixel QA claim. 525 core tests in 143.17s without skips, four earlier real Tk layout checks, 113 matching Python hashes and 37 source/wheel/installed package files. Matching fresh runtime retained 521-test/27-call CLI/HTTP proof; hidden widgets added four independently raw-audited calls. Final packet 31 calls, 22 raw audited, nine JSON matched; earlier visible compact call preserved separately, maintenance total 32, fixtures separate. Target misses and failed harness attempts retained. docs/DESKTOP.md; external desktop-compact-2026-11-22/background-2026-11-23/final-acceptance. No provider cycle, publication or complex expansion; report complete and keep screen free.",
@@ -1057,5 +1058,5 @@
       ]
     }
   ],
-  "assembledDate": "2026-11-25"
+  "assembledDate": "2026-11-26"
 }

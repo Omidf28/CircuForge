@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Reopen measured desktop designs — 2026-11-26
+
+Local branch `codex/desktop-saved-design` at `77b360b` adds **Open saved
+design…**. It recreates the chart and metrics from a bounded temporary
+snapshot of a complete measured folder. It retains a measured pass or miss,
+leaves the current form available and preserves the previous chart if the
+import fails. Current-build acceptance still checks matching provenance.
+
+Seven focused and 556 core tests passed without skips. The isolated
+installation completed 27 real CLI/HTTP calls. Both withdrawn widget tests
+passed. Five archived desktop, CLI and extracted API folders reopened in the
+installed app, auditing 11 recorded calls without new simulator calls.
+Changed waveform and status data were rejected even when the manifest matched
+the edited file. See [saved measurements](../docs/DESKTOP.md#reopen-a-measured-design)
+and `Automatic_Acceptance/desktop-saved-design-2026-11-26/final-proof.json`.
+
 ## CircuForge 0.4.5 Windows handoff — 2026-11-25
 
 Local branch `codex/desktop-request-files` packages `80a49ca` as 0.4.5.

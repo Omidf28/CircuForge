@@ -164,6 +164,26 @@ settings. Run a saved file from the CLI with the same simulator:
 python -m circuforge design --request request.json --output measured-run
 ```
 
+## Reopen a measured design
+
+On `codex/desktop-saved-design`, choose **Open saved design…** and select the
+folder of a completed desktop or CLI `design` run. You can also select an
+extracted design export from the loopback API. Keep the request, manifest,
+report and raw evaluation files together. Open a measured pass or target miss
+with complete, verified calls. Diagnostic-only results stay accessible as saved
+files.
+
+The desktop checks the saved raw evidence and manifest, then reconstructs
+the chart and shows the recorded status and call count. It reads a bounded
+temporary snapshot and opens the existing results folder from **Open results
+folder**. The operation makes zero new simulator calls and leaves the form
+ready for its current request. An invalid selection keeps the previous chart
+and metrics available. To use a previous design's settings for another run,
+load its `request.json` with **Load request…**.
+
+Older measured exports use their saved version information. The independent
+current-build acceptance command continues to require matching build provenance.
+
 ## Design and inspect
 
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
