@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.5 handoff** adds **Load request…** and **Save request…**
-for exchanging design requests between the desktop and CLI. It includes a
-sample design request and a saved comparison report. See the
-[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-045-windows-handoff--2026-11-25).
+The **local Windows 0.4.6 handoff** adds **Open saved design…** to show measured
+responses from a saved folder. It includes a complete measured example, a design
+request and a saved comparison. See the
+[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-046-windows-handoff--2026-11-26).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

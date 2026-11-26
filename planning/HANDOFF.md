@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.6 Windows handoff — 2026-11-26
+
+Local branch `codex/desktop-saved-design` packages `408966a` as 0.4.6 with
+**Open saved design…** and a complete measured low-pass example. The 556-test
+core suite and 27-call installed CLI/HTTP gate passed. The independent wheels
+and their 39 runtime files matched, and all 41 listed ZIP digests matched.
+The clean install reopened the example and the upgrade from 0.4.5 reopened a
+measured target miss. The chart matched the recorded waveform in both cases.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the ZIP and evidence.
+
 ## Reopen measured desktop designs — 2026-11-26
 
 Local branch `codex/desktop-saved-design` at `77b360b` adds **Open saved

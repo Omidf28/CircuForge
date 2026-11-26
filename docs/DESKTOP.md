@@ -166,9 +166,9 @@ python -m circuforge design --request request.json --output measured-run
 
 ## Reopen a measured design
 
-On `codex/desktop-saved-design`, choose **Open saved design…** and select the
-folder of a completed desktop or CLI `design` run. You can also select an
-extracted design export from the loopback API. Keep the request, manifest,
+In 0.4.6, choose **Open saved design…** and select `examples/saved-design`
+from the ZIP or the folder of a completed desktop or CLI `design` run. You
+can also select an extracted design export from the loopback API. Keep the request, manifest,
 report and raw evaluation files together. Open a measured pass or target miss
 with complete, verified calls. Diagnostic-only results stay accessible as saved
 files.

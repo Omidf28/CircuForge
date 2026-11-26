@@ -1,9 +1,9 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-11-25)
+## Current continuation (2026-11-26)
 
-The local 0.4.5 Windows handoff adds desktop design request files and a
-sample for the desktop and CLI. Read planning/HANDOFF.md and
+The local 0.4.6 Windows handoff adds **Open saved design…** and a measured
+example that can be opened offline. Read planning/HANDOFF.md and
 docs/LOCAL_RELEASE.md. Keep the laptop screen free during development.
 
 ## Current continuation (2026-11-24)
