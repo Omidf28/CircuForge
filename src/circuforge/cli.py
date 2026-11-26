@@ -70,6 +70,8 @@ def main(argv=None) -> int:
 
             spec = DesignSpec.model_validate_json(args.spec.read_text(encoding="utf-8"))
             Options(method=getattr(args, "method", "random"), seed=args.seed)
+            if getattr(args, "method", None) != "analytic_rc":
+                spec.require_continuous("Baseline optimization or comparison")
             if args.output.exists():
                 raise FileExistsError(f"output must be a new directory: {args.output}")
             simulator = Ngspice(args.ngspice)
@@ -96,7 +98,9 @@ def main(argv=None) -> int:
             return 0 if results[0].converged else 1
         spec = DesignSpec.model_validate_json(args.spec.read_text(encoding="utf-8"))
         candidate = CircuitCandidate(topology=spec.filter_type, resistance_ohm=args.resistance_ohm, capacitance_f=args.capacitance_f)
-        if not args.search:
+        if args.search:
+            spec.require_continuous("Bisection search")
+        else:
             spec.validate_candidate(candidate)
         args.output.mkdir(parents=True, exist_ok=False)
         simulator = Ngspice(args.ngspice)
@@ -131,7 +135,8 @@ def main(argv=None) -> int:
             "ngspice_version": result.version,
             "environment": {"python": platform.python_version(), "platform": platform.platform(),
                             "circuforge": __version__, "numpy": np.__version__, "pydantic": pydantic.__version__},
-            "assumptions": ["ideal zero-ohm source", "infinite load", "ideal continuous R/C values"],
+            "assumptions": ["ideal zero-ohm source", "infinite load",
+                            "ideal nominal E24 R/C values" if spec.value_policy == "e24" else "ideal continuous R/C values"],
             "cutoff_method": "linear dB interpolation in log-frequency at -10*log10(2), unity DC gain",
         }
         (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

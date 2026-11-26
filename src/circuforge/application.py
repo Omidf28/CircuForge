@@ -93,9 +93,11 @@ def run_design(request: DesignRequest, simulator: Ngspice, output: Path) -> Desi
         waveform = Waveform(frequency_hz=tuple(response.frequency_hz), transfer_real=tuple(response.transfer.real),
                             transfer_imag=tuple(response.transfer.imag), gain_db=tuple(response.gain_db), phase_deg=tuple(response.phase_deg))
         plot_waveform(waveform, best.measured_cutoff_hz, request.spec.cutoff_hz, output / "response.png")
+    assumptions = ("ideal zero-ohm source", "infinite load",
+                   "ideal nominal E24 R/C" if request.spec.value_policy == "e24" else "ideal continuous R/C")
     result = DesignResult(status=status, request=request, best=best, history=history, simulator_calls=calls,
                           proposals=proposals, cache_hits=hits, failures=failures, environment=environment(),
-                          ngspice_version=simulator.info.version, waveform=waveform)
+                          ngspice_version=simulator.info.version, waveform=waveform, assumptions=assumptions)
     (output / "report.json").write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
     export_bundle(output)
     return result

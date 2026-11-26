@@ -39,6 +39,7 @@ class BaselineResult(Model):
 
 class LogSpace:
     def __init__(self, spec: DesignSpec):
+        spec.require_continuous("Log-space search")
         self.spec = spec
         self.component_bounds = [spec.resistance_ohm, spec.capacitance_f]
         self.unit_bounds = [(0., 0. if b.minimum == b.maximum else 1.) for b in self.component_bounds]
@@ -75,21 +76,25 @@ class LogSpace:
 def run_baseline(spec: DesignSpec, simulator: Ngspice, method: Method, *, seed: int = 0,
                  output: Path | None = None) -> BaselineResult:
     options = Options(method=method, seed=seed)  # reject unsupported options before any SPICE call
+    space = None if method == "analytic_rc" else LogSpace(spec)
     if output is not None:
         output.mkdir(parents=True, exist_ok=False)
     evaluator = Evaluator(spec, simulator, output / "evaluations" if output is not None else None)
-    space = LogSpace(spec)
     rng = np.random.default_rng(seed)
     stop = "budget_exhausted"
     settings = {"parameter_space": "log10 R/C mapped to [0,1]", "early_target_stop": False,
                 "proposal_limit": evaluator.proposal_limit, "grid_seed_used": False if method == "grid" else None}
     try:
-        if method == "analytic_rc":
+        if space is None:
             from circuforge.optimization.analytic import analytic_candidate
 
             settings.update(analytic_seed_used=False,
                             candidate_policy="closest feasible RC product; geometric R midpoint",
                             model="ideal unloaded continuous first-order RC", maximum_actual_calls=1)
+            if spec.value_policy == "e24":
+                settings.update(parameter_space="bounded nominal E24 pairs",
+                                candidate_policy="minimum relative cutoff error; ties by R then C",
+                                model="ideal unloaded first-order RC with nominal E24 values")
             evaluator.evaluate(analytic_candidate(spec))
             stop = "analytic_candidate_evaluated"
         elif space.fixed:
@@ -144,6 +149,7 @@ def comparison_summary(results: list[BaselineResult]) -> dict:
 
 def compare(spec: DesignSpec, simulator: Ngspice, *, seed: int = 0, output: Path | None = None):
     """Independent caches and identical caps; record actual calls for fair review."""
+    spec.require_continuous("Baseline comparison")
     if output is not None:
         output.mkdir(parents=True, exist_ok=False)
     results = [run_baseline(spec, simulator, method, seed=seed, output=output / method if output else None)

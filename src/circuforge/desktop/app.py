@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from circuforge import __version__
 from circuforge.contracts import DesignRequest
-from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, RunController,
+from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
 
@@ -209,6 +209,11 @@ class DesktopApp:
         target.columnconfigure((0, 1), weight=1)
         self._entry(target, "target_hz", "Target cutoff · Hz", 0)
         self._entry(target, "tolerance_pct", "Allowed error · %", 0, 1)
+        ttk.Label(target, text="Component values").grid(row=2, column=0, sticky="w", pady=(5, 3))
+        self.value_policy_control = ttk.Combobox(target, textvariable=self.variables["value_policy"],
+                                                 values=tuple(VALUE_POLICIES), state="readonly", width=17)
+        self.value_policy_control.grid(row=3, column=0, columnspan=2, sticky="ew")
+        self.controls.append((self.value_policy_control, "readonly"))
         self.ranges = tk.Frame(left, bg="white")
         self.ranges.grid(row=3, column=0, sticky="ew")
         self.ranges.columnconfigure((0, 1), weight=1)
@@ -220,7 +225,7 @@ class DesktopApp:
         self.components.columnconfigure((0, 1), weight=1)
         self._entry(self.components, "resistance_ohm", "Resistance · Ω", 0)
         self._entry(self.components, "capacitance_nf", "Capacitance · nF", 0, 1)
-        tk.Label(left, text="Ideal zero-ohm source · infinite load\nContinuous, ideal R/C values", bg="white", fg=MUTED,
+        tk.Label(left, text="Ideal zero-ohm source · infinite load", bg="white", fg=MUTED,
                  justify="left", font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", pady=(12, 6))
         self.diagram = tk.Canvas(left, width=295, height=125, bg="#f4f8fb", highlightthickness=0)
         self.diagram.grid(row=5, column=0, sticky="ew", pady=(5, 10))
@@ -548,7 +553,8 @@ class DesktopApp:
         self.metrics["error"].set(f"{best.relative_error * 100:.5g}%")
         spec = result.request.spec
         self.details.set(f"Target {spec.cutoff_hz:g} Hz  ·  Allowed error {spec.relative_error_tolerance * 100:g}%  ·  "
-                         f"Independent RC reference checked: {'yes' if best.verified else 'no'}")
+                         f"Independent RC reference checked: {'yes' if best.verified else 'no'}"
+                         + ("  ·  Nominal E24 R/C" if spec.value_policy == "e24" else ""))
         if not redraw:
             return
         self._diagram(best.candidate)

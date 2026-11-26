@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from circuforge.domain.preferred import e24_values
+
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)]
 
 
@@ -63,7 +65,7 @@ class DesignInputs(Model):
     source_amplitude_v: Annotated[float, Field(strict=True, gt=0, le=1000, allow_inf_nan=False)] = 1.0
     source_impedance_ohm: Literal[0.0] = 0.0
     load: Literal["infinite"] = "infinite"
-    value_policy: Literal["continuous"] = "continuous"
+    value_policy: Literal["continuous", "e24"] = "continuous"
     resistance_ohm: Bounds = Bounds(minimum=10.0, maximum=1e6)
     capacitance_f: Bounds = Bounds(minimum=1e-12, maximum=1e-3)
     relative_error_tolerance: Annotated[float, Field(strict=True, gt=0, le=0.1, allow_inf_nan=False)] = 0.001
@@ -84,6 +86,10 @@ class DesignInputs(Model):
 class DesignSpec(DesignInputs):
     @model_validator(mode="after")
     def feasible(self):
+        if self.value_policy == "e24":
+            for label, bounds in (("resistance", self.resistance_ohm), ("capacitance", self.capacitance_f)):
+                if not e24_values(bounds.minimum, bounds.maximum):
+                    raise ValueError(f"{label} bounds contain no nominal E24 value")
         low = 1 / (2 * math.pi * self.resistance_ohm.maximum * self.capacitance_f.maximum)
         high = 1 / (2 * math.pi * self.resistance_ohm.minimum * self.capacitance_f.minimum)
         accepted_low = self.cutoff_hz * (1 - self.relative_error_tolerance)
@@ -95,6 +101,10 @@ class DesignSpec(DesignInputs):
             )
         return self
 
+    def require_continuous(self, operation: str) -> None:
+        if self.value_policy != "continuous":
+            raise ValueError(f"{operation} requires continuous R/C values. Use analytic_rc or simulate for E24.")
+
     def validate_candidate(self, candidate: CircuitCandidate) -> None:
         if not isinstance(candidate, CircuitCandidate):
             raise TypeError("candidate must be a validated CircuitCandidate")
@@ -104,3 +114,5 @@ class DesignSpec(DesignInputs):
                                      (candidate.capacitance_f, self.capacitance_f, "F")]:
             if not bounds.minimum <= value <= bounds.maximum:
                 raise ValueError(f"candidate {value:g} {unit} is outside the permitted bounds")
+            if self.value_policy == "e24" and not e24_values(value, value):
+                raise ValueError(f"candidate {value:g} {unit} is not a nominal E24 value")

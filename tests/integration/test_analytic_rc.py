@@ -1,4 +1,5 @@
 import asyncio
+import math
 
 import httpx
 import pytest
@@ -9,7 +10,7 @@ from circuforge.contracts import DesignRequest, DesignResult
 from circuforge.domain.cases import Case
 from circuforge.domain.specs import DesignSpec
 from circuforge.evaluation.acceptance import audit_run
-from circuforge.evaluation.design_acceptance import audit_design, extract_bundle
+from circuforge.evaluation.design_acceptance import audit_design, extract_bundle, read_saved_design_zip
 from circuforge.optimization.baselines import run_baseline
 from circuforge.simulation.ngspice import Ngspice, SimulationError, executable_path
 
@@ -58,3 +59,22 @@ def test_shared_design_and_api_export_keep_actual_onecall_budget(tmp_path):
     extract_bundle(tmp_path / "api.zip", tmp_path / "api")
     assert audit_design(tmp_path / "api", request).best.candidate == first.best.candidate
     assert not list(scratch.iterdir())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("topology,target,status", [
+    ("rc_lowpass", 2300.0, "target_missed"),
+    ("rc_highpass", 1 / (2 * math.pi * 1000 * 68e-9), "passed"),
+])
+def test_e24_one_call_bundle_preserves_actual_target_outcome(topology, target, status, tmp_path):
+    request = DesignRequest(spec=DesignSpec(
+        filter_type=topology, cutoff_hz=target, value_policy="e24", max_evaluations=1, timeout_s=2.0,
+        resistance_ohm={"minimum": 1000.0, "maximum": 1000.0},
+        capacitance_f={"minimum": 62e-9, "maximum": 75e-9},
+    ), method="analytic_rc")
+    output = tmp_path / "measured"
+    result = run_design(request, simulator(), output)
+    assert result.status == status and result.simulator_calls == 1
+    assert result.best.candidate.capacitance_f == 68e-9 and result.best.verified
+    assert result.assumptions[-1] == "ideal nominal E24 R/C"
+    assert audit_design(output, request) == read_saved_design_zip(output / "bundle.zip") == result
