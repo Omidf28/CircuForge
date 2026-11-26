@@ -1,5 +1,40 @@
 # Local handoff bundles
 
+## CircuForge 0.4.8 Windows handoff — 2026-11-26
+
+The local artifact workspace contains `Releases/CircuForge-0.4.8-local-871db55-py312.zip`
+(998,202 bytes). SHA-256 is `168b52b76222fc892a1b695dbb5d260830f0e08d4232f57a685d54a412f4285c`.
+The ZIP contains the Python 3.12 wheel, tracked source, tested constraints,
+quickstart and examples. Open `examples/measured-design.zip` or the matching
+`examples/saved-design` folder. Click **Use measured request** to fill the form
+and **Save request…** to export those settings as JSON.
+
+The frozen source `871db557c50af8d6ccb5847f9bf44a8da6e25b90` passed 560 core
+tests without skips, 27 actual installed CLI/HTTP calls and the focused
+withdrawn desktop test. Both independent wheels had identical bytes. All 39
+runtime files matched across source, wheel and installed environments, and
+independent extraction passed all 42 listed checksums.
+
+A clean `[gui]` installation and an upgrade from 0.4.7 passed dependency
+checks. Opening, applying and exporting either request made zero simulator
+calls. Explicit desktop and CLI replays exactly reproduced 601 low-pass
+samples in the clean installation and 210 earlier high-pass samples in the
+upgraded one. The earlier result retained its target miss. An older API grid
+result stayed viewable and the app refused to apply its unsupported request.
+The GUI checks used withdrawn widgets.
+
+On this workstation, `Releases/v048/Open CircuForge 0.4.8.cmd` starts the
+checked local environment. Its `--check` mode passed from two working
+directories without creating a window. Evidence is in
+`Releases/v048/final-proof.json`. Earlier harness attempts are retained.
+Using resolved Windows artifact paths fixed the staging errors. Loading Tcl/Tk
+before importing the desktop fixed the smoke-test bootstrap.
+
+The installed wheel also regenerated eight earlier HTML comparison reports
+byte-for-byte from 849 saved calls. A damaged comparison was rejected and
+the valid retry passed without running ngspice. The record is in
+`Releases/v048/archive-replays/proof.json`.
+
 ## CircuForge 0.4.7 Windows handoff — 2026-11-26
 
 The local artifact workspace contains `Releases/CircuForge-0.4.7-local-bb4d8e2-py312.zip`

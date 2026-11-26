@@ -193,7 +193,7 @@ current-build acceptance command continues to require matching build provenance.
 
 ### Use the request from a measurement
 
-In the development build, select **Use measured request** next to the chart's
+In 0.4.8, select **Use measured request** next to the chart's
 results-folder action. The current measurement supplies its original typed
 request, whether it came from a run, an opened folder or an opened ZIP. This
 fills the form and preserves the displayed chart and measured outcome. From

@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.8 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.8` packages `871db55` with P5-C8,
+**Use measured request**. Both the clean installation and upgrade from 0.4.7
+restored exact settings and reproduced the earlier waveform through a separate
+desktop run and CLI run. The 0.4.7 target miss and the measurement behind its
+unsupported grid request remained visible. Opening, applying and saving
+made zero simulator calls.
+
+The frozen source passed 560 tests without skips and the 27-call installed
+CLI/HTTP gate. Both wheel builds matched and independent extraction validated
+all 42 listed checksums. Final installation and launcher checks were
+screen-independent. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the
+archive, checksum and verification paths.
+
 ## Plan manual placement and a 3D board preview — 2026-11-26
 
 The owner approved adding two optional roadmap tasks after the KiCad export

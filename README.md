@@ -1,14 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.7 handoff** opens measured designs directly from ZIPs
-with **Open design ZIP…**. The bundle includes the same measured example as
-a ZIP and a folder. See the
-[installation and verification notes](docs/LOCAL_RELEASE.md#circuforge-047-windows-handoff--2026-11-26).
-
-The local desktop development branch adds **Use measured request** to restore
-the original form settings from a displayed measurement. A separate Run
-action controls when ngspice measures again.
-[Desktop instructions](docs/DESKTOP.md#use-the-request-from-a-measurement).
+The **local Windows 0.4.8 handoff** adds **Use measured request** to restore
+the exact form settings from a displayed measurement. The bundle includes the
+same measured example as a ZIP and a folder. Open either form and use the
+request without running ngspice. A separate Run action measures again.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-048-windows-handoff--2026-11-26).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
