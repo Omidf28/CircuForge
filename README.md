@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.14 handoff** saves the desktop component-tolerance
-report as JSON. Open the bundled measured RC design, select **Show component
-tolerances**, and click **Save tolerance JSON…** to save the current calculation.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0414-windows-handoff--2026-11-27) ·
+The **local Windows 0.4.15 handoff** shows the saved target interval and
+predicted cutoff range on the desktop gain and phase charts. Open the
+bundled measured RC design and select **Show component tolerances**.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0415-windows-handoff--2026-11-27) ·
 [Desktop tolerance panel](docs/DESKTOP.md#check-component-tolerances).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

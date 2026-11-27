@@ -234,7 +234,7 @@ uses the [same first-order model as the CLI](LOADED_RC.md#check-component-tolera
 with fixed source and load and the two component tolerances applied
 independently.
 
-On the local development branch, the open tolerance panel also marks both
+In 0.4.15, the open tolerance panel also marks both
 intervals on the gain and phase charts. Gray shows the saved target interval
 and blue shows the predicted cutoff range. A predicted interval with identical
 endpoints is drawn as a line. The markers describe cutoff frequencies.

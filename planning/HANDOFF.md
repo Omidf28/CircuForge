@@ -1,5 +1,14 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.15 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.15` packages `8c9dd1c` with target and
+cutoff intervals on the desktop chart. The 604-test suite, 27 installed
+CLI/HTTP calls and 49 archive checksums passed. Fresh installation and
+upgrade from 0.4.14 both checked clipping, zoom and the measured curves,
+and matched three offline desktop exports to the CLI. The withdrawn live
+widget test and launcher checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop cutoff ranges on the chart — 2026-11-27
 
 P7-C14 is complete on `codex/desktop-tolerance-chart` at `c3a464b`.
@@ -14,7 +23,7 @@ check reopened stored pass and target-miss results, matched chart bounds
 and exported JSON to the CLI, and verified clipping, zoom preservation and
 the measured samples. Reopening, editing and exporting these results made
 zero simulator calls. All 42 runtime files matched the source, wheel and
-installation. The 0.4.14 ZIP is the current Windows handoff.
+installation. The local 0.4.15 Windows handoff includes this feature.
 
 Evidence is in
 `Automatic_Acceptance/desktop-tolerance-chart-2026-11-27/final-proof.json`.
