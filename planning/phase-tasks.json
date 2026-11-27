@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C14",
+          "owner": "Codex",
+          "title": "Plot cutoff tolerance intervals on the desktop response",
+          "action": "Show the original target interval and predicted cutoff range beside the measured response.",
+          "deliverable": "Labeled gain/phase chart markers using the same bounds as the tolerance report.",
+          "acceptance": "Verify both axes, zero-width intervals, invalid input and saved-design changes. Keep measured data and chart limits stable during tolerance edits.",
+          "effort": 3,
+          "dependsOn": ["P7-C13"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at c3a464b. 604 core tests, 27 installed CLI/HTTP calls, a withdrawn live widget check and installed chart/CLI parity passed. Chart limits and measured traces stayed stable during edits. All 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-chart-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C13",
           "owner": "Codex",
           "title": "Save desktop component tolerance reports as JSON",

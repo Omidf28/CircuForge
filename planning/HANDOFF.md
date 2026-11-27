@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Desktop cutoff ranges on the chart — 2026-11-27
+
+P7-C14 is complete on `codex/desktop-tolerance-chart` at `c3a464b`.
+The open tolerance panel marks the saved target and predicted cutoff
+intervals on gain and phase plots. Equal endpoints appear as a line.
+Changing percentages keeps the chart limits and recorded curves. Invalid
+percentages or closing the panel clears the annotations.
+
+All 604 core tests and 27 installed CLI/HTTP calls passed. A withdrawn
+widget check exercised a real ngspice measurement. The fresh-installed
+check reopened stored pass and target-miss results, matched chart bounds
+and exported JSON to the CLI, and verified clipping, zoom preservation and
+the measured samples. Reopening, editing and exporting these results made
+zero simulator calls. All 42 runtime files matched the source, wheel and
+installation. The 0.4.14 ZIP is the current Windows handoff.
+
+Evidence is in
+`Automatic_Acceptance/desktop-tolerance-chart-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.14 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.14` packages `df5a496` with desktop

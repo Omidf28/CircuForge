@@ -234,6 +234,13 @@ uses the [same first-order model as the CLI](LOADED_RC.md#check-component-tolera
 with fixed source and load and the two component tolerances applied
 independently.
 
+On the local development branch, the open tolerance panel also marks both
+intervals on the gain and phase charts. Gray shows the saved target interval
+and blue shows the predicted cutoff range. A predicted interval with identical
+endpoints is drawn as a line. The markers describe cutoff frequencies.
+The chart keeps its frequency scale and the recorded curves when you change
+percentages. Invalid input or closing the panel clears the interval markers.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,
