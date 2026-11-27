@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C12 · Codex · Show component tolerance bounds in the desktop
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Apply the existing tolerance model to the displayed measurement and original request.
+
+**Deliverable:** Desktop controls for R and C percentages with predicted cutoff, saved target coverage, and worst-case error.
+
+**Acceptance:** Verify a real measured run and archived pass/miss evidence with withdrawn widgets, reject invalid percentages, and show that the panel makes zero new calls.
+
+**Depends on:** P7-C11
+
+**Evidence:** Accepted at ec71f1b. 604 core tests, 27 standard installed CLI/HTTP calls, two withdrawn source widget cases and one fresh-installed widget replay passed. All 42 runtime files matched. Opening saved evidence and editing tolerances needed zero calls. See docs/DESKTOP.md and Automatic_Acceptance/desktop-tolerance-2026-11-27/final-proof.json.
+
 #### P7-C11 · Codex · Report cutoff variation for saved RC designs
 
 Status: done · Estimate: 3 active hours

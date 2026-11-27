@@ -215,6 +215,25 @@ target miss. The installed check also restored a request from the 0.4.7 example
 ZIP, then reproduced all 601 frequency samples in a separate CLI run.
 Opening, applying and saving the request made zero simulator calls.
 
+### Check component tolerances
+
+After a measured run, or after opening a measured folder or ZIP, click
+**Show component tolerances** below the chart. Enter R and C tolerances
+as symmetric percentages from 0 to 20. The fields start at ±1% for R
+and ±5% for C.
+
+The panel shows the predicted cutoff range, the saved target range,
+whether all, part, or none of the prediction falls within the target, and
+the worst-case error relative to the target frequency. It uses the displayed measurement's
+circuit and target, including its source and load. Editing the design form
+prepares the next run. Edits to the tolerance fields update the prediction
+without running ngspice or changing the saved files.
+
+The measured badge and chart still show the nominal result. The prediction
+uses the [same first-order model as the CLI](LOADED_RC.md#check-component-tolerances-on-a-saved-design),
+with fixed source and load and the two component tolerances applied
+independently.
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

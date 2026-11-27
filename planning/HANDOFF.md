@@ -1,5 +1,27 @@
 # CircuForge — portable handoff
 
+## Desktop component tolerances — 2026-11-27
+
+P7-C12 is complete on `codex/desktop-tolerance` at `ec71f1b`.
+**Show component tolerances** adds an offline preview to the measured
+result. The panel derives cutoff bounds and target coverage from the saved
+circuit. It keeps both the nominal measured outcome and the saved request.
+The local Windows handoff is 0.4.12.
+
+All 604 core tests and 27 installed CLI/HTTP calls passed. The walkthrough
+audited 18 raw calls and matched nine JSON traces. The withdrawn source
+tests covered live measurements, invalid percentages and ZIP reopening.
+The fresh-installed widget check reopened older ZIP and folder evidence,
+preserved the previous display after a damaged ZIP, and made zero simulator
+calls. The 42 runtime files matched byte for byte across source, wheel and
+installation.
+
+With ±1% R and ±5% C, the reopened loaded E24 example displayed
+3338.05–3701.74 Hz against a target interval of 3496.5–3503.5 Hz. The
+nominal result remained a measured target miss. Evidence is in
+`Automatic_Acceptance/desktop-tolerance-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.12 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.12` packages `5e8f91a` with the offline
