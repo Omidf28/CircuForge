@@ -234,7 +234,7 @@ uses the [same first-order model as the CLI](LOADED_RC.md#check-component-tolera
 with fixed source and load and the two component tolerances applied
 independently.
 
-On the local development branch, select **Save tolerance JSON…** to keep the
+In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,
 and both frequency ranges. Use a new filename for each set of percentages.

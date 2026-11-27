@@ -1,5 +1,32 @@
 # Local handoff bundles
 
+## CircuForge 0.4.14 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.14-local-df5a496-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,485,467-byte
+archive has SHA-256
+`6cf0bb06df97b92468a1ad72ca86993c87e17f1d0cd9a0c147db108243d03a1c`.
+On this workstation, use `Releases/v0414/Open CircuForge 0.4.14.cmd` to start
+the local installation.
+
+Open `examples/measured-loaded-analytic.zip`, select **Show component
+tolerances**, and click **Save tolerance JSON…**. Save to a new name.
+The report matches the CLI for the displayed measurement and percentages.
+The bundled 0.4.12 example retains its recorded target miss.
+
+Source `df5a496b64170afc4a65de43ac4f63eb138ecf85` passed 604 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel builds
+matched byte for byte. All 42 runtime files matched the source, wheel and
+installation, and all 49 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.13 each reproduced three saved
+reports through the desktop and CLI with zero new simulator calls.
+The tests verified that a failed ZIP import kept the previous report, and
+an existing output file kept its original bytes. A withdrawn widget test
+also ran one real ngspice measurement on the fresh installation. Both
+launcher checks completed without opening a window. Evidence is in
+`Releases/v0414/final-proof.json`.
+
 ## CircuForge 0.4.13 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.13-local-4d4bf7a-py312.zip` contains the Python 3.12

@@ -1,12 +1,21 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.14 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.14` packages `df5a496` with desktop
+tolerance JSON export. The 604-test suite, 27 installed CLI/HTTP calls and
+49 archive checksums passed. Fresh installation and upgrade from 0.4.13
+each reproduced three desktop exports that matched the CLI without new
+simulations. The withdrawn live widget test and two launcher checks also
+passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop tolerance JSON export — 2026-11-27
 
 P7-C13 is complete on `codex/desktop-tolerance-export` at `19ff862`.
 **Save tolerance JSON…** writes the calculation for the displayed measured
 design to a new file. It uses the same report fields and values as the CLI.
 Invalid percentages disable saving. An existing file stays intact.
-The feature is available on the development branch.
+The local 0.4.14 Windows handoff includes this feature.
 
 All 604 core tests and 27 installed CLI/HTTP calls passed. The withdrawn
 source widget test covered a real measurement, cancellation, a missing
