@@ -108,5 +108,5 @@ With R at ±1% and C at ±5%, the saved 3500 Hz loaded E24 example predicts
 The interval describes component bounds and assigns no probability to
 individual outcomes. The command runs without ngspice.
 
-The desktop development branch exposes the same calculation in
+The 0.4.13 desktop exposes the same calculation in
 [Show component tolerances](DESKTOP.md#check-component-tolerances).

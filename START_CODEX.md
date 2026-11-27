@@ -2,9 +2,10 @@
 
 ## Current continuation (2026-11-27)
 
-The local development branch adds **Show component tolerances** to the
+The local 0.4.13 Windows handoff adds **Show component tolerances** to the
 desktop. The panel evaluates the displayed measured design without extra
-simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.
+simulator calls. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md.
 
 The local 0.4.12 Windows handoff includes `tolerance-report` for saved
 designs. See docs/LOADED_RC.md for the command and planning/HANDOFF.md for

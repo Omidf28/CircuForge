@@ -217,7 +217,7 @@ Opening, applying and saving the request made zero simulator calls.
 
 ### Check component tolerances
 
-After a measured run, or after opening a measured folder or ZIP, click
+In 0.4.13, after a measured run or opening a measured folder or ZIP, click
 **Show component tolerances** below the chart. Enter R and C tolerances
 as symmetric percentages from 0 to 20. The fields start at ±1% for R
 and ±5% for C.

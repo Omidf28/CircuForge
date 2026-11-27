@@ -1,12 +1,21 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.13 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.13` packages `4d4bf7a` with the desktop
+component-tolerance panel. The 604-test suite, 27-call installed audit, a
+new withdrawn live measurement, a fresh ZIP installation and an upgrade
+from 0.4.12 all passed. The two reproducible builds matched, and all 49
+checksums in the extracted ZIP passed. Both installations reproduced the
+saved tolerance report offline. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop component tolerances — 2026-11-27
 
 P7-C12 is complete on `codex/desktop-tolerance` at `ec71f1b`.
 **Show component tolerances** adds an offline preview to the measured
 result. The panel derives cutoff bounds and target coverage from the saved
 circuit. It keeps both the nominal measured outcome and the saved request.
-The local Windows handoff is 0.4.12.
+The local 0.4.13 Windows handoff includes this panel.
 
 All 604 core tests and 27 installed CLI/HTTP calls passed. The walkthrough
 audited 18 raw calls and matched nine JSON traces. The withdrawn source

@@ -1,5 +1,31 @@
 # Local handoff bundles
 
+## CircuForge 0.4.13 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.13-local-4d4bf7a-py312.zip` contains the Python 3.12
+wheel, source, quickstart and verified examples. The 1,481,880-byte archive
+has SHA-256 `44a674cec3e36c05f6c15f0ba58da3babe6fec521af8765f93ff17386d62366d`.
+On this workstation, launch the checked installation with
+`Releases/v0413/Open CircuForge 0.4.13.cmd`.
+
+Open `examples/measured-loaded-analytic.zip` and select **Show component
+tolerances**. At ±1% resistance and ±5% capacitance, the panel predicts
+3338.05–3701.74 Hz against the saved target range of 3496.5–3503.5 Hz.
+The reused 0.4.12 example retains its recorded target miss. The panel and CLI
+both reproduce its tolerance report without simulator calls.
+
+Source `4d4bf7a0622970a1758c3016a49ed612f1edc3d0` passed 604 tests without
+skips. The audit of 27 real CLI/HTTP calls passed after rerunning the auditor
+with 0.4.13 on its import path. The initial auditor had imported 0.4.12.
+Two independent release wheel builds matched, all 42 runtime files matched
+the frozen source and installation, and all 49 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.12 both reopened the saved ZIP and
+folder, reproduced the tolerance report, and kept the prior display after a
+damaged ZIP. A separate withdrawn widget test ran one real ngspice
+measurement in the final installation. Two launcher checks passed without
+creating a window. Evidence is in `Releases/v0413/final-proof.json`.
+
 ## CircuForge 0.4.12 Windows handoff — 2026-11-27
 
 The local artifact workspace contains `Releases/CircuForge-0.4.12-local-5e8f91a-py312.zip`
