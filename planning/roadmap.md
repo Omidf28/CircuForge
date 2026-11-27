@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C13 · Codex · Save desktop component tolerance reports as JSON
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Export the displayed tolerance report to a user-selected new file using the existing CLI schema.
+
+**Deliverable:** Desktop JSON export for live and reopened measurements with file selection and feedback.
+
+**Acceptance:** Test invalid values, cancellation and file errors. Verify exact CLI parity for a measured pass and miss on a fresh installation. Preserve source evidence and existing destinations.
+
+**Depends on:** P7-C12
+
+**Evidence:** Accepted at 19ff862. 604 core tests, 27 installed CLI/HTTP calls, one withdrawn live widget case and three fresh-installed offline exports matched the CLI. All 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-export-2026-11-27/final-proof.json.
+
 #### P7-C12 · Codex · Show component tolerance bounds in the desktop
 
 Status: done · Estimate: 3 active hours

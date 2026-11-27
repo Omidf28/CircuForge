@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C13",
+          "owner": "Codex",
+          "title": "Save desktop component tolerance reports as JSON",
+          "action": "Export the displayed tolerance report to a user-selected new file using the existing CLI schema.",
+          "deliverable": "Desktop JSON export for live and reopened measurements with file selection and feedback.",
+          "acceptance": "Test invalid values, cancellation and file errors. Verify exact CLI parity for a measured pass and miss on a fresh installation. Preserve source evidence and existing destinations.",
+          "effort": 3,
+          "dependsOn": ["P7-C12"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 19ff862. 604 core tests, 27 installed CLI/HTTP calls, one withdrawn live widget case and three fresh-installed offline exports matched the CLI. All 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-export-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C12",
           "owner": "Codex",
           "title": "Show component tolerance bounds in the desktop",
