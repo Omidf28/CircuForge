@@ -1,5 +1,26 @@
 # Local handoff bundles
 
+## CircuForge 0.4.12 Windows handoff — 2026-11-27
+
+The local artifact workspace contains `Releases/CircuForge-0.4.12-local-5e8f91a-py312.zip`
+(1,476,634 bytes). SHA-256 is `e1557166e11c46404c8133f1235e3cbdf4d64ff13289cefe5bfbe5e77351d454`.
+The bundle includes an offline report at `examples/component-tolerance-report.json`
+and its measured input at `examples/measured-loaded-analytic.zip`. The example
+uses ±1% resistance and ±5% capacitance. It predicts a cutoff from 3338.05 to
+3701.74 Hz and retains the 3510.5382 Hz measured nominal result.
+
+Source `5e8f91a980db33f1d67a145c1c5803a4ee869fbb` passed 604 core tests
+without skips and the standard 27-call installed CLI/HTTP gate. Both wheel
+builds matched and all 42 runtime files matched the frozen source.
+
+Extraction verified all 49 listed checksums. Clean installation reproduced
+the bundled JSON report. Upgrade from 0.4.11 reported tolerances for its
+saved manual design. Both installations reproduced the stored waveforms
+with separate desktop and CLI runs. The folder and ZIP versions of a saved
+design produced equal tolerance reports. The launcher check and withdrawn
+widget tests ran without displaying a window. Evidence is in
+`Releases/v0412/final-proof.json`.
+
 ## CircuForge 0.4.11 Windows handoff — 2026-11-27
 
 The local artifact workspace contains `Releases/CircuForge-0.4.11-local-4db22e2-py312.zip`

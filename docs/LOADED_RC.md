@@ -82,9 +82,10 @@ target and passed. Both used one simulator call per interface.
 
 ## Check component tolerances on a saved design
 
-The development CLI accepts a saved design directory or ZIP from either
+The 0.4.12 CLI accepts a saved design directory or ZIP from either
 manual simulation or analytic design. Provide both component tolerances
 as symmetric percentages from 0 to 20.
+The Windows bundle includes a sample at `examples/component-tolerance-report.json`.
 
 ```powershell
 python -m circuforge tolerance-report --design examples/measured-loaded-analytic.zip --resistance-percent 1 --capacitance-percent 5

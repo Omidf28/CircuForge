@@ -2,7 +2,7 @@
 
 ## Current continuation (2026-11-27)
 
-The `codex/rc-tolerance-report` branch adds `tolerance-report` for saved
+The local 0.4.12 Windows handoff includes `tolerance-report` for saved
 designs. See docs/LOADED_RC.md for the command and planning/HANDOFF.md for
 the verification evidence.
 

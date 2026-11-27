@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.12 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.12` packages `5e8f91a` with the offline
+component-tolerance command and a measured E24 example. The sample
+tolerance report predicts 3338.05–3701.74 Hz. The 604 core tests and 27
+standard installed calls passed, and all 49 ZIP checksums matched.
+
+Clean and upgraded installations reproduced their saved waveforms and
+generated tolerance reports with an unavailable simulator path. The
+launcher and desktop checks stayed screen-independent.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Offline component-tolerance report — 2026-11-27
 
 P7-C11 is complete on `codex/rc-tolerance-report` at `a9c5251`.

@@ -1,11 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.11 handoff** uses source and load resistance in
-**Analytic design** for continuous or nominal E24 components. Open the
-included measured loaded-design ZIP and select **Use measured request** to
-restore its settings. The bundle includes examples for manual simulation.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0411-windows-handoff--2026-11-27) ·
-[Loaded analytic design](docs/LOADED_RC.md#design-with-a-specified-source-and-load).
+The **local Windows 0.4.12 handoff** adds an offline component-tolerance
+report for saved RC designs. The bundle includes a JSON example and a
+measured design that reproduces it. [Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0412-windows-handoff--2026-11-27) ·
+[Tolerance report](docs/LOADED_RC.md#check-component-tolerances-on-a-saved-design).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
