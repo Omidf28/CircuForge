@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C18 · Codex · Calculate a common tolerance for resistance and capacitance
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Solve for the largest equal tolerance envelope while both parts vary independently.
+
+**Deliverable:** A desktop readout and opt-in CLI field for the saved circuit and target.
+
+**Acceptance:** Verify independent numerical cases, both loaded RC topologies with real corner sweeps, and installed CLI and desktop compatibility with saved results.
+
+**Depends on:** P7-C17
+
+**Evidence:** Accepted at 5c6970c. 669 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps, three opt-in CLI cases and withdrawn source and installed tests passed. The historical budget and report JSON matched. See planning/HANDOFF.md and Automatic_Acceptance/shared-component-tolerance-2026-11-27/final-proof.json.
+
 #### P7-C17 · Codex · Report both RC tolerance limits from the CLI
 
 Status: done · Estimate: 4 active hours

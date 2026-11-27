@@ -137,3 +137,17 @@ reported cutoff range to check a pair of tolerances together. The command
 audits the saved result and runs without ngspice. A valid calculation
 returns exit code 0 even if a limit is `null`. Invalid input or evidence
 returns 2. The `tolerance-report` JSON remains compatible with saved examples.
+
+To evaluate parts with the same tolerance rating, add `--equal-limit`.
+The additional `maximum_equal_component_fraction` field applies that
+fraction independently to both R and C when checking the cutoff corners.
+It depends only on the saved circuit and target. The two input percentages
+still control the rest of the report. A `null` common limit means the
+nominal analytic cutoff already falls outside the target.
+
+```powershell
+python -m circuforge tolerance-budget --design examples/saved-design --resistance-percent 0 --capacitance-percent 0 --equal-limit
+```
+
+For the unloaded saved example, the common limit is approximately
+0.0004996, or ±0.04996% for each component.

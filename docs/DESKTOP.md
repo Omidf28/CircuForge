@@ -256,6 +256,12 @@ supported input range. Both limits apply to the saved circuit and its
 source, load and target. Evaluate an actual pair of percentages to check
 the predicted interval for that pair.
 
+On the local development branch, **Equal R and C tolerance limit** gives
+the largest common tolerance for both components on the saved circuit.
+Each component can vary independently within that same percentage.
+This readout is independent of the two entered percentages. Their
+predicted cutoff range is still shown above the limits.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,

@@ -1,5 +1,28 @@
 # CircuForge — portable handoff
 
+## Common component tolerance limit — 2026-11-27
+
+P7-C18 is complete on `codex/shared-component-tolerance` at `5c6970c`.
+The desktop shows the largest common envelope for independently varying
+R and C. `tolerance-budget --equal-limit` adds the same bound to the CLI
+output. The 0.4.18 ZIP remains the current Windows handoff.
+
+All 669 core tests and 27 installed CLI/HTTP calls passed. Eight raw-audited
+ngspice sweeps checked the extreme corners 0.2 percentage points below and
+above the common limit for loaded low-pass and high-pass examples.
+Both corners passed below the limit. The slow corner missed above it.
+
+Source and fresh-installed desktop checks used withdrawn windows. Three
+offline CLI cases verified the new field and the saved unloaded example's
+limit of about ±0.04996% for each component. The archived nominal miss
+returned `null`. Default budget and legacy report JSON matched their
+bundled examples after Windows line-ending normalization. All 42 runtime
+files matched the source, wheel and installation.
+
+Evidence is in
+`Automatic_Acceptance/shared-component-tolerance-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+
 ## CircuForge 0.4.18 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.18` packages `8d64782` with

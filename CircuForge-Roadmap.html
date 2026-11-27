@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentEqualComponentTolerance": "P7-C18 at 5c6970c computes one common tolerance for independently varying R and C in the desktop and tolerance-budget --equal-limit. 669 tests, 27 installed CLI/HTTP calls and eight audited corner sweeps passed. The preceding report formats remain compatible. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentCliToleranceBudget": "P7-C17 at 991242b adds tolerance-budget for audited saved folders and ZIPs. It reports both conditional component limits without ngspice. 651 tests, 27 installed CLI/HTTP calls, six offline budgets and two expected rejections passed. The historical tolerance-report JSON remained byte-identical. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentDesktopResistorTolerance": "P7-C16 at 412ae9f computes the maximum supported R tolerance for the entered C tolerance and saved target. 650 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopCapacitorTolerance": "P7-C15 at 295fe35 computes the maximum C tolerance for an entered R tolerance, using the displayed design and saved target. 627 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -897,6 +898,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C18",
+          "owner": "Codex",
+          "title": "Calculate a common tolerance for resistance and capacitance",
+          "action": "Solve for the largest equal tolerance envelope while both parts vary independently.",
+          "deliverable": "A desktop readout and opt-in CLI field for the saved circuit and target.",
+          "acceptance": "Verify independent numerical cases, both loaded RC topologies with real corner sweeps, and installed CLI and desktop compatibility with saved results.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C17"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 5c6970c. 669 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps, three opt-in CLI cases and withdrawn source and installed tests passed. The historical budget and report JSON matched. See planning/HANDOFF.md and Automatic_Acceptance/shared-component-tolerance-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C17",
           "owner": "Codex",
