@@ -25,15 +25,17 @@ class ComponentTolerances(Model):
     def cutoff_range_hz(self, spec: DesignSpec, candidate: CircuitCandidate) -> tuple[float, float]:
         """Return the first-order cutoff endpoints for fixed source and load."""
         spec.validate_candidate(candidate)
-        r, c = candidate.resistance_ohm, candidate.capacitance_f
-        # Each topology's pole resistance increases with R. A larger R or C
-        # therefore lowers the cutoff, including under resistive loading.
-        slow = rc_shape(candidate.topology, r * (1 + self.resistance_fraction),
-                        spec.source_impedance_ohm, spec.load)
-        fast = rc_shape(candidate.topology, r * (1 - self.resistance_fraction),
-                        spec.source_impedance_ohm, spec.load)
-        return (slow.cutoff_hz(c * (1 + self.capacitance_fraction)),
-                fast.cutoff_hz(c * (1 - self.capacitance_fraction)))
+        return _cutoff_bounds(spec, candidate, self.resistance_fraction, self.capacitance_fraction)
+
+
+def _cutoff_bounds(spec: DesignSpec, candidate: CircuitCandidate,
+                   resistance_fraction: float, capacitance_fraction: float) -> tuple[float, float]:
+    r, c = candidate.resistance_ohm, candidate.capacitance_f
+    # Each topology's pole resistance increases with R. A larger R or C
+    # therefore lowers the cutoff, including under resistive loading.
+    slow = rc_shape(candidate.topology, r * (1 + resistance_fraction), spec.source_impedance_ohm, spec.load)
+    fast = rc_shape(candidate.topology, r * (1 - resistance_fraction), spec.source_impedance_ohm, spec.load)
+    return slow.cutoff_hz(c * (1 + capacitance_fraction)), fast.cutoff_hz(c * (1 - capacitance_fraction))
 
 
 def maximum_capacitance_tolerance(spec: DesignSpec, candidate: CircuitCandidate,
@@ -46,6 +48,35 @@ def maximum_capacitance_tolerance(spec: DesignSpec, candidate: CircuitCandidate,
     limit = min((slow - target_low) / target_low, (target_high - fast) / target_high,
                 MAX_COMPONENT_TOLERANCE)
     return limit if limit >= 0 else None
+
+
+def maximum_resistance_tolerance(spec: DesignSpec, candidate: CircuitCandidate,
+                                 capacitance_fraction: float) -> float | None:
+    """Find the largest supported R fraction, or None if even zero fails."""
+    fixed_r = ComponentTolerances(resistance_fraction=0., capacitance_fraction=capacitance_fraction)
+    minimum, maximum = fixed_r.cutoff_range_hz(spec, candidate)
+    target_low, target_high = spec.target_cutoff_range_hz
+    if minimum < target_low or maximum > target_high:
+        return None
+    if minimum == target_low or maximum == target_high:
+        return 0.
+
+    def fits(fraction: float) -> bool:
+        slow, fast = _cutoff_bounds(spec, candidate, fraction, fixed_r.capacitance_fraction)
+        return target_low <= slow and fast <= target_high
+
+    low, high = 0., MAX_COMPONENT_TOLERANCE
+    if fits(high):
+        return high
+    # Widening the R interval can only widen the cutoff interval. Keep a
+    # fitting lower bound to a fraction resolution finer than 2e-13.
+    for _ in range(40):
+        middle = (low + high) / 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle
+    return low
 
 
 class SamplingPlan(Model):

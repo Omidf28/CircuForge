@@ -13,7 +13,8 @@ from pydantic import ValidationError
 from circuforge.cli import main
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.domain.tolerance import (ComponentTolerances, SamplingPlan, ToleranceModel,
-                                        maximum_capacitance_tolerance, perturb, sample_factors)
+                                        maximum_capacitance_tolerance, maximum_resistance_tolerance,
+                                        perturb, sample_factors)
 from circuforge.evaluation.statistics import empirical_statistics
 from circuforge.optimization.base import Evaluation
 from circuforge.optimization.robustness import Experiment, load_experiment, run_trial
@@ -39,8 +40,9 @@ def test_cutoff_tolerance_bounds_match_loaded_corner_equations(topology):
 
 @pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
 @pytest.mark.parametrize("source,load", [(0, "infinite"), (470, "infinite"), (470, 2200)])
-@pytest.mark.parametrize("resistance", [0., .01, .1])
-def test_maximum_capacitance_tolerance_matches_independent_corner_search(topology, source, load, resistance):
+@pytest.mark.parametrize("fixed", [0., .01, .1])
+@pytest.mark.parametrize("solve_for", ["capacitance", "resistance"])
+def test_maximum_tolerance_matches_independent_corner_search(topology, source, load, fixed, solve_for):
     r, c = 1000., 68e-9
 
     def cutoff(r, c):
@@ -56,11 +58,13 @@ def test_maximum_capacitance_tolerance_matches_independent_corner_search(topolog
     candidate = CircuitCandidate(topology=topology, resistance_ohm=r, capacitance_f=c)
 
     def fits(fraction):
+        resistance, capacitance = (fixed, fraction) if solve_for == "capacitance" else (fraction, fixed)
         samples = [cutoff(rr, cc) for rr, cc in product((r * (1 - resistance), r * (1 + resistance)),
-                                                       (c * (1 - fraction), c * (1 + fraction)))]
+                                                       (c * (1 - capacitance), c * (1 + capacitance)))]
         return target * .97 <= min(samples) and max(samples) <= target * 1.03
 
-    actual = maximum_capacitance_tolerance(spec, candidate, resistance)
+    solve = maximum_capacitance_tolerance if solve_for == "capacitance" else maximum_resistance_tolerance
+    actual = solve(spec, candidate, fixed)
     if not fits(0):
         assert actual is None
         return
@@ -71,21 +75,30 @@ def test_maximum_capacitance_tolerance_matches_independent_corner_search(topolog
             low = mid
         else:
             high = mid
-    assert actual == pytest.approx(low, abs=1e-13)
+    assert actual == pytest.approx(low, abs=2e-13)
     assert not fits(actual + 1e-8)
 
 
-def test_exact_target_edge_allows_zero_capacitance_tolerance():
+def test_exact_target_edge_allows_zero_component_tolerance():
     target = 1024 / 1.0625
     spec = DesignSpec(cutoff_hz=target, relative_error_tolerance=.0625)
     candidate = CircuitCandidate(resistance_ohm=256., capacitance_f=1 / (math.tau * 256 * 1024))
     assert maximum_capacitance_tolerance(spec, candidate, 0.) == 0.
+    assert maximum_resistance_tolerance(spec, candidate, 0.) == 0.
+
+
+def test_resistance_tolerance_can_cover_the_entire_supported_range():
+    spec = DesignSpec(cutoff_hz=1 / (math.tau * 1010 * 100e-9), source_impedance_ohm=1000,
+                      relative_error_tolerance=.01)
+    candidate = CircuitCandidate(resistance_ohm=10., capacitance_f=100e-9)
+    assert maximum_resistance_tolerance(spec, candidate, .001) == .2
 
 
 @pytest.mark.parametrize("bad", [-.01, .21, float("nan"), True])
-def test_capacitance_limit_rejects_invalid_resistance_tolerance(bad):
+@pytest.mark.parametrize("solve", [maximum_capacitance_tolerance, maximum_resistance_tolerance])
+def test_tolerance_limit_rejects_invalid_fixed_tolerance(bad, solve):
     with pytest.raises(ValidationError):
-        maximum_capacitance_tolerance(DesignSpec(), CircuitCandidate(), bad)
+        solve(DesignSpec(), CircuitCandidate(), bad)
 
 
 def test_tolerance_report_rejects_corrupt_zip_and_invalid_input(tmp_path, capsys):
