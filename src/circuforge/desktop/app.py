@@ -183,6 +183,7 @@ class DesktopApp:
         self.tolerance_notice = tk.StringVar(self.root)
         self._tolerance_report: dict | None = None
         self._tolerance_bands = []
+        self._setting_tradeoff_pair = False
         self.tolerance_inputs = []
         fields = (("R tolerance (%)", self.tolerance_r), ("C tolerance (%)", self.tolerance_c))
         for index, (label, variable) in enumerate(fields):
@@ -226,8 +227,9 @@ class DesktopApp:
         self.tolerance_save_button.configure(state="disabled")
         self.tolerance_save_label.grid_remove()
 
-    def _refresh_tolerances(self, *args):
-        if not self.tolerance_panel.winfo_manager() or self.result is None or self.controller.busy:
+    def _refresh_tolerances(self, *args, keep_tradeoff_limits=False):
+        if (self._setting_tradeoff_pair or not self.tolerance_panel.winfo_manager()
+                or self.result is None or self.controller.busy):
             return
         self._clear_tolerance_export()
         try:
@@ -266,7 +268,7 @@ class DesktopApp:
         self._tolerance_report = report
         self.tolerance_save_button.configure(state="normal")
         self._draw_tolerance_bands(report)
-        self._draw_tradeoff()
+        self._draw_tradeoff(keep_limits=keep_tradeoff_limits)
 
     def _toggle_tradeoff(self):
         if self.tradeoff_canvas is None:
@@ -276,6 +278,7 @@ class DesktopApp:
             figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
             figure.add_subplot()
             self.tradeoff_canvas = FigureCanvasTkAgg(figure, master=self.chart)
+            self.tradeoff_canvas.mpl_connect("button_press_event", self._pick_tradeoff_pair)
         widget = self.tradeoff_canvas.get_tk_widget()
         if widget.winfo_manager():
             self._hide_tradeoff()
@@ -285,6 +288,30 @@ class DesktopApp:
             self.tradeoff_button.configure(text="Show frequency response")
             self._draw_tradeoff()
 
+    def _pick_tradeoff_pair(self, event):
+        from matplotlib.backend_bases import MouseButton
+
+        if self.controller.busy or not self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            return
+        axis = self.tradeoff_canvas.figure.axes[0]
+        if event.button != MouseButton.LEFT or event.inaxes is not axis:
+            return
+        legend = axis.get_legend()
+        if legend is not None and legend.contains(event)[0]:
+            return
+        resistance, capacitance = event.xdata, event.ydata
+        limit = MAX_COMPONENT_TOLERANCE * 100
+        if (resistance is None or capacitance is None
+                or not (0 <= resistance <= limit and 0 <= capacitance <= limit)):
+            return
+        self._setting_tradeoff_pair = True
+        try:
+            self.tolerance_r.set(f"{resistance:.6g}")
+            self.tolerance_c.set(f"{capacitance:.6g}")
+        finally:
+            self._setting_tradeoff_pair = False
+        self._refresh_tolerances(keep_tradeoff_limits=True)
+
     def _hide_tradeoff(self):
         if self.tradeoff_canvas is not None and self.tradeoff_canvas.get_tk_widget().winfo_manager():
             self.tradeoff_canvas.get_tk_widget().pack_forget()
@@ -292,10 +319,11 @@ class DesktopApp:
             self.tradeoff_button.configure(text="Show tolerance tradeoff")
             self.canvas.draw_idle()
 
-    def _draw_tradeoff(self):
+    def _draw_tradeoff(self, *, keep_limits=False):
         if self.tradeoff_canvas is None or not self.tradeoff_canvas.get_tk_widget().winfo_manager():
             return
         axis = self.tradeoff_canvas.figure.axes[0]
+        x_limits, y_limits = axis.get_xlim(), axis.get_ylim()
         axis.clear()
         spec = self.result.request.spec
         points = component_tolerance_tradeoff(spec, self.result.best.candidate, 51)
@@ -318,8 +346,9 @@ class DesktopApp:
                          clip_on=False)
         axis.set_xlabel("Resistor tolerance · %", color=MUTED)
         axis.set_ylabel("Capacitor tolerance · %", color=MUTED)
-        axis.set_xlim(0, axis.get_xlim()[1])
-        axis.set_ylim(0, axis.get_ylim()[1])
+        axis.set_title("Click to set R and C tolerances", color=MUTED, fontsize=9)
+        axis.set_xlim(x_limits if keep_limits else (0, axis.get_xlim()[1]))
+        axis.set_ylim(y_limits if keep_limits else (0, axis.get_ylim()[1]))
         axis.grid(True, alpha=.18)
         if points or report is not None:
             axis.legend(loc="best", frameon=False, fontsize=8)

@@ -3,6 +3,7 @@ import json
 import time
 import tkinter as tk
 
+from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 
@@ -98,6 +99,38 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         assert list(boundary.get_ydata()) == [100 * row["maximum_capacitance_fraction"] for row in rows]
         marker = tradeoff_axis.collections[-1]
         assert marker.get_label() == "Selected pair exceeds target" and marker.get_offsets().tolist() == [[1., 5.]]
+
+        def click_tradeoff(r, c, button=MouseButton.LEFT):
+            canvas = app.tradeoff_canvas
+            canvas.draw()
+            x, y = tradeoff_axis.transData.transform((r, c))
+            event = MouseEvent("button_press_event", canvas, x, y, button=button)
+            canvas.callbacks.process(event.name, event)
+
+        original_limits = tradeoff_axis.get_xlim(), tradeoff_axis.get_ylim()
+        click_tradeoff(.02, .03, MouseButton.RIGHT)
+        click_tradeoff(-.2, .03)
+        legend_box = tradeoff_axis.get_legend().get_window_extent()
+        event = MouseEvent("button_press_event", app.tradeoff_canvas,
+                           (legend_box.x0 + legend_box.x1) / 2, (legend_box.y0 + legend_box.y1) / 2,
+                           button=MouseButton.LEFT)
+        app.tradeoff_canvas.callbacks.process(event.name, event)
+        assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("1", "5")
+        click_tradeoff(.02, .03)
+        assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("0.02", "0.03")
+        assert (tradeoff_axis.get_xlim(), tradeoff_axis.get_ylim()) == original_limits
+        assert tradeoff_axis.collections[-1].get_label() == "Selected pair fits"
+        selected_tolerances = ComponentTolerances(resistance_fraction=.0002, capacitance_fraction=.0003)
+        assert app._tolerance_report == tolerance_report(archive, selected_tolerances)
+        click_tradeoff(.45, 2.)
+        assert tradeoff_axis.collections[-1].get_label() == "Selected pair exceeds target"
+        assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("0.45", "2")
+        tradeoff_axis.set_xlim(0, 25)
+        click_tradeoff(21., 1.)
+        assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("0.45", "2")
+        app.tolerance_r.set("1")
+        app.tolerance_c.set("5")
+
         destination = ""
         selections = []
 
@@ -132,6 +165,8 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tradeoff_button.invoke()
         assert app.canvas.get_tk_widget().winfo_manager() == "pack"
         assert not app.tradeoff_canvas.get_tk_widget().winfo_manager()
+        click_tradeoff(.02, .03)
+        assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("0", "0")
         assert_bands(tolerance_report(archive, ComponentTolerances(resistance_fraction=0, capacitance_fraction=0)))
 
         app.tolerance_r.set("1")
