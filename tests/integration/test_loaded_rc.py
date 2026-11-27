@@ -7,6 +7,7 @@ from circuforge.application import run_design
 from circuforge.cli import main
 from circuforge.contracts import LOADED_CUTOFF_METHOD, DesignRequest
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
+from circuforge.domain.tolerance import ComponentTolerances
 from circuforge.evaluation.design_acceptance import audit_design, read_saved_design_zip
 from circuforge.simulation.ngspice import Ngspice, SimulationError, executable_path
 
@@ -37,13 +38,36 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
     assert result.assumptions[:2] == request.spec.boundary_assumptions and result.cutoff_method == LOADED_CUTOFF_METHOD
     assert audit_design(output, request) == read_saved_design_zip(output / "bundle.zip") == result
 
+    budgets = []
     for path in (output, output / "bundle.zip"):
-        assert main(["--ngspice", str(tmp_path / "missing-ngspice.exe"), "tolerance-report",
-                     "--design", str(path), "--resistance-percent", "0", "--capacitance-percent", "0"]) == 0
+        prefix = ["--ngspice", str(tmp_path / "missing-ngspice.exe")]
+        options = ["--design", str(path), "--resistance-percent", "0", "--capacitance-percent", "0"]
+        assert main([*prefix, "tolerance-report", *options]) == 0
         receipt = json.loads(capsys.readouterr().out)
         assert receipt["new_simulator_calls"] == 0 and receipt["nominal_measured_status"] == result.status
         assert receipt["target_coverage"] == ("outside_target" if miss else "fully_within_target")
         assert receipt["predicted_cutoff_range_hz"] == pytest.approx({"minimum": expected, "maximum": expected})
+        assert main([*prefix, "tolerance-budget", *options]) == 0
+        budget = json.loads(capsys.readouterr().out)
+        assert budget["analysis"] == "analytic_rc_component_tolerance_budget"
+        budgets.append(budget)
+        assert {key: budget[key] for key in receipt if key != "analysis"} == {
+            key: value for key, value in receipt.items() if key != "analysis"
+        }
+        assert budget["maximum_supported_component_fraction"] == .2
+        c_limit = budget["maximum_capacitance_fraction_at_selected_resistance"]
+        r_limit = budget["maximum_resistance_fraction_at_selected_capacitance"]
+        if miss:
+            assert c_limit is None and r_limit is None
+            continue
+        assert c_limit == pytest.approx(.001 / 1.001)
+        low, high = request.spec.target_cutoff_range_hz
+        assert 0 < r_limit < .2
+        for fraction, fits in ((r_limit, True), (r_limit + 1e-7, False)):
+            low_r, high_r = ComponentTolerances(resistance_fraction=fraction, capacitance_fraction=0.).cutoff_range_hz(
+                request.spec, request.candidate)
+            assert (low <= low_r and high_r <= high) == fits
+    assert budgets[0] == budgets[1]
 
     assert main(["tolerance-report", "--design", str(output), "--resistance-percent", "1",
                  "--capacitance-percent", "5"]) == 0

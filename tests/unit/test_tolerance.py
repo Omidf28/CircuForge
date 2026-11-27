@@ -101,10 +101,11 @@ def test_tolerance_limit_rejects_invalid_fixed_tolerance(bad, solve):
         solve(DesignSpec(), CircuitCandidate(), bad)
 
 
-def test_tolerance_report_rejects_corrupt_zip_and_invalid_input(tmp_path, capsys):
+@pytest.mark.parametrize("command", ["tolerance-report", "tolerance-budget"])
+def test_tolerance_cli_rejects_corrupt_zip_and_invalid_input(tmp_path, capsys, command):
     archive = tmp_path / "corrupt.zip"
     archive.write_bytes(b"invalid ZIP")
-    args = ["tolerance-report", "--design", str(archive), "--resistance-percent", "1",
+    args = [command, "--design", str(archive), "--resistance-percent", "1",
             "--capacitance-percent"]
     assert main([*args, "5"]) == 2
     assert json.loads(capsys.readouterr().err)["error"] == "invalid saved design evidence"

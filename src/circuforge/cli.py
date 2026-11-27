@@ -27,10 +27,14 @@ def main(argv=None) -> int:
     comparison_report = sub.add_parser("comparison-report", help="audit a saved comparison and write a local HTML report")
     comparison_report.add_argument("--comparison", type=Path, required=True, help="directory created by compare")
     comparison_report.add_argument("--output", type=Path, required=True, help="new HTML file")
-    tolerance = sub.add_parser("tolerance-report", help="compute the cutoff interval for a saved measured RC design")
-    tolerance.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
-    tolerance.add_argument("--resistance-percent", type=float, required=True, help="symmetric R tolerance, 0 to 20")
-    tolerance.add_argument("--capacitance-percent", type=float, required=True, help="symmetric C tolerance, 0 to 20")
+    for command, help_text in (
+        ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
+        ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
+    ):
+        tolerance = sub.add_parser(command, help=help_text)
+        tolerance.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
+        tolerance.add_argument("--resistance-percent", type=float, required=True, help="symmetric R tolerance, 0 to 20")
+        tolerance.add_argument("--capacitance-percent", type=float, required=True, help="symmetric C tolerance, 0 to 20")
     design = sub.add_parser("design", help="shared typed design with JSON/CSV/PNG, raw history and ZIP export")
     design.add_argument("--request", type=Path, required=True, help="bounded structured design request JSON")
     design.add_argument("--output", type=Path, required=True, help="new artifact directory")
@@ -60,13 +64,14 @@ def main(argv=None) -> int:
             write_comparison_report(args.comparison, args.output)
             print(json.dumps({"status": "report_written", "output": str(args.output)}))
             return 0
-        if args.command == "tolerance-report":
+        if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
-            from circuforge.evaluation.tolerance_report import tolerance_report
+            from circuforge.evaluation.tolerance_report import tolerance_budget, tolerance_report
 
             tolerances = ComponentTolerances(resistance_fraction=args.resistance_percent / 100,
                                              capacitance_fraction=args.capacitance_percent / 100)
-            print(json.dumps(tolerance_report(args.design, tolerances), indent=2, allow_nan=False))
+            analyze = tolerance_report if args.command == "tolerance-report" else tolerance_budget
+            print(json.dumps(analyze(args.design, tolerances), indent=2, allow_nan=False))
             return 0
         if args.command == "design":
             from circuforge.application import load_request, run_design

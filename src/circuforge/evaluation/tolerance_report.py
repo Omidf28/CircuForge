@@ -3,17 +3,37 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 from circuforge.contracts import DesignResult
-from circuforge.domain.tolerance import ComponentTolerances
+from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
+                                        maximum_capacitance_tolerance, maximum_resistance_tolerance)
 from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
 
 
-def tolerance_report(path: Path, tolerances: ComponentTolerances) -> dict:
+def _read_measurement(path: Path) -> DesignResult:
     reader = read_saved_design if path.is_dir() else read_saved_design_zip
     try:
-        result = reader(path)
+        return reader(path)
     except (BadZipFile, KeyError, TypeError) as exc:
         raise ValueError("invalid saved design evidence") from exc
-    return tolerance_summary(result, tolerances)
+
+
+def tolerance_report(path: Path, tolerances: ComponentTolerances) -> dict:
+    return tolerance_summary(_read_measurement(path), tolerances)
+
+
+def tolerance_budget(path: Path, tolerances: ComponentTolerances) -> dict:
+    """Analyze the entered pair plus the limit on each component independently."""
+    measured = _read_measurement(path)
+    report = tolerance_summary(measured, tolerances)
+    spec, candidate = measured.request.spec, measured.best.candidate
+    return {
+        **report,
+        "analysis": "analytic_rc_component_tolerance_budget",
+        "maximum_resistance_fraction_at_selected_capacitance": maximum_resistance_tolerance(
+            spec, candidate, tolerances.capacitance_fraction),
+        "maximum_capacitance_fraction_at_selected_resistance": maximum_capacitance_tolerance(
+            spec, candidate, tolerances.resistance_fraction),
+        "maximum_supported_component_fraction": MAX_COMPONENT_TOLERANCE,
+    }
 
 
 def tolerance_summary(result: DesignResult, tolerances: ComponentTolerances) -> dict:
