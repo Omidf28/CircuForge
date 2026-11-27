@@ -2,9 +2,9 @@
 
 ## Current continuation (2026-11-27)
 
-The local development branch adds the offline CLI command `tolerance-budget`
-for the two component tolerance limits. See docs/LOADED_RC.md and
-planning/HANDOFF.md.
+The local 0.4.18 Windows handoff adds the offline CLI command `tolerance-budget`
+for both component tolerance limits. See docs/LOADED_RC.md,
+docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
 
 The local 0.4.17 Windows handoff derives the maximum resistor tolerance
 for the chosen capacitor tolerance. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md

@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.17 handoff** estimates the maximum tolerance of
-each component given the other component's tolerance and the saved target.
-Open a bundled measured RC design and select **Show component tolerances**.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0417-windows-handoff--2026-11-27) ·
-[Desktop tolerance panel](docs/DESKTOP.md#check-component-tolerances).
+The **local Windows 0.4.18 handoff** adds `tolerance-budget` for saved RC
+designs. The command produces both conditional component limits in JSON
+and runs without ngspice.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0418-windows-handoff--2026-11-27) ·
+[CLI tolerance budget](docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

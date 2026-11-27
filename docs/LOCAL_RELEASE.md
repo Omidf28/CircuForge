@@ -1,5 +1,32 @@
 # Local handoff bundles
 
+## CircuForge 0.4.18 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.18-local-8d64782-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,499,591-byte
+archive has SHA-256
+`919489c023967318c55955e14e8406643d1dacce6e2e05338e5546849a24424f`.
+On this workstation, start the checked desktop installation with
+`Releases/v0418/Open CircuForge 0.4.18.cmd`.
+
+Run `tolerance-budget` on the bundled `examples/saved-design` at 0% input
+tolerances to reproduce `examples/component-tolerance-budget.json`.
+Each limit is a fraction calculated with the other component's input
+tolerance fixed. Both limits are approximately 0.000999 for that example.
+See [CLI usage](LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+
+Source `8d6478283eb44417c6672facb90ba9b5fa602fcb` passed 651 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel builds
+matched byte for byte, all 42 runtime files matched the source and
+installation, and all 50 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.17 each reproduced the bundled
+JSON and five further offline budget reports. Both rejected a corrupt ZIP
+and an invalid percentage. The historical `tolerance-report` JSON matched
+after Windows line-ending normalization. The withdrawn desktop test and
+two launcher checks passed without opening a window. Evidence is in
+`Releases/v0418/final-proof.json`.
+
 ## CircuForge 0.4.17 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.17-local-c61f991-py312.zip` contains the Python 3.12

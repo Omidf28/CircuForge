@@ -113,7 +113,7 @@ The 0.4.13 desktop exposes the same calculation in
 
 ## Get component tolerance limits from the CLI
 
-`tolerance-budget` accepts the same saved designs and percentages as
+In 0.4.18, `tolerance-budget` accepts the same saved designs and percentages as
 `tolerance-report`. It reports the cutoff range for the entered pair and
 computes the maximum R tolerance at that C tolerance and the maximum C
 tolerance at that R tolerance.
@@ -129,6 +129,8 @@ target cannot be met at the selected tolerance of the other component, even
 with a fixed value for the component being solved for. A value equal to
 `maximum_supported_component_fraction` means the full supported range fits.
 The saved example reports about 0.000999 for both limits at 0% R and C inputs.
+The Windows bundle includes the output at
+`examples/component-tolerance-budget.json`.
 
 Each limit assumes the other component's entered tolerance. Use the
 reported cutoff range to check a pair of tolerances together. The command

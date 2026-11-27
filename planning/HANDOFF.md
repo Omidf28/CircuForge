@@ -1,12 +1,21 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.18 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.18` packages `8d64782` with
+`tolerance-budget` and its JSON example. The 651-test suite, 27 installed
+CLI/HTTP calls and 50 archive checksums passed. Fresh and upgraded
+installations each produced six offline budget reports and rejected
+two invalid inputs. The withdrawn desktop and launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## CLI component tolerance limits — 2026-11-27
 
 P7-C17 is complete on `codex/cli-tolerance-budget` at `991242b`.
 `tolerance-budget` audits a measured folder or ZIP and reports the current
 cutoff interval and both conditional component limits. A limit of `null`
 means even a fixed value for the component fails at the other component's
-selected tolerance. The local 0.4.17 Windows handoff remains current.
+selected tolerance. The local 0.4.18 Windows handoff includes this command.
 
 All 651 core tests and 27 installed CLI/HTTP calls passed. The fresh
 installation produced six offline budget reports and rejected invalid
