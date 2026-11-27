@@ -1,4 +1,5 @@
 """Exercise the tolerance panel with a real result and a withdrawn Tk root."""
+import json
 import time
 import tkinter as tk
 
@@ -14,6 +15,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
     try:
         app = DesktopApp(root, output_root=tmp_path / "runs")
         assert app.tolerance_button.instate(["disabled"])
+        assert app.tolerance_save_button.instate(["disabled"])
         assert not app.tolerance_panel.winfo_manager()
         app.variables["mode"].set("Simulate R/C")
         app.variables["source_impedance_ohm"].set("1000")
@@ -52,9 +54,23 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         assert expected_text in app.tolerance_notice.get()
         assert "Partly within target" in app.tolerance_notice.get()
         assert "No new simulator calls" in app.tolerance_notice.get()
+        assert app.tolerance_save_button.instate(["!disabled"])
+        destination = ""
+        selections = []
+
+        def choose_export(**kwargs):
+            selections.append(kwargs)
+            return str(destination)
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", choose_export)
+        app.tolerance_save_button.invoke()
+        assert len(selections) == 1 and not app.tolerance_save_label.winfo_manager()
         for invalid in ("", "abc", "nan", "inf", "-1", "20.1"):
             app.tolerance_r.set(invalid)
             assert app.tolerance_notice.get() == "Enter an R and C tolerance from 0% to 20%."
+            assert app.tolerance_save_button.instate(["disabled"])
+            app.tolerance_save_button.invoke()
+        assert len(selections) == 1
         app.tolerance_r.set("20")
         assert "Predicted cutoff" in app.tolerance_notice.get()
         app.tolerance_r.set("0")
@@ -65,15 +81,41 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tolerance_c.set("5")
         app.variables["target_hz"].set("9876")
         assert expected_text in app.tolerance_notice.get()
+        destination = tmp_path / "preview with spaces.json"
+        app.tolerance_save_button.invoke()
+        assert json.loads(destination.read_bytes()) == expected
+        assert destination.read_bytes() == (json.dumps(expected, indent=2, allow_nan=False) + "\n").encode()
+        assert app.tolerance_save_label.cget("text") == f"Saved {destination.name}"
+        assert "Predicted cutoff" in app.tolerance_notice.get()
+
+        destination = original_output / "report.json"
+        app.tolerance_save_button.invoke()
+        assert "already exists" in app.tolerance_save_label.cget("text")
+        assert destination.read_bytes() == saved_bytes[destination]
+        destination = tmp_path / "missing" / "report.json"
+        app.tolerance_save_button.invoke()
+        assert "Could not save tolerance report" in app.tolerance_save_label.cget("text")
+        assert not destination.parent.exists()
+
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **kwargs: str(archive))
         app.saved_zip_button.invoke()
         assert app.tolerance_button.instate(["disabled"])
+        assert app.tolerance_save_button.instate(["disabled"])
         settle()
         assert app.result == original
         assert app.metrics["calls"].get() == "1"
         assert app.status.get() == "PASSED — measured target met"
         assert expected_text in app.tolerance_notice.get()
+        assert not app.tolerance_save_label.winfo_manager()
+        app.tolerance_r.set("20")
+        app.tolerance_c.set("0")
+        destination = tmp_path / "reopened.json"
+        app.tolerance_save_button.invoke()
+        updated = tolerance_report(archive, ComponentTolerances(resistance_fraction=.2, capacitance_fraction=0))
+        assert json.loads(destination.read_bytes()) == updated
+        assert not list(tmp_path.rglob(".circuforge-tolerances-*.tmp"))
         app.tolerance_button.invoke()
+        assert app.tolerance_save_button.instate(["disabled"])
         assert not app.tolerance_panel.winfo_manager() and not app.tolerance_notice.get()
         assert list((tmp_path / "runs").iterdir()) == [original_output]
         assert all(path.read_bytes() == data for path, data in saved_bytes.items())

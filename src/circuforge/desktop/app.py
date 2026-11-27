@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
+import json
 import math
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ except ImportError:
 from pydantic import ValidationError
 
 from circuforge import __version__
+from circuforge.artifacts import write_new_text
 from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
                                      build_request, load_form_request, prepare_form_request,
@@ -171,6 +173,7 @@ class DesktopApp:
         self.tolerance_r = tk.StringVar(self.root, value="1")
         self.tolerance_c = tk.StringVar(self.root, value="5")
         self.tolerance_notice = tk.StringVar(self.root)
+        self._tolerance_report: dict | None = None
         self.tolerance_inputs = []
         fields = (("R tolerance (%)", self.tolerance_r), ("C tolerance (%)", self.tolerance_c))
         for index, (label, variable) in enumerate(fields):
@@ -180,9 +183,16 @@ class DesktopApp:
             entry.grid(row=0, column=column + 1, sticky="w", padx=(5, 14))
             self.tolerance_inputs.append(entry)
             variable.trace_add("write", self._refresh_tolerances)
+        self.tolerance_save_button = ttk.Button(self.tolerance_panel, text="Save tolerance JSON…",
+                                                command=self._save_tolerance_report, state="disabled")
+        self.tolerance_save_button.grid(row=0, column=4, sticky="w")
         self.tolerance_label = tk.Label(self.tolerance_panel, textvariable=self.tolerance_notice, bg=BG, fg=MUTED,
                                         justify="left", anchor="w", wraplength=420, font=("Segoe UI", 9))
-        self.tolerance_label.grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        self.tolerance_label.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.tolerance_save_label = tk.Label(self.tolerance_panel, bg=BG, fg=MUTED, justify="left",
+                                             anchor="w", wraplength=420, font=("Segoe UI", 9))
+        self.tolerance_save_label.grid(row=2, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.tolerance_save_label.grid_remove()
 
     def _toggle_tolerances(self):
         if self.tolerance_panel.winfo_manager():
@@ -196,10 +206,17 @@ class DesktopApp:
         self.tolerance_panel.grid_remove()
         self.tolerance_button.configure(text="Show component tolerances")
         self.tolerance_notice.set("")
+        self._clear_tolerance_export()
+
+    def _clear_tolerance_export(self):
+        self._tolerance_report = None
+        self.tolerance_save_button.configure(state="disabled")
+        self.tolerance_save_label.grid_remove()
 
     def _refresh_tolerances(self, *args):
         if not self.tolerance_panel.winfo_manager() or self.result is None or self.controller.busy:
             return
+        self._clear_tolerance_export()
         try:
             tolerances = ComponentTolerances(resistance_fraction=float(self.tolerance_r.get()) / 100,
                                             capacitance_fraction=float(self.tolerance_c.get()) / 100)
@@ -216,6 +233,32 @@ class DesktopApp:
             f"Saved target: {target['minimum']:,.6g}–{target['maximum']:,.6g} Hz\n"
             f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls"
         )
+        self._tolerance_report = report
+        self.tolerance_save_button.configure(state="normal")
+
+    def _save_tolerance_report(self):
+        report = self._tolerance_report
+        if self.controller.busy or report is None:
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save component tolerance report",
+            initialfile="component-tolerance-report.json", defaultextension=".json",
+            confirmoverwrite=False, filetypes=(("Tolerance report", "*.json"),),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        try:
+            write_new_text(path, json.dumps(report, indent=2, allow_nan=False) + "\n",
+                           temporary_prefix=".circuforge-tolerances-")
+        except FileExistsError:
+            message = f"{path.name} already exists. Choose a new filename."
+        except (ValueError, OSError) as exc:
+            message = f"Could not save tolerance report. {exc}"
+        else:
+            message = f"Saved {path.name}"
+        self.tolerance_save_label.configure(text=message)
+        self.tolerance_save_label.grid()
 
     def _styles(self):
         style = ttk.Style(self.root)
@@ -246,6 +289,7 @@ class DesktopApp:
         self.saved_label.configure(wraplength=footer_width)
         self.comparison_label.configure(wraplength=footer_width)
         self.tolerance_label.configure(wraplength=max(200, event.width - 12))
+        self.tolerance_save_label.configure(wraplength=max(200, event.width - 12))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -484,6 +528,8 @@ class DesktopApp:
             entry.configure(state="normal" if enabled and measured else "disabled")
         if enabled and measured:
             self._refresh_tolerances()
+        else:
+            self._clear_tolerance_export()
 
     def _comparison_message(self, text):
         self.comparison_notice.set(text)
