@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.18 handoff** adds `tolerance-budget` for saved RC
-designs. The command produces both conditional component limits in JSON
-and runs without ngspice.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0418-windows-handoff--2026-11-27) ·
+The **local Windows 0.4.19 handoff** shows the common tolerance for
+independently varying R and C in the desktop and
+`tolerance-budget --equal-limit`. Both can evaluate saved designs offline.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0419-windows-handoff--2026-11-27) ·
 [CLI tolerance budget](docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

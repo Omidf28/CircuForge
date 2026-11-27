@@ -256,7 +256,7 @@ supported input range. Both limits apply to the saved circuit and its
 source, load and target. Evaluate an actual pair of percentages to check
 the predicted interval for that pair.
 
-On the local development branch, **Equal R and C tolerance limit** gives
+In 0.4.19, **Equal R and C tolerance limit** gives
 the largest common tolerance for both components on the saved circuit.
 Each component can vary independently within that same percentage.
 This readout is independent of the two entered percentages. Their

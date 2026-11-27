@@ -138,7 +138,7 @@ audits the saved result and runs without ngspice. A valid calculation
 returns exit code 0 even if a limit is `null`. Invalid input or evidence
 returns 2. The `tolerance-report` JSON remains compatible with saved examples.
 
-To evaluate parts with the same tolerance rating, add `--equal-limit`.
+In 0.4.19, add `--equal-limit` to evaluate parts with the same tolerance rating.
 The additional `maximum_equal_component_fraction` field applies that
 fraction independently to both R and C when checking the cutoff corners.
 It depends only on the saved circuit and target. The two input percentages
@@ -150,4 +150,5 @@ python -m circuforge tolerance-budget --design examples/saved-design --resistanc
 ```
 
 For the unloaded saved example, the common limit is approximately
-0.0004996, or ±0.04996% for each component.
+0.0004996, or ±0.04996% for each component. The Windows bundle includes the
+output at `examples/equal-component-tolerance-budget.json`.

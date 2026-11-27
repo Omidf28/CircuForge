@@ -1,11 +1,20 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.19 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.19` packages `017998a` with the common
+R/C tolerance in the desktop and CLI. The 669-test suite, 27 installed
+CLI/HTTP calls, eight ngspice corner sweeps and 51 archive checksums
+passed. Clean and upgraded installations matched the desktop and CLI
+results on saved designs. The withdrawn live test and launcher checks
+also passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Common component tolerance limit — 2026-11-27
 
 P7-C18 is complete on `codex/shared-component-tolerance` at `5c6970c`.
 The desktop shows the largest common envelope for independently varying
 R and C. `tolerance-budget --equal-limit` adds the same bound to the CLI
-output. The 0.4.18 ZIP remains the current Windows handoff.
+output. The local 0.4.19 Windows handoff includes this feature.
 
 All 669 core tests and 27 installed CLI/HTTP calls passed. Eight raw-audited
 ngspice sweeps checked the extreme corners 0.2 percentage points below and
