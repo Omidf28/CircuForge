@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopResistorTolerance": "P7-C16 at 412ae9f computes the maximum supported R tolerance for the entered C tolerance and saved target. 650 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopCapacitorTolerance": "P7-C15 at 295fe35 computes the maximum C tolerance for an entered R tolerance, using the displayed design and saved target. 627 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceExport": "P7-C13 at 19ff862 exports the displayed component-tolerance report from the desktop as CLI-compatible JSON. The 604-test suite and 27 installed CLI/HTTP calls passed. Three withdrawn installed exports matched the CLI without new simulations. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -895,6 +896,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C16",
+          "owner": "Codex",
+          "title": "Calculate the resistor tolerance limit in the desktop",
+          "action": "Find the maximum supported R tolerance for the specified capacitor tolerance and saved target.",
+          "deliverable": "A reciprocal desktop readout with an explicit no-fit or input-limit outcome.",
+          "acceptance": "Verify the limit independently and measure real corner sweeps on both sides for both topologies. Check fresh-installed behavior and compatibility with the saved JSON report.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C15"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 412ae9f. 650 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps and withdrawn source and installed checks passed. The historical JSON sample matched byte for byte. See planning/HANDOFF.md and Automatic_Acceptance/desktop-resistor-tolerance-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C15",
           "owner": "Codex",

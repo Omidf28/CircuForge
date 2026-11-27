@@ -249,6 +249,13 @@ corners already fall outside the target with C fixed, the panel explains
 that even 0% C tolerance fails. The displayed limit is rounded. Enter
 a candidate tolerance to check its predicted range and coverage.
 
+On the local development branch, **R tolerance limit at this C** performs
+the reciprocal check using the entered C tolerance. The panel reports when
+even 0% R fails, or when ±20% R still fits. The latter is the limit of the
+supported input range. Both limits apply to the saved circuit and its
+source, load and target. Evaluate an actual pair of percentages to check
+the predicted interval for that pair.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,
