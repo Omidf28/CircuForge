@@ -1,5 +1,18 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.11 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.11` packages `4db22e2` with analytic
+RC design for a specified source and load. The E24 example retained its
+measured miss at 3510.5382 Hz. A separate continuous high-pass design
+passed at 1500.0941 Hz. The 601 core tests, 27 standard installed calls
+and six loaded-design interface calls passed.
+
+Both independent wheels matched and all 48 ZIP checksums passed.
+Clean and upgraded installations reproduced their measured waveforms
+in desktop and CLI runs. The desktop tests stayed withdrawn.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Design RC with source and load resistance — 2026-11-27
 
 P7-C10 is complete on `codex/rc-loaded-design` at `5db131d`.

@@ -1,5 +1,32 @@
 # Local handoff bundles
 
+## CircuForge 0.4.11 Windows handoff — 2026-11-27
+
+The local artifact workspace contains `Releases/CircuForge-0.4.11-local-4db22e2-py312.zip`
+(1,469,932 bytes). SHA-256 is `121d2c6bf7c1d233b1d0e29edf9340c5e874442a382bcf38c189fd11c67e2163`.
+Choose **Open design ZIP…**, open `examples/measured-loaded-analytic.zip`,
+and select **Use measured request** to restore the E24 bounds and the 1 kΩ
+source and load. The matching request is `example-loaded-analytic-request.json`.
+The candidate used a 1 kΩ resistor and a 68 nF capacitor. Its measured cutoff
+was 3510.5382 Hz and retained the measured miss against 3500 Hz at the original
+0.1% tolerance. A continuous loaded high-pass design measured 1500.0941 Hz
+against 1500 Hz and passed.
+
+Source `4db22e20a875271f644f55c75e7ad0768a8bcdac` passed 601 core tests
+without skips, the standard 27-call installed CLI/HTTP gate and six
+loaded-design interface calls. Independent wheels matched and the extracted
+ZIP passed all 48 listed checksums. All 41 runtime files matched the frozen
+source and installed wheel.
+
+The clean installation restored the analytic E24 sample and reproduced all
+601 waveform points in separate desktop and CLI runs. An upgrade from 0.4.10
+reproduced all 601 points from that version's manual loaded-RC sample.
+The widget tests kept the windows withdrawn. The local launcher
+`Releases/v0411/Open CircuForge 0.4.11.cmd` passed its check from two
+directories. The installed build also regenerated eight historical
+comparison reports from 849 saved calls. Evidence is in
+`Releases/v0411/final-proof.json`.
+
 ## CircuForge 0.4.10 Windows handoff — 2026-11-26
 
 The local artifact workspace contains `Releases/CircuForge-0.4.10-local-c7211eb-py312.zip`

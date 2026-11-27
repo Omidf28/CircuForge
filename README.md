@@ -1,14 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.10 handoff** adds **source and load resistance** to
-explicit RC simulation. Open the included measured loaded-RC ZIP and use
-**Use measured request** to recover its settings. The bundle also includes
-continuous and E24 examples.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0410-windows-handoff--2026-11-26) ·
-[Loaded RC workflow](docs/LOADED_RC.md).
-
-The local loaded-design development build also uses these settings in
-**Analytic design** for continuous or nominal E24 components.
+The **local Windows 0.4.11 handoff** uses source and load resistance in
+**Analytic design** for continuous or nominal E24 components. Open the
+included measured loaded-design ZIP and select **Use measured request** to
+restore its settings. The bundle includes examples for manual simulation.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0411-windows-handoff--2026-11-27) ·
 [Loaded analytic design](docs/LOADED_RC.md#design-with-a-specified-source-and-load).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

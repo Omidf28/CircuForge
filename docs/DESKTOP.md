@@ -221,7 +221,7 @@ In 0.4.10, **Simulate R/C** includes
 **Source R · Ω** and **Load R · Ω**. The measured result shows the modeled
 source, load and reference passband gain. [Loaded RC model](LOADED_RC.md).
 
-The loaded-design development build makes the source and load fields
+Version 0.4.11 makes the source and load fields
 available in **Analytic design** as well. It selects R and C for the target
 cutoff with either **Continuous** or **E24** selected.
 

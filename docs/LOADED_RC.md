@@ -51,7 +51,7 @@ terminations use ideal linear models.
 
 ## Design with a specified source and load
 
-In the development build, choose **Analytic design** and enter a target
+In 0.4.11, choose **Analytic design** and enter a target
 cutoff, component bounds and the source and load resistances. For typed
 CLI and loopback API requests, set `"method": "analytic_rc"` with those
 values in `spec`. The measured report includes the selected pair. Manual
@@ -73,6 +73,9 @@ python -m circuforge design --request examples/design-loaded-analytic.json --out
 This low-pass example requests 3500 Hz using a 1 kΩ source, load and filter
 resistor. The allowed E24 capacitors range from 62 to 75 nF. CircuForge
 chooses 68 nF and reports the measured error against its 0.1% tolerance.
+The Windows bundle includes the measured example at
+`examples/measured-loaded-analytic.zip` and its input at
+`example-loaded-analytic-request.json`. [Windows handoff](LOCAL_RELEASE.md).
 The installed example measured 3510.5382 Hz, a 0.301% target miss. A
 separate continuous high-pass design measured 1500.0941 Hz for a 1500 Hz
 target and passed. Both used one simulator call per interface.
