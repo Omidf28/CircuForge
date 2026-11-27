@@ -4,6 +4,7 @@ from zipfile import BadZipFile
 
 from circuforge.contracts import DesignResult
 from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
+                                        component_tolerance_tradeoff,
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance)
 from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
@@ -21,7 +22,8 @@ def tolerance_report(path: Path, tolerances: ComponentTolerances) -> dict:
     return tolerance_summary(_read_measurement(path), tolerances)
 
 
-def tolerance_budget(path: Path, tolerances: ComponentTolerances, *, include_equal_limit: bool = False) -> dict:
+def tolerance_budget(path: Path, tolerances: ComponentTolerances, *, include_equal_limit: bool = False,
+                     tradeoff_samples: int | None = None) -> dict:
     """Analyze the entered pair plus the limit on each component independently."""
     measured = _read_measurement(path)
     report = tolerance_summary(measured, tolerances)
@@ -37,6 +39,11 @@ def tolerance_budget(path: Path, tolerances: ComponentTolerances, *, include_equ
     }
     if include_equal_limit:
         budget["maximum_equal_component_fraction"] = maximum_equal_component_tolerance(spec, candidate)
+    if tradeoff_samples is not None:
+        budget["component_tolerance_tradeoff"] = [
+            {"resistance_fraction": resistance, "maximum_capacitance_fraction": capacitance}
+            for resistance, capacitance in component_tolerance_tradeoff(spec, candidate, tradeoff_samples)
+        ]
     return budget
 
 

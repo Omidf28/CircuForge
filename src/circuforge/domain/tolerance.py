@@ -71,6 +71,29 @@ def maximum_equal_component_tolerance(spec: DesignSpec, candidate: CircuitCandid
     )
 
 
+def component_tolerance_tradeoff(spec: DesignSpec, candidate: CircuitCandidate,
+                                 samples: int) -> list[tuple[float, float]]:
+    """Sample (R fraction, maximum fitting C fraction) on the feasible boundary."""
+    if type(samples) is not int or not 2 <= samples <= 101:
+        raise ValueError("tradeoff samples must be an integer from 2 to 101")
+    maximum_r = maximum_resistance_tolerance(spec, candidate, 0.)
+    if maximum_r is None:
+        return []
+    resistance_fractions = (
+        [0.] if maximum_r == 0 else [maximum_r * (i / (samples - 1)) for i in range(samples)]
+    )
+    boundary = []
+    for resistance in resistance_fractions:
+        maximum_c = _maximum_fitting_tolerance(
+            spec.target_cutoff_range_hz,
+            lambda capacitance: _cutoff_bounds(spec, candidate, resistance, capacitance),
+        )
+        if maximum_c is None:
+            raise ValueError("a sampled resistance fraction falls outside the feasible range")
+        boundary.append((resistance, maximum_c))
+    return boundary
+
+
 def _maximum_fitting_tolerance(target_range: tuple[float, float],
                                cutoff_bounds: Callable[[float], tuple[float, float]]) -> float | None:
     target_low, target_high = target_range

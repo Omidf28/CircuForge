@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from circuforge.cli import main
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.domain.tolerance import (ComponentTolerances, SamplingPlan, ToleranceModel,
+                                        component_tolerance_tradeoff,
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance,
                                         perturb, sample_factors)
@@ -91,6 +92,44 @@ def test_exact_target_edge_allows_zero_component_tolerance():
     assert maximum_capacitance_tolerance(spec, candidate, 0.) == 0.
     assert maximum_resistance_tolerance(spec, candidate, 0.) == 0.
     assert maximum_equal_component_tolerance(spec, candidate) == 0.
+    assert component_tolerance_tradeoff(spec, candidate, 101) == [(0., 0.)]
+
+
+@pytest.mark.parametrize("samples", [1, 102, 2.5, True])
+def test_component_tradeoff_rejects_unsupported_sample_counts(samples):
+    with pytest.raises(ValueError, match="integer from 2 to 101"):
+        component_tolerance_tradeoff(DesignSpec(), CircuitCandidate(), samples)
+
+
+@pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
+@pytest.mark.parametrize("source,load", [(0., "infinite"), (470., 2200.)])
+def test_component_tradeoff_samples_the_feasible_boundary(topology, source, load):
+    def cutoff(r, c):
+        def parallel(value):
+            return value if load == "infinite" else 1 / (1 / value + 1 / load)
+
+        pole = parallel(r + source) if topology == "rc_lowpass" else source + parallel(r)
+        return 1 / (math.tau * pole * c)
+
+    r, c = 1000., 100e-9
+    target = cutoff(r, c) * 1.01
+    spec = DesignSpec(filter_type=topology, source_impedance_ohm=source, load=load,
+                      cutoff_hz=target, relative_error_tolerance=.03)
+    candidate = CircuitCandidate(topology=topology, resistance_ohm=r, capacitance_f=c)
+    boundary = component_tolerance_tradeoff(spec, candidate, 101)
+    assert len(boundary) == 101
+    assert boundary[0][0] == 0 and boundary[-1][1] < 1e-12
+    for (left_r, left_c), (right_r, right_c) in zip(boundary, boundary[1:]):
+        assert left_r < right_r and right_c < left_c
+    for resistance, capacitance in boundary:
+        slow_nominal_c = cutoff(r * (1 + resistance), c)
+        fast_nominal_c = cutoff(r * (1 - resistance), c)
+        expected = min(slow_nominal_c / (target * .97) - 1, 1 - fast_nominal_c / (target * 1.03))
+        assert capacitance == pytest.approx(expected, abs=3e-13)
+        actual = ComponentTolerances(resistance_fraction=resistance, capacitance_fraction=capacitance)
+        minimum, maximum = actual.cutoff_range_hz(spec, candidate)
+        low, high = spec.target_cutoff_range_hz
+        assert low <= minimum <= maximum <= high
 
 
 def test_resistance_tolerance_can_cover_the_entire_supported_range():
@@ -98,6 +137,8 @@ def test_resistance_tolerance_can_cover_the_entire_supported_range():
                       relative_error_tolerance=.01)
     candidate = CircuitCandidate(resistance_ohm=10., capacitance_f=100e-9)
     assert maximum_resistance_tolerance(spec, candidate, .001) == .2
+    points = component_tolerance_tradeoff(spec, candidate, 2)
+    assert len(points) == 2 and points[-1][0] == .2 and points[-1][1] > 0.
 
 
 @pytest.mark.parametrize("bad", [-.01, .21, float("nan"), True])

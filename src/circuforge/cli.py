@@ -38,6 +38,8 @@ def main(argv=None) -> int:
         if command == "tolerance-budget":
             tolerance.add_argument("--equal-limit", action="store_true",
                                    help="include the maximum common percentage limit for R and C")
+            tolerance.add_argument("--tradeoff-samples", type=int, metavar="N",
+                                   help="sample the feasible R/C tolerance boundary at 2 to 101 points")
     design = sub.add_parser("design", help="shared typed design with JSON/CSV/PNG, raw history and ZIP export")
     design.add_argument("--request", type=Path, required=True, help="bounded structured design request JSON")
     design.add_argument("--output", type=Path, required=True, help="new artifact directory")
@@ -73,7 +75,8 @@ def main(argv=None) -> int:
 
             tolerances = ComponentTolerances(resistance_fraction=args.resistance_percent / 100,
                                              capacitance_fraction=args.capacitance_percent / 100)
-            report = (tolerance_budget(args.design, tolerances, include_equal_limit=args.equal_limit)
+            report = (tolerance_budget(args.design, tolerances, include_equal_limit=args.equal_limit,
+                                       tradeoff_samples=args.tradeoff_samples)
                       if args.command == "tolerance-budget" else tolerance_report(args.design, tolerances))
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0

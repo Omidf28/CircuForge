@@ -73,15 +73,29 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
     equal_budget = json.loads(capsys.readouterr().out)
     equal_limit = equal_budget.pop("maximum_equal_component_fraction")
     assert equal_budget == budgets[1]
+    tradeoff_options = ["--resistance-percent", "0", "--capacitance-percent", "0", "--tradeoff-samples", "5"]
+    tradeoffs = []
+    for path in (output, output / "bundle.zip"):
+        assert main(["--ngspice", str(tmp_path / "missing-ngspice.exe"), "tolerance-budget",
+                     "--design", str(path), *tradeoff_options]) == 0
+        tradeoff_report = json.loads(capsys.readouterr().out)
+        tradeoffs.append(tradeoff_report.pop("component_tolerance_tradeoff"))
+        assert tradeoff_report == budgets[1]
+    assert tradeoffs[0] == tradeoffs[1]
     if miss:
         assert equal_limit is None
+        assert tradeoffs[0] == []
     else:
         assert 0 < equal_limit < r_limit and equal_limit < c_limit
+        assert len(tradeoffs[0]) == 5 and tradeoffs[0][-1]["resistance_fraction"] == r_limit
+        assert tradeoffs[0][0]["maximum_capacitance_fraction"] == pytest.approx(c_limit, abs=2e-13)
         for fraction, fits in ((equal_limit, True), (equal_limit + 1e-7, False)):
             minimum, maximum = ComponentTolerances(resistance_fraction=fraction,
                                                   capacitance_fraction=fraction).cutoff_range_hz(
                 request.spec, request.candidate)
             assert (low <= minimum and maximum <= high) == fits
+    assert main(["tolerance-budget", "--design", str(output), *tradeoff_options[:-1], "102"]) == 2
+    assert "integer from 2 to 101" in json.loads(capsys.readouterr().err)["error"]
 
     assert main(["tolerance-report", "--design", str(output), "--resistance-percent", "1",
                  "--capacitance-percent", "5"]) == 0
