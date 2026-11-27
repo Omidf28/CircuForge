@@ -24,7 +24,8 @@ from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLIC
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
 from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
-                                        maximum_capacitance_tolerance, maximum_resistance_tolerance)
+                                        maximum_capacitance_tolerance, maximum_equal_component_tolerance,
+                                        maximum_resistance_tolerance)
 from circuforge.evaluation.tolerance_report import tolerance_summary
 from circuforge.simulation.metrics import passband_gain
 
@@ -243,11 +244,14 @@ class DesktopApp:
             r_text = f"R tolerance at this C: ±{MAX_COMPONENT_TOLERANCE * 100:g}% fits (input limit)"
         else:
             r_text = f"R tolerance limit at this C: about ±{r_limit * 100:.5g}%"
+        equal_limit = maximum_equal_component_tolerance(spec, candidate)
+        equal_text = ("No equal R/C tolerance fits the target, even at 0%."
+                      if equal_limit is None else f"Equal R and C tolerance limit: about ±{equal_limit * 100:.5g}% each")
         self.tolerance_notice.set(
             f"Predicted cutoff: {predicted['minimum']:,.6g}–{predicted['maximum']:,.6g} Hz\n"
             f"Saved target: {target['minimum']:,.6g}–{target['maximum']:,.6g} Hz\n"
             f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls\n"
-            f"{c_text}\n{r_text}"
+            f"{c_text}\n{r_text}\n{equal_text}"
         )
         self._tolerance_report = report
         self.tolerance_save_button.configure(state="normal")

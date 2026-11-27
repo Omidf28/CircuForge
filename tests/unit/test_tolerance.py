@@ -13,7 +13,8 @@ from pydantic import ValidationError
 from circuforge.cli import main
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.domain.tolerance import (ComponentTolerances, SamplingPlan, ToleranceModel,
-                                        maximum_capacitance_tolerance, maximum_resistance_tolerance,
+                                        maximum_capacitance_tolerance, maximum_equal_component_tolerance,
+                                        maximum_resistance_tolerance,
                                         perturb, sample_factors)
 from circuforge.evaluation.statistics import empirical_statistics
 from circuforge.optimization.base import Evaluation
@@ -41,7 +42,7 @@ def test_cutoff_tolerance_bounds_match_loaded_corner_equations(topology):
 @pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
 @pytest.mark.parametrize("source,load", [(0, "infinite"), (470, "infinite"), (470, 2200)])
 @pytest.mark.parametrize("fixed", [0., .01, .1])
-@pytest.mark.parametrize("solve_for", ["capacitance", "resistance"])
+@pytest.mark.parametrize("solve_for", ["capacitance", "resistance", "equal"])
 def test_maximum_tolerance_matches_independent_corner_search(topology, source, load, fixed, solve_for):
     r, c = 1000., 68e-9
 
@@ -52,19 +53,23 @@ def test_maximum_tolerance_matches_independent_corner_search(topology, source, l
         pole = parallel(r + source) if topology == "rc_lowpass" else source + parallel(r)
         return 1 / (math.tau * pole * c)
 
-    target = cutoff(r, c) * 1.01
+    target = cutoff(r, c) * (1 + fixed if solve_for == "equal" else 1.01)
     spec = DesignSpec(filter_type=topology, cutoff_hz=target, source_impedance_ohm=source,
                       load=load, relative_error_tolerance=.03)
     candidate = CircuitCandidate(topology=topology, resistance_ohm=r, capacitance_f=c)
 
     def fits(fraction):
-        resistance, capacitance = (fixed, fraction) if solve_for == "capacitance" else (fraction, fixed)
+        resistance = fixed if solve_for == "capacitance" else fraction
+        capacitance = fixed if solve_for == "resistance" else fraction
         samples = [cutoff(rr, cc) for rr, cc in product((r * (1 - resistance), r * (1 + resistance)),
                                                        (c * (1 - capacitance), c * (1 + capacitance)))]
         return target * .97 <= min(samples) and max(samples) <= target * 1.03
 
-    solve = maximum_capacitance_tolerance if solve_for == "capacitance" else maximum_resistance_tolerance
-    actual = solve(spec, candidate, fixed)
+    if solve_for == "equal":
+        actual = maximum_equal_component_tolerance(spec, candidate)
+    else:
+        solve = maximum_capacitance_tolerance if solve_for == "capacitance" else maximum_resistance_tolerance
+        actual = solve(spec, candidate, fixed)
     if not fits(0):
         assert actual is None
         return
@@ -85,6 +90,7 @@ def test_exact_target_edge_allows_zero_component_tolerance():
     candidate = CircuitCandidate(resistance_ohm=256., capacitance_f=1 / (math.tau * 256 * 1024))
     assert maximum_capacitance_tolerance(spec, candidate, 0.) == 0.
     assert maximum_resistance_tolerance(spec, candidate, 0.) == 0.
+    assert maximum_equal_component_tolerance(spec, candidate) == 0.
 
 
 def test_resistance_tolerance_can_cover_the_entire_supported_range():

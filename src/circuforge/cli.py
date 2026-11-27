@@ -35,6 +35,9 @@ def main(argv=None) -> int:
         tolerance.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
         tolerance.add_argument("--resistance-percent", type=float, required=True, help="symmetric R tolerance, 0 to 20")
         tolerance.add_argument("--capacitance-percent", type=float, required=True, help="symmetric C tolerance, 0 to 20")
+        if command == "tolerance-budget":
+            tolerance.add_argument("--equal-limit", action="store_true",
+                                   help="include the maximum common percentage limit for R and C")
     design = sub.add_parser("design", help="shared typed design with JSON/CSV/PNG, raw history and ZIP export")
     design.add_argument("--request", type=Path, required=True, help="bounded structured design request JSON")
     design.add_argument("--output", type=Path, required=True, help="new artifact directory")
@@ -70,8 +73,9 @@ def main(argv=None) -> int:
 
             tolerances = ComponentTolerances(resistance_fraction=args.resistance_percent / 100,
                                              capacitance_fraction=args.capacitance_percent / 100)
-            analyze = tolerance_report if args.command == "tolerance-report" else tolerance_budget
-            print(json.dumps(analyze(args.design, tolerances), indent=2, allow_nan=False))
+            report = (tolerance_budget(args.design, tolerances, include_equal_limit=args.equal_limit)
+                      if args.command == "tolerance-budget" else tolerance_report(args.design, tolerances))
+            print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         if args.command == "design":
             from circuforge.application import load_request, run_design

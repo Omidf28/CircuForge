@@ -68,6 +68,20 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
                 request.spec, request.candidate)
             assert (low <= low_r and high_r <= high) == fits
     assert budgets[0] == budgets[1]
+    assert main(["tolerance-budget", "--design", str(output / "bundle.zip"), "--resistance-percent", "0",
+                 "--capacitance-percent", "0", "--equal-limit"]) == 0
+    equal_budget = json.loads(capsys.readouterr().out)
+    equal_limit = equal_budget.pop("maximum_equal_component_fraction")
+    assert equal_budget == budgets[1]
+    if miss:
+        assert equal_limit is None
+    else:
+        assert 0 < equal_limit < r_limit and equal_limit < c_limit
+        for fraction, fits in ((equal_limit, True), (equal_limit + 1e-7, False)):
+            minimum, maximum = ComponentTolerances(resistance_fraction=fraction,
+                                                  capacitance_fraction=fraction).cutoff_range_hz(
+                request.spec, request.candidate)
+            assert (low <= minimum and maximum <= high) == fits
 
     assert main(["tolerance-report", "--design", str(output), "--resistance-percent", "1",
                  "--capacitance-percent", "5"]) == 0
