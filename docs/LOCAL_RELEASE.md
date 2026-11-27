@@ -1,5 +1,33 @@
 # Local handoff bundles
 
+## CircuForge 0.4.16 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.16-local-d48e76d-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,492,387-byte
+archive has SHA-256
+`5f927060b38806a11d6f4818b062a64d57787a447d5ea69ef4de4cbe9ba8b3ca`.
+On this workstation, start the checked installation with
+`Releases/v0416/Open CircuForge 0.4.16.cmd`.
+
+Open `examples/saved-design` with **Open saved design…** and select
+**Show component tolerances**. At 0% R tolerance, the calculated
+capacitor limit is about ±0.0999%. The saved loaded E24 example retains
+its measured miss and has no feasible capacitor tolerance at 0% R.
+
+Source `d48e76da535bb6017fd1532a6e5add5a4783b850` passed 627 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel
+builds matched byte for byte, all 42 runtime files matched the source and
+installation, and all 49 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.15 both verified the capacitor
+limit with saved designs while keeping the previous JSON sample
+byte-for-byte identical. Offline checks made no simulator calls.
+Eight separately audited ngspice sweeps checked both extreme corners
+above and below the calculated limits for loaded low-pass and high-pass.
+Both corners passed below the limit, and the slow corner missed above it
+for each circuit. One additional withdrawn live-widget test and two
+launcher checks passed. Evidence is in `Releases/v0416/final-proof.json`.
+
 ## CircuForge 0.4.15 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.15-local-8c9dd1c-py312.zip` contains the Python 3.12

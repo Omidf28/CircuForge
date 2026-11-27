@@ -1,5 +1,14 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.16 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.16` packages `d48e76d` with the desktop
+capacitor tolerance limit. The 627-test suite, 27 installed CLI/HTTP calls,
+eight ngspice corner sweeps and 49 archive checksums passed. Fresh and
+upgraded installations verified both numerical outcomes on saved designs
+without running ngspice. The withdrawn live-widget test and launcher checks
+passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop capacitor tolerance limit — 2026-11-27
 
 P7-C15 is complete on `codex/desktop-capacitor-tolerance` at `295fe35`.
@@ -7,7 +16,7 @@ The open tolerance panel estimates the largest symmetric C tolerance
 that covers the saved target for the entered R tolerance. If even a
 fixed C fails at one of the resistance corners, the panel says so.
 The estimate uses the first-order equation with the saved source and load.
-The 0.4.15 ZIP remains the current Windows handoff.
+The local 0.4.16 Windows handoff includes this feature.
 
 All 627 core tests and 27 installed CLI/HTTP calls passed. The numerical
 tests covered 18 independently solved cases, a zero-limit boundary, and
