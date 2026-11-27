@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C20",
+          "owner": "Codex",
+          "title": "Plot the component tolerance tradeoff in the desktop",
+          "action": "Compare the selected tolerances with the sampled feasible R/C boundary on saved evidence.",
+          "deliverable": "Toggle between the frequency response and a percentage-scale boundary chart with fit feedback.",
+          "acceptance": "Verify installed chart coordinates against the CLI, fit and miss labels, archived and invalid inputs, and preservation of measured curves and zoom. Keep the tests screen-independent.",
+          "effort": 5,
+          "dependsOn": ["P7-C19"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 21d232d. 677 core tests, 27 installed CLI/HTTP calls and withdrawn live and offline widget checks passed. The installed chart matched 51 CLI points and preserved zoom and measured samples. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-tradeoff-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C19",
           "owner": "Codex",
           "title": "Sample the component tolerance boundary from the CLI",

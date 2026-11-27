@@ -262,6 +262,17 @@ Each component can vary independently within that same percentage.
 This readout is independent of the two entered percentages. Their
 predicted cutoff range is still shown above the limits.
 
+On the local development branch, **Show tolerance tradeoff** replaces the
+frequency-response view with a chart of the saved circuit's tolerance
+boundary. The axes are percentages and the boundary uses the same 51
+samples as `tolerance-budget --tradeoff-samples 51`. Shading helps read
+the sampled boundary. The selected pair's marker and legend use its exact
+predicted cutoff interval to show whether it fits the target.
+If the nominal cutoff already falls outside the target, the chart shows
+that there is no feasible boundary. **Show frequency response** brings
+back the measured view and zoom. Opening the chart and editing tolerances
+make no new simulator calls.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,

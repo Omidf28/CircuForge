@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Desktop component tolerance tradeoff — 2026-11-27
+
+P7-C20 is complete on `codex/desktop-tolerance-tradeoff` at `21d232d`.
+**Show tolerance tradeoff** plots the sampled boundary and the entered
+R/C pair. The legend shows whether the predicted cutoff for that pair
+fits the saved target. **Show frequency response** restores the measured
+view and its zoom. The 0.4.20 Windows handoff remains current.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. A live
+withdrawn widget test compared 51 chart points with the CLI. A fresh
+installation matched the same coordinates from archived folder and ZIP
+outputs, kept them after a failed ZIP import, and showed an empty
+boundary for the archived nominal miss. Switching away and back kept
+the measured samples and zoom. The installed checks made zero simulator
+calls and matched all 42 runtime files. Evidence is in
+`Automatic_Acceptance/desktop-tolerance-tradeoff-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.20 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.20` packages `74c9741` with
