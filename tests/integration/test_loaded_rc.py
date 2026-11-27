@@ -1,8 +1,10 @@
 import math
+import json
 
 import pytest
 
 from circuforge.application import run_design
+from circuforge.cli import main
 from circuforge.contracts import LOADED_CUTOFF_METHOD, DesignRequest
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.evaluation.design_acceptance import audit_design, read_saved_design_zip
@@ -16,7 +18,7 @@ from circuforge.simulation.ngspice import Ngspice, SimulationError, executable_p
     ("rc_lowpass", 1000.0, "infinite", 2000.0, False),
     ("rc_highpass", 0.0, 1000.0, 500.0, False),
 ])
-def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r, miss, tmp_path):
+def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r, miss, tmp_path, capsys):
     try:
         executable_path()
     except SimulationError as exc:
@@ -34,6 +36,18 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
     assert result.best.measured_cutoff_hz == pytest.approx(expected, rel=1e-3)
     assert result.assumptions[:2] == request.spec.boundary_assumptions and result.cutoff_method == LOADED_CUTOFF_METHOD
     assert audit_design(output, request) == read_saved_design_zip(output / "bundle.zip") == result
+
+    for path in (output, output / "bundle.zip"):
+        assert main(["--ngspice", str(tmp_path / "missing-ngspice.exe"), "tolerance-report",
+                     "--design", str(path), "--resistance-percent", "0", "--capacitance-percent", "0"]) == 0
+        receipt = json.loads(capsys.readouterr().out)
+        assert receipt["new_simulator_calls"] == 0 and receipt["nominal_measured_status"] == result.status
+        assert receipt["target_coverage"] == ("outside_target" if miss else "fully_within_target")
+        assert receipt["predicted_cutoff_range_hz"] == pytest.approx({"minimum": expected, "maximum": expected})
+
+    assert main(["tolerance-report", "--design", str(output), "--resistance-percent", "1",
+                 "--capacitance-percent", "5"]) == 0
+    assert json.loads(capsys.readouterr().out)["target_coverage"] == "partially_within_target"
 
 
 @pytest.mark.integration
