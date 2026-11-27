@@ -3,6 +3,9 @@ import json
 import time
 import tkinter as tk
 
+from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
+
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.domain.tolerance import ComponentTolerances
 from circuforge.evaluation.design_acceptance import audit_design
@@ -35,6 +38,9 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         settle()
         original = audit_design(app.output, app.result.request)
         assert original.status == "passed" and original.simulator_calls == 1
+        base_legend = [entry.get_text() for entry in app.axes[0].get_legend().get_texts()]
+        base_limits = [(axis.get_xlim(), axis.get_ylim()) for axis in app.axes]
+        assert not app._tolerance_bands
         original_output = app.output
         archive = original_output / "bundle.zip"
         saved_bytes = {path: path.read_bytes() for path in (archive, original_output / "report.json")}
@@ -51,6 +57,27 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
 
         monkeypatch.setattr(app.controller, "start", unexpected_run)
         app.tolerance_button.invoke()
+
+        def assert_bands(report):
+            assert [(axis.get_xlim(), axis.get_ylim()) for axis in app.axes] == base_limits
+            assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == (
+                base_legend + ["Target interval", "Predicted cutoff range"]
+            )
+            assert len(app._tolerance_bands) == 4
+            for axis, bands in zip(app.axes, (app._tolerance_bands[:2], app._tolerance_bands[2:])):
+                for band, key in zip(bands, ("target_range_hz", "predicted_cutoff_range_hz")):
+                    interval = report[key]
+                    low, high = interval["minimum"], interval["maximum"]
+                    assert band.axes is axis
+                    assert band.get_clip_on()
+                    if low == high:
+                        assert isinstance(band, Line2D)
+                        assert list(band.get_xdata()) == [low, high]
+                    else:
+                        assert isinstance(band, Rectangle)
+                        assert band.get_x() == low and band.get_width() == high - low
+
+        assert_bands(expected)
         assert expected_text in app.tolerance_notice.get()
         assert "Partly within target" in app.tolerance_notice.get()
         assert "No new simulator calls" in app.tolerance_notice.get()
@@ -69,6 +96,8 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
             app.tolerance_r.set(invalid)
             assert app.tolerance_notice.get() == "Enter an R and C tolerance from 0% to 20%."
             assert app.tolerance_save_button.instate(["disabled"])
+            assert not app._tolerance_bands
+            assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == base_legend
             app.tolerance_save_button.invoke()
         assert len(selections) == 1
         app.tolerance_r.set("20")
@@ -76,6 +105,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tolerance_r.set("0")
         app.tolerance_c.set("0")
         assert "Fully within target" in app.tolerance_notice.get()
+        assert_bands(tolerance_report(archive, ComponentTolerances(resistance_fraction=0, capacitance_fraction=0)))
 
         app.tolerance_r.set("1")
         app.tolerance_c.set("5")
@@ -106,6 +136,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         assert app.metrics["calls"].get() == "1"
         assert app.status.get() == "PASSED — measured target met"
         assert expected_text in app.tolerance_notice.get()
+        assert_bands(expected)
         assert not app.tolerance_save_label.winfo_manager()
         app.tolerance_r.set("20")
         app.tolerance_c.set("0")
@@ -113,13 +144,19 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tolerance_save_button.invoke()
         updated = tolerance_report(archive, ComponentTolerances(resistance_fraction=.2, capacitance_fraction=0))
         assert json.loads(destination.read_bytes()) == updated
+        assert_bands(updated)
+        old_bands = tuple(app._tolerance_bands)
         assert not list(tmp_path.rglob(".circuforge-tolerances-*.tmp"))
         app.tolerance_button.invoke()
         assert app.tolerance_save_button.instate(["disabled"])
         assert not app.tolerance_panel.winfo_manager() and not app.tolerance_notice.get()
+        assert not app._tolerance_bands
+        assert all(artist not in axis.get_children() for artist in old_bands for axis in app.axes)
+        assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == base_legend
         assert list((tmp_path / "runs").iterdir()) == [original_output]
         assert all(path.read_bytes() == data for path, data in saved_bytes.items())
     finally:
+        root.update_idletasks()
         for callback in root.tk.splitlist(root.tk.call("after", "info")):
             root.after_cancel(callback)
         root.destroy()

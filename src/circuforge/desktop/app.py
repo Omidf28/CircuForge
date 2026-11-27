@@ -174,6 +174,7 @@ class DesktopApp:
         self.tolerance_c = tk.StringVar(self.root, value="5")
         self.tolerance_notice = tk.StringVar(self.root)
         self._tolerance_report: dict | None = None
+        self._tolerance_bands = []
         self.tolerance_inputs = []
         fields = (("R tolerance (%)", self.tolerance_r), ("C tolerance (%)", self.tolerance_c))
         for index, (label, variable) in enumerate(fields):
@@ -207,6 +208,7 @@ class DesktopApp:
         self.tolerance_button.configure(text="Show component tolerances")
         self.tolerance_notice.set("")
         self._clear_tolerance_export()
+        self._draw_tolerance_bands()
 
     def _clear_tolerance_export(self):
         self._tolerance_report = None
@@ -222,6 +224,7 @@ class DesktopApp:
                                             capacitance_fraction=float(self.tolerance_c.get()) / 100)
         except ValueError:
             self.tolerance_notice.set("Enter an R and C tolerance from 0% to 20%.")
+            self._draw_tolerance_bands()
             return
         report = tolerance_summary(self.result, tolerances)
         predicted = report["predicted_cutoff_range_hz"]
@@ -235,6 +238,39 @@ class DesktopApp:
         )
         self._tolerance_report = report
         self.tolerance_save_button.configure(state="normal")
+        self._draw_tolerance_bands(report)
+
+    def _draw_tolerance_bands(self, report=None):
+        if report is None and not self._tolerance_bands:
+            return
+        for artist in self._tolerance_bands:
+            if artist.axes is not None and artist in artist.axes.get_children():
+                artist.remove()
+        self._tolerance_bands.clear()
+        if report is not None:
+            from matplotlib.lines import Line2D
+            from matplotlib.patches import Rectangle
+
+            intervals = (
+                ("target_range_hz", "Target interval", "#475569", ":"),
+                ("predicted_cutoff_range_hz", "Predicted cutoff range", "#2563eb", "-."),
+            )
+            for axis in self.axes:
+                transform = axis.get_xaxis_transform()
+                for key, label, color, style in intervals:
+                    low, high = report[key]["minimum"], report[key]["maximum"]
+                    if low == high:
+                        artist = Line2D([low, low], [0, 1], transform=transform, label=label,
+                                        color=color, linestyle=style, zorder=2.2)
+                    else:
+                        artist = Rectangle((low, 0), high - low, 1, transform=transform, label=label,
+                                           facecolor=color, edgecolor=color, linestyle=style, alpha=.22,
+                                           zorder=1.1)
+                    # A tolerance interval is context for the sweep and must not affect its limits.
+                    axis.add_artist(artist)
+                    self._tolerance_bands.append(artist)
+        self.axes[0].legend(fontsize=8, loc="best", frameon=False)
+        self.canvas.draw_idle()
 
     def _save_tolerance_report(self):
         report = self._tolerance_report
