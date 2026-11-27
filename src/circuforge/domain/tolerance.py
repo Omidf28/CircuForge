@@ -8,7 +8,8 @@ from circuforge.domain.rc import rc_shape
 from circuforge.domain.specs import CircuitCandidate, DesignSpec, Model
 
 Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
-Fraction = Annotated[float, Field(strict=True, ge=0, le=.2, allow_inf_nan=False)]
+MAX_COMPONENT_TOLERANCE = .2
+Fraction = Annotated[float, Field(strict=True, ge=0, le=MAX_COMPONENT_TOLERANCE, allow_inf_nan=False)]
 
 
 class ToleranceModel(Model):
@@ -33,6 +34,18 @@ class ComponentTolerances(Model):
                         spec.source_impedance_ohm, spec.load)
         return (slow.cutoff_hz(c * (1 + self.capacitance_fraction)),
                 fast.cutoff_hz(c * (1 - self.capacitance_fraction)))
+
+
+def maximum_capacitance_tolerance(spec: DesignSpec, candidate: CircuitCandidate,
+                                  resistance_fraction: float) -> float | None:
+    """Return the largest supported C fraction, or None if even zero fails."""
+    slow, fast = ComponentTolerances(resistance_fraction=resistance_fraction,
+                                    capacitance_fraction=0.).cutoff_range_hz(spec, candidate)
+    target_low, target_high = spec.target_cutoff_range_hz
+    # The two endpoints scale by 1/(1+c) and 1/(1-c) for a C fraction c.
+    limit = min((slow - target_low) / target_low, (target_high - fast) / target_high,
+                MAX_COMPONENT_TOLERANCE)
+    return limit if limit >= 0 else None
 
 
 class SamplingPlan(Model):

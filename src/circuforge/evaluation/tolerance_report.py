@@ -24,8 +24,7 @@ def tolerance_summary(result: DesignResult, tolerances: ComponentTolerances) -> 
     candidate = result.best.candidate
     minimum, maximum = tolerances.cutoff_range_hz(spec, candidate)
     target = spec.cutoff_hz
-    target_min = target * (1 - spec.relative_error_tolerance)
-    target_max = target * (1 + spec.relative_error_tolerance)
+    target_min, target_max = spec.target_cutoff_range_hz
     if target_min <= minimum and maximum <= target_max:
         coverage = "fully_within_target"
     elif maximum < target_min or minimum > target_max:

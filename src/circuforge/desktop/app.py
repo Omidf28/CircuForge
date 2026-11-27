@@ -23,7 +23,7 @@ from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
-from circuforge.domain.tolerance import ComponentTolerances
+from circuforge.domain.tolerance import ComponentTolerances, maximum_capacitance_tolerance
 from circuforge.evaluation.tolerance_report import tolerance_summary
 from circuforge.simulation.metrics import passband_gain
 
@@ -231,10 +231,15 @@ class DesktopApp:
         target = report["target_range_hz"]
         coverage = TARGET_COVERAGE[report["target_coverage"]]
         error = report["worst_case_relative_error"] * 100
+        limit = maximum_capacitance_tolerance(self.result.request.spec, self.result.best.candidate,
+                                              tolerances.resistance_fraction)
+        limit_text = ("Even 0% C tolerance exceeds the target range at this R tolerance."
+                      if limit is None else f"C tolerance limit at this R: about ±{limit * 100:.5g}%")
         self.tolerance_notice.set(
             f"Predicted cutoff: {predicted['minimum']:,.6g}–{predicted['maximum']:,.6g} Hz\n"
             f"Saved target: {target['minimum']:,.6g}–{target['maximum']:,.6g} Hz\n"
-            f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls"
+            f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls\n"
+            f"{limit_text}"
         )
         self._tolerance_report = report
         self.tolerance_save_button.configure(state="normal")

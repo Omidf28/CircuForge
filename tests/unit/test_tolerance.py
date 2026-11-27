@@ -12,7 +12,8 @@ from pydantic import ValidationError
 
 from circuforge.cli import main
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
-from circuforge.domain.tolerance import ComponentTolerances, SamplingPlan, ToleranceModel, perturb, sample_factors
+from circuforge.domain.tolerance import (ComponentTolerances, SamplingPlan, ToleranceModel,
+                                        maximum_capacitance_tolerance, perturb, sample_factors)
 from circuforge.evaluation.statistics import empirical_statistics
 from circuforge.optimization.base import Evaluation
 from circuforge.optimization.robustness import Experiment, load_experiment, run_trial
@@ -34,6 +35,57 @@ def test_cutoff_tolerance_bounds_match_loaded_corner_equations(topology):
 
     corners = [cutoff(r, c) for r, c in product((990, 1010), (68e-9 * .95, 68e-9 * 1.05))]
     assert tolerances.cutoff_range_hz(spec, candidate) == pytest.approx((min(corners), max(corners)))
+
+
+@pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
+@pytest.mark.parametrize("source,load", [(0, "infinite"), (470, "infinite"), (470, 2200)])
+@pytest.mark.parametrize("resistance", [0., .01, .1])
+def test_maximum_capacitance_tolerance_matches_independent_corner_search(topology, source, load, resistance):
+    r, c = 1000., 68e-9
+
+    def cutoff(r, c):
+        def parallel(value):
+            return value if load == "infinite" else 1 / (1 / value + 1 / load)
+
+        pole = parallel(r + source) if topology == "rc_lowpass" else source + parallel(r)
+        return 1 / (math.tau * pole * c)
+
+    target = cutoff(r, c) * 1.01
+    spec = DesignSpec(filter_type=topology, cutoff_hz=target, source_impedance_ohm=source,
+                      load=load, relative_error_tolerance=.03)
+    candidate = CircuitCandidate(topology=topology, resistance_ohm=r, capacitance_f=c)
+
+    def fits(fraction):
+        samples = [cutoff(rr, cc) for rr, cc in product((r * (1 - resistance), r * (1 + resistance)),
+                                                       (c * (1 - fraction), c * (1 + fraction)))]
+        return target * .97 <= min(samples) and max(samples) <= target * 1.03
+
+    actual = maximum_capacitance_tolerance(spec, candidate, resistance)
+    if not fits(0):
+        assert actual is None
+        return
+    low, high = 0., .2
+    for _ in range(45):
+        mid = (low + high) / 2
+        if fits(mid):
+            low = mid
+        else:
+            high = mid
+    assert actual == pytest.approx(low, abs=1e-13)
+    assert not fits(actual + 1e-8)
+
+
+def test_exact_target_edge_allows_zero_capacitance_tolerance():
+    target = 1024 / 1.0625
+    spec = DesignSpec(cutoff_hz=target, relative_error_tolerance=.0625)
+    candidate = CircuitCandidate(resistance_ohm=256., capacitance_f=1 / (math.tau * 256 * 1024))
+    assert maximum_capacitance_tolerance(spec, candidate, 0.) == 0.
+
+
+@pytest.mark.parametrize("bad", [-.01, .21, float("nan"), True])
+def test_capacitance_limit_rejects_invalid_resistance_tolerance(bad):
+    with pytest.raises(ValidationError):
+        maximum_capacitance_tolerance(DesignSpec(), CircuitCandidate(), bad)
 
 
 def test_tolerance_report_rejects_corrupt_zip_and_invalid_input(tmp_path, capsys):

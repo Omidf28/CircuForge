@@ -81,6 +81,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         assert expected_text in app.tolerance_notice.get()
         assert "Partly within target" in app.tolerance_notice.get()
         assert "No new simulator calls" in app.tolerance_notice.get()
+        assert "Even 0% C tolerance exceeds the target range at this R tolerance." in app.tolerance_notice.get()
         assert app.tolerance_save_button.instate(["!disabled"])
         destination = ""
         selections = []
@@ -103,8 +104,10 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tolerance_r.set("20")
         assert "Predicted cutoff" in app.tolerance_notice.get()
         app.tolerance_r.set("0")
+        assert "C tolerance limit at this R: about ±0.0999%" in app.tolerance_notice.get()
         app.tolerance_c.set("0")
         assert "Fully within target" in app.tolerance_notice.get()
+        assert "C tolerance limit at this R: about ±0.0999%" in app.tolerance_notice.get()
         assert_bands(tolerance_report(archive, ComponentTolerances(resistance_fraction=0, capacitance_fraction=0)))
 
         app.tolerance_r.set("1")

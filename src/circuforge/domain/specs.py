@@ -92,6 +92,11 @@ class DesignInputs(Model):
         return self
 
     @property
+    def target_cutoff_range_hz(self) -> tuple[float, float]:
+        return (self.cutoff_hz * (1 - self.relative_error_tolerance),
+                self.cutoff_hz * (1 + self.relative_error_tolerance))
+
+    @property
     def has_external_resistance(self) -> bool:
         return self.source_impedance_ohm != 0 or self.load != "infinite"
 
@@ -121,8 +126,7 @@ class DesignSpec(DesignInputs):
                            self.source_impedance_ohm, self.load).pole_resistance_ohm
         low = 1 / (2 * math.pi * maximum * self.capacitance_f.maximum)
         high = 1 / (2 * math.pi * minimum * self.capacitance_f.minimum)
-        accepted_low = self.cutoff_hz * (1 - self.relative_error_tolerance)
-        accepted_high = self.cutoff_hz * (1 + self.relative_error_tolerance)
+        accepted_low, accepted_high = self.target_cutoff_range_hz
         if high < accepted_low or low > accepted_high:
             raise ValueError(
                 f"target infeasible within R/C bounds: achievable cutoff [{low:g}, {high:g}] Hz "
