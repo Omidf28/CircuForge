@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-11-27)
+
+The local `codex/rc-loaded-design` branch adds source and load resistance
+to the one-measurement **Analytic design** workflow. See docs/LOADED_RC.md
+and planning/HANDOFF.md for the example and verification.
+
 ## Current continuation (2026-11-26)
 
 The local 0.4.10 Windows handoff adds resistive source and load to

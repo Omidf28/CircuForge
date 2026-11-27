@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Design RC with source and load resistance — 2026-11-27
+
+P7-C10 is complete on `codex/rc-loaded-design` at `5db131d`.
+The analytic workflow chooses a continuous or E24 R/C pair for the pole
+of the specified resistive circuit and measures it once. The desktop
+uses the same source and load settings in both modes.
+
+The frozen checkout passed 601 tests without skips, the standard 27
+installed CLI/HTTP calls, six loaded-design interface calls and one
+direct `optimize` call. Four withdrawn desktop calls were raw-audited.
+The continuous high-pass design measured 1500.0941 Hz and passed. The
+E24 low-pass design measured 3510.5382 Hz and retained its miss against
+3500 Hz. An independent check used 128 continuous cases and 128 E24
+cases, including 52,246 nominal pairs. Two 0.4.10 archives reopened,
+and all 41 runtime files matched the source and installed wheel.
+
+Evidence is in
+`Automatic_Acceptance/rc-loaded-design-2026-11-27/final-proof.json`.
+See [loaded analytic design](../docs/LOADED_RC.md#design-with-a-specified-source-and-load).
+
 ## CircuForge 0.4.10 Windows handoff — 2026-11-26
 
 Local branch `codex/release-0.4.10` packages `c7211eb` with the explicit

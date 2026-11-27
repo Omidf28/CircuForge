@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C10",
+          "owner": "Codex",
+          "title": "Design RC with a resistive source and load",
+          "action": "Select continuous or E24 component values using the loaded pole resistance and measure the selected pair once.",
+          "deliverable": "Analytic desktop design, typed CLI/API support, and a measured E24 sample request.",
+          "acceptance": "Match an independent continuous endpoint and exhaustive E24 oracle. Audit a measured pass and a retained target miss from the installed interfaces. Verify both desktop modes and earlier saved exports.",
+          "effort": 5,
+          "dependsOn": ["P7-C9"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "phase7-loaded-design-v1 passed at 5db131d. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call, four withdrawn widget calls and 256 numerical oracle cases. High-pass measured 1500.0941 Hz and passed. E24 low-pass retained the measured miss at 3510.5382 Hz. See docs/LOADED_RC.md and Automatic_Acceptance/rc-loaded-design-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C9",
           "owner": "Codex",
           "title": "Measure RC with resistive source and load",

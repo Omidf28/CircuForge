@@ -7,6 +7,10 @@ continuous and E24 examples.
 [Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0410-windows-handoff--2026-11-26) ·
 [Loaded RC workflow](docs/LOADED_RC.md).
 
+The local loaded-design development build also uses these settings in
+**Analytic design** for continuous or nominal E24 components.
+[Loaded analytic design](docs/LOADED_RC.md#design-with-a-specified-source-and-load).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).

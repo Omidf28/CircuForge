@@ -15,8 +15,8 @@ In the CLI and loopback API, set `spec.source_impedance_ohm` and
 `spec.load` in a request with `"method": "simulate"`. Finite resistances
 are JSON numbers in ohms from 0.001 to 10¹². The source also accepts zero.
 The load also accepts the literal `"infinite"`. An explicit R/C candidate
-can use continuous or nominal E24 values. Automatic design and the
-historical baseline comparisons use the unloaded model.
+can use continuous or nominal E24 values. Version 0.4.10 supports source
+and load resistance in manual simulation.
 
 ```powershell
 python -m circuforge design --request examples/design-loaded-rc.json --output runs/loaded-rc
@@ -48,3 +48,31 @@ against a target of 2387.3241 Hz and passed the 0.1% tolerance. A separate
 high-pass example with the same components measured 1061.1017 Hz against
 a target of 1100 Hz and retained the target miss. The components and
 terminations use ideal linear models.
+
+## Design with a specified source and load
+
+In the development build, choose **Analytic design** and enter a target
+cutoff, component bounds and the source and load resistances. For typed
+CLI and loopback API requests, set `"method": "analytic_rc"` with those
+values in `spec`. The measured report includes the selected pair. Manual
+simulation uses an explicit pair from the request or form.
+
+For continuous component values, CircuForge chooses the feasible pole
+resistance–capacitance product closest to the target. It uses the geometric
+midpoint of the feasible pole-resistance interval and recovers the physical
+resistance within its bounds. For E24, it checks the two capacitances
+bracketing the ideal product for each allowed resistance. It selects the
+pair with the lowest analytic relative cutoff error, using R and then C
+to break ties. Either policy uses one ngspice measurement to determine the
+result. Random, grid, SciPy and bisection search use the unloaded model.
+
+```powershell
+python -m circuforge design --request examples/design-loaded-analytic.json --output runs/loaded-design
+```
+
+This low-pass example requests 3500 Hz using a 1 kΩ source, load and filter
+resistor. The allowed E24 capacitors range from 62 to 75 nF. CircuForge
+chooses 68 nF and reports the measured error against its 0.1% tolerance.
+The installed example measured 3510.5382 Hz, a 0.301% target miss. A
+separate continuous high-pass design measured 1500.0941 Hz for a 1500 Hz
+target and passed. Both used one simulator call per interface.
