@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentCliToleranceBudget": "P7-C17 at 991242b adds tolerance-budget for audited saved folders and ZIPs. It reports both conditional component limits without ngspice. 651 tests, 27 installed CLI/HTTP calls, six offline budgets and two expected rejections passed. The historical tolerance-report JSON remained byte-identical. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentDesktopResistorTolerance": "P7-C16 at 412ae9f computes the maximum supported R tolerance for the entered C tolerance and saved target. 650 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopCapacitorTolerance": "P7-C15 at 295fe35 computes the maximum C tolerance for an entered R tolerance, using the displayed design and saved target. 627 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",

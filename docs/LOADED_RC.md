@@ -110,3 +110,28 @@ individual outcomes. The command runs without ngspice.
 
 The 0.4.13 desktop exposes the same calculation in
 [Show component tolerances](DESKTOP.md#check-component-tolerances).
+
+## Get component tolerance limits from the CLI
+
+`tolerance-budget` accepts the same saved designs and percentages as
+`tolerance-report`. It reports the cutoff range for the entered pair and
+computes the maximum R tolerance at that C tolerance and the maximum C
+tolerance at that R tolerance.
+
+```powershell
+python -m circuforge tolerance-budget --design examples/saved-design --resistance-percent 0 --capacitance-percent 0
+```
+
+The output fields are `maximum_resistance_fraction_at_selected_capacitance`
+and `maximum_capacitance_fraction_at_selected_resistance`. Each value is a
+fraction. Multiply by 100 for a percentage. A value of `null` means the saved
+target cannot be met at the selected tolerance of the other component, even
+with a fixed value for the component being solved for. A value equal to
+`maximum_supported_component_fraction` means the full supported range fits.
+The saved example reports about 0.000999 for both limits at 0% R and C inputs.
+
+Each limit assumes the other component's entered tolerance. Use the
+reported cutoff range to check a pair of tolerances together. The command
+audits the saved result and runs without ngspice. A valid calculation
+returns exit code 0 even if a limit is `null`. Invalid input or evidence
+returns 2. The `tolerance-report` JSON remains compatible with saved examples.

@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentCliToleranceBudget": "P7-C17 at 991242b adds tolerance-budget for audited saved folders and ZIPs. It reports both conditional component limits without ngspice. 651 tests, 27 installed CLI/HTTP calls, six offline budgets and two expected rejections passed. The historical tolerance-report JSON remained byte-identical. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentDesktopResistorTolerance": "P7-C16 at 412ae9f computes the maximum supported R tolerance for the entered C tolerance and saved target. 650 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopCapacitorTolerance": "P7-C15 at 295fe35 computes the maximum C tolerance for an entered R tolerance, using the displayed design and saved target. 627 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -896,6 +897,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C17",
+          "owner": "Codex",
+          "title": "Report both RC tolerance limits from the CLI",
+          "action": "Reuse the desktop's component limit calculations for audited stored measurement evidence.",
+          "deliverable": "Offline tolerance-budget command with both conditional limits, retained measured outcome and current cutoff interval.",
+          "acceptance": "Check saved folders and ZIPs with a missing simulator, preserve historical JSON, and verify impossible and invalid inputs on a fresh installation.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C16"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 991242b. 651 core tests, 27 installed CLI/HTTP calls, six offline budget results and two expected rejections passed. Historical JSON matched byte for byte, and all 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-budget-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C16",
           "owner": "Codex",

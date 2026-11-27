@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## CLI component tolerance limits — 2026-11-27
+
+P7-C17 is complete on `codex/cli-tolerance-budget` at `991242b`.
+`tolerance-budget` audits a measured folder or ZIP and reports the current
+cutoff interval and both conditional component limits. A limit of `null`
+means even a fixed value for the component fails at the other component's
+selected tolerance. The local 0.4.17 Windows handoff remains current.
+
+All 651 core tests and 27 installed CLI/HTTP calls passed. The fresh
+installation produced six offline budget reports and rejected invalid
+tolerance and a corrupt ZIP. The matching saved folder and ZIP produced
+identical limits. Historical `tolerance-report` JSON matched byte for byte
+after Windows line-ending normalization. All 42 runtime files matched the
+source, wheel and installation. Evidence is in
+`Automatic_Acceptance/cli-tolerance-budget-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+
 ## CircuForge 0.4.17 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.17` packages `c61f991` with the desktop

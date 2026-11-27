@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C17 · Codex · Report both RC tolerance limits from the CLI
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Reuse the desktop's component limit calculations for audited stored measurement evidence.
+
+**Deliverable:** Offline tolerance-budget command with both conditional limits, retained measured outcome and current cutoff interval.
+
+**Acceptance:** Check saved folders and ZIPs with a missing simulator, preserve historical JSON, and verify impossible and invalid inputs on a fresh installation.
+
+**Depends on:** P7-C16
+
+**Evidence:** Accepted at 991242b. 651 core tests, 27 installed CLI/HTTP calls, six offline budget results and two expected rejections passed. Historical JSON matched byte for byte, and all 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-budget-2026-11-27/final-proof.json.
+
 #### P7-C16 · Codex · Calculate the resistor tolerance limit in the desktop
 
 Status: done · Estimate: 5 active hours
