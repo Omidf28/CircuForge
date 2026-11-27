@@ -24,6 +24,7 @@ from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLIC
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
 from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
+                                        component_tolerance_tradeoff,
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance)
 from circuforge.evaluation.tolerance_report import tolerance_summary
@@ -129,12 +130,13 @@ class DesktopApp:
             value = tk.StringVar(root, value="—")
             tk.Label(card, textvariable=value, bg="white", fg=INK, font=("Segoe UI", 19, "bold")).pack(anchor="w", pady=(3, 0))
             self.metrics[key] = value
-        chart = tk.Frame(right, bg="white")
-        chart.grid(row=3, column=0, sticky="nsew")
+        self.chart = tk.Frame(right, bg="white")
+        self.chart.grid(row=3, column=0, sticky="nsew")
         self.figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
         self.axes = self.figure.subplots(2, 1, sharex=True)
-        self.canvas = FigureCanvasTkAgg(self.figure, master=chart)
+        self.canvas = FigureCanvasTkAgg(self.figure, master=self.chart)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        self.tradeoff_canvas = None
         self._empty_plot()
         foot = tk.Frame(right, bg=BG)
         foot.grid(row=4, column=0, sticky="ew", pady=(10, 0))
@@ -166,9 +168,13 @@ class DesktopApp:
         self.root.after(80, self._poll)
 
     def _build_tolerance_panel(self, foot):
-        self.tolerance_button = ttk.Button(foot, text="Show component tolerances",
+        toggles = tk.Frame(foot, bg=BG)
+        toggles.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.tolerance_button = ttk.Button(toggles, text="Show component tolerances",
                                            command=self._toggle_tolerances, state="disabled")
-        self.tolerance_button.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.tolerance_button.pack(side="left")
+        self.tradeoff_button = ttk.Button(toggles, text="Show tolerance tradeoff",
+                                          command=self._toggle_tradeoff, state="disabled")
         self.tolerance_panel = tk.Frame(foot, bg=BG)
         self.tolerance_panel.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
         self.tolerance_panel.grid_remove()
@@ -203,9 +209,12 @@ class DesktopApp:
         else:
             self.tolerance_panel.grid()
             self.tolerance_button.configure(text="Hide component tolerances")
+            self.tradeoff_button.pack(side="left", padx=(8, 0))
             self._refresh_tolerances()
 
     def _hide_tolerances(self):
+        self._hide_tradeoff()
+        self.tradeoff_button.pack_forget()
         self.tolerance_panel.grid_remove()
         self.tolerance_button.configure(text="Show component tolerances")
         self.tolerance_notice.set("")
@@ -227,6 +236,7 @@ class DesktopApp:
         except ValueError:
             self.tolerance_notice.set("Enter an R and C tolerance from 0% to 20%.")
             self._draw_tolerance_bands()
+            self._draw_tradeoff()
             return
         report = tolerance_summary(self.result, tolerances)
         predicted = report["predicted_cutoff_range_hz"]
@@ -256,6 +266,64 @@ class DesktopApp:
         self._tolerance_report = report
         self.tolerance_save_button.configure(state="normal")
         self._draw_tolerance_bands(report)
+        self._draw_tradeoff()
+
+    def _toggle_tradeoff(self):
+        if self.tradeoff_canvas is None:
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+            from matplotlib.figure import Figure
+
+            figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
+            figure.add_subplot()
+            self.tradeoff_canvas = FigureCanvasTkAgg(figure, master=self.chart)
+        widget = self.tradeoff_canvas.get_tk_widget()
+        if widget.winfo_manager():
+            self._hide_tradeoff()
+        else:
+            self.canvas.get_tk_widget().pack_forget()
+            widget.pack(fill="both", expand=True)
+            self.tradeoff_button.configure(text="Show frequency response")
+            self._draw_tradeoff()
+
+    def _hide_tradeoff(self):
+        if self.tradeoff_canvas is not None and self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            self.tradeoff_canvas.get_tk_widget().pack_forget()
+            self.canvas.get_tk_widget().pack(fill="both", expand=True)
+            self.tradeoff_button.configure(text="Show tolerance tradeoff")
+            self.canvas.draw_idle()
+
+    def _draw_tradeoff(self):
+        if self.tradeoff_canvas is None or not self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            return
+        axis = self.tradeoff_canvas.figure.axes[0]
+        axis.clear()
+        spec = self.result.request.spec
+        points = component_tolerance_tradeoff(spec, self.result.best.candidate, 51)
+        if points:
+            resistance, capacitance = zip(*((100 * r, 100 * c) for r, c in points))
+            if len(points) == 1:
+                axis.scatter(resistance, capacitance, color=TEAL, label="Feasible pair", zorder=2, clip_on=False)
+            else:
+                axis.fill_between(resistance, capacitance, color=TEAL, alpha=.14)
+                axis.plot(resistance, capacitance, color=TEAL, linewidth=1.8, label="Feasible boundary")
+        else:
+            axis.text(.5, .92, "Nominal cutoff falls outside the target",
+                      transform=axis.transAxes, ha="center", va="top", color=MUTED)
+        report = self._tolerance_report
+        if report is not None:
+            fits = report["target_coverage"] == "fully_within_target"
+            axis.scatter(100 * report["resistance_fraction"], 100 * report["capacitance_fraction"],
+                         label="Selected pair fits" if fits else "Selected pair exceeds target",
+                         color=TEAL if fits else "#a83229", edgecolors="white", marker="D", s=64, zorder=3,
+                         clip_on=False)
+        axis.set_xlabel("Resistor tolerance · %", color=MUTED)
+        axis.set_ylabel("Capacitor tolerance · %", color=MUTED)
+        axis.set_xlim(0, axis.get_xlim()[1])
+        axis.set_ylim(0, axis.get_ylim()[1])
+        axis.grid(True, alpha=.18)
+        if points or report is not None:
+            axis.legend(loc="best", frameon=False, fontsize=8)
+        self.tradeoff_canvas.draw_idle()
 
     def _draw_tolerance_bands(self, report=None):
         if report is None and not self._tolerance_bands:
@@ -287,7 +355,8 @@ class DesktopApp:
                     axis.add_artist(artist)
                     self._tolerance_bands.append(artist)
         self.axes[0].legend(fontsize=8, loc="best", frameon=False)
-        self.canvas.draw_idle()
+        if self.canvas.get_tk_widget().winfo_manager():
+            self.canvas.draw_idle()
 
     def _save_tolerance_report(self):
         report = self._tolerance_report
@@ -577,6 +646,7 @@ class DesktopApp:
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
+        self.tradeoff_button.configure(state="normal" if enabled and measured else "disabled")
         for entry in self.tolerance_inputs:
             entry.configure(state="normal" if enabled and measured else "disabled")
         if enabled and measured:

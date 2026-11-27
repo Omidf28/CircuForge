@@ -9,7 +9,7 @@ from matplotlib.patches import Rectangle
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.domain.tolerance import ComponentTolerances
 from circuforge.evaluation.design_acceptance import audit_design
-from circuforge.evaluation.tolerance_report import tolerance_report
+from circuforge.evaluation.tolerance_report import tolerance_budget, tolerance_report
 
 
 def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_path, monkeypatch):
@@ -86,6 +86,18 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         equal_text = "Equal R and C tolerance limit: about ±0.085636% each"
         assert equal_text in app.tolerance_notice.get()
         assert app.tolerance_save_button.instate(["!disabled"])
+        assert app.tradeoff_canvas is None
+        app.tradeoff_button.invoke()
+        assert app.tradeoff_canvas.get_tk_widget().winfo_manager() == "pack"
+        assert not app.canvas.get_tk_widget().winfo_manager()
+        tradeoff_axis = app.tradeoff_canvas.figure.axes[0]
+        rows = tolerance_budget(archive, ComponentTolerances(resistance_fraction=.01, capacitance_fraction=.05),
+                                tradeoff_samples=51)["component_tolerance_tradeoff"]
+        boundary, = tradeoff_axis.lines
+        assert list(boundary.get_xdata()) == [100 * row["resistance_fraction"] for row in rows]
+        assert list(boundary.get_ydata()) == [100 * row["maximum_capacitance_fraction"] for row in rows]
+        marker = tradeoff_axis.collections[-1]
+        assert marker.get_label() == "Selected pair exceeds target" and marker.get_offsets().tolist() == [[1., 5.]]
         destination = ""
         selections = []
 
@@ -101,6 +113,8 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
             assert app.tolerance_notice.get() == "Enter an R and C tolerance from 0% to 20%."
             assert app.tolerance_save_button.instate(["disabled"])
             assert not app._tolerance_bands
+            assert all(not item.get_label().startswith("Selected pair") for item in tradeoff_axis.collections)
+            assert len(tradeoff_axis.lines) == 1
             assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == base_legend
             app.tolerance_save_button.invoke()
         assert len(selections) == 1
@@ -113,6 +127,11 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         assert "C tolerance limit at this R: about ±0.0999%" in app.tolerance_notice.get()
         assert "R tolerance limit at this C: about ±0.59821%" in app.tolerance_notice.get()
         assert equal_text in app.tolerance_notice.get()
+        marker = tradeoff_axis.collections[-1]
+        assert marker.get_label() == "Selected pair fits" and marker.get_offsets().tolist() == [[0., 0.]]
+        app.tradeoff_button.invoke()
+        assert app.canvas.get_tk_widget().winfo_manager() == "pack"
+        assert not app.tradeoff_canvas.get_tk_widget().winfo_manager()
         assert_bands(tolerance_report(archive, ComponentTolerances(resistance_fraction=0, capacitance_fraction=0)))
 
         app.tolerance_r.set("1")
@@ -153,11 +172,15 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         updated = tolerance_report(archive, ComponentTolerances(resistance_fraction=.2, capacitance_fraction=0))
         assert json.loads(destination.read_bytes()) == updated
         assert_bands(updated)
+        app.tradeoff_button.invoke()
+        assert app.tradeoff_canvas.get_tk_widget().winfo_manager() == "pack"
         old_bands = tuple(app._tolerance_bands)
         assert not list(tmp_path.rglob(".circuforge-tolerances-*.tmp"))
         app.tolerance_button.invoke()
         assert app.tolerance_save_button.instate(["disabled"])
         assert not app.tolerance_panel.winfo_manager() and not app.tolerance_notice.get()
+        assert not app.tradeoff_button.winfo_manager() and not app.tradeoff_canvas.get_tk_widget().winfo_manager()
+        assert app.canvas.get_tk_widget().winfo_manager() == "pack"
         assert not app._tolerance_bands
         assert all(artist not in axis.get_children() for artist in old_bands for axis in app.axes)
         assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == base_legend
