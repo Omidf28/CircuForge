@@ -1,11 +1,20 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.20 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.20` packages `74c9741` with
+`tolerance-budget --tradeoff-samples` and its five-row JSON example.
+The 677-test suite, 27 installed CLI/HTTP calls, eight ngspice corner
+sweeps and 52 archive checksums passed. Fresh and upgraded installations
+matched the folder and ZIP tradeoff tables offline. The withdrawn desktop
+and launcher checks also passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## CLI component tolerance tradeoff — 2026-11-27
 
 P7-C19 is complete on `codex/cli-component-tolerance-tradeoff` at
 `bfa5f8c`. `tolerance-budget --tradeoff-samples N` pairs each sampled
 resistance tolerance with the maximum fitting capacitor tolerance for
-the saved design. The Windows 0.4.19 handoff remains current.
+the saved design. The local 0.4.20 Windows handoff includes this command.
 
 All 677 core tests and 27 installed CLI/HTTP calls passed. Eight
 raw-audited ngspice sweeps checked both extremes 0.2 percentage points

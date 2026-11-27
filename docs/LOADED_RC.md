@@ -155,7 +155,7 @@ output at `examples/equal-component-tolerance-budget.json`.
 
 ### Compare combinations of resistor and capacitor tolerances
 
-Add `--tradeoff-samples N` to include a table of feasible combinations in
+In 0.4.20, add `--tradeoff-samples N` to include a table of feasible combinations in
 `component_tolerance_tradeoff`. Each row pairs a resistor tolerance with
 the largest capacitor tolerance that keeps the full predicted cutoff
 range within the saved target. The command samples R evenly from zero to
@@ -170,3 +170,5 @@ misses the target. A single row is returned when 0% R is the only feasible
 resistor tolerance. The entered percentages still control the individual
 limits and predicted cutoff interval. Combine this option with
 `--equal-limit` to include the common limit in the same JSON.
+The Windows bundle includes a five-row example at
+`examples/component-tolerance-tradeoff.json`.

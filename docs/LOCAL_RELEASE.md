@@ -1,5 +1,32 @@
 # Local handoff bundles
 
+## CircuForge 0.4.20 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.20-local-74c9741-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,508,489-byte
+archive has SHA-256
+`1e597cac1c432755eb0efad32e05200a44008ba8f0cf5c50a02d1234ff4e15a0`.
+On this workstation, use `Releases/v0420/Open CircuForge 0.4.20.cmd`
+to start the desktop.
+
+`tolerance-budget --tradeoff-samples 5` pairs five resistor tolerances with
+their maximum fitting capacitor tolerances for the bundled saved design.
+The ZIP includes `examples/component-tolerance-tradeoff.json`.
+See [CLI usage](LOADED_RC.md#compare-combinations-of-resistor-and-capacitor-tolerances).
+
+Source `74c97411f3e10b33ae18026d6a22c003583ec052` passed 677 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel
+builds matched byte for byte. All 42 runtime files matched source and
+installation, and all 52 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.19 each reproduced the packaged
+five-row example and matched 101 rows across the saved folder and ZIP.
+Both returned an empty table for the archived nominal miss and rejected
+102 requested samples. Offline runs used zero simulator calls.
+Eight separately audited ngspice sweeps checked a sampled boundary for
+loaded low-pass and high-pass designs. The withdrawn desktop and launcher
+checks passed. Evidence is in `Releases/v0420/final-proof.json`.
+
 ## CircuForge 0.4.19 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.19-local-017998a-py312.zip` contains the Python 3.12
