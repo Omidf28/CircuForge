@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import BadZipFile
 
+from circuforge.contracts import DesignResult
 from circuforge.domain.tolerance import ComponentTolerances
 from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
 
@@ -12,7 +13,13 @@ def tolerance_report(path: Path, tolerances: ComponentTolerances) -> dict:
         result = reader(path)
     except (BadZipFile, KeyError, TypeError) as exc:
         raise ValueError("invalid saved design evidence") from exc
+    return tolerance_summary(result, tolerances)
 
+
+def tolerance_summary(result: DesignResult, tolerances: ComponentTolerances) -> dict:
+    """Predict cutoff bounds for a verified measurement already in memory."""
+    if result.best is None or not result.best.verified or result.waveform is None:
+        raise ValueError("Choose a design with verified measurements")
     spec = result.request.spec
     candidate = result.best.candidate
     minimum, maximum = tolerances.cutoff_range_hz(spec, candidate)

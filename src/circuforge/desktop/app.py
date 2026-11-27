@@ -21,9 +21,16 @@ from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
                                      build_request, load_form_request, prepare_form_request,
                                      save_form_request)
+from circuforge.domain.tolerance import ComponentTolerances
+from circuforge.evaluation.tolerance_report import tolerance_summary
 from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
+TARGET_COVERAGE = {
+    "fully_within_target": "Fully within target",
+    "partially_within_target": "Partly within target",
+    "outside_target": "Outside target",
+}
 
 
 def _open_path(path: Path) -> None:
@@ -146,12 +153,69 @@ class DesktopApp:
         self.open_report_button = ttk.Button(
             foot, text="Open last report", command=self.open_comparison, state="disabled",
         )
+        self._build_tolerance_panel(foot)
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
         for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
+
+    def _build_tolerance_panel(self, foot):
+        self.tolerance_button = ttk.Button(foot, text="Show component tolerances",
+                                           command=self._toggle_tolerances, state="disabled")
+        self.tolerance_button.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.tolerance_panel = tk.Frame(foot, bg=BG)
+        self.tolerance_panel.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.tolerance_panel.grid_remove()
+        self.tolerance_r = tk.StringVar(self.root, value="1")
+        self.tolerance_c = tk.StringVar(self.root, value="5")
+        self.tolerance_notice = tk.StringVar(self.root)
+        self.tolerance_inputs = []
+        fields = (("R tolerance (%)", self.tolerance_r), ("C tolerance (%)", self.tolerance_c))
+        for index, (label, variable) in enumerate(fields):
+            column = 2 * index
+            tk.Label(self.tolerance_panel, text=label, bg=BG, fg=INK).grid(row=0, column=column, sticky="w")
+            entry = ttk.Entry(self.tolerance_panel, textvariable=variable, width=6)
+            entry.grid(row=0, column=column + 1, sticky="w", padx=(5, 14))
+            self.tolerance_inputs.append(entry)
+            variable.trace_add("write", self._refresh_tolerances)
+        self.tolerance_label = tk.Label(self.tolerance_panel, textvariable=self.tolerance_notice, bg=BG, fg=MUTED,
+                                        justify="left", anchor="w", wraplength=420, font=("Segoe UI", 9))
+        self.tolerance_label.grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
+
+    def _toggle_tolerances(self):
+        if self.tolerance_panel.winfo_manager():
+            self._hide_tolerances()
+        else:
+            self.tolerance_panel.grid()
+            self.tolerance_button.configure(text="Hide component tolerances")
+            self._refresh_tolerances()
+
+    def _hide_tolerances(self):
+        self.tolerance_panel.grid_remove()
+        self.tolerance_button.configure(text="Show component tolerances")
+        self.tolerance_notice.set("")
+
+    def _refresh_tolerances(self, *args):
+        if not self.tolerance_panel.winfo_manager() or self.result is None or self.controller.busy:
+            return
+        try:
+            tolerances = ComponentTolerances(resistance_fraction=float(self.tolerance_r.get()) / 100,
+                                            capacitance_fraction=float(self.tolerance_c.get()) / 100)
+        except ValueError:
+            self.tolerance_notice.set("Enter an R and C tolerance from 0% to 20%.")
+            return
+        report = tolerance_summary(self.result, tolerances)
+        predicted = report["predicted_cutoff_range_hz"]
+        target = report["target_range_hz"]
+        coverage = TARGET_COVERAGE[report["target_coverage"]]
+        error = report["worst_case_relative_error"] * 100
+        self.tolerance_notice.set(
+            f"Predicted cutoff: {predicted['minimum']:,.6g}–{predicted['maximum']:,.6g} Hz\n"
+            f"Saved target: {target['minimum']:,.6g}–{target['maximum']:,.6g} Hz\n"
+            f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls"
+        )
 
     def _styles(self):
         style = ttk.Style(self.root)
@@ -181,6 +245,7 @@ class DesktopApp:
         footer_width = max(200, event.width - action_width - 20)
         self.saved_label.configure(wraplength=footer_width)
         self.comparison_label.configure(wraplength=footer_width)
+        self.tolerance_label.configure(wraplength=max(200, event.width - 12))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -414,6 +479,11 @@ class DesktopApp:
         measured = self.result is not None and self.result.waveform is not None
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
+        self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
+        for entry in self.tolerance_inputs:
+            entry.configure(state="normal" if enabled and measured else "disabled")
+        if enabled and measured:
+            self._refresh_tolerances()
 
     def _comparison_message(self, text):
         self.comparison_notice.set(text)
@@ -462,6 +532,7 @@ class DesktopApp:
             self.badge.configure(bg="#fff1d6", fg="#885400")
             return
         self.result, self.output = None, output
+        self._hide_tolerances()
         self.open_button.configure(state="disabled")
         for variable in self.metrics.values():
             variable.set("—")
