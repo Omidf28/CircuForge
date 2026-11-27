@@ -152,3 +152,21 @@ python -m circuforge tolerance-budget --design examples/saved-design --resistanc
 For the unloaded saved example, the common limit is approximately
 0.0004996, or ±0.04996% for each component. The Windows bundle includes the
 output at `examples/equal-component-tolerance-budget.json`.
+
+### Compare combinations of resistor and capacitor tolerances
+
+Add `--tradeoff-samples N` to include a table of feasible combinations in
+`component_tolerance_tradeoff`. Each row pairs a resistor tolerance with
+the largest capacitor tolerance that keeps the full predicted cutoff
+range within the saved target. The command samples R evenly from zero to
+the maximum feasible R at 0% C, using 2–101 requested samples.
+
+```powershell
+python -m circuforge tolerance-budget --design examples/saved-design --resistance-percent 0 --capacitance-percent 0 --tradeoff-samples 5
+```
+
+Both fields are fractions. An empty table means the nominal analytic cutoff
+misses the target. A single row is returned when 0% R is the only feasible
+resistor tolerance. The entered percentages still control the individual
+limits and predicted cutoff interval. Combine this option with
+`--equal-limit` to include the common limit in the same JSON.

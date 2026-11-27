@@ -1,5 +1,28 @@
 # CircuForge — portable handoff
 
+## CLI component tolerance tradeoff — 2026-11-27
+
+P7-C19 is complete on `codex/cli-component-tolerance-tradeoff` at
+`bfa5f8c`. `tolerance-budget --tradeoff-samples N` pairs each sampled
+resistance tolerance with the maximum fitting capacitor tolerance for
+the saved design. The Windows 0.4.19 handoff remains current.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. Eight
+raw-audited ngspice sweeps checked both extremes 0.2 percentage points
+below and above the C limit at the middle sampled R for loaded
+low-pass and high-pass designs. Both corners passed below the boundary
+and the slow corner missed above it.
+
+The fresh installation reproduced the same 101-point table from the
+saved folder and ZIP, returned an empty table for the archived nominal
+miss, and rejected an unsupported sample count. Earlier JSON examples
+matched after Windows line-ending normalization. The installed checks
+made zero simulator calls and matched all 42 runtime files.
+
+Evidence is in
+`Automatic_Acceptance/cli-tolerance-tradeoff-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#compare-combinations-of-resistor-and-capacitor-tolerances).
+
 ## CircuForge 0.4.19 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.19` packages `017998a` with the common

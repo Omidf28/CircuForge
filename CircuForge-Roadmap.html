@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentComponentToleranceTradeoff": "P7-C19 at bfa5f8c adds an opt-in CLI table pairing feasible R tolerances with the maximum fitting C tolerance. 677 tests, 27 installed CLI/HTTP calls and eight raw-audited corner sweeps passed. An installed 101-row table matched across saved representations. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentEqualComponentTolerance": "P7-C18 at 5c6970c computes one common tolerance for independently varying R and C in the desktop and tolerance-budget --equal-limit. 669 tests, 27 installed CLI/HTTP calls and eight audited corner sweeps passed. The preceding report formats remain compatible. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentCliToleranceBudget": "P7-C17 at 991242b adds tolerance-budget for audited saved folders and ZIPs. It reports both conditional component limits without ngspice. 651 tests, 27 installed CLI/HTTP calls, six offline budgets and two expected rejections passed. The historical tolerance-report JSON remained byte-identical. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentDesktopResistorTolerance": "P7-C16 at 412ae9f computes the maximum supported R tolerance for the entered C tolerance and saved target. 650 tests, 27 installed CLI/HTTP calls and eight raw-audited ngspice corner sweeps passed. The archived CLI JSON matched byte for byte. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -898,6 +899,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C19",
+          "owner": "Codex",
+          "title": "Sample the component tolerance boundary from the CLI",
+          "action": "Pair each sampled feasible R tolerance with its maximum fitting C tolerance.",
+          "deliverable": "An opt-in tolerance-budget JSON table with explicit empty and single-row cases.",
+          "acceptance": "Verify the boundary independently and measure real ngspice corners at a sampled point for both RC topologies. Check installed folder/ZIP parity and compatibility with earlier JSON.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C18"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at bfa5f8c. 677 core tests, 27 installed CLI/HTTP calls, eight audited corner sweeps, three offline table cases and an invalid-count rejection passed. The 101-row folder and ZIP tables matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-tradeoff-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C18",
           "owner": "Codex",

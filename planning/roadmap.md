@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C19 · Codex · Sample the component tolerance boundary from the CLI
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Pair each sampled feasible R tolerance with its maximum fitting C tolerance.
+
+**Deliverable:** An opt-in tolerance-budget JSON table with explicit empty and single-row cases.
+
+**Acceptance:** Verify the boundary independently and measure real ngspice corners at a sampled point for both RC topologies. Check installed folder/ZIP parity and compatibility with earlier JSON.
+
+**Depends on:** P7-C18
+
+**Evidence:** Accepted at bfa5f8c. 677 core tests, 27 installed CLI/HTTP calls, eight audited corner sweeps, three offline table cases and an invalid-count rejection passed. The 101-row folder and ZIP tables matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-tradeoff-2026-11-27/final-proof.json.
+
 #### P7-C18 · Codex · Calculate a common tolerance for resistance and capacitance
 
 Status: done · Estimate: 5 active hours
