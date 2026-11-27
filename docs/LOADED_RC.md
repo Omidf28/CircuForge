@@ -79,3 +79,30 @@ The Windows bundle includes the measured example at
 The installed example measured 3510.5382 Hz, a 0.301% target miss. A
 separate continuous high-pass design measured 1500.0941 Hz for a 1500 Hz
 target and passed. Both used one simulator call per interface.
+
+## Check component tolerances on a saved design
+
+The development CLI accepts a saved design directory or ZIP from either
+manual simulation or analytic design. Provide both component tolerances
+as symmetric percentages from 0 to 20.
+
+```powershell
+python -m circuforge tolerance-report --design examples/measured-loaded-analytic.zip --resistance-percent 1 --capacitance-percent 5
+```
+
+The command audits the saved measurement, then computes the cutoff range
+from the minimum and maximum R/C corners of the first-order model. Source
+and load stay fixed at their saved values. Nominal design bounds govern
+selection of the original pair. Its tolerance corners describe possible
+deviations from that pair.
+
+The JSON includes the measured nominal cutoff, the original target interval,
+the predicted cutoff interval, and the worst-case relative error. Coverage is
+`fully_within_target`, `partially_within_target`, or `outside_target`.
+Any valid report exits with code 0. Invalid tolerances and unreadable or
+inconsistent saved evidence exit with code 2.
+
+With R at ±1% and C at ±5%, the saved 3500 Hz loaded E24 example predicts
+3338.05–3701.74 Hz. Its measured nominal result remains a target miss.
+The interval describes component bounds and assigns no probability to
+individual outcomes. The command runs without ngspice.

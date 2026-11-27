@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Offline component-tolerance report — 2026-11-27
+
+P7-C11 is complete on `codex/rc-tolerance-report` at `a9c5251`.
+The CLI audits a saved design ZIP or directory and reports the analytic
+cutoff interval for user-specified R/C tolerances. It carries the measured
+nominal outcome and reports the interval's coverage of the saved target.
+
+All 604 core tests and 27 standard installed calls passed. Nine installed
+reports succeeded with an unavailable simulator path, and two invalid
+requests were rejected. Four low-pass and four high-pass corner sweeps
+were separately measured and raw-audited. In the saved E24 example, the
+analytical endpoints were 3338.0463 and 3701.7384 Hz. The measured corners
+were 3337.8486 and 3701.6073 Hz. All 42 runtime files matched their frozen
+source and installed copies.
+
+Evidence is in
+`Automatic_Acceptance/rc-tolerance-report-2026-11-27/final-proof.json`.
+See [tolerance report usage](../docs/LOADED_RC.md#check-component-tolerances-on-a-saved-design).
+
 ## CircuForge 0.4.11 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.11` packages `4db22e2` with analytic

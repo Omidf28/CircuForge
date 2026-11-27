@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C11",
+          "owner": "Codex",
+          "title": "Report cutoff variation for saved RC designs",
+          "action": "Audit a saved measured design and compute the analytic cutoff interval from explicit component tolerances with fixed source and load.",
+          "deliverable": "Offline tolerance-report command with nominal result, target coverage, worst-case error, and usage example.",
+          "acceptance": "Cover the interval relationships and verify saved ZIP and folder handling. Compare the analytic bounds with real corner sweeps for both topologies.",
+          "effort": 3,
+          "dependsOn": ["P7-C10"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at a9c5251. 604 core tests, 27 standard installed calls, nine offline reports, two expected rejections and eight raw-audited corner sweeps. All 42 runtime files matched. See docs/LOADED_RC.md and Automatic_Acceptance/rc-tolerance-report-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C10",
           "owner": "Codex",
           "title": "Design RC with a resistive source and load",

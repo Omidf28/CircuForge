@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-11-27)
 
+The `codex/rc-tolerance-report` branch adds `tolerance-report` for saved
+designs. See docs/LOADED_RC.md for the command and planning/HANDOFF.md for
+the verification evidence.
+
 The local 0.4.11 Windows handoff adds source and load resistance to
 **Analytic design**. See docs/LOADED_RC.md, docs/LOCAL_RELEASE.md and
 planning/HANDOFF.md for the measured example and verification. Keep the

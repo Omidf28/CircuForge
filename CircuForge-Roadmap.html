@@ -7,6 +7,7 @@
   "currentNominalE24": "P7-C8 passed phase7-rc-e24-v1 at 56326f8 on codex/rc-e24. Nominal E24 selection and explicit simulation use the existing typed RC pipeline. Accepted evidence includes 573 core tests, 27 standard interface calls, six E24 interface calls and three additional raw-audited manual and withdrawn widget calls. The independent Cartesian check matched in 256 cases. See docs/ANALYTIC_RC.md and planning/HANDOFF.md.",
   "currentLoadedRc": "P7-C9 passed phase7-loaded-rc-v1 at e4785c1 on codex/rc-source-and-load. Explicit simulation measures both RC topologies with series source resistance and shunt load, with cutoff relative to the modeled passband. 595 core tests, 27 standard installed calls, six loaded interface calls, one direct CLI call, two withdrawn GUI calls and three boundary calls passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentLoadedDesign": "P7-C10 passed phase7-loaded-design-v1 at 5db131d. The analytic workflow selects continuous or E24 R/C values for the specified source and load, then measures one pair. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call and four withdrawn GUI calls passed. An independent check covered 256 numeric cases. See docs/LOADED_RC.md and planning/HANDOFF.md.",
+  "currentToleranceReport": "P7-C11 at a9c5251 adds an offline tolerance-report for measured designs. The CLI reports the analytic cutoff interval for explicit R/C tolerances and its coverage of the saved target interval. 604 core tests, 27 standard installed calls, nine offline reports, and eight independent real corner sweeps passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentReleaseCandidate": "Local 0.4.0rc1 integrates P5-C3 and the desktop diagnostics fix from source 9bcc9d9. The verified Windows ZIP is Releases/CircuForge-0.4.0rc1-local-9bcc9d9-py312.zip (SHA-256 6b6a6333122a795477fb9f0225f13d66e8c71d1777c3828ef4982a2a0cabf6a6). 531 tests without skips, 37 installed candidate calls, four additional final-ZIP calls, and 38 matching runtime files. The renderer re-audited one saved 192-call comparison without running the simulator. See docs/LOCAL_RELEASE.md.",
   "latestPublication": "PR #5 merged the 0.4.0 stable source into main at 764163fab96aa4cd92ec376ee680d9080aa46c88 on 2026-11-25. The merged tree exactly matches the reviewed head 4d9519a9c6de9032b1bb9774beb807d56871e102. The Windows ZIP remains a local handoff.",
   "currentDesktopComparison": "Local 0.4.4 includes the explicit Open last report action from 3bedb0a. Failed exports retain the previous successful report, and moved or removed HTML gets an actionable message. The action stays separate from design output. See docs/DESKTOP.md and planning/HANDOFF.md.",
@@ -890,6 +891,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C11",
+          "owner": "Codex",
+          "title": "Report cutoff variation for saved RC designs",
+          "action": "Audit a saved measured design and compute the analytic cutoff interval from explicit component tolerances with fixed source and load.",
+          "deliverable": "Offline tolerance-report command with nominal result, target coverage, worst-case error, and usage example.",
+          "acceptance": "Cover the interval relationships and verify saved ZIP and folder handling. Compare the analytic bounds with real corner sweeps for both topologies.",
+          "effort": 3,
+          "dependsOn": [
+            "P7-C10"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at a9c5251. 604 core tests, 27 standard installed calls, nine offline reports, two expected rejections and eight raw-audited corner sweeps. All 42 runtime files matched. See docs/LOADED_RC.md and Automatic_Acceptance/rc-tolerance-report-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C10",
           "owner": "Codex",
