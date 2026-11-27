@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-11-27)
 
+The local development branch lets users select both component tolerances
+from the tradeoff chart. See docs/DESKTOP.md and planning/HANDOFF.md.
+
 The local 0.4.21 Windows handoff plots the tolerance tradeoff in the
 desktop. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
 

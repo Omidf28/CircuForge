@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopTradeoffSelection": "P7-C21 at f1fb807 allows a left click in the tradeoff chart to select both tolerances and check the pair. 677 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Offline selected JSON matched the CLI and the chart limits stayed stable.",
   "currentDesktopToleranceTradeoff": "P7-C20 at 21d232d plots the sampled tolerance boundary and selected pair in the desktop. 677 core tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. The chart matched 51 CLI points offline and switching views preserved the measured response and zoom.",
   "currentComponentToleranceTradeoff": "P7-C19 at bfa5f8c adds an opt-in CLI table pairing feasible R tolerances with the maximum fitting C tolerance. 677 tests, 27 installed CLI/HTTP calls and eight raw-audited corner sweeps passed. An installed 101-row table matched across saved representations. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentEqualComponentTolerance": "P7-C18 at 5c6970c computes one common tolerance for independently varying R and C in the desktop and tolerance-budget --equal-limit. 669 tests, 27 installed CLI/HTTP calls and eight audited corner sweeps passed. The preceding report formats remain compatible. See docs/LOADED_RC.md and planning/HANDOFF.md.",
@@ -900,6 +901,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C21",
+          "owner": "Codex",
+          "title": "Select component tolerances from the desktop chart",
+          "action": "Apply plotted percentages to both tolerance fields and check the pair against the saved target.",
+          "deliverable": "Chart selection with immediate fit feedback and the existing JSON export.",
+          "acceptance": "Verify executable plotting callbacks in withdrawn widgets, preserve chart limits, reject unsupported clicks and compare an exported selection to the installed CLI.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C20"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at f1fb807. 677 core tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. A clicked pair matched the CLI JSON and preserved the chart limits. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tradeoff-selection-2026-11-27/final-proof.json."
+        },
         {
           "id": "P7-C20",
           "owner": "Codex",

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C21 · Codex · Select component tolerances from the desktop chart
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Apply plotted percentages to both tolerance fields and check the pair against the saved target.
+
+**Deliverable:** Chart selection with immediate fit feedback and the existing JSON export.
+
+**Acceptance:** Verify executable plotting callbacks in withdrawn widgets, preserve chart limits, reject unsupported clicks and compare an exported selection to the installed CLI.
+
+**Depends on:** P7-C20
+
+**Evidence:** Accepted at f1fb807. 677 core tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. A clicked pair matched the CLI JSON and preserved the chart limits. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tradeoff-selection-2026-11-27/final-proof.json.
+
 #### P7-C20 · Codex · Plot the component tolerance tradeoff in the desktop
 
 Status: done · Estimate: 5 active hours

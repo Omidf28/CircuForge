@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Select a pair on the desktop tolerance chart — 2026-11-27
+
+P7-C21 is complete on `codex/desktop-tradeoff-selection` at `f1fb807`.
+A left click inside the tradeoff axes fills both tolerance fields and
+updates the prediction while retaining the displayed axes. The current
+Windows handoff is 0.4.21.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. A live
+withdrawn widget test exercised Matplotlib mouse events for fitting and
+out-of-target selections. It checked ignored right clicks, legend
+clicks, out-of-range positions and a hidden chart. A fresh installation
+recovered from an invalid field with a click, kept the archived nominal
+miss outside target, and matched the selected JSON to the CLI. The
+offline widget check made zero simulator calls and matched all 42
+runtime files.
+
+Evidence is in
+`Automatic_Acceptance/desktop-tradeoff-selection-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.21 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.21` packages `6f5b63c` with the desktop

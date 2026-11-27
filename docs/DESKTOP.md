@@ -273,6 +273,13 @@ that there is no feasible boundary. **Show frequency response** brings
 back the measured view and zoom. Opening the chart and editing tolerances
 make no new simulator calls.
 
+On the local development branch, click inside the tolerance tradeoff chart
+to set both percentage fields. The marker, cutoff interval and saved JSON
+use the selected pair. The chart keeps its current view during selection.
+The fields display the selected percentages rounded to six significant
+digits. Enter them directly when you need an exact value or a percentage
+outside the current chart view.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,
