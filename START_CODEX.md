@@ -2,8 +2,8 @@
 
 ## Current continuation (2026-11-27)
 
-The local development branch plots the tolerance tradeoff in the desktop.
-See docs/DESKTOP.md and planning/HANDOFF.md.
+The local 0.4.21 Windows handoff plots the tolerance tradeoff in the
+desktop. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
 
 The local 0.4.20 Windows handoff adds `tolerance-budget --tradeoff-samples`
 for comparing feasible tolerance combinations. See docs/LOADED_RC.md,

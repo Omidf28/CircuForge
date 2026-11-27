@@ -262,7 +262,7 @@ Each component can vary independently within that same percentage.
 This readout is independent of the two entered percentages. Their
 predicted cutoff range is still shown above the limits.
 
-On the local development branch, **Show tolerance tradeoff** replaces the
+In 0.4.21, **Show tolerance tradeoff** replaces the
 frequency-response view with a chart of the saved circuit's tolerance
 boundary. The axes are percentages and the boundary uses the same 51
 samples as `tolerance-budget --tradeoff-samples 51`. Shading helps read

@@ -1,5 +1,31 @@
 # Local handoff bundles
 
+## CircuForge 0.4.21 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.21-local-6f5b63c-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,512,379-byte
+archive has SHA-256
+`072897bcec0f4052aa7e06024a38745a748ff69c2581e3336cf246781b45ca5a`.
+On this workstation, start it with
+`Releases/v0421/Open CircuForge 0.4.21.cmd`.
+
+Open `examples/saved-design`, select **Show component tolerances**, then
+**Show tolerance tradeoff**. The chart shows the sampled boundary and
+whether the selected pair fits. **Show frequency response** restores the
+measured curves and zoom.
+
+Source `6f5b63c8d10feda607b177f1200b61cb04d11ab3` passed 677 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel
+builds matched byte for byte. All 42 runtime files matched source and
+installation, and all 52 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.20 each matched all 51 plotted
+points to the CLI, checked the selected pair, and verified the empty
+boundary for a nominal miss. A damaged ZIP left the previous boundary
+available. Switching to the response chart kept its zoom and waveform.
+The offline checks made zero simulator calls. The withdrawn live test
+and two launcher checks passed. Evidence is in `Releases/v0421/final-proof.json`.
+
 ## CircuForge 0.4.20 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.20-local-74c9741-py312.zip` contains the Python 3.12

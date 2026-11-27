@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.20 handoff** adds a table of feasible resistor
-and capacitor tolerance combinations to `tolerance-budget`.
-It evaluates saved designs offline.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0420-windows-handoff--2026-11-27) ·
+The **local Windows 0.4.21 handoff** plots feasible resistor and capacitor
+tolerance combinations in the desktop and marks whether the selected pair
+fits the saved target.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0421-windows-handoff--2026-11-27) ·
 [CLI tolerance budget](docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
