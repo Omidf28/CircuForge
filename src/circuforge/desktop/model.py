@@ -69,8 +69,10 @@ def build_request(values: FormValues) -> DesignRequest:
     target = number(values.target_hz, "Target cutoff")
     topology = TOPOLOGIES[values.topology]
     candidate = None
-    source = 0.0
+    source = validate_source_resistance(float(values.source_impedance_ohm))
     load: float | Literal["infinite"] = "infinite"
+    if values.load_ohm.strip():
+        load = LOAD_RESISTANCE.validate_python(number(values.load_ohm, "Load resistance"))
     if values.mode == "Simulate R/C":
         candidate = CircuitCandidate(topology=topology,
                                      resistance_ohm=number(values.resistance_ohm, "Resistance"),
@@ -79,9 +81,6 @@ def build_request(values: FormValues) -> DesignRequest:
         # measuring that miss without relabeling it as an infeasible search.
         resistance = {"minimum": 1e-3, "maximum": 1e12}
         capacitance = {"minimum": 1e-15, "maximum": 1.0}
-        source = validate_source_resistance(float(values.source_impedance_ohm))
-        if values.load_ohm.strip():
-            load = LOAD_RESISTANCE.validate_python(number(values.load_ohm, "Load resistance"))
         reference = rc_shape(topology, candidate.resistance_ohm, source, load).cutoff_hz(candidate.capacitance_f)
     else:
         resistance = {"minimum": number(values.r_min_ohm, "Minimum resistance"),

@@ -1,4 +1,5 @@
 import math
+from itertools import product
 from types import SimpleNamespace
 
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 
 from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import FormValues, build_request, prepare_form_request
+from circuforge.domain.preferred import e24_values
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
 from circuforge.optimization.analytic import analytic_candidate
 from circuforge.optimization.baselines import compare, run_baseline
@@ -69,18 +71,45 @@ def test_typed_netlist_places_source_in_series_and_load_in_parallel():
 
 def test_loaded_optimization_is_rejected_before_allocating(tmp_path):
     spec = DesignSpec(source_impedance_ohm=1000, max_evaluations=1, timeout_s=2.0)
-    for method in ("analytic_rc", "grid", "random", "scipy"):
-        with pytest.raises(ValueError, match="Use explicit simulate"):
+    for method in ("grid", "random", "scipy"):
+        with pytest.raises(ValueError, match="Use analytic_rc or simulate"):
             DesignRequest(spec=spec, method=method)
-        with pytest.raises(ValueError, match="Use explicit simulate"):
+        with pytest.raises(ValueError, match="Use analytic_rc or simulate"):
             run_baseline(spec, None, method, output=tmp_path / "baseline")
-    with pytest.raises(ValueError, match="Use explicit simulate"):
-        analytic_candidate(spec)
-    with pytest.raises(ValueError, match="Use explicit simulate"):
+    with pytest.raises(ValueError, match="Use analytic_rc or simulate"):
         compare(spec, None, output=tmp_path / "compare")
-    with pytest.raises(ValueError, match="Use explicit simulate"):
+    with pytest.raises(ValueError, match="Use analytic_rc or simulate"):
         search(spec, None)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
+def test_loaded_e24_design_matches_exhaustive_relative_error(topology):
+    spec = DesignSpec(filter_type=topology, source_impedance_ohm=470, load=2200, cutoff_hz=2300,
+                      value_policy="e24", resistance_ohm={"minimum": 330, "maximum": 4700},
+                      capacitance_f={"minimum": 22e-9, "maximum": 330e-9})
+
+    def error(r, c):
+        pole = (1 / (1 / (470 + r) + 1 / 2200) if topology == "rc_lowpass" else
+                470 + 1 / (1 / r + 1 / 2200))
+        return abs(1 / (math.tau * pole * c * spec.cutoff_hz) - 1)
+
+    pairs = product(e24_values(330, 4700), e24_values(22e-9, 330e-9))
+    candidate = analytic_candidate(spec)
+    spec.validate_candidate(candidate)
+    assert error(candidate.resistance_ohm, candidate.capacitance_f) == pytest.approx(
+        min(error(r, c) for r, c in pairs), abs=1e-14)
+
+
+@pytest.mark.parametrize("topology", ["rc_lowpass", "rc_highpass"])
+def test_loaded_continuous_design_inverts_pole_with_fixed_capacitance(topology):
+    spec = DesignSpec(filter_type=topology, source_impedance_ohm=470, load=2200, cutoff_hz=2300,
+                      resistance_ohm={"minimum": 100, "maximum": 100_000},
+                      capacitance_f={"minimum": 68e-9, "maximum": 68e-9})
+    candidate = analytic_candidate(spec)
+    spec.validate_candidate(candidate)
+    assert candidate.capacitance_f == 68e-9
+    assert analytic_cutoff(candidate, spec) == pytest.approx(2300, rel=1e-12)
 
 
 def test_desktop_round_trip_preserves_loaded_request_and_brackets_its_pole():

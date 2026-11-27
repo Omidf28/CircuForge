@@ -216,6 +216,10 @@ class DesktopApp:
                                                  values=tuple(VALUE_POLICIES), state="readonly", width=17)
         self.value_policy_control.grid(row=3, column=0, columnspan=2, sticky="ew")
         self.controls.append((self.value_policy_control, "readonly"))
+        self._entry(target, "source_impedance_ohm", "Source R · Ω", 4)
+        self._entry(target, "load_ohm", "Load R · Ω", 4, 1)
+        ttk.Label(target, text="Blank load = infinite").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=(5, 0))
         self.ranges = tk.Frame(left, bg="white")
         self.ranges.grid(row=3, column=0, sticky="ew")
         self.ranges.columnconfigure((0, 1), weight=1)
@@ -227,10 +231,6 @@ class DesktopApp:
         self.components.columnconfigure((0, 1), weight=1)
         self._entry(self.components, "resistance_ohm", "Resistance · Ω", 0)
         self._entry(self.components, "capacitance_nf", "Capacitance · nF", 0, 1)
-        self._entry(self.components, "source_impedance_ohm", "Source R · Ω", 2)
-        self._entry(self.components, "load_ohm", "Load R · Ω", 2, 1)
-        ttk.Label(self.components, text="Blank load = infinite").grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=(5, 0))
         tk.Label(left, text="RC stage", bg="white", fg=MUTED,
                  justify="left", font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", pady=(12, 6))
         self.diagram = tk.Canvas(left, width=295, height=125, bg="#f4f8fb", highlightthickness=0)

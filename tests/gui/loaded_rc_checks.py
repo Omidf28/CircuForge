@@ -43,5 +43,14 @@ def test_desktop_loaded_rc_measures_and_restores_exact_settings(tmp_path, monkey
         assert app.result == original and app.loaded_request == original.request
         assert app.variables["source_impedance_ohm"].get() == app.variables["load_ohm"].get() == "1000"
         assert len(list((tmp_path / "runs").iterdir())) == 1
+
+        app.variables["mode"].set("Analytic design")
+        app.run_button.invoke()
+        assert app.controller.busy
+        settle()
+        designed = audit_design(app.output, app.result.request)
+        assert designed.status == "passed" and designed.simulator_calls == 1
+        assert designed.request.method == "analytic_rc"
+        assert designed.request.spec.source_impedance_ohm == designed.request.spec.load == 1000
     finally:
         root.destroy()

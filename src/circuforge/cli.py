@@ -30,7 +30,7 @@ def main(argv=None) -> int:
     design = sub.add_parser("design", help="shared typed design with JSON/CSV/PNG, raw history and ZIP export")
     design.add_argument("--request", type=Path, required=True, help="bounded structured design request JSON")
     design.add_argument("--output", type=Path, required=True, help="new artifact directory")
-    sim = sub.add_parser("simulate", help="run an ideal unloaded RC sweep")
+    sim = sub.add_parser("simulate", help="run a first-order RC sweep")
     sim.add_argument("--search", action="store_true", help="bounded deterministic R/C search for the spec target")
     sim.add_argument("--spec", type=Path, default=Path("examples/lowpass.json"))
     sim.add_argument("--resistance-ohm", type=float, default=1000.0)
@@ -70,8 +70,8 @@ def main(argv=None) -> int:
 
             spec = DesignSpec.model_validate_json(args.spec.read_text(encoding="utf-8"))
             Options(method=getattr(args, "method", "random"), seed=args.seed)
-            spec.require_unloaded("Baseline optimization or comparison")
             if getattr(args, "method", None) != "analytic_rc":
+                spec.require_unloaded("Baseline optimization or comparison")
                 spec.require_continuous("Baseline optimization or comparison")
             if args.output.exists():
                 raise FileExistsError(f"output must be a new directory: {args.output}")

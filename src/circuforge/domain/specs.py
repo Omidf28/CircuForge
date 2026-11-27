@@ -105,7 +105,7 @@ class DesignInputs(Model):
     def require_unloaded(self, operation: str) -> None:
         if self.has_external_resistance:
             raise ValueError(f"{operation} requires a zero-ohm source and infinite load. "
-                             "Use explicit simulate for source resistance or finite load.")
+                             "Use analytic_rc or simulate for source resistance or finite load.")
 
 
 class DesignSpec(DesignInputs):

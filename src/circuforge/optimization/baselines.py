@@ -77,7 +77,6 @@ class LogSpace:
 def run_baseline(spec: DesignSpec, simulator: Ngspice, method: Method, *, seed: int = 0,
                  output: Path | None = None) -> BaselineResult:
     options = Options(method=method, seed=seed)  # reject unsupported options before any SPICE call
-    spec.require_unloaded("Baseline optimization")
     space = None if method == "analytic_rc" else LogSpace(spec)
     if output is not None:
         output.mkdir(parents=True, exist_ok=False)
@@ -97,6 +96,13 @@ def run_baseline(spec: DesignSpec, simulator: Ngspice, method: Method, *, seed: 
                 settings.update(parameter_space="bounded nominal E24 pairs",
                                 candidate_policy="minimum relative cutoff error; ties by R then C",
                                 model="ideal unloaded first-order RC with nominal E24 values")
+            if spec.has_external_resistance:
+                settings["model"] = ("first-order RC with resistive source and load, nominal E24 values"
+                                     if spec.value_policy == "e24" else
+                                     "first-order RC with resistive source and load, continuous values")
+                if spec.value_policy == "continuous":
+                    settings["parameter_space"] = "bounded pole resistance and capacitance"
+                    settings["candidate_policy"] = "closest feasible pole RC product; geometric pole resistance midpoint"
             evaluator.evaluate(analytic_candidate(spec))
             stop = "analytic_candidate_evaluated"
         elif space.fixed:

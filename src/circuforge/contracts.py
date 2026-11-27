@@ -23,9 +23,8 @@ class DesignRequest(Model):
             raise ValueError("design export requires <=32 calls, <=5 seconds/call and <=60 seconds configured simulator time")
         if self.spec.sweep.expected_points > 2000:
             raise ValueError("design export requires <=2000 AC samples")
-        if self.method != "simulate":
-            self.spec.require_unloaded(self.method)
         if self.method not in {"simulate", "analytic_rc"}:
+            self.spec.require_unloaded(self.method)
             self.spec.require_continuous(self.method)
         if self.method == "simulate":
             if self.candidate is None:

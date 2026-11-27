@@ -34,3 +34,27 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
     assert result.best.measured_cutoff_hz == pytest.approx(expected, rel=1e-3)
     assert result.assumptions[:2] == request.spec.boundary_assumptions and result.cutoff_method == LOADED_CUTOFF_METHOD
     assert audit_design(output, request) == read_saved_design_zip(output / "bundle.zip") == result
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("topology,target,policy,status", [
+    ("rc_highpass", 1500.0, "continuous", "passed"),
+    ("rc_lowpass", 3500.0, "e24", "target_missed"),
+])
+def test_loaded_analytic_design_measures_one_pair(topology, target, policy, status, tmp_path):
+    try:
+        executable_path()
+    except SimulationError as exc:
+        pytest.skip(str(exc))
+    spec = DesignSpec(filter_type=topology, cutoff_hz=target, source_impedance_ohm=1000,
+                      load=1000, max_evaluations=5, timeout_s=2.0, value_policy=policy,
+                      resistance_ohm={"minimum": 1000, "maximum": 1000},
+                      capacitance_f={"minimum": 62e-9, "maximum": 75e-9})
+    request = DesignRequest(spec=spec, method="analytic_rc")
+    output = tmp_path / "analytic design"
+    result = run_design(request, Ngspice(), output)
+    assert result.status == status and result.simulator_calls == 1
+    assert result.best.verified
+    if policy == "e24":
+        assert result.best.candidate.capacitance_f == 68e-9
+    assert audit_design(output, request) == read_saved_design_zip(output / "bundle.zip") == result
