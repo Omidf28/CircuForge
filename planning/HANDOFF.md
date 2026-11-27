@@ -1,12 +1,21 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.17 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.17` packages `c61f991` with the desktop
+resistor tolerance limit. The 650-test suite, 27 installed CLI/HTTP calls,
+eight ngspice corner sweeps and 49 archive checksums passed. Both the
+fresh and upgraded installations verified the two tolerance readouts
+on saved designs without new simulator calls. The withdrawn live test
+and launcher checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop resistor tolerance limit — 2026-11-27
 
 P7-C16 is complete on `codex/desktop-resistor-tolerance` at `412ae9f`.
 The open panel shows the maximum resistor tolerance for the entered
 capacitor tolerance. It reports if even 0% R fails or if the supported
-range extends to the 20% input limit. The 0.4.16 ZIP contains the earlier
-capacitor limit.
+range extends to the 20% input limit. The local 0.4.17 Windows handoff
+includes this feature.
 
 All 650 core tests and 27 installed CLI/HTTP calls passed. Eight raw-audited
 ngspice sweeps checked the extreme corners 0.2 percentage points below and

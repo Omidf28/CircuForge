@@ -1,5 +1,33 @@
 # Local handoff bundles
 
+## CircuForge 0.4.17 Windows handoff — 2026-11-27
+
+`Releases/CircuForge-0.4.17-local-c61f991-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,495,413-byte
+archive has SHA-256
+`28ce206fcd9c92c8896ba30e1c59b905ee111f640bbb3f11e582fd17615a8d1e`.
+On this workstation, start the checked installation with
+`Releases/v0417/Open CircuForge 0.4.17.cmd`.
+
+Open `examples/saved-design` and select **Show component tolerances**.
+At 0% C tolerance, **R tolerance limit at this C** shows a calculated
+resistor limit of about ±0.0999%. The panel reports a no-fit outcome when
+the target fails even at 0% R tolerance. It identifies ±20% as the input
+limit when the whole supported resistor range fits.
+
+Source `c61f9914f839ccf22bd278e41039697accb05e29` passed 650 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel
+builds matched byte for byte, all 42 runtime files matched the source and
+installation, and all 49 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.16 verified both tolerance
+readouts without running ngspice and reproduced the historical JSON
+sample byte for byte. Eight raw-audited ngspice sweeps checked the extreme
+corners on both sides of the calculated resistor limits for loaded low-pass
+and high-pass designs. Both corners passed below each limit. Above each
+limit the slow corner missed. A withdrawn live widget test and two launcher
+checks also passed. Evidence is in `Releases/v0417/final-proof.json`.
+
 ## CircuForge 0.4.16 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.16-local-d48e76d-py312.zip` contains the Python 3.12

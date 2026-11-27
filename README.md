@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.16 handoff** estimates the maximum capacitor
-tolerance for the entered resistor tolerance and the saved target interval.
+The **local Windows 0.4.17 handoff** estimates the maximum tolerance of
+each component given the other component's tolerance and the saved target.
 Open a bundled measured RC design and select **Show component tolerances**.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0416-windows-handoff--2026-11-27) ·
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0417-windows-handoff--2026-11-27) ·
 [Desktop tolerance panel](docs/DESKTOP.md#check-component-tolerances).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

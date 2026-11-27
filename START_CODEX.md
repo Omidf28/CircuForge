@@ -2,8 +2,9 @@
 
 ## Current continuation (2026-11-27)
 
-The local development branch also derives the maximum resistor tolerance
-for the chosen capacitor tolerance. See docs/DESKTOP.md and planning/HANDOFF.md.
+The local 0.4.17 Windows handoff derives the maximum resistor tolerance
+for the chosen capacitor tolerance. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md
+and planning/HANDOFF.md.
 
 The local 0.4.16 Windows handoff derives the maximum capacitor tolerance
 for the chosen resistor tolerance and saved target interval. See

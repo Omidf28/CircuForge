@@ -249,7 +249,7 @@ corners already fall outside the target with C fixed, the panel explains
 that even 0% C tolerance fails. The displayed limit is rounded. Enter
 a candidate tolerance to check its predicted range and coverage.
 
-On the local development branch, **R tolerance limit at this C** performs
+In 0.4.17, **R tolerance limit at this C** performs
 the reciprocal check using the entered C tolerance. The panel reports when
 even 0% R fails, or when ±20% R still fits. The latter is the limit of the
 supported input range. Both limits apply to the saved circuit and its
