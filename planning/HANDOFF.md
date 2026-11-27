@@ -1,5 +1,32 @@
 # CircuForge — portable handoff
 
+## Desktop capacitor tolerance limit — 2026-11-27
+
+P7-C15 is complete on `codex/desktop-capacitor-tolerance` at `295fe35`.
+The open tolerance panel estimates the largest symmetric C tolerance
+that covers the saved target for the entered R tolerance. If even a
+fixed C fails at one of the resistance corners, the panel says so.
+The estimate uses the first-order equation with the saved source and load.
+The 0.4.15 ZIP remains the current Windows handoff.
+
+All 627 core tests and 27 installed CLI/HTTP calls passed. The numerical
+tests covered 18 independently solved cases, a zero-limit boundary, and
+four invalid values. Eight separately raw-audited ngspice calls measured
+the extreme corners 0.2 percentage points below and above the computed
+limits for loaded low-pass and high-pass examples. Both corners passed
+below each limit. Above each limit, the slow corner missed the target.
+
+Withdrawn widgets checked a live design and an isolated installation.
+The installed panel estimated ±0.0999% on the saved passing example at
+0% R tolerance. The archived E24 miss had no feasible C tolerance even
+at 0% R tolerance. Offline use made zero simulator calls and reproduced
+the earlier tolerance JSON sample byte for byte. All 42 runtime files
+matched the source, wheel and installation.
+
+Evidence is in
+`Automatic_Acceptance/desktop-capacitor-tolerance-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.15 Windows handoff — 2026-11-27
 
 Local branch `codex/release-0.4.15` packages `8c9dd1c` with target and

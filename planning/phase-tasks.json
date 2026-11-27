@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C15",
+          "owner": "Codex",
+          "title": "Calculate the capacitor tolerance limit in the desktop",
+          "action": "Invert the existing cutoff bounds for the selected resistor tolerance and the saved target interval.",
+          "deliverable": "A desktop readout for the maximum symmetric C tolerance or the failure of a perfect capacitor to cover the target.",
+          "acceptance": "Check against an independent mathematical search and real corner sweeps for both RC topologies. Verify the installed panel on stored passing and missed designs and preserve the CLI JSON schema.",
+          "effort": 5,
+          "dependsOn": ["P7-C14"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 295fe35. 627 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps and withdrawn source and installed checks passed. The historical JSON sample matched byte for byte. See planning/HANDOFF.md and Automatic_Acceptance/desktop-capacitor-tolerance-2026-11-27/final-proof.json."
+        },
+        {
           "id": "P7-C14",
           "owner": "Codex",
           "title": "Plot cutoff tolerance intervals on the desktop response",

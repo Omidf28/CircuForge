@@ -241,6 +241,14 @@ endpoints is drawn as a line. The markers describe cutoff frequencies.
 The chart keeps its frequency scale and the recorded curves when you change
 percentages. Invalid input or closing the panel clears the interval markers.
 
+On the local development branch, the panel also shows **C tolerance limit
+at this R**. It estimates the largest symmetric capacitor tolerance that
+keeps the whole predicted cutoff range inside the saved target, using the
+entered resistor tolerance and fixed source and load. If the resistance
+corners already fall outside the target with C fixed, the panel explains
+that even 0% C tolerance fails. The displayed limit is rounded. Enter
+a candidate tolerance to check its predicted range and coverage.
+
 In 0.4.14, select **Save tolerance JSON…** to keep the
 panel's current calculation in a new file. The JSON follows the CLI report
 format and retains the measured outcome, the chosen percentages as fractions,

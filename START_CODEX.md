@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-11-27)
 
+The local development branch derives the maximum capacitor tolerance for the
+chosen resistor tolerance and saved target interval. See docs/DESKTOP.md and
+planning/HANDOFF.md.
+
 The local 0.4.15 Windows handoff marks the saved target and predicted
 cutoff intervals on the measured desktop chart. See docs/DESKTOP.md,
 docs/LOCAL_RELEASE.md and planning/HANDOFF.md.

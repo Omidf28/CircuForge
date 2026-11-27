@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C15 · Codex · Calculate the capacitor tolerance limit in the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Invert the existing cutoff bounds for the selected resistor tolerance and the saved target interval.
+
+**Deliverable:** A desktop readout for the maximum symmetric C tolerance or the failure of a perfect capacitor to cover the target.
+
+**Acceptance:** Check against an independent mathematical search and real corner sweeps for both RC topologies. Verify the installed panel on stored passing and missed designs and preserve the CLI JSON schema.
+
+**Depends on:** P7-C14
+
+**Evidence:** Accepted at 295fe35. 627 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps and withdrawn source and installed checks passed. The historical JSON sample matched byte for byte. See planning/HANDOFF.md and Automatic_Acceptance/desktop-capacitor-tolerance-2026-11-27/final-proof.json.
+
 #### P7-C14 · Codex · Plot cutoff tolerance intervals on the desktop response
 
 Status: done · Estimate: 3 active hours
