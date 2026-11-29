@@ -1,9 +1,8 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.22 handoff** lets you select both component
-tolerances by clicking the desktop tradeoff chart. The chart marks whether
-the selected pair fits the saved target.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0422-windows-handoff--2026-11-29) ·
+The **local Windows 0.4.23 handoff** saves the desktop tolerance boundary
+as CSV for comparison and analysis.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0423-windows-handoff--2026-11-29) ·
 [Desktop tolerance controls](docs/DESKTOP.md#check-component-tolerances).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

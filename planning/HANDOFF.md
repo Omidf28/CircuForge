@@ -1,11 +1,20 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.23 Windows handoff — 2026-11-29
+
+Local branch `codex/release-0.4.23` packages `c662ebe` with the desktop
+tradeoff CSV export. The 677-test suite, 27 installed CLI/HTTP calls
+and 53 archive checksums passed. Both installations reproduced the
+51-row CSV offline. The withdrawn live and launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
 ## Desktop tolerance CSV — 2026-11-29
 
 P7-C22 is complete on `codex/desktop-tradeoff-csv` at `626dd57`.
 **Save tradeoff CSV…** writes both plotted percentages to a new CSV.
 It exports the boundary independently of the selected pair. A nominal
-miss produces a header-only file. The current Windows handoff is 0.4.22.
+miss produces a header-only file. The local 0.4.23 Windows handoff includes
+the CSV action.
 
 All 677 tests and 27 installed CLI/HTTP calls passed. The first full run
 hit the 300-second test harness timeout. The retry used a longer

@@ -2,8 +2,8 @@
 
 ## Current continuation (2026-11-29)
 
-The local development branch exports the desktop tradeoff boundary as CSV.
-See docs/DESKTOP.md and planning/HANDOFF.md.
+The local 0.4.23 Windows handoff exports the desktop tradeoff boundary as
+CSV. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
 
 The local 0.4.22 Windows handoff lets users select both component tolerances
 from the tradeoff chart. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and

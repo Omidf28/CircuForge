@@ -280,7 +280,7 @@ The fields display the selected percentages rounded to six significant
 digits. Enter them directly when you need an exact value or a percentage
 outside the current chart view.
 
-On the local development branch, **Save tradeoff CSV…** writes the plotted
+In 0.4.23, **Save tradeoff CSV…** writes the plotted
 boundary as `resistance_percent` and `maximum_capacitance_percent` columns.
 Use a new filename. The CSV includes the sampled boundary regardless of
 the selected pair. For a design with no feasible boundary, it contains

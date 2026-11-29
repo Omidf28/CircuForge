@@ -1,5 +1,29 @@
 # Local handoff bundles
 
+## CircuForge 0.4.23 Windows handoff — 2026-11-29
+
+`Releases/CircuForge-0.4.23-local-c662ebe-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,519,200-byte
+archive has SHA-256 `cbaddd65ebbfb04587c0a10bb15ecbf1b2f45d0a58b61b35c1a99b3aa02f08c2`.
+Start the checked installation on this workstation with
+`Releases/v0423/Open CircuForge 0.4.23.cmd`.
+
+Open a saved design, then choose **Show component tolerances**,
+**Show tolerance tradeoff**, and **Save tradeoff CSV…**. The archive
+includes the 51-row example `examples/component-tolerance-tradeoff.csv`.
+Both columns are percentages.
+
+Source `c662ebea9e168f41f4723ce3c51cc4885516284b` passed 677 core tests and
+27 installed CLI/HTTP calls. Two independent wheel builds matched. All
+42 runtime files and 53 archive checksums passed verification.
+
+Fresh installation and upgrade from 0.4.22 reproduced the packaged CSV
+byte for byte. Both matched all 51 rows to the CLI and produced a
+header-only file for the archived infeasible design. Existing files
+retained their original bytes. The offline export checks ran without
+ngspice or a visible window. The separate withdrawn live test and both
+launcher checks passed. Evidence is in `Releases/v0423/final-proof.json`.
+
 ## CircuForge 0.4.22 Windows handoff — 2026-11-29
 
 `Releases/CircuForge-0.4.22-local-824d53f-py312.zip` contains the Python 3.12
