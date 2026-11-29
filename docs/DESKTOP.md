@@ -273,7 +273,7 @@ that there is no feasible boundary. **Show frequency response** brings
 back the measured view and zoom. Opening the chart and editing tolerances
 make no new simulator calls.
 
-On the local development branch, click inside the tolerance tradeoff chart
+In 0.4.22, click inside the tolerance tradeoff chart
 to set both percentage fields. The marker, cutoff interval and saved JSON
 use the selected pair. The chart keeps its current view during selection.
 The fields display the selected percentages rounded to six significant

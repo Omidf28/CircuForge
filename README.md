@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.21 handoff** plots feasible resistor and capacitor
-tolerance combinations in the desktop and marks whether the selected pair
-fits the saved target.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0421-windows-handoff--2026-11-27) ·
-[CLI tolerance budget](docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+The **local Windows 0.4.22 handoff** lets you select both component
+tolerances by clicking the desktop tradeoff chart. The chart marks whether
+the selected pair fits the saved target.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0422-windows-handoff--2026-11-29) ·
+[Desktop tolerance controls](docs/DESKTOP.md#check-component-tolerances).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

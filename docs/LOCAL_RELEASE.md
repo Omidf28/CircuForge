@@ -1,5 +1,31 @@
 # Local handoff bundles
 
+## CircuForge 0.4.22 Windows handoff — 2026-11-29
+
+`Releases/CircuForge-0.4.22-local-824d53f-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,515,267-byte
+archive has SHA-256
+`2d99aaffdfa8499b317875292259f5782d29cb7de53a6f85ae90b7e075ea5271`.
+On this workstation, start it with
+`Releases/v0422/Open CircuForge 0.4.22.cmd`.
+
+Open `examples/saved-design`, then select **Show component tolerances**
+and **Show tolerance tradeoff**. Click within the chart to enter both
+percentages. The marker and prediction update while the view stays fixed.
+Use **Save tolerance JSON…** to export the selected pair.
+
+Source `824d53f42247623f40d54b0d779c41bbd6733cb6` passed 677 core tests without
+skips and 27 installed CLI/HTTP calls. Two independent wheel builds
+matched byte for byte. All 42 runtime files matched the source and
+installation, and all 52 archive checksums passed.
+
+Fresh installation and upgrade from 0.4.21 both verified chart selection
+on a saved design. Both kept the chart limits, recovered from invalid input,
+and reproduced the selected pair's JSON through the CLI with zero simulator
+calls. The archived nominal miss stayed outside the target. A separate
+withdrawn live test and two launcher checks passed. Evidence is in
+`Releases/v0422/final-proof.json`.
+
 ## CircuForge 0.4.21 Windows handoff — 2026-11-27
 
 `Releases/CircuForge-0.4.21-local-6f5b63c-py312.zip` contains the Python 3.12
