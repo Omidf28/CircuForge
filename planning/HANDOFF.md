@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Desktop tolerance CSV — 2026-11-29
+
+P7-C22 is complete on `codex/desktop-tradeoff-csv` at `626dd57`.
+**Save tradeoff CSV…** writes both plotted percentages to a new CSV.
+It exports the boundary independently of the selected pair. A nominal
+miss produces a header-only file. The current Windows handoff is 0.4.22.
+
+All 677 tests and 27 installed CLI/HTTP calls passed. The first full run
+hit the 300-second test harness timeout. The retry used a longer
+timeout and passed all checks. Withdrawn source and installed widget
+tests verified that all 51 CSV rows matched the CLI, a reopened design
+produced the same table, and an existing destination kept its bytes.
+The offline checks made zero simulator calls. Evidence is in
+`Automatic_Acceptance/desktop-tradeoff-csv-2026-11-29/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
 ## CircuForge 0.4.22 Windows handoff — 2026-11-29
 
 Local branch `codex/release-0.4.22` packages `824d53f` with selection

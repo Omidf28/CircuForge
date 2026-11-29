@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C22 · Codex · Export the desktop tolerance boundary as CSV
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Write plotted resistor and capacitor tolerance percentages to a new file.
+
+**Deliverable:** A desktop CSV action with exact plotted coordinates and a header-only result for an infeasible nominal design.
+
+**Acceptance:** Verify CLI parity, file preservation, archived results, and zero simulator calls using withdrawn widgets.
+
+**Depends on:** P7-C21
+
+**Evidence:** Accepted at 626dd57. 677 tests, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. All 51 CSV rows matched the CLI. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tradeoff-csv-2026-11-29/final-proof.json.
+
 #### P7-C21 · Codex · Select component tolerances from the desktop chart
 
 Status: done · Estimate: 4 active hours
