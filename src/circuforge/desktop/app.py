@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from dataclasses import asdict
+from io import StringIO
 import json
 import math
 import os
@@ -175,6 +177,9 @@ class DesktopApp:
         self.tolerance_button.pack(side="left")
         self.tradeoff_button = ttk.Button(toggles, text="Show tolerance tradeoff",
                                           command=self._toggle_tradeoff, state="disabled")
+        self.tradeoff_save_button = ttk.Button(toggles, text="Save tradeoff CSV…",
+                                               command=self._save_tradeoff_csv, state="disabled")
+        self._tradeoff_points: list[tuple[float, float]] | None = None
         self.tolerance_panel = tk.Frame(foot, bg=BG)
         self.tolerance_panel.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
         self.tolerance_panel.grid_remove()
@@ -286,6 +291,7 @@ class DesktopApp:
             self.canvas.get_tk_widget().pack_forget()
             widget.pack(fill="both", expand=True)
             self.tradeoff_button.configure(text="Show frequency response")
+            self.tradeoff_save_button.pack(side="left", padx=(8, 0))
             self._draw_tradeoff()
 
     def _pick_tradeoff_pair(self, event):
@@ -317,6 +323,9 @@ class DesktopApp:
             self.tradeoff_canvas.get_tk_widget().pack_forget()
             self.canvas.get_tk_widget().pack(fill="both", expand=True)
             self.tradeoff_button.configure(text="Show tolerance tradeoff")
+            self.tradeoff_save_button.pack_forget()
+            self.tradeoff_save_button.configure(state="disabled")
+            self._tradeoff_points = None
             self.canvas.draw_idle()
 
     def _draw_tradeoff(self, *, keep_limits=False):
@@ -327,8 +336,10 @@ class DesktopApp:
         axis.clear()
         spec = self.result.request.spec
         points = component_tolerance_tradeoff(spec, self.result.best.candidate, 51)
+        self._tradeoff_points = [(100 * r, 100 * c) for r, c in points]
+        self.tradeoff_save_button.configure(state="normal" if not self.controller.busy else "disabled")
         if points:
-            resistance, capacitance = zip(*((100 * r, 100 * c) for r, c in points))
+            resistance, capacitance = zip(*self._tradeoff_points)
             if len(points) == 1:
                 axis.scatter(resistance, capacitance, color=TEAL, label="Feasible pair", zorder=2, clip_on=False)
             else:
@@ -391,21 +402,36 @@ class DesktopApp:
         report = self._tolerance_report
         if self.controller.busy or report is None:
             return
+        self._save_tolerance_output(
+            "tolerance report", "component-tolerance-report.json",
+            json.dumps(report, indent=2, allow_nan=False) + "\n",
+        )
+
+    def _save_tradeoff_csv(self):
+        if self.controller.busy or self._tradeoff_points is None:
+            return
+        stream = StringIO()
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(("resistance_percent", "maximum_capacitance_percent"))
+        writer.writerows(self._tradeoff_points)
+        self._save_tolerance_output("tolerance tradeoff", "component-tolerance-tradeoff.csv", stream.getvalue())
+
+    def _save_tolerance_output(self, description, filename, content):
+        extension = Path(filename).suffix
         chosen = filedialog.asksaveasfilename(
-            parent=self.root, title="Save component tolerance report",
-            initialfile="component-tolerance-report.json", defaultextension=".json",
-            confirmoverwrite=False, filetypes=(("Tolerance report", "*.json"),),
+            parent=self.root, title=f"Save component {description}",
+            initialfile=filename, defaultextension=extension,
+            confirmoverwrite=False, filetypes=((description.capitalize(), f"*{extension}"),),
         )
         if not chosen:
             return
         path = Path(chosen)
         try:
-            write_new_text(path, json.dumps(report, indent=2, allow_nan=False) + "\n",
-                           temporary_prefix=".circuforge-tolerances-")
+            write_new_text(path, content, temporary_prefix=".circuforge-tolerances-")
         except FileExistsError:
             message = f"{path.name} already exists. Choose a new filename."
         except (ValueError, OSError) as exc:
-            message = f"Could not save tolerance report. {exc}"
+            message = f"Could not save {description}. {exc}"
         else:
             message = f"Saved {path.name}"
         self.tolerance_save_label.configure(text=message)
@@ -676,6 +702,8 @@ class DesktopApp:
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
         self.tradeoff_button.configure(state="normal" if enabled and measured else "disabled")
+        self.tradeoff_save_button.configure(state="normal" if enabled and self._tradeoff_points is not None
+                                            else "disabled")
         for entry in self.tolerance_inputs:
             entry.configure(state="normal" if enabled and measured else "disabled")
         if enabled and measured:

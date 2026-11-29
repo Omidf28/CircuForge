@@ -1,4 +1,5 @@
 """Exercise the tolerance panel with a real result and a withdrawn Tk root."""
+import csv
 import json
 import time
 import tkinter as tk
@@ -151,6 +152,20 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
             assert [entry.get_text() for entry in app.axes[0].get_legend().get_texts()] == base_legend
             app.tolerance_save_button.invoke()
         assert len(selections) == 1
+        assert app.tradeoff_save_button.instate(["!disabled"])
+        destination = tmp_path / "tradeoff with spaces.csv"
+        app.tradeoff_save_button.invoke()
+        with destination.open(newline="", encoding="utf-8") as stream:
+            reader = csv.reader(stream)
+            assert next(reader) == ["resistance_percent", "maximum_capacitance_percent"]
+            assert [tuple(map(float, row)) for row in reader] == [
+                (100 * row["resistance_fraction"], 100 * row["maximum_capacitance_fraction"]) for row in rows
+            ]
+        assert app.tolerance_save_label.cget("text") == f"Saved {destination.name}"
+        contents = destination.read_bytes()
+        app.tradeoff_save_button.invoke()
+        assert "already exists" in app.tolerance_save_label.cget("text")
+        assert destination.read_bytes() == contents
         app.tolerance_r.set("20")
         assert "Predicted cutoff" in app.tolerance_notice.get()
         app.tolerance_r.set("0")
@@ -165,6 +180,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.tradeoff_button.invoke()
         assert app.canvas.get_tk_widget().winfo_manager() == "pack"
         assert not app.tradeoff_canvas.get_tk_widget().winfo_manager()
+        assert app.tradeoff_save_button.instate(["disabled"]) and not app.tradeoff_save_button.winfo_manager()
         click_tradeoff(.02, .03)
         assert (app.tolerance_r.get(), app.tolerance_c.get()) == ("0", "0")
         assert_bands(tolerance_report(archive, ComponentTolerances(resistance_fraction=0, capacitance_fraction=0)))
