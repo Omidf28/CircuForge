@@ -35,6 +35,21 @@ that negative result is preserved rather than converted to a passing design.
 | Cutoff not bracketed | Choose a validated sweep covering the permitted cutoff range. Simulator exit 0 alone does not guarantee a measurable cutoff. |
 | pip mirror lacks a package | Retry the install against the official PyPI index with `--index-url https://pypi.org/simple`. |
 
+## Export a saved frequency response
+
+On the local development branch, use `response-export` with a folder or ZIP
+created by the measured `design` workflow.
+
+```powershell
+python -m circuforge response-export --design ".\design-run\bundle.zip" --output ".\measured-response.csv"
+```
+
+The command audits the saved evidence and writes the selected AC sweep to a
+new CSV. The five columns match the original `response.csv`. A short JSON
+receipt contains the sample count, original measured status and zero new
+simulator calls. Both passing measurements and measured target misses can
+be exported. Invalid evidence or an existing destination gives exit code 2.
+
 ## HTTP interface
 
 ```powershell

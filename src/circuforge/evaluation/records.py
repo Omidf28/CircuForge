@@ -1,7 +1,9 @@
 import csv
 import hashlib
 import platform
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TextIO
 
 import numpy as np
 import pydantic
@@ -22,6 +24,12 @@ def environment() -> dict:
             "scipy": scipy.__version__, "source_sha256": digest.hexdigest()}
 
 
+def write_response_csv(stream: TextIO, samples: Iterable[tuple[float, ...]]) -> None:
+    writer = csv.writer(stream)
+    writer.writerow(("frequency_hz", "transfer_real", "transfer_imag", "gain_db", "phase_deg"))
+    writer.writerows(samples)
+
+
 def write_response(directory: Path, result: SimulationResult) -> None:
     """Write genuine response data into an existing per-call directory."""
     (directory / "circuit.cir").write_text(result.netlist, encoding="ascii")
@@ -29,7 +37,5 @@ def write_response(directory: Path, result: SimulationResult) -> None:
     (directory / "stderr.log").write_text(result.stderr, encoding="utf-8")
     response = result.response
     with (directory / "response.csv").open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["frequency_hz", "transfer_real", "transfer_imag", "gain_db", "phase_deg"])
-        writer.writerows(zip(response.frequency_hz, response.transfer.real, response.transfer.imag,
-                              response.gain_db, response.phase_deg))
+        write_response_csv(stream, zip(response.frequency_hz, response.transfer.real, response.transfer.imag,
+                                       response.gain_db, response.phase_deg))

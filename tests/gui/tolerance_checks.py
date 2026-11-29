@@ -19,6 +19,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
     root.withdraw()
     try:
         app = DesktopApp(root, output_root=tmp_path / "runs")
+        assert app.response_save_button.instate(["disabled"])
         assert app.tolerance_button.instate(["disabled"])
         assert app.tolerance_save_button.instate(["disabled"])
         assert not app.tolerance_panel.winfo_manager()
@@ -37,6 +38,7 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
 
         app.run_button.invoke()
         assert app.controller.busy and app.tolerance_button.instate(["disabled"])
+        assert app.response_save_button.instate(["disabled"])
         settle()
         original = audit_design(app.output, app.result.request)
         assert original.status == "passed" and original.simulator_calls == 1
@@ -46,6 +48,16 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         original_output = app.output
         archive = original_output / "bundle.zip"
         saved_bytes = {path: path.read_bytes() for path in (archive, original_output / "report.json")}
+        response_bytes = (original_output / "response.csv").read_bytes()
+        response_file = tmp_path / "response copy.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(response_file))
+        assert app.response_save_button.instate(["!disabled"])
+        app.response_save_button.invoke()
+        assert response_file.read_bytes() == response_bytes
+        assert app.response_save_label.cget("text") == f"Saved {len(original.waveform.frequency_hz)} samples to {response_file.name}"
+        app.response_save_button.invoke()
+        assert "already exists" in app.response_save_label.cget("text")
+        assert response_file.read_bytes() == response_bytes
         expected = tolerance_report(archive, ComponentTolerances(resistance_fraction=.01, capacitance_fraction=.05))
         predicted = expected["predicted_cutoff_range_hz"]
         target = expected["target_range_hz"]
@@ -209,8 +221,14 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.saved_zip_button.invoke()
         assert app.tolerance_button.instate(["disabled"])
         assert app.tolerance_save_button.instate(["disabled"])
+        assert app.response_save_button.instate(["disabled"])
         settle()
         assert app.result == original
+        assert not app.response_save_label.winfo_manager()
+        with monkeypatch.context() as dialogs:
+            dialogs.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(tmp_path / "ZIP response.csv"))
+            app.response_save_button.invoke()
+            assert (tmp_path / "ZIP response.csv").read_bytes() == response_bytes
         assert app.metrics["calls"].get() == "1"
         assert app.status.get() == "PASSED — measured target met"
         assert expected_text in app.tolerance_notice.get()

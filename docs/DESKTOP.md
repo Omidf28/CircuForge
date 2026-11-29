@@ -293,6 +293,18 @@ and both frequency ranges. Use a new filename for each set of percentages.
 Cancel leaves the report on screen and any existing file is preserved. Saving
 is available while a measured design and valid percentages are displayed.
 
+### Export the measured frequency response
+
+On the local development branch, **Save response CSV…** copies the measured
+AC samples to a new file after a run or after opening a saved design folder
+or ZIP. It exports every sample at the original frequency, even if the chart
+is zoomed or shows the tolerance tradeoff. The columns are frequency in Hz,
+real and imaginary transfer, gain in dB, and phase in degrees.
+
+Completed measurements remain exportable when they missed the target.
+Export uses the displayed measurement without starting ngspice. Choose
+a new filename to keep existing files intact. See the [CLI equivalent](OPERATIONS.md#export-a-saved-frequency-response).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

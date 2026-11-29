@@ -1,7 +1,6 @@
 """Local RC simulation and bounded optimizer comparison commands."""
 
 import argparse
-import csv
 from dataclasses import asdict
 import json
 from pathlib import Path
@@ -27,6 +26,9 @@ def main(argv=None) -> int:
     comparison_report = sub.add_parser("comparison-report", help="audit a saved comparison and write a local HTML report")
     comparison_report.add_argument("--comparison", type=Path, required=True, help="directory created by compare")
     comparison_report.add_argument("--output", type=Path, required=True, help="new HTML file")
+    response_export = sub.add_parser("response-export", help="export measured AC samples from a saved design")
+    response_export.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
+    response_export.add_argument("--output", type=Path, required=True, help="new CSV file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -70,6 +72,15 @@ def main(argv=None) -> int:
 
             write_comparison_report(args.comparison, args.output)
             print(json.dumps({"status": "report_written", "output": str(args.output)}))
+            return 0
+        if args.command == "response-export":
+            from circuforge.application import save_measured_response
+            from circuforge.evaluation.design_acceptance import read_measured_design
+
+            measured = read_measured_design(args.design)
+            samples = save_measured_response(measured, args.output)
+            print(json.dumps({"status": "response_written", "output": str(args.output),
+                              "samples": samples, "measured_status": measured.status, "new_simulator_calls": 0}))
             return 0
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
@@ -185,12 +196,12 @@ def main(argv=None) -> int:
                               "linear dB interpolation in log-frequency at -10*log10(2), unity DC gain"),
         }
         (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        from circuforge.evaluation.records import write_response_csv
+
         response = result.response
         with (args.output / "response.csv").open("w", newline="", encoding="utf-8") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(["frequency_hz", "transfer_real", "transfer_imag", "gain_db", "phase_deg"])
-            writer.writerows(zip(response.frequency_hz, response.transfer.real, response.transfer.imag,
-                                  response.gain_db, response.phase_deg))
+            write_response_csv(stream, zip(response.frequency_hz, response.transfer.real, response.transfer.imag,
+                                           response.gain_db, response.phase_deg))
         print(json.dumps(report, indent=2))
         return 0 if report["analytic_check_passed"] and report["target_passed"] else 1
     except SimulationError as exc:

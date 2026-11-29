@@ -185,6 +185,15 @@ def read_saved_design_zip(archive: Path) -> DesignResult:
     return result
 
 
+def read_measured_design(path: Path) -> DesignResult:
+    """Audit a caller-selected folder or archive and report malformed evidence."""
+    reader = read_saved_design if path.is_dir() else read_saved_design_zip
+    try:
+        return reader(path)
+    except (zipfile.BadZipFile, KeyError, TypeError) as exc:
+        raise ValueError("invalid saved design evidence") from exc
+
+
 def numerical_result(result: DesignResult) -> dict:
     data = result.model_dump(mode="json")
     for evaluation in [*data["history"], *([data["best"]] if data["best"] else [])]:

@@ -3,14 +3,13 @@ from collections.abc import Iterable
 import csv
 from io import StringIO
 from pathlib import Path
-from zipfile import BadZipFile
 
 from circuforge.contracts import DesignResult
 from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
                                         component_tolerance_tradeoff,
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance)
-from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
+from circuforge.evaluation.design_acceptance import read_measured_design
 
 
 def format_tradeoff_csv(points: Iterable[tuple[float, float]]) -> str:
@@ -22,22 +21,14 @@ def format_tradeoff_csv(points: Iterable[tuple[float, float]]) -> str:
     return stream.getvalue()
 
 
-def _read_measurement(path: Path) -> DesignResult:
-    reader = read_saved_design if path.is_dir() else read_saved_design_zip
-    try:
-        return reader(path)
-    except (BadZipFile, KeyError, TypeError) as exc:
-        raise ValueError("invalid saved design evidence") from exc
-
-
 def tolerance_report(path: Path, tolerances: ComponentTolerances) -> dict:
-    return tolerance_summary(_read_measurement(path), tolerances)
+    return tolerance_summary(read_measured_design(path), tolerances)
 
 
 def tolerance_budget(path: Path, tolerances: ComponentTolerances, *, include_equal_limit: bool = False,
                      tradeoff_samples: int | None = None) -> dict:
     """Analyze the entered pair plus the limit on each component independently."""
-    measured = _read_measurement(path)
+    measured = read_measured_design(path)
     report = tolerance_summary(measured, tolerances)
     spec, candidate = measured.request.spec, measured.best.candidate
     budget = {

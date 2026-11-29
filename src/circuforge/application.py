@@ -1,13 +1,15 @@
 """One measured design/export use case shared by CLI and the loopback API."""
 import hashlib
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
 import zipfile
 
+from circuforge.artifacts import write_new_text
 from circuforge.contracts import (LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, UNLOADED_CUTOFF_METHOD,
                                  DesignRequest, DesignResult, Waveform)
-from circuforge.evaluation.records import environment
+from circuforge.evaluation.records import environment, write_response_csv
 from circuforge.optimization.base import Evaluator
 from circuforge.optimization.baselines import run_baseline
 from circuforge.simulation.ngspice import Ngspice, parse_ac
@@ -22,6 +24,18 @@ def load_request(path: Path) -> DesignRequest:
     if len(data) > MAX_REQUEST_BYTES:
         raise ValueError("request exceeds 16 KiB limit")
     return DesignRequest.model_validate_json(data)
+
+
+def save_measured_response(result: DesignResult, output: Path) -> int:
+    """Export the selected samples of a complete measured design to a new CSV."""
+    waveform = result.waveform
+    if result.status == "simulation_failed" or result.best is None or not result.best.verified or waveform is None:
+        raise ValueError("Choose a design with complete measured results")
+    stream = StringIO(newline="")
+    write_response_csv(stream, zip(waveform.frequency_hz, waveform.transfer_real, waveform.transfer_imag,
+                                   waveform.gain_db, waveform.phase_deg, strict=True))
+    write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-")
+    return len(waveform.frequency_hz)
 
 
 def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path,

@@ -18,6 +18,7 @@ except ImportError:
 from pydantic import ValidationError
 
 from circuforge import __version__
+from circuforge.application import save_measured_response
 from circuforge.artifacts import write_new_text
 from circuforge.contracts import DesignRequest
 from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
@@ -160,6 +161,10 @@ class DesktopApp:
             foot, text="Open last report", command=self.open_comparison, state="disabled",
         )
         self._build_tolerance_panel(foot)
+        self.response_save_label = tk.Label(foot, bg=BG, fg=MUTED, anchor="w", justify="left",
+                                            wraplength=420, font=("Segoe UI", 9))
+        self.response_save_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        self.response_save_label.grid_remove()
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
@@ -173,6 +178,9 @@ class DesktopApp:
         self.tolerance_button = ttk.Button(toggles, text="Show component tolerances",
                                            command=self._toggle_tolerances, state="disabled")
         self.tolerance_button.pack(side="left")
+        self.response_save_button = ttk.Button(toggles, text="Save response CSV…",
+                                               command=self._save_response_csv, state="disabled")
+        self.response_save_button.pack(side="right", padx=(8, 0))
         self.tradeoff_button = ttk.Button(toggles, text="Show tolerance tradeoff",
                                           command=self._toggle_tradeoff, state="disabled")
         self.tradeoff_save_button = ttk.Button(toggles, text="Save tradeoff CSV…",
@@ -405,6 +413,29 @@ class DesktopApp:
             json.dumps(report, indent=2, allow_nan=False) + "\n",
         )
 
+    def _save_response_csv(self):
+        result = self.result
+        if self.controller.busy or result is None or self.response_save_button.instate(["disabled"]):
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save measured frequency response",
+            initialfile="response.csv", defaultextension=".csv",
+            confirmoverwrite=False, filetypes=(("CSV", "*.csv"),),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        try:
+            count = save_measured_response(result, path)
+        except FileExistsError:
+            message = f"{path.name} already exists. Choose a new filename."
+        except (ValueError, OSError) as exc:
+            message = f"Could not save measured response. {exc}"
+        else:
+            message = f"Saved {count} samples to {path.name}"
+        self.response_save_label.configure(text=message)
+        self.response_save_label.grid()
+
     def _save_tradeoff_csv(self):
         if self.controller.busy or self._tradeoff_points is None:
             return
@@ -462,6 +493,7 @@ class DesktopApp:
         self.comparison_label.configure(wraplength=footer_width)
         self.tolerance_label.configure(wraplength=max(200, event.width - 12))
         self.tolerance_save_label.configure(wraplength=max(200, event.width - 12))
+        self.response_save_label.configure(wraplength=max(200, event.width - 12))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -693,6 +725,8 @@ class DesktopApp:
         self.saved_design_button.configure(state="normal" if enabled else "disabled")
         self.saved_zip_button.configure(state="normal" if enabled else "disabled")
         measured = self.result is not None and self.result.waveform is not None
+        complete = measured and self.result.status != "simulation_failed"
+        self.response_save_button.configure(state="normal" if enabled and complete else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
@@ -754,6 +788,7 @@ class DesktopApp:
             return
         self.result, self.output = None, output
         self._hide_tolerances()
+        self.response_save_label.grid_remove()
         self.open_button.configure(state="disabled")
         for variable in self.metrics.values():
             variable.set("—")
@@ -823,6 +858,7 @@ class DesktopApp:
 
     def _finish_design(self, event):
         self.output, self.result = event.output, event.result
+        self.response_save_label.grid_remove()
         if event.error:
             self.status.set("Run could not complete")
             self.details.set(event.error)
