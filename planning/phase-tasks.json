@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C23",
+          "owner": "Codex",
+          "title": "Export the tolerance boundary as CSV from the CLI",
+          "action": "Serialize the same audited tolerance table through a shared desktop and CLI formatter.",
+          "deliverable": "A tolerance-budget CSV file option with a default sample count and no-overwrite behavior.",
+          "acceptance": "Verify archived inputs, sample overrides, empty results, failure handling, and exact CSV parity with the desktop.",
+          "effort": 4,
+          "dependsOn": ["P7-C22"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at f834471. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. The default 51-row CSV matched the desktop byte for byte, and overwrite and invalid sample counts were rejected. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C22",
           "owner": "Codex",
           "title": "Export the desktop tolerance boundary as CSV",

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C23 · Codex · Export the tolerance boundary as CSV from the CLI
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Serialize the same audited tolerance table through a shared desktop and CLI formatter.
+
+**Deliverable:** A tolerance-budget CSV file option with a default sample count and no-overwrite behavior.
+
+**Acceptance:** Verify archived inputs, sample overrides, empty results, failure handling, and exact CSV parity with the desktop.
+
+**Depends on:** P7-C22
+
+**Evidence:** Accepted at f834471. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. The default 51-row CSV matched the desktop byte for byte, and overwrite and invalid sample counts were rejected. See planning/HANDOFF.md.
+
 #### P7-C22 · Codex · Export the desktop tolerance boundary as CSV
 
 Status: done · Estimate: 4 active hours

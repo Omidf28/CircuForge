@@ -172,3 +172,16 @@ limits and predicted cutoff interval. Combine this option with
 `--equal-limit` to include the common limit in the same JSON.
 The Windows bundle includes a five-row example at
 `examples/component-tolerance-tradeoff.json`.
+
+The local development branch also accepts `--tradeoff-csv PATH` to write
+the same rows to a new file. It uses 51 samples by default. Pass
+`--tradeoff-samples N` to select a different count. The command writes
+the budget JSON to standard output and includes the sampled rows.
+
+```powershell
+python -m circuforge tolerance-budget --design examples/saved-design --resistance-percent 0 --capacitance-percent 0 --tradeoff-csv tradeoff.csv
+```
+
+CSV columns are percentages. When the nominal design has no feasible
+boundary, the file contains only those column headers. An existing output
+file is preserved. Use a new path in an existing directory.

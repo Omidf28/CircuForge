@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## CLI tolerance CSV — 2026-11-29
+
+P7-C23 is complete on `codex/cli-tradeoff-csv` at `f834471`.
+`tolerance-budget --tradeoff-csv PATH` writes a new CSV and prints the
+budget JSON. The default is 51 samples. The Windows 0.4.23 handoff
+contains the desktop export.
+
+All 677 tests and 27 installed CLI/HTTP calls passed. In a fresh install,
+the folder and ZIP produced the same default CSV, byte for byte with
+the desktop export. The explicit five-row case, header-only case,
+existing destination and invalid sample count passed. The offline
+checks made zero simulator calls and used a withdrawn desktop window.
+Evidence is in
+`Automatic_Acceptance/cli-tradeoff-csv-2026-11-29/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#compare-combinations-of-resistor-and-capacitor-tolerances).
+
 ## CircuForge 0.4.23 Windows handoff — 2026-11-29
 
 Local branch `codex/release-0.4.23` packages `c662ebe` with the desktop
