@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import argparse
-import csv
 from dataclasses import asdict
-from io import StringIO
 import json
 import math
 import os
@@ -29,7 +27,7 @@ from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentToler
                                         component_tolerance_tradeoff,
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance)
-from circuforge.evaluation.tolerance_report import tolerance_summary
+from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_summary
 from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
@@ -336,10 +334,10 @@ class DesktopApp:
         axis.clear()
         spec = self.result.request.spec
         points = component_tolerance_tradeoff(spec, self.result.best.candidate, 51)
-        self._tradeoff_points = [(100 * r, 100 * c) for r, c in points]
+        self._tradeoff_points = points
         self.tradeoff_save_button.configure(state="normal" if not self.controller.busy else "disabled")
         if points:
-            resistance, capacitance = zip(*self._tradeoff_points)
+            resistance, capacitance = zip(*((100 * r, 100 * c) for r, c in points))
             if len(points) == 1:
                 axis.scatter(resistance, capacitance, color=TEAL, label="Feasible pair", zorder=2, clip_on=False)
             else:
@@ -410,11 +408,8 @@ class DesktopApp:
     def _save_tradeoff_csv(self):
         if self.controller.busy or self._tradeoff_points is None:
             return
-        stream = StringIO()
-        writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(("resistance_percent", "maximum_capacitance_percent"))
-        writer.writerows(self._tradeoff_points)
-        self._save_tolerance_output("tolerance tradeoff", "component-tolerance-tradeoff.csv", stream.getvalue())
+        self._save_tolerance_output("tolerance tradeoff", "component-tolerance-tradeoff.csv",
+                                    format_tradeoff_csv(self._tradeoff_points))
 
     def _save_tolerance_output(self, description, filename, content):
         extension = Path(filename).suffix

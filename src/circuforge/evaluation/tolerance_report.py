@@ -1,4 +1,7 @@
 """Analytic component-tolerance interval for a saved measured RC design."""
+from collections.abc import Iterable
+import csv
+from io import StringIO
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -8,6 +11,15 @@ from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentToler
                                         maximum_capacitance_tolerance, maximum_equal_component_tolerance,
                                         maximum_resistance_tolerance)
 from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
+
+
+def format_tradeoff_csv(points: Iterable[tuple[float, float]]) -> str:
+    """Serialize tradeoff fractions as numeric percentages."""
+    stream = StringIO()
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(("resistance_percent", "maximum_capacitance_percent"))
+    writer.writerows((r * 100, c * 100) for r, c in points)
+    return stream.getvalue()
 
 
 def _read_measurement(path: Path) -> DesignResult:

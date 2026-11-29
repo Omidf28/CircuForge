@@ -1,3 +1,4 @@
+import csv
 import math
 import json
 
@@ -82,6 +83,24 @@ def test_loaded_ngspice_results_and_raw_zip_audit(topology, source, load, pole_r
         tradeoffs.append(tradeoff_report.pop("component_tolerance_tradeoff"))
         assert tradeoff_report == budgets[1]
     assert tradeoffs[0] == tradeoffs[1]
+    csv_output = tmp_path / "tradeoff table.csv"
+    csv_options = ["tolerance-budget", "--design", str(output / "bundle.zip"),
+                   "--resistance-percent", "0", "--capacitance-percent", "0", "--tradeoff-csv", str(csv_output)]
+    assert main(["--ngspice", str(tmp_path / "missing-ngspice.exe"), *csv_options]) == 0
+    csv_report = json.loads(capsys.readouterr().out)
+    csv_rows = csv_report.pop("component_tolerance_tradeoff")
+    assert csv_report == budgets[1] and len(csv_rows) == (0 if miss else 51)
+    with csv_output.open(newline="", encoding="utf-8") as stream:
+        reader = csv.reader(stream)
+        assert next(reader) == ["resistance_percent", "maximum_capacitance_percent"]
+        assert [tuple(map(float, row)) for row in reader] == [
+            (100 * row["resistance_fraction"], 100 * row["maximum_capacitance_fraction"]) for row in csv_rows
+        ]
+    prior_bytes = csv_output.read_bytes()
+    assert main([*csv_options, "--tradeoff-samples", "5"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and "already exists" in json.loads(captured.err)["error"]
+    assert csv_output.read_bytes() == prior_bytes
     if miss:
         assert equal_limit is None
         assert tradeoffs[0] == []

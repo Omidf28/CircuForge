@@ -40,6 +40,8 @@ def main(argv=None) -> int:
                                    help="include the maximum common percentage limit for R and C")
             tolerance.add_argument("--tradeoff-samples", type=int, metavar="N",
                                    help="sample the feasible R/C tolerance boundary at 2 to 101 points")
+            tolerance.add_argument("--tradeoff-csv", type=Path, metavar="FILE",
+                                   help="write the tradeoff to a new CSV (defaults to 51 samples)")
     design = sub.add_parser("design", help="shared typed design with JSON/CSV/PNG, raw history and ZIP export")
     design.add_argument("--request", type=Path, required=True, help="bounded structured design request JSON")
     design.add_argument("--output", type=Path, required=True, help="new artifact directory")
@@ -71,13 +73,25 @@ def main(argv=None) -> int:
             return 0
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
-            from circuforge.evaluation.tolerance_report import tolerance_budget, tolerance_report
+            from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_budget, tolerance_report
 
             tolerances = ComponentTolerances(resistance_fraction=args.resistance_percent / 100,
                                              capacitance_fraction=args.capacitance_percent / 100)
-            report = (tolerance_budget(args.design, tolerances, include_equal_limit=args.equal_limit,
-                                       tradeoff_samples=args.tradeoff_samples)
-                      if args.command == "tolerance-budget" else tolerance_report(args.design, tolerances))
+            if args.command == "tolerance-budget":
+                samples = args.tradeoff_samples
+                if args.tradeoff_csv is not None and samples is None:
+                    samples = 51
+                report = tolerance_budget(args.design, tolerances, include_equal_limit=args.equal_limit,
+                                          tradeoff_samples=samples)
+                if args.tradeoff_csv is not None:
+                    from circuforge.artifacts import write_new_text
+
+                    points = ((row["resistance_fraction"], row["maximum_capacitance_fraction"])
+                              for row in report["component_tolerance_tradeoff"])
+                    write_new_text(args.tradeoff_csv, format_tradeoff_csv(points),
+                                   temporary_prefix=".circuforge-tolerances-")
+            else:
+                report = tolerance_report(args.design, tolerances)
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         if args.command == "design":
