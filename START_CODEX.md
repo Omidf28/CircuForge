@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-11-30)
+
+The local development branch exports recorded frequency-response samples
+through `response-export` and **Save response CSV…**. See docs/OPERATIONS.md,
+docs/DESKTOP.md and planning/HANDOFF.md. The most recent Windows ZIP is 0.4.24.
+
 ## Current continuation (2026-11-29)
 
 The local 0.4.24 Windows handoff exports the tolerance boundary from the CLI

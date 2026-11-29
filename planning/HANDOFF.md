@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Measured frequency-response CSV — 2026-11-30
+
+P7-C24 is complete on `codex/measured-response-csv` at `373c020`.
+**Save response CSV…** exports every AC sample of the displayed
+measurement. The CLI `response-export` accepts a saved design folder or
+ZIP. Both write a new file and preserve the original target status.
+
+All 678 tests and 27 installed CLI/HTTP calls passed. A fresh installation
+matched 42 runtime files with source and wheel. For five archived inputs,
+including two measured target misses, both export paths reproduced the
+recorded response CSV byte for byte without ngspice. The checks covered
+401- and 601-sample files, existing destinations and a damaged ZIP. The
+separate live desktop test passed with its root withdrawn.
+
+Evidence is in
+`Automatic_Acceptance/measured-response-csv-2026-11-29/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-a-saved-frequency-response)
+and [desktop usage](../docs/DESKTOP.md#export-the-measured-frequency-response).
+
 ## CircuForge 0.4.24 Windows handoff — 2026-11-29
 
 Local branch `codex/release-0.4.24` packages `9ae73b2` with both CLI and

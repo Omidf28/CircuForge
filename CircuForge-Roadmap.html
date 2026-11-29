@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentMeasuredResponseCsv": "P7-C24 at 373c020 exports every recorded AC sample from a saved design with the CLI or desktop. 678 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs matched their original CSV byte for byte offline.",
   "currentCliTradeoffCsv": "P7-C23 at f834471 exports tolerance-budget CSV from the CLI. The 51-row default matched the desktop byte for byte. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed.",
   "currentDesktopTradeoffCsv": "P7-C22 at 626dd57 saves the desktop tolerance boundary as CSV. 677 tests and 27 installed CLI/HTTP calls passed. The 51 rows matched the CLI, and an infeasible nominal design produced only the CSV header.",
   "currentDesktopTradeoffSelection": "P7-C21 at f1fb807 allows a left click in the tradeoff chart to select both tolerances and check the pair. 677 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Offline selected JSON matched the CLI and the chart limits stayed stable.",
@@ -903,6 +904,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C24",
+          "owner": "Codex",
+          "title": "Export recorded frequency-response samples",
+          "action": "Write the verified measured AC sweep to a standalone CSV from the desktop or CLI.",
+          "deliverable": "A desktop Save response CSV action and an offline response-export command for saved design folders and ZIPs.",
+          "acceptance": "Match recorded samples, preserve measured target misses and existing files, and reject damaged evidence using a fresh installation and withdrawn widgets.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C23"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 373c020. 678 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched both export paths to the original CSV with zero new simulator calls. The withdrawn installed live test passed. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C23",
           "owner": "Codex",

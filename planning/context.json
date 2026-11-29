@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentMeasuredResponseCsv": "P7-C24 at 373c020 exports every recorded AC sample from a saved design with the CLI or desktop. 678 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs matched their original CSV byte for byte offline.",
   "currentCliTradeoffCsv": "P7-C23 at f834471 exports tolerance-budget CSV from the CLI. The 51-row default matched the desktop byte for byte. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed.",
   "currentDesktopTradeoffCsv": "P7-C22 at 626dd57 saves the desktop tolerance boundary as CSV. 677 tests and 27 installed CLI/HTTP calls passed. The 51 rows matched the CLI, and an infeasible nominal design produced only the CSV header.",
   "currentDesktopTradeoffSelection": "P7-C21 at f1fb807 allows a left click in the tradeoff chart to select both tolerances and check the pair. 677 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Offline selected JSON matched the CLI and the chart limits stayed stable.",

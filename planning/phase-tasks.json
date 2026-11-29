@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C24",
+          "owner": "Codex",
+          "title": "Export recorded frequency-response samples",
+          "action": "Write the verified measured AC sweep to a standalone CSV from the desktop or CLI.",
+          "deliverable": "A desktop Save response CSV action and an offline response-export command for saved design folders and ZIPs.",
+          "acceptance": "Match recorded samples, preserve measured target misses and existing files, and reject damaged evidence using a fresh installation and withdrawn widgets.",
+          "effort": 4,
+          "dependsOn": ["P7-C23"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 373c020. 678 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched both export paths to the original CSV with zero new simulator calls. The withdrawn installed live test passed. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C23",
           "owner": "Codex",
           "title": "Export the tolerance boundary as CSV from the CLI",
