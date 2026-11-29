@@ -2,8 +2,9 @@
 
 ## Current continuation (2026-11-29)
 
-The local development branch exports the tolerance boundary from the CLI
-with `tolerance-budget --tradeoff-csv`. See docs/LOADED_RC.md and planning/HANDOFF.md.
+The local 0.4.24 Windows handoff exports the tolerance boundary from the CLI
+with `tolerance-budget --tradeoff-csv`. See docs/LOADED_RC.md, docs/LOCAL_RELEASE.md
+and planning/HANDOFF.md.
 
 The local 0.4.23 Windows handoff exports the desktop tradeoff boundary as
 CSV. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.

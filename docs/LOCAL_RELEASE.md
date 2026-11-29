@@ -1,5 +1,36 @@
 # Local handoff bundles
 
+## CircuForge 0.4.24 Windows handoff — 2026-11-29
+
+`Releases/CircuForge-0.4.24-local-9ae73b2-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,522,018-byte
+archive has SHA-256 `c3976dadc699487682a3db7a5e0105f7d61d7296d3ca90a8499013ed855de931`.
+Start the checked installation on this workstation with
+`Releases/v0424/Open CircuForge 0.4.24.cmd`.
+
+From the extracted folder, run the following with the installed Python.
+
+```powershell
+python -m circuforge tolerance-budget --design .\examples\saved-design --resistance-percent 0 --capacitance-percent 0 --tradeoff-csv .\tradeoff.csv
+```
+
+The command reproduces the packaged 51-row CSV and prints the budget JSON.
+It takes a saved design ZIP or folder and works offline. The desktop
+exports the same table from **Show tolerance tradeoff**.
+
+Source `9ae73b2ba972dcba8286cd75d3c4d90d3b3fbbfa` passed 677 core tests
+without skips and 27 installed CLI/HTTP calls. Two independent wheel builds
+matched byte for byte. All 42 runtime files and 53 archive checksums passed
+verification.
+
+Fresh installation and upgrade from 0.4.23 both reproduced the packaged
+CSV byte for byte from a saved folder, saved ZIP and the desktop. The
+CLI also passed the five-row override and header-only export for an
+infeasible design. Existing files retained their original bytes. These
+export checks made zero simulator calls. The separate live desktop test
+used a withdrawn window. Both launcher checks passed without opening
+the app. Evidence is in `Releases/v0424/final-proof.json`.
+
 ## CircuForge 0.4.23 Windows handoff — 2026-11-29
 
 `Releases/CircuForge-0.4.23-local-c662ebe-py312.zip` contains the Python 3.12

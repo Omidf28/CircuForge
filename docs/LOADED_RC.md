@@ -173,7 +173,7 @@ limits and predicted cutoff interval. Combine this option with
 The Windows bundle includes a five-row example at
 `examples/component-tolerance-tradeoff.json`.
 
-The local development branch also accepts `--tradeoff-csv PATH` to write
+Version 0.4.24 accepts `--tradeoff-csv PATH` to write
 the same rows to a new file. It uses 51 samples by default. Pass
 `--tradeoff-samples N` to select a different count. The command writes
 the budget JSON to standard output and includes the sampled rows.

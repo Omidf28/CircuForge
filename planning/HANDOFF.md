@@ -1,11 +1,20 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.24 Windows handoff — 2026-11-29
+
+Local branch `codex/release-0.4.24` packages `9ae73b2` with both CLI and
+desktop tolerance CSV export. All 677 tests, 27 installed CLI/HTTP calls
+and 53 archive checksums passed. Fresh installation and upgrade from
+0.4.23 reproduced the packaged 51-row CSV offline. The withdrawn live
+desktop test and both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0424-windows-handoff--2026-11-29).
+
 ## CLI tolerance CSV — 2026-11-29
 
 P7-C23 is complete on `codex/cli-tradeoff-csv` at `f834471`.
 `tolerance-budget --tradeoff-csv PATH` writes a new CSV and prints the
-budget JSON. The default is 51 samples. The Windows 0.4.23 handoff
-contains the desktop export.
+budget JSON. The default is 51 samples. The local 0.4.24 Windows handoff
+includes both exports.
 
 All 677 tests and 27 installed CLI/HTTP calls passed. In a fresh install,
 the folder and ZIP produced the same default CSV, byte for byte with
