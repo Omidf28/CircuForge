@@ -28,7 +28,8 @@ def main(argv=None) -> int:
     comparison_report.add_argument("--output", type=Path, required=True, help="new HTML file")
     response_export = sub.add_parser("response-export", help="export measured AC samples from a saved design")
     response_export.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
-    response_export.add_argument("--output", type=Path, required=True, help="new CSV file")
+    response_export.add_argument("--output", type=Path, required=True, help="new output file")
+    response_export.add_argument("--format", choices=("csv", "png"), default="csv", help="output format (default: csv)")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -78,7 +79,7 @@ def main(argv=None) -> int:
             from circuforge.evaluation.design_acceptance import read_measured_design
 
             measured = read_measured_design(args.design)
-            samples = save_measured_response(measured, args.output)
+            samples = save_measured_response(measured, args.output, output_format=args.format)
             print(json.dumps({"status": "response_written", "output": str(args.output),
                               "samples": samples, "measured_status": measured.status, "new_simulator_calls": 0}))
             return 0

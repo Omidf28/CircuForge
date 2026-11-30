@@ -68,20 +68,24 @@ def test_cli_api_and_downloaded_raw_exports_match(real_designs):
 
 
 @pytest.mark.integration
-def test_response_export_uses_saved_measurement_and_never_replaces_output(real_designs, tmp_path, capsys):
+@pytest.mark.parametrize("output_format", ["csv", "png"])
+def test_response_export_uses_saved_measurement_and_never_replaces_output(real_designs, tmp_path, capsys, output_format):
     for name, expected_status in (("design-lowpass", "passed"), ("design-target-miss", "target_missed")):
         saved = real_designs / name / "cli"
         archived = saved / "bundle.zip"
-        expected = (saved / "response.csv").read_bytes()
+        expected = (saved / f"response.{output_format}").read_bytes()
+        samples = len((saved / "response.csv").read_bytes().splitlines()) - 1
         for source, suffix in ((saved, "folder"), (archived, "zip")):
-            output = tmp_path / f"{name} {suffix}.csv"
+            output = tmp_path / f"{name} {suffix}.{output_format}"
             args = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-export",
                     "--design", str(source), "--output", str(output)]
+            if output_format == "png":
+                args.extend(["--format", "png"])
             assert main(args) == 0
             captured = capsys.readouterr()
             assert not captured.err
             assert json.loads(captured.out) == {
-                "status": "response_written", "output": str(output), "samples": len(expected.splitlines()) - 1,
+                "status": "response_written", "output": str(output), "samples": samples,
                 "measured_status": expected_status, "new_simulator_calls": 0,
             }
             assert output.read_bytes() == expected
@@ -92,8 +96,8 @@ def test_response_export_uses_saved_measurement_and_never_replaces_output(real_d
 
     bad_archive = tmp_path / "damaged.zip"
     bad_archive.write_bytes(b"not a ZIP")
-    output = tmp_path / "must not be created.csv"
-    assert main(["response-export", "--design", str(bad_archive), "--output", str(output)]) == 2
+    output = tmp_path / f"must not be created.{output_format}"
+    assert main(["response-export", "--design", str(bad_archive), "--output", str(output), "--format", output_format]) == 2
     captured = capsys.readouterr()
     assert not captured.out and json.loads(captured.err)["status"] == "invalid_input_or_artifact"
     assert not output.exists() and not list(tmp_path.glob(".circuforge-response-*.tmp"))

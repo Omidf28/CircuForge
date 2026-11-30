@@ -1,12 +1,13 @@
 """One measured design/export use case shared by CLI and the loopback API."""
 import hashlib
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import shutil
+from typing import BinaryIO, Literal
 import zipfile
 
-from circuforge.artifacts import write_new_text
+from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
 from circuforge.contracts import (LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, UNLOADED_CUTOFF_METHOD,
                                  DesignRequest, DesignResult, Waveform)
 from circuforge.evaluation.records import environment, write_response_csv
@@ -26,19 +27,28 @@ def load_request(path: Path) -> DesignRequest:
     return DesignRequest.model_validate_json(data)
 
 
-def save_measured_response(result: DesignResult, output: Path) -> int:
-    """Export the selected samples of a complete measured design to a new CSV."""
-    waveform = result.waveform
-    if result.status == "simulation_failed" or result.best is None or not result.best.verified or waveform is None:
+def save_measured_response(result: DesignResult, output: Path, *, output_format: Literal["csv", "png"] = "csv") -> int:
+    """Export all selected samples of a complete measured design as data or a plot."""
+    best, waveform = result.best, result.waveform
+    if result.status == "simulation_failed" or best is None or not best.verified or waveform is None:
         raise ValueError("Choose a design with complete measured results")
-    stream = StringIO(newline="")
-    write_response_csv(stream, zip(waveform.frequency_hz, waveform.transfer_real, waveform.transfer_imag,
-                                   waveform.gain_db, waveform.phase_deg, strict=True))
-    write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-")
+    if output_format == "csv":
+        stream = StringIO(newline="")
+        write_response_csv(stream, zip(waveform.frequency_hz, waveform.transfer_real, waveform.transfer_imag,
+                                       waveform.gain_db, waveform.phase_deg, strict=True))
+        write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-")
+    elif output_format == "png":
+        require_new_path(output)
+        spec = result.request.spec
+        image = BytesIO()
+        plot_waveform(waveform, best.measured_cutoff_hz, spec.cutoff_hz, image, loaded=spec.has_external_resistance)
+        write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-")
+    else:
+        raise ValueError("Choose CSV or PNG for the measured response")
     return len(waveform.frequency_hz)
 
 
-def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path,
+def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path | BinaryIO,
                   *, loaded: bool = False) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -57,7 +67,7 @@ def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, dest
     axes[1].set_xlabel("Frequency (Hz)")
     axes[0].legend()
     fig.suptitle("Loaded RC response from recorded AC samples" if loaded else "Ideal RC response from recorded AC samples")
-    fig.savefig(destination, dpi=140)
+    fig.savefig(destination, dpi=140, format="png")
 
 
 def export_bundle(output: Path) -> None:

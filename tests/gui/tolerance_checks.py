@@ -58,6 +58,15 @@ def test_tolerance_panel_uses_measured_request_and_preserves_saved_files(tmp_pat
         app.response_save_button.invoke()
         assert "already exists" in app.response_save_label.cget("text")
         assert response_file.read_bytes() == response_bytes
+        chart_file = tmp_path / "response chart.PNG"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(chart_file))
+        app.response_save_button.invoke()
+        assert chart_file.read_bytes() == (original_output / "response.png").read_bytes()
+        assert app.response_save_label.cget("text") == f"Saved response chart to {chart_file.name}"
+        unsupported = tmp_path / "response.txt"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(unsupported))
+        app.response_save_button.invoke()
+        assert not unsupported.exists() and "Use a .csv or .png filename." in app.response_save_label.cget("text")
         expected = tolerance_report(archive, ComponentTolerances(resistance_fraction=.01, capacitance_fraction=.05))
         predicted = expected["predicted_cutoff_range_hz"]
         target = expected["target_range_hz"]

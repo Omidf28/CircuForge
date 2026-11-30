@@ -178,8 +178,8 @@ class DesktopApp:
         self.tolerance_button = ttk.Button(toggles, text="Show component tolerances",
                                            command=self._toggle_tolerances, state="disabled")
         self.tolerance_button.pack(side="left")
-        self.response_save_button = ttk.Button(toggles, text="Save response CSV…",
-                                               command=self._save_response_csv, state="disabled")
+        self.response_save_button = ttk.Button(toggles, text="Save response…",
+                                               command=self._save_response, state="disabled")
         self.response_save_button.pack(side="right", padx=(8, 0))
         self.tradeoff_button = ttk.Button(toggles, text="Show tolerance tradeoff",
                                           command=self._toggle_tradeoff, state="disabled")
@@ -413,26 +413,32 @@ class DesktopApp:
             json.dumps(report, indent=2, allow_nan=False) + "\n",
         )
 
-    def _save_response_csv(self):
+    def _save_response(self):
         result = self.result
         if self.controller.busy or result is None or self.response_save_button.instate(["disabled"]):
             return
         chosen = filedialog.asksaveasfilename(
             parent=self.root, title="Save measured frequency response",
             initialfile="response.csv", defaultextension=".csv",
-            confirmoverwrite=False, filetypes=(("CSV", "*.csv"),),
+            confirmoverwrite=False, filetypes=(("CSV samples", "*.csv"), ("PNG chart", "*.png")),
         )
         if not chosen:
             return
         path = Path(chosen)
+        suffix = path.suffix.lower()
         try:
-            count = save_measured_response(result, path)
+            if not suffix:
+                path = path.with_suffix(".csv")
+            elif suffix not in {".csv", ".png"}:
+                raise ValueError("Use a .csv or .png filename.")
+            count = save_measured_response(result, path, output_format="png" if suffix == ".png" else "csv")
         except FileExistsError:
             message = f"{path.name} already exists. Choose a new filename."
         except (ValueError, OSError) as exc:
             message = f"Could not save measured response. {exc}"
         else:
-            message = f"Saved {count} samples to {path.name}"
+            message = (f"Saved response chart to {path.name}" if suffix == ".png" else
+                       f"Saved {count} samples to {path.name}")
         self.response_save_label.configure(text=message)
         self.response_save_label.grid()
 

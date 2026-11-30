@@ -231,12 +231,12 @@ from circuforge import artifacts
 from circuforge.evaluation import comparison_report
 
 def stop_before_publish(staged, output, page):
-    assert staged.read_text(encoding='utf-8') == page
+    assert staged.read_bytes() == page
     os._exit(71)
 
 def stop_during_write(*args, **kwargs):
     with temporary_file(*args, **kwargs) as stream:
-        stream.write('partial report')
+        stream.write(b'partial report')
         stream.flush()
         os._exit(71)
 
@@ -244,7 +244,7 @@ if sys.argv[4] == 'writing':
     temporary_file = artifacts.NamedTemporaryFile
     artifacts.NamedTemporaryFile = stop_during_write
 else:
-    artifacts._publish_text = stop_before_publish
+    artifacts._publish = stop_before_publish
 comparison_report.write_comparison_report(Path(sys.argv[2]), Path(sys.argv[3]))
 """
     result = subprocess.run(
