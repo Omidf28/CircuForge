@@ -1,5 +1,6 @@
 """Measured export/ASGI checks; the acceptance walkthrough also uses real HTTP."""
 import asyncio
+import csv
 import json
 from pathlib import Path
 import shutil
@@ -152,6 +153,28 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     assert not captured.out and json.loads(captured.err)["error"].startswith("Design B:")
     assert not absent.exists() and not list(tmp_path.glob(".circuforge-response-compare-*.tmp"))
 
+    difference = tmp_path / "A and B.csv"
+    csv_args = [*args[:-1], str(difference), "--format", "csv"]
+    assert main(csv_args) == 0
+    csv_report = json.loads(capsys.readouterr().out)
+    assert csv_report["new_simulator_calls"] == 0 and csv_report["design_b"] == report["design_b"]
+    assert csv_report["difference_interpolation"] == "linear_in_log_frequency"
+    assert csv_report["difference_grid"] == "union_of_recorded_frequencies_in_overlap"
+    with difference.open(encoding="utf-8", newline="") as stream:
+        data = list(csv.DictReader(stream))
+    assert len(data) == csv_report["difference_samples"] == len(recorded[0].waveform.frequency_hz)
+    left, right = (m.waveform for m in recorded)
+    for index, row in enumerate(data):
+        assert float(row["frequency_hz"]) == left.frequency_hz[index] == right.frequency_hz[index]
+        assert float(row["gain_a_db"]) == left.gain_db[index]
+        assert float(row["gain_b_db"]) == right.gain_db[index]
+        assert float(row["gain_delta_db_b_minus_a"]) == right.gain_db[index] - left.gain_db[index]
+        assert float(row["phase_delta_deg_b_minus_a"]) == right.phase_deg[index] - left.phase_deg[index]
+    original_csv = difference.read_bytes()
+    assert main(csv_args) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert difference.read_bytes() == original_csv
+
 
 @pytest.mark.integration
 def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, capsys):
@@ -171,6 +194,13 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     assert report["design_b"]["frequency_range_hz"]["minimum"] > report["design_a"]["frequency_range_hz"]["maximum"]
     assert report["design_a"]["samples"] != report["design_b"]["samples"]
     assert output.is_file()
+
+    csv_output = output.with_suffix(".csv")
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(csv_output), "--format", "csv"]) == 0
+    csv_report = json.loads(capsys.readouterr().out)
+    assert csv_report["overlap_hz"] is None and csv_report["difference_samples"] == 0
+    assert len(csv_output.read_text(encoding="utf-8").splitlines()) == 1
 
 
 @pytest.mark.integration

@@ -30,10 +30,11 @@ def main(argv=None) -> int:
     response_export.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
     response_export.add_argument("--output", type=Path, required=True, help="new output file")
     response_export.add_argument("--format", choices=("csv", "png"), default="csv", help="output format (default: csv)")
-    response_compare = sub.add_parser("response-compare", help="plot the responses of two saved designs")
+    response_compare = sub.add_parser("response-compare", help="compare the responses of two saved designs")
     response_compare.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
     response_compare.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
-    response_compare.add_argument("--output", type=Path, required=True, help="new PNG file")
+    response_compare.add_argument("--output", type=Path, required=True, help="new output file")
+    response_compare.add_argument("--format", choices=("png", "csv"), default="png", help="output format (default: png)")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -90,7 +91,7 @@ def main(argv=None) -> int:
         if args.command == "response-compare":
             from circuforge.evaluation.response_comparison import write_response_comparison
 
-            report = write_response_comparison(args.design_a, args.design_b, args.output)
+            report = write_response_comparison(args.design_a, args.design_b, args.output, output_format=args.format)
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         if args.command in {"tolerance-report", "tolerance-budget"}:
