@@ -2,12 +2,9 @@
 
 ## Current continuation (2026-11-30)
 
-On the local development branch, **Compare response** compares the
-displayed design with a saved folder or ZIP and exports the shared PNG.
-See docs/DESKTOP.md and planning/HANDOFF.md.
-
-The local development branch uses `response-compare` to plot two saved
-measurements on the same gain and phase chart. See docs/OPERATIONS.md and
+The local 0.4.27 Windows handoff compares two saved measurements with
+`response-compare` or **Compare response** and exports the shared PNG.
+See docs/DESKTOP.md, docs/OPERATIONS.md, docs/LOCAL_RELEASE.md and
 planning/HANDOFF.md.
 
 The local 0.4.26 Windows handoff exports the full gain and phase chart with

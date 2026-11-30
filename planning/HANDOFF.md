@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.27 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.27` packages `9f69a56` with two-design
+response comparison in the desktop and CLI. All 681 tests, 27 installed
+CLI/HTTP calls and 56 archive checksums passed. Fresh installation and
+upgrade from 0.4.26 reproduced the same comparison PNGs for three
+archived cases offline. The quickstart replay, withdrawn desktop tests
+and launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0427-windows-handoff--2026-11-30).
+
 ## Compare responses from the desktop — 2026-11-30
 
 P7-C27 is complete on `codex/desktop-response-comparison` at `479efbc`.

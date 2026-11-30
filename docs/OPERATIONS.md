@@ -60,10 +60,10 @@ python -m circuforge response-export --design ".\design-run\bundle.zip" --format
 
 ## Compare two saved frequency responses
 
-On the local development branch, use `response-compare` to put two measured
-designs on the same gain and phase chart. Each input can be a saved design
-folder or ZIP. From the 0.4.26 bundle directory, with the development branch
-installed, compare the bundled unloaded and loaded examples.
+In 0.4.27, use `response-compare` to put two measured designs on the same
+gain and phase chart. Each input can be a saved design folder or ZIP.
+Run this command from the extracted bundle to compare the included
+unloaded and loaded examples.
 
 ```powershell
 python -m circuforge response-compare --design-a ".\examples\saved-design" --design-b ".\examples\measured-loaded-analytic.zip" --output ".\compare-responses.png"

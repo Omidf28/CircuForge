@@ -312,7 +312,7 @@ original sweep even when the desktop view is zoomed or shows tolerances.
 
 ### Compare the displayed response with another design
 
-On the local development branch, open or run a measured design and choose
+In 0.4.27, open or run a measured design and choose
 **Compare response** below the chart. The displayed measurement is design A.
 Choose **Compare with design folder…** or **Compare with design ZIP…** to
 select design B, then enter a new PNG filename.

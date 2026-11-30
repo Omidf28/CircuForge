@@ -1,5 +1,38 @@
 # Local handoff bundles
 
+## CircuForge 0.4.27 Windows handoff — 2026-11-30
+
+`Releases/CircuForge-0.4.27-local-9f69a56-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,754,200-byte
+archive has SHA-256 `d458038e1ac546d4709e55cddd6bd295edcb22484a215eddfd7d87a4826fbb63`.
+Start the checked local installation with `Releases/v0427/Open CircuForge 0.4.27.cmd`.
+
+Open `examples/measured-design.zip` in the desktop. Choose **Compare response**
+and select `examples/measured-loaded-analytic.zip` for design B. Enter a new
+PNG filename. The same menu opens the last successful comparison.
+From the extracted folder, the installed CLI reproduces the chart.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-design.zip --design-b .\examples\measured-loaded-analytic.zip --output .\compare-responses.png
+```
+
+The bundle includes the 1400 × 980 chart at
+`examples/measured-response-comparison.png`. The chart preserves both
+original sweeps and reports the measured and target cutoffs. The example
+compares a measured pass with a measured target miss.
+
+Source `9f69a56843a08cb61ef469c09b8b8b4aa52be6ce` passed 681 tests without
+skips and 27 installed CLI/HTTP calls. The independent wheel builds matched
+byte for byte. All 43 runtime files and 56 archive checksums were verified.
+
+Fresh installation and upgrade from 0.4.26 each reproduced byte-identical
+desktop and CLI PNGs for three archived comparisons. Both retained the
+current design and the last successful chart after damaged input. The
+quickstart command reproduced the packaged comparison, and the two
+single-response quickstart exports passed. All three desktop tests ran
+with withdrawn roots, and both launcher checks passed. Evidence is in
+`Releases/v0427/final-proof.json`.
+
 ## CircuForge 0.4.26 Windows handoff — 2026-11-30
 
 `Releases/CircuForge-0.4.26-local-03a11b4-py312.zip` contains the Python 3.12
