@@ -1,6 +1,6 @@
 # CircuForge · Wave2Circuit Research Edition
 
-Version 2.1.0 · assembled 2026-11-25 · architecture assumptions to verify in current environment
+Version 2.1.0 · assembled 2026-11-26 · architecture assumptions to verify in current environment
 
 Owner-selected simple local desktop and v0.3.1 compact-window repair are accepted within local scope. Latest screen-independent gate: 525 core tests, four earlier Tk layout checks, 113 matching Python hashes, 37 matching package files and 31 operational calls (22 raw audited, nine JSON matched); prior visible compact call separately retained. Final checks used withdrawn widgets and independent raw physics audits after owner requested the laptop screen free; no new pixel/visual QA claimed. Prior research, failures and source-bound bundles remain historical. v0.3.1 was merged into main via PR #2. P5-C3 adds a local HTML comparison report from existing evidence. All model/Freebuff cycles are closed; PCB, advanced work and deployment remain deferred. Preserve the owner's screen preference.
 
@@ -29,7 +29,7 @@ The estimates are active-work planning assumptions, not model runtime or billing
 
 - RLC and active topologies after independent fixtures and reviewer validation.
 - LLM proposal agent with structured tools, explicit cost caps and measured comparison to non-LLM baselines.
-- Manufacturer SPICE models and verified compatibility registry, KiCad schematic export, then constrained 2-layer PCB placement/routing experiments.
+- Manufacturer SPICE models and a verified compatibility registry, followed by a KiCad schematic export proof of concept. An explicit go decision unlocks optional manual 2D placement and a 3D preview of the same simple board in CircuForge.
 - Datasheet RAG, fine-tuning, image/OCR, full schematic editor, real-board hardware tests, production multi-user hosting.
 
 ## First 48 hours
@@ -448,6 +448,20 @@ Status: done · Estimate: 4 active hours
 
 **Gate evidence:** phase5-local-interface-v1 passed: 279 tests, fresh isolated wheel install and real installed CLI/HTTP walkthrough. 27 actual calls, 18 archived/raw-audited plus 9 JSON traces matched; target miss preserved and server/temp cleanup verified. P5-H1 superseded by P5-C4; optional P5-C3 deferred per START_CODEX.md. No human review/deployment/push approval asserted.
 
+#### P5-C8 · Codex · Restore the request from a desktop measurement
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Fill the existing desktop form from the typed request of the current measured result, including saved folder and ZIP results.
+
+**Deliverable:** Use measured request action, exact request export and screen-independent source and installed verification.
+
+**Acceptance:** Preserve the displayed result and exact request parameters. Applying makes zero simulator calls. An explicit run reproduces the same measured waveform, including a target miss. Reject unsupported requests before mutating the form. Pass the fresh-install CLI/HTTP and core test gates.
+
+**Depends on:** P5-C7
+
+**Evidence:** phase5-measured-request-reuse-v1 passed for f28d898. 560 core tests without skips, 27 real installed CLI/HTTP calls, 18 raw audits, nine matched JSON traces and 39 matching Python package files. Withdrawn source and installed widgets reopened folders and ZIPs, preserved target misses, rejected a CLI-only grid request without changing the form, and audited six fixture calls. The previous release example's restored request reproduced all 601 samples in one installed CLI call. See docs/DESKTOP.md and Automatic_Acceptance/desktop-reuse-measured-request-2026-11-26/final-proof.json.
+
 #### P5-C7 · Codex · Keep desktop controls reachable in compact windows
 
 Status: done · Estimate: 2 active hours
@@ -534,7 +548,7 @@ Status: done · Estimate: 10 active hours · Optional
 
 **Depends on:** P5-C2
 
-**Evidence:** Local comparison-report CLI prototype on 9fa34c4: side-by-side actual calls, best target outcomes and per-candidate audit status/failure reasons. 531 tests without skips; five historical comparisons with 771 raw-audited calls replayed byte-identically from the installed wheel; six fresh installed compare calls cover measured passes and unverified failures. Rendering makes zero simulator calls. See docs/COMPARISON_REPORT.md.
+**Evidence:** Local comparison-report CLI prototype on 9fa34c4: side-by-side actual calls, best target outcomes and per-candidate audit status/failure reasons. 531 tests without skips; five historical comparisons with 771 raw-audited calls replayed byte-identically from the installed wheel; six fresh installed compare calls cover measured passes and unverified failures. Rendering makes zero simulator calls. See docs/COMPARISON_REPORT.md. The local f73b829 desktop follow-up adds export from saved evidence. Its source and installed withdrawn widget checks produced the same HTML as a direct render. 539 core tests without skips and 27 installed CLI/HTTP calls passed. See docs/DESKTOP.md.
 
 #### P5-H1 · Human · User acceptance walkthrough
 
@@ -633,6 +647,286 @@ Status: done · Estimate: 2 active hours
 **Gate status:** passed
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
+
+#### P7-C27 · Codex · Compare measured responses from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use the displayed measurement and one audited saved design to export the shared comparison PNG in the background.
+
+**Deliverable:** A desktop response comparison menu for folder and ZIP inputs with access to the last successful PNG.
+
+**Acceptance:** Verify desktop and CLI parity, one-job behavior, preservation of the current view and recovery from damaged evidence with withdrawn widgets.
+
+**Depends on:** P7-C26
+
+**Evidence:** Accepted at 479efbc. All 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the installed CLI with zero new simulator calls. See planning/HANDOFF.md.
+
+#### P7-C26 · Codex · Compare two saved frequency responses
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Audit both saved designs and plot their original gain and phase sweeps together.
+
+**Deliverable:** Offline response-compare CLI with a PNG and a JSON summary of measured cutoffs, statuses and sweep overlap.
+
+**Acceptance:** Check native samples, target misses, disjoint ranges, archive inputs, damaged evidence and no-overwrite behavior on a fresh installation.
+
+**Depends on:** P7-C25
+
+**Evidence:** Accepted at d859c40. All 681 tests and 27 installed CLI/HTTP calls passed. Four installed offline comparisons passed, with zero new simulator calls. The archived chart matched the source PNG byte for byte. See planning/HANDOFF.md.
+
+#### P7-C25 · Codex · Export the measured frequency-response chart
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Render the full measured gain and phase sweep as a PNG from saved evidence.
+
+**Deliverable:** Offline PNG export through the desktop response action and the response-export CLI.
+
+**Acceptance:** Match the recorded chart, preserve the CSV default and existing files, and verify PNG parity using the installed CLI and withdrawn widgets.
+
+**Depends on:** P7-C24
+
+**Evidence:** Accepted at 4628188. All 679 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched the original chart pixels and produced byte-identical PNGs from desktop and CLI offline. See planning/HANDOFF.md.
+
+#### P7-C24 · Codex · Export recorded frequency-response samples
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Write the verified measured AC sweep to a standalone CSV from the desktop or CLI.
+
+**Deliverable:** A desktop Save response CSV action and an offline response-export command for saved design folders and ZIPs.
+
+**Acceptance:** Match recorded samples, preserve measured target misses and existing files, and reject damaged evidence using a fresh installation and withdrawn widgets.
+
+**Depends on:** P7-C23
+
+**Evidence:** Accepted at 373c020. 678 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched both export paths to the original CSV with zero new simulator calls. The withdrawn installed live test passed. See planning/HANDOFF.md.
+
+#### P7-C23 · Codex · Export the tolerance boundary as CSV from the CLI
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Serialize the same audited tolerance table through a shared desktop and CLI formatter.
+
+**Deliverable:** A tolerance-budget CSV file option with a default sample count and no-overwrite behavior.
+
+**Acceptance:** Verify archived inputs, sample overrides, empty results, failure handling, and exact CSV parity with the desktop.
+
+**Depends on:** P7-C22
+
+**Evidence:** Accepted at f834471. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. The default 51-row CSV matched the desktop byte for byte, and overwrite and invalid sample counts were rejected. See planning/HANDOFF.md.
+
+#### P7-C22 · Codex · Export the desktop tolerance boundary as CSV
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Write plotted resistor and capacitor tolerance percentages to a new file.
+
+**Deliverable:** A desktop CSV action with exact plotted coordinates and a header-only result for an infeasible nominal design.
+
+**Acceptance:** Verify CLI parity, file preservation, archived results, and zero simulator calls using withdrawn widgets.
+
+**Depends on:** P7-C21
+
+**Evidence:** Accepted at 626dd57. 677 tests, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. All 51 CSV rows matched the CLI. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tradeoff-csv-2026-11-29/final-proof.json.
+
+#### P7-C21 · Codex · Select component tolerances from the desktop chart
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Apply plotted percentages to both tolerance fields and check the pair against the saved target.
+
+**Deliverable:** Chart selection with immediate fit feedback and the existing JSON export.
+
+**Acceptance:** Verify executable plotting callbacks in withdrawn widgets, preserve chart limits, reject unsupported clicks and compare an exported selection to the installed CLI.
+
+**Depends on:** P7-C20
+
+**Evidence:** Accepted at f1fb807. 677 core tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. A clicked pair matched the CLI JSON and preserved the chart limits. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tradeoff-selection-2026-11-27/final-proof.json.
+
+#### P7-C20 · Codex · Plot the component tolerance tradeoff in the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Compare the selected tolerances with the sampled feasible R/C boundary on saved evidence.
+
+**Deliverable:** Toggle between the frequency response and a percentage-scale boundary chart with fit feedback.
+
+**Acceptance:** Verify installed chart coordinates against the CLI, fit and miss labels, archived and invalid inputs, and preservation of measured curves and zoom. Keep the tests screen-independent.
+
+**Depends on:** P7-C19
+
+**Evidence:** Accepted at 21d232d. 677 core tests, 27 installed CLI/HTTP calls and withdrawn live and offline widget checks passed. The installed chart matched 51 CLI points and preserved zoom and measured samples. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-tradeoff-2026-11-27/final-proof.json.
+
+#### P7-C19 · Codex · Sample the component tolerance boundary from the CLI
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Pair each sampled feasible R tolerance with its maximum fitting C tolerance.
+
+**Deliverable:** An opt-in tolerance-budget JSON table with explicit empty and single-row cases.
+
+**Acceptance:** Verify the boundary independently and measure real ngspice corners at a sampled point for both RC topologies. Check installed folder/ZIP parity and compatibility with earlier JSON.
+
+**Depends on:** P7-C18
+
+**Evidence:** Accepted at bfa5f8c. 677 core tests, 27 installed CLI/HTTP calls, eight audited corner sweeps, three offline table cases and an invalid-count rejection passed. The 101-row folder and ZIP tables matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-tradeoff-2026-11-27/final-proof.json.
+
+#### P7-C18 · Codex · Calculate a common tolerance for resistance and capacitance
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Solve for the largest equal tolerance envelope while both parts vary independently.
+
+**Deliverable:** A desktop readout and opt-in CLI field for the saved circuit and target.
+
+**Acceptance:** Verify independent numerical cases, both loaded RC topologies with real corner sweeps, and installed CLI and desktop compatibility with saved results.
+
+**Depends on:** P7-C17
+
+**Evidence:** Accepted at 5c6970c. 669 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps, three opt-in CLI cases and withdrawn source and installed tests passed. The historical budget and report JSON matched. See planning/HANDOFF.md and Automatic_Acceptance/shared-component-tolerance-2026-11-27/final-proof.json.
+
+#### P7-C17 · Codex · Report both RC tolerance limits from the CLI
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Reuse the desktop's component limit calculations for audited stored measurement evidence.
+
+**Deliverable:** Offline tolerance-budget command with both conditional limits, retained measured outcome and current cutoff interval.
+
+**Acceptance:** Check saved folders and ZIPs with a missing simulator, preserve historical JSON, and verify impossible and invalid inputs on a fresh installation.
+
+**Depends on:** P7-C16
+
+**Evidence:** Accepted at 991242b. 651 core tests, 27 installed CLI/HTTP calls, six offline budget results and two expected rejections passed. Historical JSON matched byte for byte, and all 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/cli-tolerance-budget-2026-11-27/final-proof.json.
+
+#### P7-C16 · Codex · Calculate the resistor tolerance limit in the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Find the maximum supported R tolerance for the specified capacitor tolerance and saved target.
+
+**Deliverable:** A reciprocal desktop readout with an explicit no-fit or input-limit outcome.
+
+**Acceptance:** Verify the limit independently and measure real corner sweeps on both sides for both topologies. Check fresh-installed behavior and compatibility with the saved JSON report.
+
+**Depends on:** P7-C15
+
+**Evidence:** Accepted at 412ae9f. 650 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps and withdrawn source and installed checks passed. The historical JSON sample matched byte for byte. See planning/HANDOFF.md and Automatic_Acceptance/desktop-resistor-tolerance-2026-11-27/final-proof.json.
+
+#### P7-C15 · Codex · Calculate the capacitor tolerance limit in the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Invert the existing cutoff bounds for the selected resistor tolerance and the saved target interval.
+
+**Deliverable:** A desktop readout for the maximum symmetric C tolerance or the failure of a perfect capacitor to cover the target.
+
+**Acceptance:** Check against an independent mathematical search and real corner sweeps for both RC topologies. Verify the installed panel on stored passing and missed designs and preserve the CLI JSON schema.
+
+**Depends on:** P7-C14
+
+**Evidence:** Accepted at 295fe35. 627 core tests, 27 installed CLI/HTTP calls, eight raw-audited corner sweeps and withdrawn source and installed checks passed. The historical JSON sample matched byte for byte. See planning/HANDOFF.md and Automatic_Acceptance/desktop-capacitor-tolerance-2026-11-27/final-proof.json.
+
+#### P7-C14 · Codex · Plot cutoff tolerance intervals on the desktop response
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Show the original target interval and predicted cutoff range beside the measured response.
+
+**Deliverable:** Labeled gain/phase chart markers using the same bounds as the tolerance report.
+
+**Acceptance:** Verify both axes, zero-width intervals, invalid input and saved-design changes. Keep measured data and chart limits stable during tolerance edits.
+
+**Depends on:** P7-C13
+
+**Evidence:** Accepted at c3a464b. 604 core tests, 27 installed CLI/HTTP calls, a withdrawn live widget check and installed chart/CLI parity passed. Chart limits and measured traces stayed stable during edits. All 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-chart-2026-11-27/final-proof.json.
+
+#### P7-C13 · Codex · Save desktop component tolerance reports as JSON
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Export the displayed tolerance report to a user-selected new file using the existing CLI schema.
+
+**Deliverable:** Desktop JSON export for live and reopened measurements with file selection and feedback.
+
+**Acceptance:** Test invalid values, cancellation and file errors. Verify exact CLI parity for a measured pass and miss on a fresh installation. Preserve source evidence and existing destinations.
+
+**Depends on:** P7-C12
+
+**Evidence:** Accepted at 19ff862. 604 core tests, 27 installed CLI/HTTP calls, one withdrawn live widget case and three fresh-installed offline exports matched the CLI. All 42 runtime files matched. See planning/HANDOFF.md and Automatic_Acceptance/desktop-tolerance-export-2026-11-27/final-proof.json.
+
+#### P7-C12 · Codex · Show component tolerance bounds in the desktop
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Apply the existing tolerance model to the displayed measurement and original request.
+
+**Deliverable:** Desktop controls for R and C percentages with predicted cutoff, saved target coverage, and worst-case error.
+
+**Acceptance:** Verify a real measured run and archived pass/miss evidence with withdrawn widgets, reject invalid percentages, and show that the panel makes zero new calls.
+
+**Depends on:** P7-C11
+
+**Evidence:** Accepted at ec71f1b. 604 core tests, 27 standard installed CLI/HTTP calls, two withdrawn source widget cases and one fresh-installed widget replay passed. All 42 runtime files matched. Opening saved evidence and editing tolerances needed zero calls. See docs/DESKTOP.md and Automatic_Acceptance/desktop-tolerance-2026-11-27/final-proof.json.
+
+#### P7-C11 · Codex · Report cutoff variation for saved RC designs
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Audit a saved measured design and compute the analytic cutoff interval from explicit component tolerances with fixed source and load.
+
+**Deliverable:** Offline tolerance-report command with nominal result, target coverage, worst-case error, and usage example.
+
+**Acceptance:** Cover the interval relationships and verify saved ZIP and folder handling. Compare the analytic bounds with real corner sweeps for both topologies.
+
+**Depends on:** P7-C10
+
+**Evidence:** Accepted at a9c5251. 604 core tests, 27 standard installed calls, nine offline reports, two expected rejections and eight raw-audited corner sweeps. All 42 runtime files matched. See docs/LOADED_RC.md and Automatic_Acceptance/rc-tolerance-report-2026-11-27/final-proof.json.
+
+#### P7-C10 · Codex · Design RC with a resistive source and load
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Select continuous or E24 component values using the loaded pole resistance and measure the selected pair once.
+
+**Deliverable:** Analytic desktop design, typed CLI/API support, and a measured E24 sample request.
+
+**Acceptance:** Match an independent continuous endpoint and exhaustive E24 oracle. Audit a measured pass and a retained target miss from the installed interfaces. Verify both desktop modes and earlier saved exports.
+
+**Depends on:** P7-C9
+
+**Evidence:** phase7-loaded-design-v1 passed at 5db131d. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call, four withdrawn widget calls and 256 numerical oracle cases. High-pass measured 1500.0941 Hz and passed. E24 low-pass retained the measured miss at 3510.5382 Hz. See docs/LOADED_RC.md and Automatic_Acceptance/rc-loaded-design-2026-11-27/final-proof.json.
+
+#### P7-C9 · Codex · Measure RC with resistive source and load
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Add a typed series source and shunt output load to explicit low-pass and high-pass RC simulation. Measure the cutoff relative to the modeled passband.
+
+**Deliverable:** Manual desktop fields, CLI and loopback API support, measured ZIP restore and a sample request.
+
+**Acceptance:** Check complex response and passband-relative cutoff against separate circuit equations and real ngspice data. Preserve a measured target miss, reopen older ZIPs, and reject loaded optimization requests before starting ngspice.
+
+**Depends on:** P7-C8
+
+**Evidence:** phase7-loaded-rc-v1 passed at e4785c1. 595 core tests without skips, 27 standard installed calls, six loaded CLI/loopback calls, one direct CLI call, two withdrawn widget calls and three boundary calls. The low-pass example passed at 2387.2213 Hz. The high-pass example retained a measured target miss. Earlier continuous and E24 ZIPs reopened. All 41 runtime files matched. See docs/LOADED_RC.md and Automatic_Acceptance/rc-source-load-2026-11-26/final-proof.json.
+
+#### P7-C8 · Codex · Measure designs with nominal E24 component values
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Add a nominal E24 policy to the typed one-call RC design and explicit simulation paths. Use the existing safe templates and keep the original target and tolerance.
+
+**Deliverable:** Desktop selector, typed CLI/API policy, sample request and evidence for measured pass and miss.
+
+**Acceptance:** Check E24 membership and inclusive bounds, compare the analytic proposal with exhaustive enumeration, reject incompatible search methods before simulation, preserve legacy continuous requests and audit a real pass and target miss across installed interfaces.
+
+**Depends on:** P7-C4, P5-C8
+
+**Evidence:** phase7-rc-e24-v1 passed at 56326f8. 573 core tests without skips, 27 standard installed calls, six E24 CLI/loopback calls, one manual CLI call and two withdrawn-widget calls. Independent enumeration agreed in 256 cases and 290834 nominal pairs. Both topologies were measured. The low-pass example retained its target miss. All 40 package files matched. See docs/ANALYTIC_RC.md and Automatic_Acceptance/rc-e24-2026-11-26/verified/final-proof.json.
 
 #### P7-C7 · Codex · Consistent caller paths across local acceptance tools
 
@@ -758,11 +1052,11 @@ Status: deferred · Estimate: 4 active hours
 
 **Window:** After validated core · Optional after launch
 
-**Outcome:** Constrained topology extension and KiCad/PCB feasibility research.
+**Outcome:** KiCad export feasibility, with optional manual component placement and a 3D preview in CircuForge.
 
 **Phase dependencies:** P7
 
-**Exit gate:** Explicit feasibility decision with validated model, export test and no industrial claims.
+**Exit gate:** Record an explicit feasibility decision based on a validated model and a tested KiCad export. A go decision is required before prototyping the placement editor or 3D preview.
 
 **Gate status:** pending
 
@@ -800,13 +1094,41 @@ Status: todo · Estimate: 10 active hours
 
 Status: todo · Estimate: 4 active hours
 
-**Action:** Specify board layers, DRC, routing restrictions and when PCB work would be justified.
+**Action:** Review the export proof of concept and decide whether to prototype a CircuForge placement editor and 3D preview for a simple two-layer board.
 
-**Deliverable:** go/no-go decision.
+**Deliverable:** Recorded go/no-go decision and supported prototype scope.
 
-**Acceptance:** Scope remains two-layer simple boards, not arbitrary optimal PCB.
+**Acceptance:** Record the decision and the supported board and footprints. Only a go decision allows P8-C3 and P8-C4 to start.
 
 **Depends on:** P8-C2
+
+**Evidence:** Not recorded
+
+#### P8-C3 · Codex · Manual component placement in CircuForge
+
+Status: todo · Estimate: 12 active hours · Optional
+
+**Action:** Let the user drag and rotate components with verified footprints on the top side of a simple rectangular two-layer board. Save positions and orientations in board coordinates in millimetres.
+
+**Deliverable:** Local 2D editor for one exported RC design with save and reopen support.
+
+**Acceptance:** An automated round-trip preserves component identities, connectivity, positions and rotations. Detect out-of-board and overlapping footprints. Placement checks cover geometry only.
+
+**Depends on:** P8-H1
+
+**Evidence:** Not recorded
+
+#### P8-C4 · Codex · 3D preview of the placed board
+
+Status: todo · Estimate: 12 active hours · Optional
+
+**Action:** Render the same board and placements in a CircuForge preview with orbit and zoom. Use verified component models where available and label placeholders for missing geometry.
+
+**Deliverable:** Read-only 3D preview linked to the 2D placement data.
+
+**Acceptance:** Check board scale and component positions and orientations against the 2D layout. Moving a component updates its 3D placement, and reopening the layout reproduces the scene. Missing geometry remains identifiable.
+
+**Depends on:** P8-C3
 
 **Evidence:** Not recorded
 

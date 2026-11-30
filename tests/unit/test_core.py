@@ -14,7 +14,7 @@ from circuforge.synthesis.rc import netlist
     ("cutoff_hz", 0), ("cutoff_hz", -1), ("cutoff_hz", float("nan")),
     ("cutoff_hz", float("inf")), ("cutoff_hz", "1k"), ("cutoff_hz", True),
     ("filter_type", "rlc"), ("filter_type", "x\n.include secret"),
-    ("source_impedance_ohm", 50), ("load", "1000"), ("value_policy", "E24"),
+    ("source_impedance_ohm", -1), ("load", "1000"), ("value_policy", "E24"),
     ("max_evaluations", 1001), ("timeout_s", 100), ("source_amplitude_v", 0),
     ("netlist", ".control\nshell cmd"),
 ])

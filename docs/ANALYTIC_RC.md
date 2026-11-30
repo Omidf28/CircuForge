@@ -6,7 +6,42 @@ datasets remain tied to their original source snapshots. Current v0.2.0 passed
 its own `physics-onecall-v1` acceptance; old evidence is not relabeled as current.
 No model/provider/development-agent cycle, PCB or new circuit family is involved.
 
-## Method and prespecified comparison
+## Nominal E24 component values
+
+In the 0.4.9 Windows handoff, **Open design ZIP…** opens
+`examples/measured-e24.zip`. **Use measured request** restores the E24 policy
+and exact settings. The standalone request is packaged as
+`example-e24-request.json`. [Windows installation](LOCAL_RELEASE.md).
+
+Set `"value_policy": "e24"` inside the request's `spec` and use
+`"method": "analytic_rc"`. The default policy is `continuous`. In the desktop
+app, choose **E24** under **Component values**. The same policy is available
+for **Simulate R/C**, where both entered values must be nominal E24 values.
+
+The proposer searches all in-range E24 resistors and checks the two neighboring
+capacitor values around the ideal product for each resistor. It minimizes
+absolute relative error in the analytic cutoff, breaking equal computed errors
+by smaller R and then smaller C. ngspice measures the chosen pair once. The
+configured sweep needs to bracket the selected cutoff to measure it. Bounds
+with no nominal value are rejected. A quantized design that misses the target
+within otherwise valid bounds retains its measured `target_missed` status.
+
+```powershell
+python -m circuforge design --request examples/design-e24.json --output runs/e24
+```
+
+This example holds R at 1 kΩ and allows 62–75 nF. It selects 68 nF and
+reports a measured target miss at the original 0.1% tolerance. The ordinary
+CLI target-miss exit code is 1. The shared loopback API accepts the same
+request. An exported design ZIP can be reopened and its request restored
+with the E24 policy intact.
+
+Continuous random, grid, SciPy and bisection search keep their continuous
+domains. E24 defines nominal values only. Their availability, tolerance,
+packaging and real-circuit performance depend on the chosen parts.
+[ROHM's preferred-value reference](https://fscdn.rohm.com/en/products/databook/applinote/passive/resistor/common/list_of_nominal_resistance_values_an-e.pdf).
+
+## Continuous method and prespecified comparison
 
 `analytic_rc` uses the known ideal unloaded continuous RC equation
 `fc=1/(2*pi*R*C)`. It selects the requested RC product clamped to the achievable

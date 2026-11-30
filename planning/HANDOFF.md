@@ -1,5 +1,851 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.27 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.27` packages `9f69a56` with two-design
+response comparison in the desktop and CLI. All 681 tests, 27 installed
+CLI/HTTP calls and 56 archive checksums passed. Fresh installation and
+upgrade from 0.4.26 reproduced the same comparison PNGs for three
+archived cases offline. The quickstart replay, withdrawn desktop tests
+and launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0427-windows-handoff--2026-11-30).
+
+## Compare responses from the desktop — 2026-11-30
+
+P7-C27 is complete on `codex/desktop-response-comparison` at `479efbc`.
+**Compare response** uses the displayed measurement as design A and lets
+the user select a folder or ZIP for design B. It writes the shared CLI
+chart in the background and keeps the current design and zoom. The last
+successful PNG remains available after a failed attempt.
+
+All 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget
+checks passed. A fresh installation produced byte-identical desktop and
+CLI PNGs for three archived inputs with zero new simulator calls.
+An initial combined widget run stopped at a Tk initialization error.
+The accepted checks ran the two widget modules in separate processes.
+Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-2026-11-30/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#compare-the-displayed-response-with-another-design).
+
+## Compare two saved frequency responses — 2026-11-30
+
+P7-C26 is complete on `codex/saved-response-comparison` at `d859c40`.
+`response-compare` audits two saved designs and writes one PNG with gain,
+phase and measured cutoff markers. Its JSON receipt keeps each target
+status, the overlap of the recorded ranges and the signed cutoff change
+from A to B. Each trace uses its original frequency grid.
+
+All 681 tests and 27 installed CLI/HTTP calls passed. In a fresh
+installation, four offline comparisons covered archived folder and ZIP
+inputs, reversed order, different sample counts and disjoint sweeps.
+The installed archived chart matched the source PNG byte for byte.
+The comparison made zero new simulator calls, preserved existing
+destinations and rejected damaged evidence. Evidence is in
+`Automatic_Acceptance/saved-response-comparison-2026-11-30/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#compare-two-saved-frequency-responses).
+
+## CircuForge 0.4.26 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.26` packages `03a11b4` with the measured
+gain and phase PNG export. All 679 tests, 27 installed CLI/HTTP calls and
+55 archive checksums passed. Fresh installation and upgrade from 0.4.25
+matched the PNGs from the CLI and desktop for five archived inputs
+offline. Both quickstart exports, the withdrawn live desktop test and both
+launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0426-windows-handoff--2026-11-30).
+
+## Measured frequency-response PNG — 2026-11-30
+
+P7-C25 is complete on `codex/measured-response-png` at `4628188`.
+**Save response…** accepts CSV or PNG. Use `response-export --format png`
+for the full gain and phase chart with measured and target cutoff markers.
+The CLI defaults to CSV.
+
+All 679 tests and 27 installed CLI/HTTP calls passed. In a fresh
+installation, five archived inputs, including two measured target misses,
+produced byte-identical desktop and CLI PNGs. The generated charts had the
+same pixels as the recorded PNGs. The checks used zero simulator calls and
+preserved existing files. The source and installed live desktop tests
+passed with withdrawn roots. Evidence is in
+`Automatic_Acceptance/measured-response-png-2026-11-30/final-proof.json`.
+
+## CircuForge 0.4.25 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.25` packages `81eaeb5` with measured
+frequency-response export from the CLI and desktop. All 678 tests, 27
+installed CLI/HTTP calls and 54 archive checksums passed. Fresh installation
+and upgrade from 0.4.24 matched the original response CSV for five archived
+inputs offline. The quickstart example, withdrawn live desktop test and
+both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0425-windows-handoff--2026-11-30).
+
+## Measured frequency-response CSV — 2026-11-30
+
+P7-C24 is complete on `codex/measured-response-csv` at `373c020`.
+**Save response CSV…** exports every AC sample of the displayed
+measurement. The CLI `response-export` accepts a saved design folder or
+ZIP. Both write a new file and preserve the original target status.
+
+All 678 tests and 27 installed CLI/HTTP calls passed. A fresh installation
+matched 42 runtime files with source and wheel. For five archived inputs,
+including two measured target misses, both export paths reproduced the
+recorded response CSV byte for byte without ngspice. The checks covered
+401- and 601-sample files, existing destinations and a damaged ZIP. The
+separate live desktop test passed with its root withdrawn.
+
+Evidence is in
+`Automatic_Acceptance/measured-response-csv-2026-11-29/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-a-saved-frequency-response)
+and [desktop usage](../docs/DESKTOP.md#export-the-measured-frequency-response).
+
+## CircuForge 0.4.24 Windows handoff — 2026-11-29
+
+Local branch `codex/release-0.4.24` packages `9ae73b2` with both CLI and
+desktop tolerance CSV export. All 677 tests, 27 installed CLI/HTTP calls
+and 53 archive checksums passed. Fresh installation and upgrade from
+0.4.23 reproduced the packaged 51-row CSV offline. The withdrawn live
+desktop test and both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0424-windows-handoff--2026-11-29).
+
+## CLI tolerance CSV — 2026-11-29
+
+P7-C23 is complete on `codex/cli-tradeoff-csv` at `f834471`.
+`tolerance-budget --tradeoff-csv PATH` writes a new CSV and prints the
+budget JSON. The default is 51 samples. The local 0.4.24 Windows handoff
+includes both exports.
+
+All 677 tests and 27 installed CLI/HTTP calls passed. In a fresh install,
+the folder and ZIP produced the same default CSV, byte for byte with
+the desktop export. The explicit five-row case, header-only case,
+existing destination and invalid sample count passed. The offline
+checks made zero simulator calls and used a withdrawn desktop window.
+Evidence is in
+`Automatic_Acceptance/cli-tradeoff-csv-2026-11-29/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#compare-combinations-of-resistor-and-capacitor-tolerances).
+
+## CircuForge 0.4.23 Windows handoff — 2026-11-29
+
+Local branch `codex/release-0.4.23` packages `c662ebe` with the desktop
+tradeoff CSV export. The 677-test suite, 27 installed CLI/HTTP calls
+and 53 archive checksums passed. Both installations reproduced the
+51-row CSV offline. The withdrawn live and launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop tolerance CSV — 2026-11-29
+
+P7-C22 is complete on `codex/desktop-tradeoff-csv` at `626dd57`.
+**Save tradeoff CSV…** writes both plotted percentages to a new CSV.
+It exports the boundary independently of the selected pair. A nominal
+miss produces a header-only file. The local 0.4.23 Windows handoff includes
+the CSV action.
+
+All 677 tests and 27 installed CLI/HTTP calls passed. The first full run
+hit the 300-second test harness timeout. The retry used a longer
+timeout and passed all checks. Withdrawn source and installed widget
+tests verified that all 51 CSV rows matched the CLI, a reopened design
+produced the same table, and an existing destination kept its bytes.
+The offline checks made zero simulator calls. Evidence is in
+`Automatic_Acceptance/desktop-tradeoff-csv-2026-11-29/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.22 Windows handoff — 2026-11-29
+
+Local branch `codex/release-0.4.22` packages `824d53f` with selection
+from the tradeoff chart. The 677-test suite, 27 installed CLI/HTTP calls
+and 52 archive checksums passed. Fresh and upgraded installations
+preserved the chart limits and matched the clicked JSON to the CLI
+offline. The withdrawn live test and launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Select a pair on the desktop tolerance chart — 2026-11-27
+
+P7-C21 is complete on `codex/desktop-tradeoff-selection` at `f1fb807`.
+A left click inside the tradeoff axes fills both tolerance fields and
+updates the prediction while retaining the displayed axes. The local
+0.4.22 Windows handoff includes this feature.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. A live
+withdrawn widget test exercised Matplotlib mouse events for fitting and
+out-of-target selections. It checked ignored right clicks, legend
+clicks, out-of-range positions and a hidden chart. A fresh installation
+recovered from an invalid field with a click, kept the archived nominal
+miss outside target, and matched the selected JSON to the CLI. The
+offline widget check made zero simulator calls and matched all 42
+runtime files.
+
+Evidence is in
+`Automatic_Acceptance/desktop-tradeoff-selection-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.21 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.21` packages `6f5b63c` with the desktop
+tolerance tradeoff chart. The 677-test suite, 27 installed CLI/HTTP
+calls and 52 archive checksums passed. Fresh and upgraded installations
+matched 51 chart points to the CLI and preserved measured samples
+and zoom when switching views. The withdrawn live and launcher checks
+passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop component tolerance tradeoff — 2026-11-27
+
+P7-C20 is complete on `codex/desktop-tolerance-tradeoff` at `21d232d`.
+**Show tolerance tradeoff** plots the sampled boundary and the entered
+R/C pair. The legend shows whether the predicted cutoff for that pair
+fits the saved target. **Show frequency response** restores the measured
+view and its zoom. The local 0.4.21 Windows handoff includes this feature.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. A live
+withdrawn widget test compared 51 chart points with the CLI. A fresh
+installation matched the same coordinates from archived folder and ZIP
+outputs, kept them after a failed ZIP import, and showed an empty
+boundary for the archived nominal miss. Switching away and back kept
+the measured samples and zoom. The installed checks made zero simulator
+calls and matched all 42 runtime files. Evidence is in
+`Automatic_Acceptance/desktop-tolerance-tradeoff-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.20 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.20` packages `74c9741` with
+`tolerance-budget --tradeoff-samples` and its five-row JSON example.
+The 677-test suite, 27 installed CLI/HTTP calls, eight ngspice corner
+sweeps and 52 archive checksums passed. Fresh and upgraded installations
+matched the folder and ZIP tradeoff tables offline. The withdrawn desktop
+and launcher checks also passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## CLI component tolerance tradeoff — 2026-11-27
+
+P7-C19 is complete on `codex/cli-component-tolerance-tradeoff` at
+`bfa5f8c`. `tolerance-budget --tradeoff-samples N` pairs each sampled
+resistance tolerance with the maximum fitting capacitor tolerance for
+the saved design. The local 0.4.20 Windows handoff includes this command.
+
+All 677 core tests and 27 installed CLI/HTTP calls passed. Eight
+raw-audited ngspice sweeps checked both extremes 0.2 percentage points
+below and above the C limit at the middle sampled R for loaded
+low-pass and high-pass designs. Both corners passed below the boundary
+and the slow corner missed above it.
+
+The fresh installation reproduced the same 101-point table from the
+saved folder and ZIP, returned an empty table for the archived nominal
+miss, and rejected an unsupported sample count. Earlier JSON examples
+matched after Windows line-ending normalization. The installed checks
+made zero simulator calls and matched all 42 runtime files.
+
+Evidence is in
+`Automatic_Acceptance/cli-tolerance-tradeoff-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#compare-combinations-of-resistor-and-capacitor-tolerances).
+
+## CircuForge 0.4.19 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.19` packages `017998a` with the common
+R/C tolerance in the desktop and CLI. The 669-test suite, 27 installed
+CLI/HTTP calls, eight ngspice corner sweeps and 51 archive checksums
+passed. Clean and upgraded installations matched the desktop and CLI
+results on saved designs. The withdrawn live test and launcher checks
+also passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Common component tolerance limit — 2026-11-27
+
+P7-C18 is complete on `codex/shared-component-tolerance` at `5c6970c`.
+The desktop shows the largest common envelope for independently varying
+R and C. `tolerance-budget --equal-limit` adds the same bound to the CLI
+output. The local 0.4.19 Windows handoff includes this feature.
+
+All 669 core tests and 27 installed CLI/HTTP calls passed. Eight raw-audited
+ngspice sweeps checked the extreme corners 0.2 percentage points below and
+above the common limit for loaded low-pass and high-pass examples.
+Both corners passed below the limit. The slow corner missed above it.
+
+Source and fresh-installed desktop checks used withdrawn windows. Three
+offline CLI cases verified the new field and the saved unloaded example's
+limit of about ±0.04996% for each component. The archived nominal miss
+returned `null`. Default budget and legacy report JSON matched their
+bundled examples after Windows line-ending normalization. All 42 runtime
+files matched the source, wheel and installation.
+
+Evidence is in
+`Automatic_Acceptance/shared-component-tolerance-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+
+## CircuForge 0.4.18 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.18` packages `8d64782` with
+`tolerance-budget` and its JSON example. The 651-test suite, 27 installed
+CLI/HTTP calls and 50 archive checksums passed. Fresh and upgraded
+installations each produced six offline budget reports and rejected
+two invalid inputs. The withdrawn desktop and launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## CLI component tolerance limits — 2026-11-27
+
+P7-C17 is complete on `codex/cli-tolerance-budget` at `991242b`.
+`tolerance-budget` audits a measured folder or ZIP and reports the current
+cutoff interval and both conditional component limits. A limit of `null`
+means even a fixed value for the component fails at the other component's
+selected tolerance. The local 0.4.18 Windows handoff includes this command.
+
+All 651 core tests and 27 installed CLI/HTTP calls passed. The fresh
+installation produced six offline budget reports and rejected invalid
+tolerance and a corrupt ZIP. The matching saved folder and ZIP produced
+identical limits. Historical `tolerance-report` JSON matched byte for byte
+after Windows line-ending normalization. All 42 runtime files matched the
+source, wheel and installation. Evidence is in
+`Automatic_Acceptance/cli-tolerance-budget-2026-11-27/final-proof.json`.
+See [CLI usage](../docs/LOADED_RC.md#get-component-tolerance-limits-from-the-cli).
+
+## CircuForge 0.4.17 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.17` packages `c61f991` with the desktop
+resistor tolerance limit. The 650-test suite, 27 installed CLI/HTTP calls,
+eight ngspice corner sweeps and 49 archive checksums passed. Both the
+fresh and upgraded installations verified the two tolerance readouts
+on saved designs without new simulator calls. The withdrawn live test
+and launcher checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop resistor tolerance limit — 2026-11-27
+
+P7-C16 is complete on `codex/desktop-resistor-tolerance` at `412ae9f`.
+The open panel shows the maximum resistor tolerance for the entered
+capacitor tolerance. It reports if even 0% R fails or if the supported
+range extends to the 20% input limit. The local 0.4.17 Windows handoff
+includes this feature.
+
+All 650 core tests and 27 installed CLI/HTTP calls passed. Eight raw-audited
+ngspice sweeps checked the extreme corners 0.2 percentage points below and
+above the computed R limits for loaded low-pass and high-pass designs.
+Both corners passed below each threshold. Above each threshold, the slow
+corner missed the target.
+
+Withdrawn source and installed checks verified both readouts. On the saved
+unloaded example at 0% C tolerance, the installed panel showed a resistor
+limit of about ±0.0999%. The archived E24 miss had no feasible tolerance
+even for nominal components. Offline inspection made zero simulator calls.
+The historical JSON sample matched byte for byte, and all 42 runtime files
+matched the source, wheel and installation.
+
+Evidence is in
+`Automatic_Acceptance/desktop-resistor-tolerance-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.16 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.16` packages `d48e76d` with the desktop
+capacitor tolerance limit. The 627-test suite, 27 installed CLI/HTTP calls,
+eight ngspice corner sweeps and 49 archive checksums passed. Fresh and
+upgraded installations verified both numerical outcomes on saved designs
+without running ngspice. The withdrawn live-widget test and launcher checks
+passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop capacitor tolerance limit — 2026-11-27
+
+P7-C15 is complete on `codex/desktop-capacitor-tolerance` at `295fe35`.
+The open tolerance panel estimates the largest symmetric C tolerance
+that covers the saved target for the entered R tolerance. If even a
+fixed C fails at one of the resistance corners, the panel says so.
+The estimate uses the first-order equation with the saved source and load.
+The local 0.4.16 Windows handoff includes this feature.
+
+All 627 core tests and 27 installed CLI/HTTP calls passed. The numerical
+tests covered 18 independently solved cases, a zero-limit boundary, and
+four invalid values. Eight separately raw-audited ngspice calls measured
+the extreme corners 0.2 percentage points below and above the computed
+limits for loaded low-pass and high-pass examples. Both corners passed
+below each limit. Above each limit, the slow corner missed the target.
+
+Withdrawn widgets checked a live design and an isolated installation.
+The installed panel estimated ±0.0999% on the saved passing example at
+0% R tolerance. The archived E24 miss had no feasible C tolerance even
+at 0% R tolerance. Offline use made zero simulator calls and reproduced
+the earlier tolerance JSON sample byte for byte. All 42 runtime files
+matched the source, wheel and installation.
+
+Evidence is in
+`Automatic_Acceptance/desktop-capacitor-tolerance-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.15 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.15` packages `8c9dd1c` with target and
+cutoff intervals on the desktop chart. The 604-test suite, 27 installed
+CLI/HTTP calls and 49 archive checksums passed. Fresh installation and
+upgrade from 0.4.14 both checked clipping, zoom and the measured curves,
+and matched three offline desktop exports to the CLI. The withdrawn live
+widget test and launcher checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop cutoff ranges on the chart — 2026-11-27
+
+P7-C14 is complete on `codex/desktop-tolerance-chart` at `c3a464b`.
+The open tolerance panel marks the saved target and predicted cutoff
+intervals on gain and phase plots. Equal endpoints appear as a line.
+Changing percentages keeps the chart limits and recorded curves. Invalid
+percentages or closing the panel clears the annotations.
+
+All 604 core tests and 27 installed CLI/HTTP calls passed. A withdrawn
+widget check exercised a real ngspice measurement. The fresh-installed
+check reopened stored pass and target-miss results, matched chart bounds
+and exported JSON to the CLI, and verified clipping, zoom preservation and
+the measured samples. Reopening, editing and exporting these results made
+zero simulator calls. All 42 runtime files matched the source, wheel and
+installation. The local 0.4.15 Windows handoff includes this feature.
+
+Evidence is in
+`Automatic_Acceptance/desktop-tolerance-chart-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.14 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.14` packages `df5a496` with desktop
+tolerance JSON export. The 604-test suite, 27 installed CLI/HTTP calls and
+49 archive checksums passed. Fresh installation and upgrade from 0.4.13
+each reproduced three desktop exports that matched the CLI without new
+simulations. The withdrawn live widget test and two launcher checks also
+passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop tolerance JSON export — 2026-11-27
+
+P7-C13 is complete on `codex/desktop-tolerance-export` at `19ff862`.
+**Save tolerance JSON…** writes the calculation for the displayed measured
+design to a new file. It uses the same report fields and values as the CLI.
+Invalid percentages disable saving. An existing file stays intact.
+The local 0.4.14 Windows handoff includes this feature.
+
+All 604 core tests and 27 installed CLI/HTTP calls passed. The withdrawn
+source widget test covered a real measurement, cancellation, a missing
+destination directory, an existing file and export from a reopened ZIP.
+Three fresh-installed offline exports matched the CLI after normalizing
+Windows line endings. They covered a stored target miss, the same retained
+measurement after a broken ZIP, and a different measured pass from a
+folder. The 42 runtime files matched the source, wheel and installation.
+Evidence is in
+`Automatic_Acceptance/desktop-tolerance-export-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.13 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.13` packages `4d4bf7a` with the desktop
+component-tolerance panel. The 604-test suite, 27-call installed audit, a
+new withdrawn live measurement, a fresh ZIP installation and an upgrade
+from 0.4.12 all passed. The two reproducible builds matched, and all 49
+checksums in the extracted ZIP passed. Both installations reproduced the
+saved tolerance report offline. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Desktop component tolerances — 2026-11-27
+
+P7-C12 is complete on `codex/desktop-tolerance` at `ec71f1b`.
+**Show component tolerances** adds an offline preview to the measured
+result. The panel derives cutoff bounds and target coverage from the saved
+circuit. It keeps both the nominal measured outcome and the saved request.
+The local 0.4.13 Windows handoff includes this panel.
+
+All 604 core tests and 27 installed CLI/HTTP calls passed. The walkthrough
+audited 18 raw calls and matched nine JSON traces. The withdrawn source
+tests covered live measurements, invalid percentages and ZIP reopening.
+The fresh-installed widget check reopened older ZIP and folder evidence,
+preserved the previous display after a damaged ZIP, and made zero simulator
+calls. The 42 runtime files matched byte for byte across source, wheel and
+installation.
+
+With ±1% R and ±5% C, the reopened loaded E24 example displayed
+3338.05–3701.74 Hz against a target interval of 3496.5–3503.5 Hz. The
+nominal result remained a measured target miss. Evidence is in
+`Automatic_Acceptance/desktop-tolerance-2026-11-27/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-component-tolerances).
+
+## CircuForge 0.4.12 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.12` packages `5e8f91a` with the offline
+component-tolerance command and a measured E24 example. The sample
+tolerance report predicts 3338.05–3701.74 Hz. The 604 core tests and 27
+standard installed calls passed, and all 49 ZIP checksums matched.
+
+Clean and upgraded installations reproduced their saved waveforms and
+generated tolerance reports with an unavailable simulator path. The
+launcher and desktop checks stayed screen-independent.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Offline component-tolerance report — 2026-11-27
+
+P7-C11 is complete on `codex/rc-tolerance-report` at `a9c5251`.
+The CLI audits a saved design ZIP or directory and reports the analytic
+cutoff interval for user-specified R/C tolerances. It carries the measured
+nominal outcome and reports the interval's coverage of the saved target.
+
+All 604 core tests and 27 standard installed calls passed. Nine installed
+reports succeeded with an unavailable simulator path, and two invalid
+requests were rejected. Four low-pass and four high-pass corner sweeps
+were separately measured and raw-audited. In the saved E24 example, the
+analytical endpoints were 3338.0463 and 3701.7384 Hz. The measured corners
+were 3337.8486 and 3701.6073 Hz. All 42 runtime files matched their frozen
+source and installed copies.
+
+Evidence is in
+`Automatic_Acceptance/rc-tolerance-report-2026-11-27/final-proof.json`.
+See [tolerance report usage](../docs/LOADED_RC.md#check-component-tolerances-on-a-saved-design).
+
+## CircuForge 0.4.11 Windows handoff — 2026-11-27
+
+Local branch `codex/release-0.4.11` packages `4db22e2` with analytic
+RC design for a specified source and load. The E24 example retained its
+measured miss at 3510.5382 Hz. A separate continuous high-pass design
+passed at 1500.0941 Hz. The 601 core tests, 27 standard installed calls
+and six loaded-design interface calls passed.
+
+Both independent wheels matched and all 48 ZIP checksums passed.
+Clean and upgraded installations reproduced their measured waveforms
+in desktop and CLI runs. The desktop tests stayed withdrawn.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Design RC with source and load resistance — 2026-11-27
+
+P7-C10 is complete on `codex/rc-loaded-design` at `5db131d`.
+The analytic workflow chooses a continuous or E24 R/C pair for the pole
+of the specified resistive circuit and measures it once. The desktop
+uses the same source and load settings in both modes.
+
+The frozen checkout passed 601 tests without skips, the standard 27
+installed CLI/HTTP calls, six loaded-design interface calls and one
+direct `optimize` call. Four withdrawn desktop calls were raw-audited.
+The continuous high-pass design measured 1500.0941 Hz and passed. The
+E24 low-pass design measured 3510.5382 Hz and retained its miss against
+3500 Hz. An independent check used 128 continuous cases and 128 E24
+cases, including 52,246 nominal pairs. Two 0.4.10 archives reopened,
+and all 41 runtime files matched the source and installed wheel.
+
+Evidence is in
+`Automatic_Acceptance/rc-loaded-design-2026-11-27/final-proof.json`.
+See [loaded analytic design](../docs/LOADED_RC.md#design-with-a-specified-source-and-load).
+
+## CircuForge 0.4.10 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.10` packages `c7211eb` with the explicit
+resistive source and load workflow. It includes `examples/measured-loaded-rc.zip`
+and `example-loaded-rc-request.json`, alongside the continuous and E24 examples.
+The loaded low-pass example passed at 2387.2213 Hz and a separate high-pass
+example retained its measured miss. The frozen source passed 595 tests
+without skips, 27 standard installed calls and six loaded interface calls.
+
+Both wheels matched. All 46 listed ZIP checksums passed. The clean installation
+reproduced the loaded sample, and the upgrade from 0.4.9 reproduced the earlier
+E24 sample with its target miss. The desktop checks stayed withdrawn. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Simulate RC source and load resistance — 2026-11-26
+
+P7-C9 is complete on `codex/rc-source-and-load` at `e4785c1`. Explicit
+simulation handles a series source resistance and a parallel output load
+for both RC topologies. It uses the modeled passband for the half-power
+cutoff and checks the measured complex response. The desktop restores
+these settings from saved requests and ZIPs. The existing automatic
+design and comparison methods continue to use the unloaded model.
+
+The frozen checkout passed 595 core tests without skips, the standard
+27-call installed gate and six loaded CLI/loopback calls. The direct CLI
+added one call. Two withdrawn desktop checks and three boundary cases
+were separately raw-audited. The loaded low-pass example passed at
+2387.2213 Hz. The high-pass example measured 1061.1017 Hz and retained
+its miss against 1100 Hz. Both earlier continuous and E24 release ZIPs
+reopened. All 41 runtime files matched the frozen source and installed
+wheel. A negative test that intentionally bypasses typed model validation
+emitted a Pydantic warning and correctly rejected the malformed input.
+
+Evidence is in
+`Automatic_Acceptance/rc-source-load-2026-11-26/final-proof.json`.
+See [loaded RC usage](../docs/LOADED_RC.md).
+
+## CircuForge 0.4.9 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.9` packages `be7ffb5` with nominal E24 RC
+selection and explicit simulation. The ZIP includes
+`examples/measured-e24.zip` and `example-e24-request.json`. The 2300 Hz
+example keeps its measured target miss, and an installed E24 high-pass
+example passed.
+
+The frozen source passed 573 tests without skips, 27 standard installed
+CLI/HTTP calls and six E24 interface calls. Both wheel builds matched and
+all 44 listed checksums passed. The clean install reproduced the exact
+E24 waveform and the 0.4.8 upgrade reproduced the exact continuous waveform,
+both in the desktop and CLI. A separate installed widget check rejected
+a non-nominal manual input before simulation and measured the corrected
+pair. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Nominal E24 RC design — 2026-11-26
+
+P7-C8 is complete on `codex/rc-e24` at `56326f8`. Set
+`spec.value_policy="e24"` in the typed request or choose **E24** in the
+desktop **Component values** control. The proposal minimizes analytic
+relative cutoff error over the in-range nominal pairs. ngspice measures one
+pair and the result keeps the original target and tolerance. Explicit
+simulation accepts nominal E24 pairs. Continuous search retains its domain.
+
+The frozen checkout passed 573 core tests without skips and 27 standard
+installed interface calls. The E24 walkthrough added six actual CLI/loopback
+calls, with four raw audits and two matching JSON traces. One manual CLI
+replay and two raw-audited withdrawn desktop checks also passed. All 40
+runtime files matched their archived, wheel and installed bytes. The
+installed low-pass example measured 2340.3989 Hz for a target of 2300 Hz
+and stayed a target miss. The high-pass example passed. All 256 independently
+enumerated cases matched the proposal's analytic error over 290834 nominal
+pairs. The previous continuous example reopened successfully.
+
+The first test fixtures reached the existing request time cap before the
+E24 validation checks. The fixture fix used one permitted call and retained
+all request limits. Final evidence is in
+`Automatic_Acceptance/rc-e24-2026-11-26/verified/final-proof.json`.
+See [E24 usage](../docs/ANALYTIC_RC.md#nominal-e24-component-values).
+
+## CircuForge 0.4.8 Windows handoff — 2026-11-26
+
+Local branch `codex/release-0.4.8` packages `871db55` with P5-C8,
+**Use measured request**. Both the clean installation and upgrade from 0.4.7
+restored exact settings and reproduced the earlier waveform through a separate
+desktop run and CLI run. The 0.4.7 target miss and the measurement behind its
+unsupported grid request remained visible. Opening, applying and saving
+made zero simulator calls.
+
+The frozen source passed 560 tests without skips and the 27-call installed
+CLI/HTTP gate. Both wheel builds matched and independent extraction validated
+all 42 listed checksums. Final installation and launcher checks were
+screen-independent. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the
+archive, checksum and verification paths.
+
+## Plan manual placement and a 3D board preview — 2026-11-26
+
+The owner approved adding two optional roadmap tasks after the KiCad export
+proof of concept and a positive P8-H1 decision. P8-C3 covers manual 2D placement
+in CircuForge for one exported RC design, with drag, rotation, save and reopen.
+P8-C4 uses the same placement data for an orbitable 3D preview and labels missing
+component geometry. Both tasks are pending. The current deliverable is the
+updated roadmap. Automatic routing and manufacturing validation remain outside
+the prototype.
+
+## Restore a measured request in the desktop — 2026-11-26
+
+P5-C8 is complete on `codex/desktop-reuse-measured-request` at `f28d898`.
+**Use measured request** restores the typed request from the current result,
+including an opened folder or ZIP. Applying it preserves the measurement and
+does not run ngspice. Saving writes the exact JSON request. Editing a field uses
+the existing form defaults. Requests outside desktop limits stay viewable and
+are rejected before modifying the form.
+
+`scripts/accept_phase5.py` passed from the frozen source with 560 core tests,
+27 installed CLI/HTTP calls, 18 raw calls audited and nine JSON traces matched.
+All 39 Python package files matched the archive, wheel and clean installation.
+One source and three installed withdrawn GUI checks passed. The focused source
+and installed fixtures each verified three real calls, including an exact
+high-pass waveform replay with the original target miss. A separate installed
+CLI call from the restored 0.4.7 ZIP request reproduced all 601 samples at a
+measured cutoff of 2299.913312912917 Hz. The example passed even after moving
+the test copy of the ZIP once it was open. The final proof is
+`Automatic_Acceptance/desktop-reuse-measured-request-2026-11-26/final-proof.json`.
+Two earlier supplemental harness attempts are preserved: the first used a
+workspace path alias that failed during test-copy relocation, and the second
+placed the CLI's global simulator option after the subcommand. The release
+handoff below remains the packaged 0.4.7 build.
+
+## CircuForge 0.4.7 Windows handoff — 2026-11-26
+
+Local branch `codex/desktop-design-zip` packages `bb4d8e2` as 0.4.7. The
+bundle includes **Open design ZIP…** and one measured design in ZIP and folder
+form. The 560-test core suite and 27-call installed CLI/HTTP gate passed. Two
+independent wheels matched, and the unpacked ZIP matched all 42 listed digests.
+A clean install reopened the bundled design and matched its folder and a fresh
+CLI replay. An upgrade from 0.4.6 reopened an earlier API ZIP and kept its
+measured target miss. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Open a measured design ZIP — 2026-11-26
+
+Local branch `codex/desktop-design-zip` at `efb84f0` adds **Open design ZIP…**
+for desktop and CLI bundles and loopback API exports. It checks a bounded
+archive snapshot, reconstructs measured gain and phase, and cleans up its
+temporary workspace. **Open ZIP folder** targets the original archive's
+containing folder. A rejected ZIP leaves the current result available.
+
+The frozen archive passed 24 focused and 560 core tests with zero skips. An
+initial focused run spanned a code edit and correctly failed provenance
+checking. The fixed-snapshot rerun passed. The installation completed 27 real
+CLI/HTTP calls. Withdrawn widget tests passed ZIP opening, requests and HTML
+comparison. Three older archives with nine recorded calls reopened without
+new simulator calls or modifications. The measured target miss was retained.
+See [desktop usage](../docs/DESKTOP.md#reopen-a-measured-design) and
+`Automatic_Acceptance/desktop-design-zip-2026-11-26/final-proof.json`.
+
+## CircuForge 0.4.6 Windows handoff — 2026-11-26
+
+Local branch `codex/desktop-saved-design` packages `408966a` as 0.4.6 with
+**Open saved design…** and a complete measured low-pass example. The 556-test
+core suite and 27-call installed CLI/HTTP gate passed. The independent wheels
+and their 39 runtime files matched, and all 41 listed ZIP digests matched.
+The clean install reopened the example and the upgrade from 0.4.5 reopened a
+measured target miss. The chart matched the recorded waveform in both cases.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the ZIP and evidence.
+
+## Reopen measured desktop designs — 2026-11-26
+
+Local branch `codex/desktop-saved-design` at `77b360b` adds **Open saved
+design…**. It recreates the chart and metrics from a bounded temporary
+snapshot of a complete measured folder. It retains a measured pass or miss,
+leaves the current form available and preserves the previous chart if the
+import fails. Current-build acceptance still checks matching provenance.
+
+Seven focused and 556 core tests passed without skips. The isolated
+installation completed 27 real CLI/HTTP calls. Both withdrawn widget tests
+passed. Five archived desktop, CLI and extracted API folders reopened in the
+installed app, auditing 11 recorded calls without new simulator calls.
+Changed waveform and status data were rejected even when the manifest matched
+the edited file. See [saved measurements](../docs/DESKTOP.md#reopen-a-measured-design)
+and `Automatic_Acceptance/desktop-saved-design-2026-11-26/final-proof.json`.
+
+## CircuForge 0.4.5 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-request-files` packages `80a49ca` as 0.4.5.
+The ZIP adds **Load request…**, **Save request…** and a compatible design
+request sample alongside the saved comparison. The 553-test core suite and
+27-call installed CLI/HTTP gate passed. The two independent wheels and all
+39 runtime files matched. The clean install and the upgrade from 0.4.4
+replayed saved requests from the desktop and CLI with identical waveforms.
+The upgraded result retained the earlier measured miss. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the ZIP and local launcher.
+
+## Desktop design request files — 2026-11-25
+
+Local branch `codex/desktop-request-files` at `6c77359` adds **Load request…**
+and **Save request…** to the existing RC form. Both use the same typed JSON
+contract as the CLI. A loaded request keeps its exact settings until a circuit
+field is edited. Saving uses the same staged writer as comparison HTML and
+protects any existing file. Loading invalid or unsupported data keeps the
+previous valid form.
+
+The 46 focused tests and 553 core tests passed without skips. The isolated
+install completed 27 real CLI/HTTP calls. Withdrawn source and installed tests
+each ran one real design using the loaded request. The installed CLI replayed
+that request and reproduced the waveform exactly with one further call. The
+edited request made one additional call and retained its measured target miss.
+The withdrawn comparison checks also passed on source and installed code.
+See [desktop request files](../docs/DESKTOP.md#load-and-save-design-requests)
+and `Automatic_Acceptance/desktop-request-files-2026-11-25/final-proof.json`.
+The 0.4.4 handoff below records its separately packaged source.
+
+## CircuForge 0.4.4 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-open-comparison` packages `6bb2b8e` as 0.4.4.
+The ZIP includes the new **Open last report** action and a saved comparison
+to try. The 549-test core suite and 27-call installed CLI/HTTP gate passed.
+Two independent builds produced identical wheels, and the unpacked ZIP matched
+all listed digests. A clean install and an upgrade from 0.4.3 passed withdrawn
+checks for Unicode report paths and separate design-folder actions after a real
+design. The companion launcher passed its check mode without opening a window.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md).
+
+## Open the last comparison from the desktop — 2026-11-25
+
+Local branch `codex/desktop-open-comparison` at `3bedb0a` adds **Open last
+report** after a successful export. The action opens the current session's
+last successful HTML by an explicit click. It keeps the previous report
+available after a failed export and keeps the design results folder separate.
+If the saved HTML is gone, the app reports its path and retires the action.
+
+The 549-test core suite and 27-call installed CLI/HTTP gate passed. Two
+withdrawn export tests independently accounted for eight raw ngspice calls
+used to prepare comparisons and measured designs. The installed action check
+recorded the Windows handler paths for two Unicode filenames, preserved the
+last report through a new raw-audited design, and checked the macOS/Linux
+command arguments on Windows. No external app opened. Installed design and
+controlled failure/retry checks also passed. Evidence is in
+`Automatic_Acceptance/desktop-open-comparison-2026-11-25/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md). The 0.4.3 ZIP below records its own source.
+
+## CircuForge 0.4.3 Windows handoff — 2026-11-25
+
+Local branch `codex/atomic-comparison-export` packages `4c1031f` as 0.4.3.
+The final ZIP passed both a clean desktop install and an upgrade from 0.4.2.
+Two process-exit checks in the upgraded installation left the HTML name
+available for retry. The clean install preserved a competing report and
+recovered three actual calls for offline export. A normal desktop close
+completed the saved report first. The 549-test core and 27-call installed
+interface gate passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the
+digest and the tested companion launcher on this workstation.
+
+## Staged comparison exports — 2026-11-25
+
+Local branch `codex/atomic-comparison-export` at `6a77f48` closes a temporary
+sibling before publishing the HTML name. In the Windows checks, two concurrent
+writers left one complete report. Process exit during writing or before
+publication left the destination available for retry. A normal desktop close
+waited for publication. The installed test of a competing destination preserved
+its existing contents and three fresh raw ngspice calls for offline replay.
+
+The acceptance run passed 549 core tests without skips, 27 real installed
+CLI/HTTP calls and both withdrawn desktop checks. Eight archived reports
+covering 849 saved attempts replayed to the same HTML. Two preliminary checks
+hit a Windows junction error in the restricted test environment. Retrying the
+same junction paths outside that restriction passed. The hard-link code path
+and unsupported-link fallback were exercised on Windows. Evidence is in
+`Automatic_Acceptance/atomic-comparison-export-2026-11-25/final-proof.json`.
+See [comparison report behavior](../docs/COMPARISON_REPORT.md).
+
+## CircuForge 0.4.2 Windows handoff — 2026-11-25
+
+Local branch `codex/comparison-write-recovery` packages `ae93fea` as 0.4.2.
+It carries the comparison input diagnostics below and handles write and close
+failures so a partial report does not prevent retry after cleanup. Two tests
+reproduced the stale-output bug. Four focused cases covered write/close failure,
+replacement before cleanup and two writers targeting the same name. The 547-test
+core suite and 27-call installed CLI/HTTP gate passed. Both a clean install
+from the final ZIP and an upgrade from 0.4.1 passed the same-name retry check.
+Use the [local handoff notes](../docs/LOCAL_RELEASE.md) for the ZIP and evidence.
+
+## Saved-comparison error diagnostics — 2026-11-25
+
+Local branch `codex/comparison-export-diagnostics` at `85533ca` identifies the
+comparison summary, method report or raw AC log that prevents export. The
+desktop and CLI use the same messages. A failed audit leaves the output path
+free so it can be reused after selecting a complete comparison.
+
+Four regressions reproduced the errors before the change. Seventeen focused
+tests, 543 core tests without skips, 27 real installed CLI/HTTP calls and
+both withdrawn desktop checks passed. All 38 runtime files matched the
+archived source, wheel and installation. Eight archived reports with 849
+saved attempts rendered byte for byte without new simulator calls. A separate
+historical recheck passed for 3,060 saved Phase 3 and 1,536 saved Phase 4 calls,
+matching the recorded benchmark outcomes and tolerance-study trial rows.
+Evidence is under `Automatic_Acceptance/comparison-diagnostics-2026-11-25`,
+including `tested-build.json` and `historical-audit.json`. The 0.4.1 handoff
+below identifies the separately packaged release source.
+
+## CircuForge 0.4.1 Windows handoff — 2026-11-25
+
+Local branch `codex/desktop-comparison-export` packages `f07c416` as 0.4.1
+with a full sample for the desktop export action. Both a fresh install from the
+final ZIP and an upgrade from 0.4.0 passed. The 539-test source suite and 27-call
+installed CLI/HTTP gate passed again. Both installed environments matched the
+same 38 runtime files, and two independent builds produced identical wheels.
+The withdrawn desktop check reproduced three 0.4.0 and five historical Phase 2
+comparison reports, and refused an altered sample before writing. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md) for the archive digest and evidence.
+
+## Desktop comparison export — 2026-11-25
+
+[PR #5](https://github.com/Omidf28/CircuForge/pull/5) merged v0.4.0 source into
+`main` at `764163fab96aa4cd92ec376ee680d9080aa46c88`. The merged tree matches
+the reviewed head `4d9519a9c6de9032b1bb9774beb807d56871e102`.
+
+Local branch `codex/desktop-comparison-export` adds an **Export saved
+comparison…** action to the desktop. It uses the existing audited renderer,
+shares the single job slot and preserves the last measured design. The 0.4.0
+Windows handoff remains tied to the source below.
+
+Source `f73b82963484087bb8100608e678da9d8b336c9a` passed 539 core tests with
+zero skips and 27 fresh installed CLI/HTTP calls (18 raw audited and nine
+JSON matched). Separate source and installed withdrawn widget checks passed.
+They audited eight fixture calls and generated byte-identical HTML with zero
+report-generation simulator calls. The installed desktop design checks audited
+three further calls and preserved the observed manual target miss. Verified
+118 archived Python files and 38 matching source/wheel/installed runtime files.
+See [desktop operation](../docs/DESKTOP.md#export-a-saved-comparison) and
+the local `Automatic_Acceptance/desktop-compare-2026-11-25/milestone.json`.
+These checks used withdrawn widgets, with no native input or pixel inspection.
+
 ## CircuForge 0.4.0 Windows handoff — 2026-11-25
 
 Branch `codex/v0.4.0` starts from merged main `e022504`. It bundles

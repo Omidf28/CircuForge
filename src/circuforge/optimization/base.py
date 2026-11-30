@@ -7,7 +7,7 @@ from typing import Literal
 
 from circuforge.domain.specs import CircuitCandidate, DesignSpec, Model
 from circuforge.evaluation.records import write_response
-from circuforge.simulation.metrics import analytic_cutoff, cutoff_hz
+from circuforge.simulation.metrics import analytic_cutoff, cutoff_hz, passband_gain, response_matches_reference
 from circuforge.simulation.ngspice import Ngspice, SimulationError
 from circuforge.synthesis.rc import netlist
 
@@ -82,14 +82,19 @@ class Evaluator:
                                     failure_type=exc.status, reason=str(exc), elapsed_s=time.monotonic() - started)
         else:
             try:
-                measured = cutoff_hz(result.response, candidate.topology)
+                measured = cutoff_hz(result.response, candidate.topology, passband=passband_gain(candidate, self.spec))
             except ValueError as exc:
                 evaluation = Evaluation(**data, status="metric_error", simulator_exit_ok=True,
                                         failure_type="cutoff_unmeasurable", reason=str(exc), elapsed_s=result.elapsed_s)
             else:
                 error = abs(measured / self.spec.cutoff_hz - 1)
-                reference_error = abs(measured / analytic_cutoff(candidate) - 1)
+                reference_error = abs(measured / analytic_cutoff(candidate, self.spec) - 1)
                 verified = reference_error <= .001
+                reason = None if verified else "measured cutoff differs from independent RC reference"
+                if verified and self.spec.has_external_resistance:
+                    verified = response_matches_reference(result.response, candidate, self.spec)
+                    if not verified:
+                        reason = "measured complex response differs from loaded RC reference"
                 evaluation = Evaluation(**data, status="evaluated" if verified else "verification_error",
                                         objective=abs(math.log(measured / self.spec.cutoff_hz)) if verified else FAILURE_PENALTY,
                                         simulator_exit_ok=True, verified=verified,
@@ -97,7 +102,7 @@ class Evaluator:
                                         measured_cutoff_hz=measured, relative_error=error,
                                         analytic_relative_error=reference_error, elapsed_s=result.elapsed_s,
                                         failure_type=None if verified else "analytic_mismatch",
-                                        reason=None if verified else "measured cutoff differs from independent RC reference")
+                                        reason=reason)
         if self.output is not None:
             name = f"call-{self.calls:04d}"
             directory = self.output / name

@@ -1,9 +1,53 @@
-# Simple local desktop — v0.3.1
+# Simple local desktop
 
 The owner selected this bounded local graphical interface on 2026-11-22.
 It calls the same measured design engine as the CLI. Tkinter provides the window
 and existing Matplotlib provides the chart; there is no web server or model in
-this flow. Full optimizer-comparison dashboard P5-C3 remains deferred.
+this flow. The local comparison report opens as a standalone HTML file.
+
+## Export a saved comparison
+
+In the [local Windows handoff](LOCAL_RELEASE.md), choose **Export saved
+comparison…** in the app header. Select the bundled `examples/saved-comparison`
+folder or a folder created by `compare`, then choose a new `.html` filename.
+Keep the saved comparison's JSON and raw call files together so the report can
+check the underlying evidence.
+
+The export uses the same [audited report generator](COMPARISON_REPORT.md) as
+the CLI. It reads saved results without running ngspice. It shares the desktop's
+single background job slot with circuit design, preserves the last measured
+design and chart, and refuses to overwrite an existing file. The message below
+the results shows the saved path or the reason the export failed.
+
+In 0.4.4, **Open last report** appears after the
+first successful export. It opens the most recent HTML saved in the current
+session with the operating system's default handler. Opening requires a click.
+The button is temporarily disabled during a
+job. After a failed export, the previous report remains available. If the
+file was moved or removed, the app shows its saved path and hides the action
+until another report is saved. **Open results folder** still refers to the
+circuit design output.
+
+Version 0.4.2 identifies damaged input files in the export message. If a storage
+error leaves an incomplete file from the current attempt, the exporter checks
+its identity before cleanup. After successful cleanup, you can retry with the
+same filename. The previous design stays available during a retry.
+
+In 0.4.3 on Windows, the exporter completes a temporary file before publishing
+the HTML name. An interruption before publication leaves the HTML name available
+for retry and may leave a `.circuforge-report-*.tmp` file. A normal close waits
+for an active export to finish.
+
+Automatic verification of `f73b829` passed 539 core tests without skips and
+the fresh-install walkthrough with 27 real CLI and loopback HTTP calls.
+`tests/gui/comparison_checks.py` passed both from the source archive and from
+the installed wheel with withdrawn Tk widgets and simulated file selections.
+The two checks audited six saved comparison calls and two prior design calls.
+Both produced HTML identical to a direct render. A separate installed widget
+check audited low-pass and high-pass passes and a retained manual target miss.
+All 38 packaged Python files matched the archive and installation. Evidence is
+in `Automatic_Acceptance/desktop-compare-2026-11-25/milestone.json` in the local
+artifact workspace. Native dialogs and pixel layout were outside these checks.
 
 ## Screen-independent maintenance — v0.3.1
 
@@ -97,13 +141,206 @@ If Tk is absent or the display cannot be opened, the GUI exits with a dependency
 display error and status 2. The CLI remains usable. Matplotlib is optional for
 core imports; installing `[gui]` supplies the plotting dependency.
 
+## Load and save design requests
+
+In 0.4.5, **Load request…** reads a request from the
+CLI or a previous run's `request.json`. The form shows the filter, target,
+tolerance and component values. **Run measured design** and **Save request…**
+use the full loaded request, including its sweep, source amplitude, seed and
+timeout, until you edit a circuit field. An edit uses the form's sweep and
+defaults. Changing the results folder or simulator path keeps the loaded
+request active.
+
+The desktop accepts the same typed request format with its existing local
+limits of `simulate` or `analytic_rc`, one call, at most two seconds per call
+and at most 1,001 AC samples. The [analytic RC example](../examples/design-analytic-rc.json)
+fits these limits and is included as `example-request.json` in the ZIP.
+An invalid file leaves the current form in place.
+**Save request…** writes a new JSON file without running a simulation or
+replacing an existing file. Results and executable paths stay in the desktop
+settings. Run a saved file from the CLI with the same simulator:
+
+```text
+python -m circuforge design --request request.json --output measured-run
+```
+
+## Reopen a measured design
+
+In 0.4.6, choose **Open saved design…** and select `examples/saved-design`
+from the ZIP or the folder of a completed desktop or CLI `design` run. You
+can also select an extracted design export from the loopback API. Keep the request, manifest,
+report and raw evaluation files together. Open a measured pass or target miss
+with complete, verified calls. Diagnostic-only results stay accessible as saved
+files.
+
+In 0.4.7, **Open design ZIP…** opens the bundled `examples/measured-design.zip`,
+a complete measured `bundle.zip` from the desktop or CLI, or a measured ZIP
+from the loopback API.
+It checks the archive and reconstructs the result in a disposable workspace.
+**Open ZIP folder** opens the original ZIP's containing folder. Archive
+loading uses an 8 MiB ZIP limit, 8 MiB per member, and 64 MiB total expanded
+content. A damaged or unsupported ZIP leaves the previous result in place.
+
+The desktop checks the saved raw evidence and manifest, then reconstructs
+the chart and shows the recorded status and call count. It reads a bounded
+temporary snapshot and opens the existing results folder from **Open results
+folder**. The operation makes zero new simulator calls and leaves the form
+ready for its current request. An invalid selection keeps the previous chart
+and metrics available.
+
+Older measured exports use their saved version information. The independent
+current-build acceptance command continues to require matching build provenance.
+
+### Use the request from a measurement
+
+In 0.4.8, select **Use measured request** next to the chart's
+results-folder action. The current measurement supplies its original typed
+request, whether it came from a run, an opened folder or an opened ZIP. This
+fills the form and preserves the displayed chart and measured outcome. From
+there, **Save request…** writes the exact request to a new JSON file, and
+**Run measured design** makes a new measurement in a separate folder.
+
+The original sweep, seed, source amplitude and timeout are kept until a circuit
+field is edited. Changing a circuit field uses the form's defaults for the next
+request. The desktop validates requests against its one-call limits before
+applying them. If a measurement came from an unsupported optimizer or exceeds
+those limits, it stays viewable and the form shows the reason the request could
+not be applied.
+
+Automatic verification of `f28d898` passed 560 core tests and 27 real installed
+CLI/HTTP calls. Withdrawn source and installed widget checks each audited a
+high-pass measurement, its exact one-call replay and a grid measurement whose
+request exceeded the desktop's supported methods. Both replays retained the
+target miss. The installed check also restored a request from the 0.4.7 example
+ZIP, then reproduced all 601 frequency samples in a separate CLI run.
+Opening, applying and saving the request made zero simulator calls.
+
+### Check component tolerances
+
+In 0.4.13, after a measured run or opening a measured folder or ZIP, click
+**Show component tolerances** below the chart. Enter R and C tolerances
+as symmetric percentages from 0 to 20. The fields start at ±1% for R
+and ±5% for C.
+
+The panel shows the predicted cutoff range, the saved target range,
+whether all, part, or none of the prediction falls within the target, and
+the worst-case error relative to the target frequency. It uses the displayed measurement's
+circuit and target, including its source and load. Editing the design form
+prepares the next run. Edits to the tolerance fields update the prediction
+without running ngspice or changing the saved files.
+
+The measured badge and chart still show the nominal result. The prediction
+uses the [same first-order model as the CLI](LOADED_RC.md#check-component-tolerances-on-a-saved-design),
+with fixed source and load and the two component tolerances applied
+independently.
+
+In 0.4.15, the open tolerance panel also marks both
+intervals on the gain and phase charts. Gray shows the saved target interval
+and blue shows the predicted cutoff range. A predicted interval with identical
+endpoints is drawn as a line. The markers describe cutoff frequencies.
+The chart keeps its frequency scale and the recorded curves when you change
+percentages. Invalid input or closing the panel clears the interval markers.
+
+In 0.4.16, the panel also shows **C tolerance limit
+at this R**. It estimates the largest symmetric capacitor tolerance that
+keeps the whole predicted cutoff range inside the saved target, using the
+entered resistor tolerance and fixed source and load. If the resistance
+corners already fall outside the target with C fixed, the panel explains
+that even 0% C tolerance fails. The displayed limit is rounded. Enter
+a candidate tolerance to check its predicted range and coverage.
+
+In 0.4.17, **R tolerance limit at this C** performs
+the reciprocal check using the entered C tolerance. The panel reports when
+even 0% R fails, or when ±20% R still fits. The latter is the limit of the
+supported input range. Both limits apply to the saved circuit and its
+source, load and target. Evaluate an actual pair of percentages to check
+the predicted interval for that pair.
+
+In 0.4.19, **Equal R and C tolerance limit** gives
+the largest common tolerance for both components on the saved circuit.
+Each component can vary independently within that same percentage.
+This readout is independent of the two entered percentages. Their
+predicted cutoff range is still shown above the limits.
+
+In 0.4.21, **Show tolerance tradeoff** replaces the
+frequency-response view with a chart of the saved circuit's tolerance
+boundary. The axes are percentages and the boundary uses the same 51
+samples as `tolerance-budget --tradeoff-samples 51`. Shading helps read
+the sampled boundary. The selected pair's marker and legend use its exact
+predicted cutoff interval to show whether it fits the target.
+If the nominal cutoff already falls outside the target, the chart shows
+that there is no feasible boundary. **Show frequency response** brings
+back the measured view and zoom. Opening the chart and editing tolerances
+make no new simulator calls.
+
+In 0.4.22, click inside the tolerance tradeoff chart
+to set both percentage fields. The marker, cutoff interval and saved JSON
+use the selected pair. The chart keeps its current view during selection.
+The fields display the selected percentages rounded to six significant
+digits. Enter them directly when you need an exact value or a percentage
+outside the current chart view.
+
+In 0.4.23, **Save tradeoff CSV…** writes the plotted
+boundary as `resistance_percent` and `maximum_capacitance_percent` columns.
+Use a new filename. The CSV includes the sampled boundary regardless of
+the selected pair. For a design with no feasible boundary, it contains
+only the header.
+
+In 0.4.14, select **Save tolerance JSON…** to keep the
+panel's current calculation in a new file. The JSON follows the CLI report
+format and retains the measured outcome, the chosen percentages as fractions,
+and both frequency ranges. Use a new filename for each set of percentages.
+Cancel leaves the report on screen and any existing file is preserved. Saving
+is available while a measured design and valid percentages are displayed.
+
+### Export the measured frequency response
+
+In 0.4.25, **Save response CSV…** copies the measured
+AC samples to a new file after a run or after opening a saved design folder
+or ZIP. It exports every sample at the original frequency, even if the chart
+is zoomed or shows the tolerance tradeoff. The columns are frequency in Hz,
+real and imaginary transfer, gain in dB, and phase in degrees.
+
+Completed measurements remain exportable when they missed the target.
+Export uses the displayed measurement without starting ngspice. Choose
+a new filename to keep existing files intact. See the [CLI equivalent](OPERATIONS.md#export-a-saved-frequency-response).
+
+In 0.4.26, **Save response…** accepts a `.csv` or
+`.png` filename. PNG renders the full measured gain and phase curves,
+with markers for the measured and target cutoffs. The chart uses the
+original sweep even when the desktop view is zoomed or shows tolerances.
+
+### Compare the displayed response with another design
+
+In 0.4.27, open or run a measured design and choose
+**Compare response** below the chart. The displayed measurement is design A.
+Choose **Compare with design folder…** or **Compare with design ZIP…** to
+select design B, then enter a new PNG filename.
+
+CircuForge checks design B and draws both recorded gain and phase sweeps
+in the background. The desktop keeps the current chart, zoom and form
+settings while creating the comparison. This works without ngspice.
+Use **Open last comparison PNG** in the same menu to open the last
+successful export. See the [CLI equivalent](OPERATIONS.md#compare-two-saved-frequency-responses).
+
 ## Design and inspect
+
+In 0.4.10, **Simulate R/C** includes
+**Source R · Ω** and **Load R · Ω**. The measured result shows the modeled
+source, load and reference passband gain. [Loaded RC model](LOADED_RC.md).
+
+Version 0.4.11 makes the source and load fields
+available in **Analytic design** as well. It selects R and C for the target
+cutoff with either **Continuous** or **E24** selected.
 
 1. Choose low-pass or high-pass. Enter cutoff in **Hz** and allowed error in
    **percent**. `0.1` means 0.1%, matching the original 0.001 relative tolerance.
-2. In **Analytic design**, enter R bounds in **ohm** and C bounds in **nF**.
+2. In 0.4.9, choose **Continuous** or **E24** under **Component values**. In
+   **Analytic design**, enter R bounds in **ohm** and C bounds in **nF**.
    The existing continuous ideal-RC proposer generates one candidate and one
-   actual ngspice sweep measures it. Infeasible or invalid bounds are rejected.
+   actual ngspice sweep measures it. E24 chooses the nominal in-range pair
+   that minimizes the analytic cutoff error. Infeasible or invalid bounds are
+   rejected.
 3. In **Simulate R/C**, enter the actual resistor in ohm and capacitor in nF.
    The fixed candidate is measured even if it misses the target. Domain bounds
    are the existing physical R/C limits, not a claimed optimizer search domain.

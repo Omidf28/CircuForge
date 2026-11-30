@@ -1,12 +1,16 @@
 """One measured design/export use case shared by CLI and the loopback API."""
 import hashlib
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import shutil
+from typing import BinaryIO, Literal
 import zipfile
 
-from circuforge.contracts import MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
-from circuforge.evaluation.records import environment
+from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
+from circuforge.contracts import (LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, UNLOADED_CUTOFF_METHOD,
+                                 DesignRequest, DesignResult, Waveform)
+from circuforge.evaluation.records import environment, write_response_csv
 from circuforge.optimization.base import Evaluator
 from circuforge.optimization.baselines import run_baseline
 from circuforge.simulation.ngspice import Ngspice, parse_ac
@@ -23,7 +27,29 @@ def load_request(path: Path) -> DesignRequest:
     return DesignRequest.model_validate_json(data)
 
 
-def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path) -> None:
+def save_measured_response(result: DesignResult, output: Path, *, output_format: Literal["csv", "png"] = "csv") -> int:
+    """Export all selected samples of a complete measured design as data or a plot."""
+    best, waveform = result.best, result.waveform
+    if result.status == "simulation_failed" or best is None or not best.verified or waveform is None:
+        raise ValueError("Choose a design with complete measured results")
+    if output_format == "csv":
+        stream = StringIO(newline="")
+        write_response_csv(stream, zip(waveform.frequency_hz, waveform.transfer_real, waveform.transfer_imag,
+                                       waveform.gain_db, waveform.phase_deg, strict=True))
+        write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-")
+    elif output_format == "png":
+        require_new_path(output)
+        spec = result.request.spec
+        image = BytesIO()
+        plot_waveform(waveform, best.measured_cutoff_hz, spec.cutoff_hz, image, loaded=spec.has_external_resistance)
+        write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-")
+    else:
+        raise ValueError("Choose CSV or PNG for the measured response")
+    return len(waveform.frequency_hz)
+
+
+def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, destination: Path | BinaryIO,
+                  *, loaded: bool = False) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -40,8 +66,8 @@ def plot_waveform(waveform: Waveform, measured_hz: float, target_hz: float, dest
     axes[1].set_ylabel("Phase (degrees)")
     axes[1].set_xlabel("Frequency (Hz)")
     axes[0].legend()
-    fig.suptitle("Ideal RC response from recorded AC samples")
-    fig.savefig(destination, dpi=140)
+    fig.suptitle("Loaded RC response from recorded AC samples" if loaded else "Ideal RC response from recorded AC samples")
+    fig.savefig(destination, dpi=140, format="png")
 
 
 def export_bundle(output: Path) -> None:
@@ -92,10 +118,14 @@ def run_design(request: DesignRequest, simulator: Ngspice, output: Path) -> Desi
                             request.spec.source_amplitude_v, request.spec.sweep.expected_points)
         waveform = Waveform(frequency_hz=tuple(response.frequency_hz), transfer_real=tuple(response.transfer.real),
                             transfer_imag=tuple(response.transfer.imag), gain_db=tuple(response.gain_db), phase_deg=tuple(response.phase_deg))
-        plot_waveform(waveform, best.measured_cutoff_hz, request.spec.cutoff_hz, output / "response.png")
+        plot_waveform(waveform, best.measured_cutoff_hz, request.spec.cutoff_hz, output / "response.png",
+                      loaded=request.spec.has_external_resistance)
+    assumptions = (*request.spec.boundary_assumptions,
+                   "ideal nominal E24 R/C" if request.spec.value_policy == "e24" else "ideal continuous R/C")
     result = DesignResult(status=status, request=request, best=best, history=history, simulator_calls=calls,
                           proposals=proposals, cache_hits=hits, failures=failures, environment=environment(),
-                          ngspice_version=simulator.info.version, waveform=waveform)
+                          ngspice_version=simulator.info.version, waveform=waveform, assumptions=assumptions,
+                          cutoff_method=LOADED_CUTOFF_METHOD if request.spec.has_external_resistance else UNLOADED_CUTOFF_METHOD)
     (output / "report.json").write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
     export_bundle(output)
     return result

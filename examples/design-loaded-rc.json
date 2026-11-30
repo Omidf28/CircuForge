@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "filter_type": "rc_lowpass",
+    "cutoff_hz": 2387.32414637843,
+    "source_impedance_ohm": 1000.0,
+    "load": 1000.0,
+    "max_evaluations": 1,
+    "timeout_s": 2.0
+  },
+  "method": "simulate",
+  "candidate": {"topology": "rc_lowpass", "resistance_ohm": 1000.0, "capacitance_f": 1e-7}
+}

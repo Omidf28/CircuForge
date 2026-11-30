@@ -4,7 +4,8 @@ import math
 import numpy as np
 from numpy.typing import NDArray
 
-from circuforge.domain.specs import CircuitCandidate
+from circuforge.domain.rc import rc_shape
+from circuforge.domain.specs import CircuitCandidate, DesignSpec
 
 
 @dataclass(frozen=True)
@@ -35,24 +36,36 @@ class Response:
         return np.rad2deg(np.unwrap(np.angle(self.transfer)))
 
 
-def analytic_cutoff(candidate: CircuitCandidate) -> float:
+def passband_gain(candidate: CircuitCandidate, spec: DesignSpec) -> float:
+    return rc_shape(candidate.topology, candidate.resistance_ohm, spec.source_impedance_ohm, spec.load).passband_gain
+
+
+def analytic_cutoff(candidate: CircuitCandidate, spec: DesignSpec | None = None) -> float:
+    if spec is not None:
+        shape = rc_shape(candidate.topology, candidate.resistance_ohm, spec.source_impedance_ohm, spec.load)
+        return shape.cutoff_hz(candidate.capacitance_f)
     return 1 / (2 * math.pi * candidate.resistance_ohm * candidate.capacitance_f)
 
 
-def analytic_response(candidate: CircuitCandidate, frequency_hz) -> Response:
+def analytic_response(candidate: CircuitCandidate, frequency_hz, spec: DesignSpec | None = None) -> Response:
     f = np.asarray(frequency_hz, dtype=float)
-    normalized = 1j * f / analytic_cutoff(candidate)
-    return Response(f, (1 if candidate.topology == "rc_lowpass" else normalized) / (1 + normalized))
+    normalized = 1j * f / analytic_cutoff(candidate, spec)
+    gain = 1.0 if spec is None else passband_gain(candidate, spec)
+    return Response(f, gain * ((1 if candidate.topology == "rc_lowpass" else normalized) / (1 + normalized)))
 
 
-def cutoff_hz(response: Response, topology: str = "rc_lowpass") -> float:
-    """Interpolate dB versus log-frequency at half power (-3.0102999566 dB).
+def response_matches_reference(response: Response, candidate: CircuitCandidate, spec: DesignSpec) -> bool:
+    reference = analytic_response(candidate, response.frequency_hz, spec)
+    return bool(np.allclose(response.transfer, reference.transfer, rtol=2e-5,
+                            atol=1e-8 * passband_gain(candidate, spec)))
 
-    The ideal unloaded template has known unity DC gain. Using the first finite
-    sample as the passband would bias a sweep that starts near cutoff.
-    """
+
+def cutoff_hz(response: Response, topology: str = "rc_lowpass", *, passband: float = 1.0) -> float:
+    """Interpolate at half power relative to the model's asymptotic passband."""
+    if not 0 < passband <= 1:
+        raise ValueError("passband magnitude must be finite and in (0, 1]")
     db = response.gain_db
-    level = -10 * math.log10(2)
+    level = 20 * math.log10(passband) - 10 * math.log10(2)
     # Batch .print rounds to ~6 significant digits, allowing tiny apparent
     # passband rises. 1e-5 dB covers that quantization, not actual peaking.
     if topology not in {"rc_lowpass", "rc_highpass"}:

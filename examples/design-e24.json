@@ -1,0 +1,14 @@
+{
+  "spec": {
+    "filter_type": "rc_lowpass",
+    "cutoff_hz": 2300.0,
+    "value_policy": "e24",
+    "resistance_ohm": {"minimum": 1000.0, "maximum": 1000.0},
+    "capacitance_f": {"minimum": 6.2e-8, "maximum": 7.5e-8},
+    "relative_error_tolerance": 0.001,
+    "max_evaluations": 1,
+    "timeout_s": 2.0,
+    "sweep": {"start_hz": 23.0, "stop_hz": 230000.0, "points_per_decade": 100}
+  },
+  "method": "analytic_rc"
+}

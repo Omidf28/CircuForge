@@ -35,6 +35,48 @@ that negative result is preserved rather than converted to a passing design.
 | Cutoff not bracketed | Choose a validated sweep covering the permitted cutoff range. Simulator exit 0 alone does not guarantee a measurable cutoff. |
 | pip mirror lacks a package | Retry the install against the official PyPI index with `--index-url https://pypi.org/simple`. |
 
+## Export a saved frequency response
+
+In 0.4.25, use `response-export` with a folder or ZIP
+created by the measured `design` workflow.
+
+```powershell
+python -m circuforge response-export --design ".\design-run\bundle.zip" --output ".\measured-response.csv"
+```
+
+The command audits the saved evidence and writes the selected AC sweep to a
+new CSV. The five columns match the original `response.csv`. A short JSON
+receipt contains the sample count, original measured status and zero new
+simulator calls. Both passing measurements and measured target misses can
+be exported. Invalid evidence or an existing destination gives exit code 2.
+
+In 0.4.26, add `--format png` for a chart of the
+same gain and phase samples. The default format remains CSV. Both formats
+use the same audited measurement and report its recorded target status.
+
+```powershell
+python -m circuforge response-export --design ".\design-run\bundle.zip" --format png --output ".\measured-response.png"
+```
+
+## Compare two saved frequency responses
+
+In 0.4.27, use `response-compare` to put two measured designs on the same
+gain and phase chart. Each input can be a saved design folder or ZIP.
+Run this command from the extracted bundle to compare the included
+unloaded and loaded examples.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\saved-design" --design-b ".\examples\measured-loaded-analytic.zip" --output ".\compare-responses.png"
+```
+
+Each trace uses its original frequency samples. Dotted markers show the
+measured cutoffs, and the legend identifies the cutoff, target and recorded
+status for each design. The JSON receipt reports both sweep ranges, the
+common frequency range and the signed cutoff change from A to B. Disjoint
+sweeps produce a null common range and the chart identifies the separation.
+The command audits both inputs, preserves an existing destination and
+uses zero new ngspice calls.
+
 ## HTTP interface
 
 ```powershell

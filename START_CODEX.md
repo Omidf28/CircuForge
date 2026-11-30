@@ -1,5 +1,86 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-11-30)
+
+The local 0.4.27 Windows handoff compares two saved measurements with
+`response-compare` or **Compare response** and exports the shared PNG.
+See docs/DESKTOP.md, docs/OPERATIONS.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md.
+
+The local 0.4.26 Windows handoff exports the full gain and phase chart with
+`response-export --format png` or **Save response…**. See docs/OPERATIONS.md,
+docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.25 Windows handoff exports recorded frequency-response samples
+through `response-export` and **Save response CSV…**. See docs/OPERATIONS.md,
+docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+## Current continuation (2026-11-29)
+
+The local 0.4.24 Windows handoff exports the tolerance boundary from the CLI
+with `tolerance-budget --tradeoff-csv`. See docs/LOADED_RC.md, docs/LOCAL_RELEASE.md
+and planning/HANDOFF.md.
+
+The local 0.4.23 Windows handoff exports the desktop tradeoff boundary as
+CSV. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.22 Windows handoff lets users select both component tolerances
+from the tradeoff chart. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md.
+
+## Current continuation (2026-11-27)
+
+The local 0.4.21 Windows handoff plots the tolerance tradeoff in the
+desktop. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.20 Windows handoff adds `tolerance-budget --tradeoff-samples`
+for comparing feasible tolerance combinations. See docs/LOADED_RC.md,
+docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.19 Windows handoff adds a common R/C tolerance limit to the
+desktop panel and `tolerance-budget --equal-limit`. See docs/LOADED_RC.md,
+docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.18 Windows handoff adds the offline CLI command `tolerance-budget`
+for both component tolerance limits. See docs/LOADED_RC.md,
+docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.17 Windows handoff derives the maximum resistor tolerance
+for the chosen capacitor tolerance. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md
+and planning/HANDOFF.md.
+
+The local 0.4.16 Windows handoff derives the maximum capacitor tolerance
+for the chosen resistor tolerance and saved target interval. See
+docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.15 Windows handoff marks the saved target and predicted
+cutoff intervals on the measured desktop chart. See docs/DESKTOP.md,
+docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.14 Windows handoff adds **Save tolerance JSON…** to the desktop
+tolerance panel. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
+
+The local 0.4.13 Windows handoff adds **Show component tolerances** to the
+desktop. The panel evaluates the displayed measured design without extra
+simulator calls. See docs/DESKTOP.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md.
+
+The local 0.4.12 Windows handoff includes `tolerance-report` for saved
+designs. See docs/LOADED_RC.md for the command and planning/HANDOFF.md for
+the verification evidence.
+
+The local 0.4.11 Windows handoff adds source and load resistance to
+**Analytic design**. See docs/LOADED_RC.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md for the measured example and verification. Keep the
+laptop screen free during development.
+
+## Current continuation (2026-11-26)
+
+The local 0.4.10 Windows handoff adds resistive source and load to
+**Simulate R/C** and includes a measured loaded-RC ZIP. Follow
+docs/LOADED_RC.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md for
+the example and verification. Keep the laptop screen free during development.
+
 ## Current continuation (2026-11-24)
 
 P5-C3 has a tested local HTML prototype for archived baseline comparisons.

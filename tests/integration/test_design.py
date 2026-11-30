@@ -68,6 +68,112 @@ def test_cli_api_and_downloaded_raw_exports_match(real_designs):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("output_format", ["csv", "png"])
+def test_response_export_uses_saved_measurement_and_never_replaces_output(real_designs, tmp_path, capsys, output_format):
+    for name, expected_status in (("design-lowpass", "passed"), ("design-target-miss", "target_missed")):
+        saved = real_designs / name / "cli"
+        archived = saved / "bundle.zip"
+        expected = (saved / f"response.{output_format}").read_bytes()
+        samples = len((saved / "response.csv").read_bytes().splitlines()) - 1
+        for source, suffix in ((saved, "folder"), (archived, "zip")):
+            output = tmp_path / f"{name} {suffix}.{output_format}"
+            args = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-export",
+                    "--design", str(source), "--output", str(output)]
+            if output_format == "png":
+                args.extend(["--format", "png"])
+            assert main(args) == 0
+            captured = capsys.readouterr()
+            assert not captured.err
+            assert json.loads(captured.out) == {
+                "status": "response_written", "output": str(output), "samples": samples,
+                "measured_status": expected_status, "new_simulator_calls": 0,
+            }
+            assert output.read_bytes() == expected
+            assert main(args) == 2
+            captured = capsys.readouterr()
+            assert not captured.out and "already exists" in json.loads(captured.err)["error"]
+            assert output.read_bytes() == expected
+
+    bad_archive = tmp_path / "damaged.zip"
+    bad_archive.write_bytes(b"not a ZIP")
+    output = tmp_path / f"must not be created.{output_format}"
+    assert main(["response-export", "--design", str(bad_archive), "--output", str(output), "--format", output_format]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and json.loads(captured.err)["status"] == "invalid_input_or_artifact"
+    assert not output.exists() and not list(tmp_path.glob(".circuforge-response-*.tmp"))
+
+
+@pytest.mark.integration
+def test_response_comparison_preserves_samples_and_measured_status(real_designs, tmp_path, capsys, monkeypatch):
+    from matplotlib.figure import Figure
+    from PIL import Image
+
+    a = real_designs / "design-lowpass/cli"
+    b = real_designs / "design-target-miss/cli"
+    recorded = [DesignResult.model_validate_json((folder / "report.json").read_bytes()) for folder in (a, b)]
+    output = tmp_path / "A and B.png"
+    args = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-compare",
+            "--design-a", str(a), "--design-b", str(b / "bundle.zip"), "--output", str(output)]
+    original_save = Figure.savefig
+
+    def check_series(figure, *args, **kwargs):
+        for axis, attribute in zip(figure.axes, ("gain_db", "phase_deg"), strict=True):
+            for index, measurement in enumerate(recorded):
+                trace, marker = axis.lines[2 * index:2 * index + 2]
+                assert tuple(trace.get_xdata()) == measurement.waveform.frequency_hz
+                assert tuple(trace.get_ydata()) == getattr(measurement.waveform, attribute)
+                assert tuple(marker.get_xdata()) == (measurement.best.measured_cutoff_hz,) * 2
+        return original_save(figure, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", check_series)
+    assert main(args) == 0
+    captured = capsys.readouterr()
+    assert not captured.err
+    report = json.loads(captured.out)
+    assert report["status"] == "comparison_written" and report["new_simulator_calls"] == 0
+    assert report["output"] == str(output)
+    assert report["overlap_hz"] == {"minimum": 1., "maximum": 1e6}
+    assert report["design_a"]["measured_status"] == "passed" and report["design_a"]["topology"] == "rc_lowpass"
+    assert report["design_b"]["measured_status"] == "target_missed" and report["design_b"]["topology"] == "rc_highpass"
+    assert report["cutoff_delta_hz_b_minus_a"] == recorded[1].best.measured_cutoff_hz - recorded[0].best.measured_cutoff_hz
+    with Image.open(output) as chart:
+        assert chart.format == "PNG" and chart.size == (1400, 980)
+        chart.verify()
+    original = output.read_bytes()
+    assert main(args) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_bytes() == original
+
+    damaged = tmp_path / "damaged.zip"
+    damaged.write_bytes(b"invalid ZIP")
+    absent = tmp_path / "absent.png"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(damaged), "--output", str(absent)]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and json.loads(captured.err)["error"].startswith("Design B:")
+    assert not absent.exists() and not list(tmp_path.glob(".circuforge-response-compare-*.tmp"))
+
+
+@pytest.mark.integration
+def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, capsys):
+    request = DesignRequest.model_validate({
+        "spec": {"cutoff_hz": 15915494.309, "max_evaluations": 1, "timeout_s": 2.0,
+                 "sweep": {"start_hz": 2e6, "stop_hz": 1e8, "points_per_decade": 60}},
+        "candidate": {"resistance_ohm": 100.0, "capacitance_f": 1e-10},
+    })
+    far_band = tmp_path / "far band"
+    measurement = run_design(request, Ngspice(), far_band)
+    assert measurement.status == "passed" and measurement.simulator_calls == 1
+    a = real_designs / "design-lowpass/cli"
+    output = tmp_path / "two disjoint sweeps.png"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band), "--output", str(output)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["overlap_hz"] is None and report["new_simulator_calls"] == 0
+    assert report["design_b"]["frequency_range_hz"]["minimum"] > report["design_a"]["frequency_range_hz"]["maximum"]
+    assert report["design_a"]["samples"] != report["design_b"]["samples"]
+    assert output.is_file()
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("damage", ["status", "waveform", "checksum", "selected_csv", "missing_chart", "zip"])
 def test_corrupt_design_evidence_blocks_acceptance(real_designs, tmp_path, damage):
     source = real_designs / "design-target-miss/cli"

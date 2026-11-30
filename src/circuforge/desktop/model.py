@@ -1,21 +1,27 @@
 """Typed desktop input and a single background job, independent of Tk widgets."""
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 import math
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from typing import Callable
+from typing import Callable, Literal
 from uuid import uuid4
 
-from circuforge.application import run_design
+from pydantic import TypeAdapter
+
+from circuforge.application import load_request, run_design
+from circuforge.artifacts import write_new_text
 from circuforge.contracts import DesignRequest, DesignResult
-from circuforge.domain.specs import CircuitCandidate, DesignSpec
-from circuforge.simulation.metrics import analytic_cutoff
+from circuforge.domain.rc import rc_shape
+from circuforge.domain.specs import CircuitCandidate, DesignSpec, Termination, validate_source_resistance
 from circuforge.simulation.ngspice import Ngspice
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
 MODES = ("Analytic design", "Simulate R/C")
+VALUE_POLICIES = {"Continuous": "continuous", "E24": "e24"}
+LOAD_RESISTANCE = TypeAdapter(Termination)
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,9 @@ class FormValues:
     c_max_nf: str = "1000"
     resistance_ohm: str = "1000"
     capacitance_nf: str = "100"
+    value_policy: str = "Continuous"
+    source_impedance_ohm: str = "0"
+    load_ohm: str = ""
 
 
 def number(value: str, label: str) -> float:
@@ -46,30 +55,46 @@ def build_request(values: FormValues) -> DesignRequest:
     """Convert explicitly labeled ohm/nF/percent fields to the existing SI contract."""
     if values.topology not in TOPOLOGIES or values.mode not in MODES:
         raise ValueError("Choose a supported RC filter and design mode")
+    if values.value_policy not in VALUE_POLICIES:
+        raise ValueError("Choose a supported component value policy")
+    policy = VALUE_POLICIES[values.value_policy]
+
+    def capacitance_f(text: str, label: str) -> float:
+        nanofarads = number(text, label)
+        if policy == "e24":
+            # Convert nominal decimal input without stepping across an exact E24 bound.
+            return float(Decimal(str(nanofarads)).scaleb(-9))
+        return nanofarads * 1e-9
+
     target = number(values.target_hz, "Target cutoff")
     topology = TOPOLOGIES[values.topology]
     candidate = None
+    source = validate_source_resistance(float(values.source_impedance_ohm))
+    load: float | Literal["infinite"] = "infinite"
+    if values.load_ohm.strip():
+        load = LOAD_RESISTANCE.validate_python(number(values.load_ohm, "Load resistance"))
     if values.mode == "Simulate R/C":
         candidate = CircuitCandidate(topology=topology,
                                      resistance_ohm=number(values.resistance_ohm, "Resistance"),
-                                     capacitance_f=number(values.capacitance_nf, "Capacitance") * 1e-9)
+                                     capacitance_f=capacitance_f(values.capacitance_nf, "Capacitance"))
         # The chosen candidate may miss the target; broad physical bounds permit
         # measuring that miss without relabeling it as an infeasible search.
         resistance = {"minimum": 1e-3, "maximum": 1e12}
         capacitance = {"minimum": 1e-15, "maximum": 1.0}
-        reference = analytic_cutoff(candidate)
+        reference = rc_shape(topology, candidate.resistance_ohm, source, load).cutoff_hz(candidate.capacitance_f)
     else:
         resistance = {"minimum": number(values.r_min_ohm, "Minimum resistance"),
                       "maximum": number(values.r_max_ohm, "Maximum resistance")}
-        capacitance = {"minimum": number(values.c_min_nf, "Minimum capacitance") * 1e-9,
-                       "maximum": number(values.c_max_nf, "Maximum capacitance") * 1e-9}
+        capacitance = {"minimum": capacitance_f(values.c_min_nf, "Minimum capacitance"),
+                       "maximum": capacitance_f(values.c_max_nf, "Maximum capacitance")}
         reference = target
     start = max(1e-9, min(target, reference) / 100)
     stop = min(1e15, max(target, reference) * 100)
     if not start < target < stop:
         raise ValueError("Target cutoff must lie strictly between 1e-9 and 1e15 Hz")
     density = max(10, min(100, math.floor(1000 / math.log10(stop / start))))
-    spec = DesignSpec(filter_type=topology, cutoff_hz=target,
+    spec = DesignSpec(filter_type=topology, cutoff_hz=target, value_policy=policy,
+                      source_impedance_ohm=source, load=load,
                       resistance_ohm=resistance, capacitance_f=capacitance,
                       relative_error_tolerance=number(values.tolerance_pct, "Allowed error (%)") / 100,
                       max_evaluations=1, timeout_s=2.0,
@@ -85,6 +110,44 @@ def validate_desktop_request(request: DesignRequest) -> DesignRequest:
     return request
 
 
+def load_form_request(path: Path) -> tuple[DesignRequest, FormValues]:
+    if not path.is_file():
+        raise ValueError("Choose a saved design request file")
+    return prepare_form_request(load_request(path))
+
+
+def prepare_form_request(request: DesignRequest) -> tuple[DesignRequest, FormValues]:
+    """Keep the original typed settings alongside their editable form representation."""
+    request = validate_desktop_request(request)
+    spec = request.spec
+    candidate = request.candidate or CircuitCandidate(topology=spec.filter_type)
+    topology = next(label for label, value in TOPOLOGIES.items() if value == spec.filter_type)
+    policy = next(label for label, value in VALUE_POLICIES.items() if value == spec.value_policy)
+    values = FormValues(
+        topology=topology,
+        mode="Simulate R/C" if request.method == "simulate" else "Analytic design",
+        target_hz=f"{spec.cutoff_hz:.15g}",
+        tolerance_pct=f"{100 * spec.relative_error_tolerance:.15g}",
+        r_min_ohm=f"{spec.resistance_ohm.minimum:.15g}",
+        r_max_ohm=f"{spec.resistance_ohm.maximum:.15g}",
+        c_min_nf=f"{1e9 * spec.capacitance_f.minimum:.15g}",
+        c_max_nf=f"{1e9 * spec.capacitance_f.maximum:.15g}",
+        resistance_ohm=f"{candidate.resistance_ohm:.15g}",
+        capacitance_nf=f"{1e9 * candidate.capacitance_f:.15g}",
+        value_policy=policy,
+        source_impedance_ohm=f"{spec.source_impedance_ohm:.15g}",
+        load_ohm="" if spec.load == "infinite" else f"{spec.load:.15g}",
+    )
+    return request, values
+
+
+def save_form_request(request: DesignRequest, path: Path) -> None:
+    if path.suffix.lower() != ".json":
+        raise ValueError("Choose a new .json file")
+    data = validate_desktop_request(request).model_dump_json(indent=2) + "\n"
+    write_new_text(path, data, temporary_prefix=".circuforge-request-")
+
+
 def execute_run(request: DesignRequest, output: Path, executable: str | None) -> DesignResult:
     request = validate_desktop_request(request)
     simulator = Ngspice(executable)
@@ -92,19 +155,23 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
     return run_design(request, simulator, output)
 
 
+RunKind = Literal["design", "comparison", "response_comparison", "saved_design", "saved_zip"]
+
+
 @dataclass(frozen=True)
 class RunEvent:
     output: Path
     result: DesignResult | None = None
     error: str | None = None
+    kind: RunKind = "design"
 
 
 class RunController:
     """One job at a time; the worker never reads or writes a Tk object.
 
     start/poll belong to the UI thread. Busy stays true until the UI consumes the
-    completion, even if the worker has already stopped. Closing waits for this
-    bounded simulation rather than interrupting evidence export.
+    completion, even if the worker has already stopped. Design and offline
+    jobs share the slot, and closing waits for the current job.
     """
     def __init__(self, runner: Callable = execute_run):
         self._runner = runner
@@ -113,25 +180,64 @@ class RunController:
 
     def start(self, request: DesignRequest, root: Path, executable: str | None = None) -> Path:
         if self.busy:
-            raise RuntimeError("A simulation is already running")
+            raise RuntimeError("A desktop job is already running")
         request = validate_desktop_request(request)
         root = root.expanduser().resolve()
         output = root / f"run-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
+        self._launch(output, lambda: self._runner(request, output, executable), "design")
+        return output
+
+    def start_comparison(self, comparison: Path, output: Path) -> Path:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        comparison = comparison.expanduser().resolve()
+        output = output.expanduser().absolute()
+
+        def render():
+            from circuforge.evaluation.comparison_report import write_comparison_report
+
+            write_comparison_report(comparison, output)
+
+        self._launch(output, render, "comparison")
+        return output
+
+    def start_saved_design(self, path: Path, *, archive: bool = False) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        from circuforge.evaluation.design_acceptance import read_saved_design, read_saved_design_zip
+
+        path = path.expanduser().resolve()
+        reader = read_saved_design_zip if archive else read_saved_design
+        self._launch(path, lambda: reader(path), "saved_zip" if archive else "saved_design")
+
+    def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        comparison = comparison.expanduser().resolve()
+        output = output.expanduser().absolute()
+
+        def render():
+            from circuforge.evaluation.response_comparison import write_response_comparison
+
+            write_response_comparison(displayed, comparison, output)
+
+        self._launch(output, render, "response_comparison")
+
+    def _launch(self, output: Path, run: Callable[[], DesignResult | None], kind: RunKind) -> None:
         self.busy = True
 
         def work():
             try:
-                event = RunEvent(output, result=self._runner(request, output, executable))
+                event = RunEvent(output, result=run(), kind=kind)
             except Exception as exc:
-                event = RunEvent(output, error=f"{type(exc).__name__}: {exc}")
+                event = RunEvent(output, error=f"{type(exc).__name__}: {exc}", kind=kind)
             self._events.put(event)
 
         try:
-            Thread(target=work, name="circuforge-desktop-design", daemon=True).start()
+            Thread(target=work, name=f"circuforge-desktop-{kind}", daemon=True).start()
         except RuntimeError:
             self.busy = False
             raise
-        return output
 
     def poll(self) -> RunEvent | None:
         try:

@@ -8,13 +8,14 @@ Inverse analog circuit design: map user-defined electrical performance requireme
 
 MVP: user specifies RC low-pass desired cutoff frequency, permitted R/C ranges and ideal-source/load assumptions. System validates, generates trusted SPICE, performs ngspice AC sweep, computes complex transfer function and -3 dB cutoff, compares target, searches for better R/C values, and exports result + evidence. Extend to RC high-pass when tests pass. Each run records software/tool versions, inputs, output and reason for failures.
 
-For ideal unloaded low-pass: `H(jω)=1/(1+jωRC)`, `fc=1/(2πRC)`. State assumptions: source impedance 0 and effectively infinite load unless explicitly modeled. If finite source/load is introduced, update reference model or stop using ideal formula.
+For ideal unloaded low-pass: `H(jω)=1/(1+jωRC)`, `fc=1/(2πRC)`. Zero source resistance and infinite load are the defaults. Explicit simulation and analytic design can model a series source resistor and a shunt load resistor. The pole and the half-power threshold then use the loaded transfer function. [Loaded RC model](LOADED_RC.md).
 
 Important distinctions: **circuit synthesis/optimization** ≠ **PCB placement/routing**. PCB is a later, constrained EDA research project, not a guarantee of optimal PCB for arbitrary circuits. No design should be described as physically verified from simulation alone.
 
 ## Product requirements
 
 - Typed/validated target: filter kind, cutoff (Hz), source amplitude/impedance, load, R/C bounds, permitted values and max evaluations.
+- Optional E24 nominal resistance and capacitance for ideal first-order RC designs. The measured workflow preserves the requested cutoff and reports errors from the selected pair.
 - Trusted, allowlisted netlist templates and bounded local simulator; reject arbitrary SPICE directives/input paths.
 - Explainable results: response curves, cutoff interpolation, difference from target, component values, runtime, number of simulator calls, warnings and source data.
 - Repeatable algorithms with random seeds, deterministic fixtures and documented failure cases.
@@ -31,6 +32,13 @@ Benchmarks: start 20 curated feasible/infeasible cases; scale toward 50–100 wh
 ## Deferred features
 
 Broader passive/active topologies; constrained topology generation; SPICE model registry and licensing; data-sheet RAG; LLM tool calling; optional fine-tuning; KiCad schematic output, PCB layout/DRC and physical assembly. A symbol or footprint is not a verified SPICE model; model syntax compatibility/pin mapping must be checked.
+
+Optional P8 follow-ups cover manual component placement for one exported RC
+design and a 3D preview of the same placement. They depend on the KiCad export
+proof of concept and an explicit go decision. The prototype covers a simple
+two-layer board with top-side placements. Its checks cover placement geometry.
+Board routing, manufacturing validation and fabrication remain outside this
+prototype.
 
 ## Practical constraints
 

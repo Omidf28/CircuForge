@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
+import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -16,9 +18,32 @@ except ImportError:
 from pydantic import ValidationError
 
 from circuforge import __version__
-from circuforge.desktop.model import FormValues, MODES, TOPOLOGIES, RunController, build_request
+from circuforge.application import save_measured_response
+from circuforge.artifacts import write_new_text
+from circuforge.contracts import DesignRequest
+from circuforge.desktop.model import (FormValues, MODES, TOPOLOGIES, VALUE_POLICIES, RunController,
+                                     build_request, load_form_request, prepare_form_request,
+                                     save_form_request)
+from circuforge.domain.tolerance import (MAX_COMPONENT_TOLERANCE, ComponentTolerances,
+                                        component_tolerance_tradeoff,
+                                        maximum_capacitance_tolerance, maximum_equal_component_tolerance,
+                                        maximum_resistance_tolerance)
+from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_summary
+from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
+TARGET_COVERAGE = {
+    "fully_within_target": "Fully within target",
+    "partially_within_target": "Partly within target",
+    "outside_target": "Outside target",
+}
+
+
+def _open_path(path: Path) -> None:
+    if os.name == "nt":
+        os.startfile(path)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
 class DesktopApp:
@@ -28,6 +53,10 @@ class DesktopApp:
 
         self.root, self.controller = root, RunController()
         self.closing, self.output, self.result = False, None, None
+        self.comparison_output: Path | None = None
+        self.response_comparison_output: Path | None = None
+        self.loaded_request: DesignRequest | None = None
+        self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
         self.output_root = tk.StringVar(root, value=str(output_root.expanduser().resolve()))
         self.executable = tk.StringVar(root, value=executable or "")
@@ -35,6 +64,8 @@ class DesktopApp:
         self.status = tk.StringVar(root, value="Ready to design")
         self.details = tk.StringVar(root, value="Choose a target and component bounds, then run a measured design.")
         self.saved = tk.StringVar(root, value="Measured results are saved as JSON, CSV, PNG and ZIP.")
+        self.comparison_notice = tk.StringVar(root)
+        self.request_notice = tk.StringVar(root)
         self.root.title("CircuForge — Local RC Studio")
         self.root.configure(bg=BG)
         self.root.geometry(f"{min(1280, root.winfo_screenwidth() - 80)}x{min(900, root.winfo_screenheight() - 100)}")
@@ -47,6 +78,13 @@ class DesktopApp:
         tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 23, "bold")).pack(side="left", padx=(25, 14))
         tk.Label(header, text="LOCAL RC STUDIO", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="left")
         tk.Label(header, text=f"Research edition  ·  {__version__}", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="right", padx=25)
+        self.comparison_button = ttk.Button(header, text="Export saved comparison…", command=self.export_comparison)
+        self.comparison_button.pack(side="right")
+        self.saved_design_button = ttk.Button(header, text="Open saved design…", command=self.open_saved_design)
+        self.saved_design_button.pack(side="right", padx=(0, 8))
+        self.saved_zip_button = ttk.Button(header, text="Open design ZIP…",
+                                           command=lambda: self.open_saved_design(archive=True))
+        self.saved_zip_button.pack(side="right", padx=(0, 8))
         body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=20, pady=18)
         body.columnconfigure(1, weight=1)
@@ -94,12 +132,13 @@ class DesktopApp:
             value = tk.StringVar(root, value="—")
             tk.Label(card, textvariable=value, bg="white", fg=INK, font=("Segoe UI", 19, "bold")).pack(anchor="w", pady=(3, 0))
             self.metrics[key] = value
-        chart = tk.Frame(right, bg="white")
-        chart.grid(row=3, column=0, sticky="nsew")
+        self.chart = tk.Frame(right, bg="white")
+        self.chart.grid(row=3, column=0, sticky="nsew")
         self.figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
         self.axes = self.figure.subplots(2, 1, sharex=True)
-        self.canvas = FigureCanvasTkAgg(self.figure, master=chart)
+        self.canvas = FigureCanvasTkAgg(self.figure, master=self.chart)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        self.tradeoff_canvas = None
         self._empty_plot()
         foot = tk.Frame(right, bg=BG)
         foot.grid(row=4, column=0, sticky="ew", pady=(10, 0))
@@ -107,12 +146,343 @@ class DesktopApp:
         self.saved_label = tk.Label(foot, textvariable=self.saved, bg=BG, fg=MUTED, font=("Segoe UI", 9),
                                     anchor="w", justify="left", wraplength=420)
         self.saved_label.grid(row=0, column=0, sticky="ew")
-        self.open_button = ttk.Button(foot, text="Open results folder", command=self.open_results, state="disabled")
-        self.open_button.grid(row=0, column=1, padx=(10, 0))
+        result_actions = tk.Frame(foot, bg=BG)
+        result_actions.grid(row=0, column=1, sticky="e")
+        self.reuse_request_button = ttk.Button(result_actions, text="Use measured request",
+                                               command=self.use_measured_request, state="disabled")
+        self.reuse_request_button.pack(side="left", padx=(10, 0))
+        self.open_button = ttk.Button(result_actions, text="Open results folder",
+                                      command=self.open_results, state="disabled")
+        self.open_button.pack(side="left", padx=(10, 0))
+        self.comparison_label = tk.Label(
+            foot, textvariable=self.comparison_notice, bg=BG, fg=MUTED,
+            font=("Segoe UI", 9), anchor="w", justify="left", wraplength=420,
+        )
+        self.open_report_button = ttk.Button(
+            foot, text="Open last report", command=self.open_comparison, state="disabled",
+        )
+        self._build_tolerance_panel(foot)
+        self.response_save_label = tk.Label(foot, bg=BG, fg=MUTED, anchor="w", justify="left",
+                                            wraplength=420, font=("Segoe UI", 9))
+        self.response_save_label.grid(row=4, column=0, sticky="ew", pady=(4, 0))
+        self.response_save_label.grid_remove()
+        self.response_compare_button = ttk.Menubutton(foot, text="Compare response", state="disabled")
+        self.response_compare_button.grid(row=4, column=1, sticky="e", pady=(4, 0))
+        self.response_compare_menu = tk.Menu(self.response_compare_button, tearoff=False)
+        self.response_compare_menu.add_command(label="Compare with design folder…",
+                                               state="disabled", command=self.compare_response)
+        self.response_compare_menu.add_command(label="Compare with design ZIP…",
+                                               state="disabled", command=lambda: self.compare_response(archive=True))
+        self.response_compare_menu.add_separator()
+        self.response_compare_menu.add_command(label="Open last comparison PNG", state="disabled",
+                                               command=self.open_response_comparison)
+        self.response_compare_button.configure(menu=self.response_compare_menu)
         right.bind("<Configure>", self._right_width)
-        for variable in (*self.variables.values(), self.output_root, self.executable):
+        for variable in self.variables.values():
+            variable.trace_add("write", self._form_changed)
+        for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
+
+    def _build_tolerance_panel(self, foot):
+        toggles = tk.Frame(foot, bg=BG)
+        toggles.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.tolerance_button = ttk.Button(toggles, text="Show component tolerances",
+                                           command=self._toggle_tolerances, state="disabled")
+        self.tolerance_button.pack(side="left")
+        self.response_save_button = ttk.Button(toggles, text="Save response…",
+                                               command=self._save_response, state="disabled")
+        self.response_save_button.pack(side="right", padx=(8, 0))
+        self.tradeoff_button = ttk.Button(toggles, text="Show tolerance tradeoff",
+                                          command=self._toggle_tradeoff, state="disabled")
+        self.tradeoff_save_button = ttk.Button(toggles, text="Save tradeoff CSV…",
+                                               command=self._save_tradeoff_csv, state="disabled")
+        self._tradeoff_points: list[tuple[float, float]] | None = None
+        self.tolerance_panel = tk.Frame(foot, bg=BG)
+        self.tolerance_panel.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.tolerance_panel.grid_remove()
+        self.tolerance_r = tk.StringVar(self.root, value="1")
+        self.tolerance_c = tk.StringVar(self.root, value="5")
+        self.tolerance_notice = tk.StringVar(self.root)
+        self._tolerance_report: dict | None = None
+        self._tolerance_bands = []
+        self._setting_tradeoff_pair = False
+        self.tolerance_inputs = []
+        fields = (("R tolerance (%)", self.tolerance_r), ("C tolerance (%)", self.tolerance_c))
+        for index, (label, variable) in enumerate(fields):
+            column = 2 * index
+            tk.Label(self.tolerance_panel, text=label, bg=BG, fg=INK).grid(row=0, column=column, sticky="w")
+            entry = ttk.Entry(self.tolerance_panel, textvariable=variable, width=6)
+            entry.grid(row=0, column=column + 1, sticky="w", padx=(5, 14))
+            self.tolerance_inputs.append(entry)
+            variable.trace_add("write", self._refresh_tolerances)
+        self.tolerance_save_button = ttk.Button(self.tolerance_panel, text="Save tolerance JSON…",
+                                                command=self._save_tolerance_report, state="disabled")
+        self.tolerance_save_button.grid(row=0, column=4, sticky="w")
+        self.tolerance_label = tk.Label(self.tolerance_panel, textvariable=self.tolerance_notice, bg=BG, fg=MUTED,
+                                        justify="left", anchor="w", wraplength=420, font=("Segoe UI", 9))
+        self.tolerance_label.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.tolerance_save_label = tk.Label(self.tolerance_panel, bg=BG, fg=MUTED, justify="left",
+                                             anchor="w", wraplength=420, font=("Segoe UI", 9))
+        self.tolerance_save_label.grid(row=2, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.tolerance_save_label.grid_remove()
+
+    def _toggle_tolerances(self):
+        if self.tolerance_panel.winfo_manager():
+            self._hide_tolerances()
+        else:
+            self.tolerance_panel.grid()
+            self.tolerance_button.configure(text="Hide component tolerances")
+            self.tradeoff_button.pack(side="left", padx=(8, 0))
+            self._refresh_tolerances()
+
+    def _hide_tolerances(self):
+        self._hide_tradeoff()
+        self.tradeoff_button.pack_forget()
+        self.tolerance_panel.grid_remove()
+        self.tolerance_button.configure(text="Show component tolerances")
+        self.tolerance_notice.set("")
+        self._clear_tolerance_export()
+        self._draw_tolerance_bands()
+
+    def _clear_tolerance_export(self):
+        self._tolerance_report = None
+        self.tolerance_save_button.configure(state="disabled")
+        self.tolerance_save_label.grid_remove()
+
+    def _refresh_tolerances(self, *args, keep_tradeoff_limits=False):
+        if (self._setting_tradeoff_pair or not self.tolerance_panel.winfo_manager()
+                or self.result is None or self.controller.busy):
+            return
+        self._clear_tolerance_export()
+        try:
+            tolerances = ComponentTolerances(resistance_fraction=float(self.tolerance_r.get()) / 100,
+                                            capacitance_fraction=float(self.tolerance_c.get()) / 100)
+        except ValueError:
+            self.tolerance_notice.set("Enter an R and C tolerance from 0% to 20%.")
+            self._draw_tolerance_bands()
+            self._draw_tradeoff()
+            return
+        report = tolerance_summary(self.result, tolerances)
+        predicted = report["predicted_cutoff_range_hz"]
+        target = report["target_range_hz"]
+        coverage = TARGET_COVERAGE[report["target_coverage"]]
+        error = report["worst_case_relative_error"] * 100
+        spec, candidate = self.result.request.spec, self.result.best.candidate
+        c_limit = maximum_capacitance_tolerance(spec, candidate, tolerances.resistance_fraction)
+        r_limit = maximum_resistance_tolerance(spec, candidate, tolerances.capacitance_fraction)
+        c_text = ("Even 0% C tolerance exceeds the target range at this R tolerance."
+                  if c_limit is None else f"C tolerance limit at this R: about ±{c_limit * 100:.5g}%")
+        if r_limit is None:
+            r_text = "Even 0% R tolerance exceeds the target range at this C tolerance."
+        elif r_limit == MAX_COMPONENT_TOLERANCE:
+            r_text = f"R tolerance at this C: ±{MAX_COMPONENT_TOLERANCE * 100:g}% fits (input limit)"
+        else:
+            r_text = f"R tolerance limit at this C: about ±{r_limit * 100:.5g}%"
+        equal_limit = maximum_equal_component_tolerance(spec, candidate)
+        equal_text = ("No equal R/C tolerance fits the target, even at 0%."
+                      if equal_limit is None else f"Equal R and C tolerance limit: about ±{equal_limit * 100:.5g}% each")
+        self.tolerance_notice.set(
+            f"Predicted cutoff: {predicted['minimum']:,.6g}–{predicted['maximum']:,.6g} Hz\n"
+            f"Saved target: {target['minimum']:,.6g}–{target['maximum']:,.6g} Hz\n"
+            f"{coverage} · Worst-case error {error:.4g}% · No new simulator calls\n"
+            f"{c_text}\n{r_text}\n{equal_text}"
+        )
+        self._tolerance_report = report
+        self.tolerance_save_button.configure(state="normal")
+        self._draw_tolerance_bands(report)
+        self._draw_tradeoff(keep_limits=keep_tradeoff_limits)
+
+    def _toggle_tradeoff(self):
+        if self.tradeoff_canvas is None:
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+            from matplotlib.figure import Figure
+
+            figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
+            figure.add_subplot()
+            self.tradeoff_canvas = FigureCanvasTkAgg(figure, master=self.chart)
+            self.tradeoff_canvas.mpl_connect("button_press_event", self._pick_tradeoff_pair)
+        widget = self.tradeoff_canvas.get_tk_widget()
+        if widget.winfo_manager():
+            self._hide_tradeoff()
+        else:
+            self.canvas.get_tk_widget().pack_forget()
+            widget.pack(fill="both", expand=True)
+            self.tradeoff_button.configure(text="Show frequency response")
+            self.tradeoff_save_button.pack(side="left", padx=(8, 0))
+            self._draw_tradeoff()
+
+    def _pick_tradeoff_pair(self, event):
+        from matplotlib.backend_bases import MouseButton
+
+        if self.controller.busy or not self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            return
+        axis = self.tradeoff_canvas.figure.axes[0]
+        if event.button != MouseButton.LEFT or event.inaxes is not axis:
+            return
+        legend = axis.get_legend()
+        if legend is not None and legend.contains(event)[0]:
+            return
+        resistance, capacitance = event.xdata, event.ydata
+        limit = MAX_COMPONENT_TOLERANCE * 100
+        if (resistance is None or capacitance is None
+                or not (0 <= resistance <= limit and 0 <= capacitance <= limit)):
+            return
+        self._setting_tradeoff_pair = True
+        try:
+            self.tolerance_r.set(f"{resistance:.6g}")
+            self.tolerance_c.set(f"{capacitance:.6g}")
+        finally:
+            self._setting_tradeoff_pair = False
+        self._refresh_tolerances(keep_tradeoff_limits=True)
+
+    def _hide_tradeoff(self):
+        if self.tradeoff_canvas is not None and self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            self.tradeoff_canvas.get_tk_widget().pack_forget()
+            self.canvas.get_tk_widget().pack(fill="both", expand=True)
+            self.tradeoff_button.configure(text="Show tolerance tradeoff")
+            self.tradeoff_save_button.pack_forget()
+            self.tradeoff_save_button.configure(state="disabled")
+            self._tradeoff_points = None
+            self.canvas.draw_idle()
+
+    def _draw_tradeoff(self, *, keep_limits=False):
+        if self.tradeoff_canvas is None or not self.tradeoff_canvas.get_tk_widget().winfo_manager():
+            return
+        axis = self.tradeoff_canvas.figure.axes[0]
+        x_limits, y_limits = axis.get_xlim(), axis.get_ylim()
+        axis.clear()
+        spec = self.result.request.spec
+        points = component_tolerance_tradeoff(spec, self.result.best.candidate, 51)
+        self._tradeoff_points = points
+        self.tradeoff_save_button.configure(state="normal" if not self.controller.busy else "disabled")
+        if points:
+            resistance, capacitance = zip(*((100 * r, 100 * c) for r, c in points))
+            if len(points) == 1:
+                axis.scatter(resistance, capacitance, color=TEAL, label="Feasible pair", zorder=2, clip_on=False)
+            else:
+                axis.fill_between(resistance, capacitance, color=TEAL, alpha=.14)
+                axis.plot(resistance, capacitance, color=TEAL, linewidth=1.8, label="Feasible boundary")
+        else:
+            axis.text(.5, .92, "Nominal cutoff falls outside the target",
+                      transform=axis.transAxes, ha="center", va="top", color=MUTED)
+        report = self._tolerance_report
+        if report is not None:
+            fits = report["target_coverage"] == "fully_within_target"
+            axis.scatter(100 * report["resistance_fraction"], 100 * report["capacitance_fraction"],
+                         label="Selected pair fits" if fits else "Selected pair exceeds target",
+                         color=TEAL if fits else "#a83229", edgecolors="white", marker="D", s=64, zorder=3,
+                         clip_on=False)
+        axis.set_xlabel("Resistor tolerance · %", color=MUTED)
+        axis.set_ylabel("Capacitor tolerance · %", color=MUTED)
+        axis.set_title("Click to set R and C tolerances", color=MUTED, fontsize=9)
+        axis.set_xlim(x_limits if keep_limits else (0, axis.get_xlim()[1]))
+        axis.set_ylim(y_limits if keep_limits else (0, axis.get_ylim()[1]))
+        axis.grid(True, alpha=.18)
+        if points or report is not None:
+            axis.legend(loc="best", frameon=False, fontsize=8)
+        self.tradeoff_canvas.draw_idle()
+
+    def _draw_tolerance_bands(self, report=None):
+        if report is None and not self._tolerance_bands:
+            return
+        for artist in self._tolerance_bands:
+            if artist.axes is not None and artist in artist.axes.get_children():
+                artist.remove()
+        self._tolerance_bands.clear()
+        if report is not None:
+            from matplotlib.lines import Line2D
+            from matplotlib.patches import Rectangle
+
+            intervals = (
+                ("target_range_hz", "Target interval", "#475569", ":"),
+                ("predicted_cutoff_range_hz", "Predicted cutoff range", "#2563eb", "-."),
+            )
+            for axis in self.axes:
+                transform = axis.get_xaxis_transform()
+                for key, label, color, style in intervals:
+                    low, high = report[key]["minimum"], report[key]["maximum"]
+                    if low == high:
+                        artist = Line2D([low, low], [0, 1], transform=transform, label=label,
+                                        color=color, linestyle=style, zorder=2.2)
+                    else:
+                        artist = Rectangle((low, 0), high - low, 1, transform=transform, label=label,
+                                           facecolor=color, edgecolor=color, linestyle=style, alpha=.22,
+                                           zorder=1.1)
+                    # A tolerance interval is context for the sweep and must not affect its limits.
+                    axis.add_artist(artist)
+                    self._tolerance_bands.append(artist)
+        self.axes[0].legend(fontsize=8, loc="best", frameon=False)
+        if self.canvas.get_tk_widget().winfo_manager():
+            self.canvas.draw_idle()
+
+    def _save_tolerance_report(self):
+        report = self._tolerance_report
+        if self.controller.busy or report is None:
+            return
+        self._save_tolerance_output(
+            "tolerance report", "component-tolerance-report.json",
+            json.dumps(report, indent=2, allow_nan=False) + "\n",
+        )
+
+    def _save_response(self):
+        result = self.result
+        if self.controller.busy or result is None or self.response_save_button.instate(["disabled"]):
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save measured frequency response",
+            initialfile="response.csv", defaultextension=".csv",
+            confirmoverwrite=False, filetypes=(("CSV samples", "*.csv"), ("PNG chart", "*.png")),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        suffix = path.suffix.lower()
+        try:
+            if not suffix:
+                path = path.with_suffix(".csv")
+            elif suffix not in {".csv", ".png"}:
+                raise ValueError("Use a .csv or .png filename.")
+            count = save_measured_response(result, path, output_format="png" if suffix == ".png" else "csv")
+        except FileExistsError:
+            message = f"{path.name} already exists. Choose a new filename."
+        except (ValueError, OSError) as exc:
+            message = f"Could not save measured response. {exc}"
+        else:
+            message = (f"Saved response chart to {path.name}" if suffix == ".png" else
+                       f"Saved {count} samples to {path.name}")
+        self._response_message(message)
+
+    def _response_message(self, message):
+        self.response_save_label.configure(text=message)
+        self.response_save_label.grid()
+
+    def _save_tradeoff_csv(self):
+        if self.controller.busy or self._tradeoff_points is None:
+            return
+        self._save_tolerance_output("tolerance tradeoff", "component-tolerance-tradeoff.csv",
+                                    format_tradeoff_csv(self._tradeoff_points))
+
+    def _save_tolerance_output(self, description, filename, content):
+        extension = Path(filename).suffix
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title=f"Save component {description}",
+            initialfile=filename, defaultextension=extension,
+            confirmoverwrite=False, filetypes=((description.capitalize(), f"*{extension}"),),
+        )
+        if not chosen:
+            return
+        path = Path(chosen)
+        try:
+            write_new_text(path, content, temporary_prefix=".circuforge-tolerances-")
+        except FileExistsError:
+            message = f"{path.name} already exists. Choose a new filename."
+        except (ValueError, OSError) as exc:
+            message = f"Could not save {description}. {exc}"
+        else:
+            message = f"Saved {path.name}"
+        self.tolerance_save_label.configure(text=message)
+        self.tolerance_save_label.grid()
 
     def _styles(self):
         style = ttk.Style(self.root)
@@ -137,7 +507,14 @@ class DesktopApp:
 
     def _right_width(self, event):
         self.details_label.configure(wraplength=max(200, event.width - 12))
-        self.saved_label.configure(wraplength=max(200, event.width - self.open_button.winfo_reqwidth() - 20))
+        result_width = self.reuse_request_button.winfo_reqwidth() + self.open_button.winfo_reqwidth() + 20
+        action_width = max(result_width, self.open_report_button.winfo_reqwidth())
+        footer_width = max(200, event.width - action_width - 20)
+        self.saved_label.configure(wraplength=footer_width)
+        self.comparison_label.configure(wraplength=footer_width)
+        self.tolerance_label.configure(wraplength=max(200, event.width - 12))
+        self.tolerance_save_label.configure(wraplength=max(200, event.width - 12))
+        self.response_save_label.configure(wraplength=max(200, event.width - self.response_compare_button.winfo_reqwidth() - 20))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -156,11 +533,27 @@ class DesktopApp:
             control = ttk.Combobox(choices, textvariable=self.variables[key], values=values, state="readonly", width=17)
             control.grid(row=1, column=column, sticky="ew", pady=(3, 0), padx=(0, 7) if column == 0 else (0, 0))
             self.controls.append((control, "readonly"))
+        self.load_request_button = ttk.Button(choices, text="Load request…", command=self.load_request)
+        self.save_request_button = ttk.Button(choices, text="Save request…", command=self.save_request)
+        for column, button in enumerate((self.load_request_button, self.save_request_button)):
+            button.grid(row=2, column=column, sticky="ew", padx=(0, 7) if column == 0 else (0, 0), pady=(7, 0))
+            self.controls.append((button, "normal"))
+        self.request_label = tk.Label(choices, textvariable=self.request_notice, bg="white", fg=MUTED,
+                                      anchor="w", justify="left", wraplength=280, font=("Segoe UI", 9))
         target = tk.Frame(left, bg="white")
         target.grid(row=2, column=0, sticky="ew", pady=8)
         target.columnconfigure((0, 1), weight=1)
         self._entry(target, "target_hz", "Target cutoff · Hz", 0)
         self._entry(target, "tolerance_pct", "Allowed error · %", 0, 1)
+        ttk.Label(target, text="Component values").grid(row=2, column=0, sticky="w", pady=(5, 3))
+        self.value_policy_control = ttk.Combobox(target, textvariable=self.variables["value_policy"],
+                                                 values=tuple(VALUE_POLICIES), state="readonly", width=17)
+        self.value_policy_control.grid(row=3, column=0, columnspan=2, sticky="ew")
+        self.controls.append((self.value_policy_control, "readonly"))
+        self._entry(target, "source_impedance_ohm", "Source R · Ω", 4)
+        self._entry(target, "load_ohm", "Load R · Ω", 4, 1)
+        ttk.Label(target, text="Blank load = infinite").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=(5, 0))
         self.ranges = tk.Frame(left, bg="white")
         self.ranges.grid(row=3, column=0, sticky="ew")
         self.ranges.columnconfigure((0, 1), weight=1)
@@ -172,7 +565,7 @@ class DesktopApp:
         self.components.columnconfigure((0, 1), weight=1)
         self._entry(self.components, "resistance_ohm", "Resistance · Ω", 0)
         self._entry(self.components, "capacitance_nf", "Capacitance · nF", 0, 1)
-        tk.Label(left, text="Ideal zero-ohm source · infinite load\nContinuous, ideal R/C values", bg="white", fg=MUTED,
+        tk.Label(left, text="RC stage", bg="white", fg=MUTED,
                  justify="left", font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", pady=(12, 6))
         self.diagram = tk.Canvas(left, width=295, height=125, bg="#f4f8fb", highlightthickness=0)
         self.diagram.grid(row=5, column=0, sticky="ew", pady=(5, 10))
@@ -243,17 +636,96 @@ class DesktopApp:
         self.axes[1].set_xlabel("Frequency · Hz", color=MUTED)
         self.canvas.draw_idle()
 
-    def _changed(self, *args):
+    def _changed(self, *args, mark_stale=True):
         manual = self.variables["mode"].get() == "Simulate R/C"
         (self.ranges if manual else self.components).grid_remove()
         (self.components if manual else self.ranges).grid(row=3, column=0, sticky="ew")
         if not self.controller.busy:
-            self._diagram()
-            if self.result is not None:
+            if self.result is None:
+                self._diagram()
+            elif mark_stale:
                 self.status.set("Settings changed — run to update")
                 self.badge.configure(bg="#fff1d6", fg="#885400")
                 self.details.set("The chart and metrics below belong to the last saved run, not the edited settings.")
                 self._diagram(self.result.best.candidate if self.result.best else None)
+
+    def _form_changed(self, *args):
+        if self._applying_request:
+            return
+        if self.loaded_request is not None:
+            self.loaded_request = None
+            self._request_message("Circuit settings edited. Using the form's sweep and defaults.")
+        self._changed()
+
+    def _request_message(self, message):
+        self.request_notice.set(message)
+        self.request_label.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+
+    def _request_error(self, heading, error):
+        if isinstance(error, ValidationError):
+            issue = error.errors(include_url=False, include_input=False)[0]
+            location = ".".join(map(str, issue["loc"]))
+            message = " ".join(part for part in (location, issue["msg"]) if part)
+        else:
+            message = str(error)
+        self._request_message(f"{heading}. {' '.join(message.split())[:240]}")
+
+    def _active_request(self) -> DesignRequest:
+        if self.loaded_request is not None:
+            return self.loaded_request
+        return build_request(FormValues(**{key: value.get() for key, value in self.variables.items()}))
+
+    def load_request(self):
+        if self.controller.busy:
+            return
+        chosen = filedialog.askopenfilename(parent=self.root, title="Load a design request",
+                                             filetypes=(("Design request", "*.json"),))
+        if not chosen:
+            return
+        try:
+            request, values = load_form_request(Path(chosen))
+        except (ValueError, OSError) as exc:
+            self._request_error("Could not load request", exc)
+            return
+        self._apply_request(request, values)
+        self._request_message(f"Loaded {Path(chosen).name}\nUsing the full request until a circuit field is edited.")
+
+    def use_measured_request(self):
+        if self.controller.busy or self.result is None or self.result.waveform is None:
+            return
+        try:
+            request, values = prepare_form_request(self.result.request)
+        except ValueError as exc:
+            self._request_error("Could not use measured request", exc)
+            return
+        self._apply_request(request, values, matching_result=True)
+        self._show_result(self.result, redraw=False)
+        self._request_message("Using the measured request until a circuit field is edited. "
+                              "Run measured design to measure again.")
+
+    def _apply_request(self, request: DesignRequest, values: FormValues, *, matching_result=False):
+        self._applying_request = True
+        try:
+            for key, value in asdict(values).items():
+                self.variables[key].set(value)
+        finally:
+            self._applying_request = False
+        self.loaded_request = request
+        self._changed(mark_stale=not matching_result)
+
+    def save_request(self):
+        if self.controller.busy:
+            return
+        try:
+            request = self._active_request()
+            chosen = filedialog.asksaveasfilename(parent=self.root, title="Save a design request",
+                                                  initialfile="request.json", defaultextension=".json",
+                                                  confirmoverwrite=False, filetypes=(("Design request", "*.json"),))
+            if chosen:
+                save_form_request(request, Path(chosen))
+                self._request_message(f"Saved {Path(chosen).name}")
+        except (ValueError, OSError) as exc:
+            self._request_error("Could not save request", exc)
 
     def _browse_output(self):
         value = filedialog.askdirectory(parent=self.root, title="Choose a results directory")
@@ -270,12 +742,92 @@ class DesktopApp:
         for widget, normal in self.controls:
             widget.configure(state=normal if enabled else "disabled")
         self.run_button.configure(state="normal" if enabled else "disabled")
+        self.comparison_button.configure(state="normal" if enabled else "disabled")
+        self.saved_design_button.configure(state="normal" if enabled else "disabled")
+        self.saved_zip_button.configure(state="normal" if enabled else "disabled")
+        measured = self.result is not None and self.result.waveform is not None
+        complete = measured and self.result.status != "simulation_failed"
+        self.response_save_button.configure(state="normal" if enabled and complete else "disabled")
+        can_compare = enabled and complete
+        can_open = enabled and self.response_comparison_output is not None
+        self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
+        for index in (0, 1):
+            self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
+        self.response_compare_menu.entryconfigure(3, state="normal" if can_open else "disabled")
+        self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
+        self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
+        self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
+        self.tradeoff_button.configure(state="normal" if enabled and measured else "disabled")
+        self.tradeoff_save_button.configure(state="normal" if enabled and self._tradeoff_points is not None
+                                            else "disabled")
+        for entry in self.tolerance_inputs:
+            entry.configure(state="normal" if enabled and measured else "disabled")
+        if enabled and measured:
+            self._refresh_tolerances()
+        else:
+            self._clear_tolerance_export()
+
+    def _comparison_message(self, text):
+        self.comparison_notice.set(text)
+        self.comparison_label.grid(row=1, column=0, sticky="ew", pady=(5, 0))
+
+    def export_comparison(self):
+        if self.controller.busy:
+            return
+        source = filedialog.askdirectory(parent=self.root, mustexist=True,
+                                         title="Choose a folder created by compare")
+        if not source:
+            return
+        output = filedialog.asksaveasfilename(
+            parent=self.root, title="Save audited comparison", initialdir=source,
+            initialfile="comparison.html", defaultextension=".html", confirmoverwrite=False,
+            filetypes=(("HTML report", "*.html"),),
+        )
+        if not output:
+            return
+        try:
+            self.controller.start_comparison(Path(source), Path(output))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._comparison_message(f"Comparison export could not start: {exc}")
+            return
+        self._comparison_message("Checking saved comparison evidence…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def compare_response(self, *, archive=False):
+        displayed = self.result
+        if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
+            return
+        if archive:
+            source = filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
+                                                 filetypes=(("Design ZIP", "*.zip"),))
+        else:
+            source = filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+        if not source:
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save response comparison", initialfile="response-comparison.png",
+            defaultextension=".png", confirmoverwrite=False, filetypes=(("PNG chart", "*.png"),),
+        )
+        if not chosen:
+            return
+        try:
+            output = Path(chosen)
+            if output.suffix.lower() != ".png":
+                raise ValueError("Use a .png filename.")
+            self.controller.start_response_comparison(displayed, Path(source), output)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start comparison. {exc}")
+            return
+        self._response_message("Checking design B and preparing the comparison…")
+        self._enable(False)
+        self.progress.start(12)
 
     def run(self):
         if self.controller.busy:
             return
         try:
-            request = build_request(FormValues(**{key: variable.get() for key, variable in self.variables.items()}))
+            request = self._active_request()
             if not self.output_root.get().strip():
                 raise ValueError("Choose a directory in which to save results")
             output = self.controller.start(request, Path(self.output_root.get()), self.executable.get().strip() or None)
@@ -291,6 +843,8 @@ class DesktopApp:
             self.badge.configure(bg="#fff1d6", fg="#885400")
             return
         self.result, self.output = None, output
+        self._hide_tolerances()
+        self.response_save_label.grid_remove()
         self.open_button.configure(state="disabled")
         for variable in self.metrics.values():
             variable.set("—")
@@ -303,6 +857,25 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def open_saved_design(self, *, archive=False):
+        if self.controller.busy:
+            return
+        if archive:
+            chosen = filedialog.askopenfilename(parent=self.root, title="Choose a measured design ZIP",
+                                                 filetypes=(("Design ZIP", "*.zip"),))
+        else:
+            chosen = filedialog.askdirectory(parent=self.root, mustexist=True, title="Choose a measured design folder")
+        if not chosen:
+            return
+        try:
+            self.controller.start_saved_design(Path(chosen), archive=archive)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self.details.set(f"Could not open the saved design. {exc}")
+            return
+        self.details.set("Checking saved design evidence…")
+        self._enable(False)
+        self.progress.start(12)
+
     def _poll(self):
         event = self.controller.poll()
         if event is not None:
@@ -310,21 +883,57 @@ class DesktopApp:
             if self.closing:
                 self.root.destroy()
                 return
-            self._enable(True)
-            self.output, self.result = event.output, event.result
-            if event.error:
-                self.status.set("Run could not complete")
-                self.details.set(event.error)
-                self.badge.configure(bg="#fee8e7", fg="#a83229")
-                self.saved.set(f"Partial output: {event.output}" if event.output.exists() else "No result was produced. Check ngspice and the output directory.")
+            if event.kind == "comparison":
+                if event.error:
+                    message = " ".join(event.error.split())
+                    if len(message) > 320:
+                        message = message[:319] + "…"
+                    self._comparison_message(f"Comparison export failed: {message}")
+                else:
+                    self.comparison_output = event.output
+                    self.open_report_button.grid(row=1, column=1, padx=(10, 0), pady=(5, 0))
+                    self._comparison_message(f"Comparison saved to {event.output}")
+            elif event.kind == "response_comparison":
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    self._response_message(f"Could not save comparison. {message}")
+                else:
+                    self.response_comparison_output = event.output
+                    self._response_message(f"Saved comparison to {event.output.name}")
+            elif event.kind in {"saved_design", "saved_zip"}:
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    if self.result is not None:
+                        message += "\nThe chart and metrics show the previous design."
+                    self.details.set(f"Could not open the saved design. {message}")
+                else:
+                    self._finish_design(event)
+                    self.details.set(self.details.get() + "\nShowing saved measurements. No new simulator calls.")
+                    if event.kind == "saved_zip":
+                        self.saved.set(f"Opened design ZIP\n{event.output}")
+                        self.open_button.configure(text="Open ZIP folder", state="normal" if event.output.is_file() else "disabled")
+                    else:
+                        self.saved.set(f"Opened saved design\n{event.output}")
             else:
-                self._show_result(event.result)
-                formats = "diagnostic JSON / ZIP" if event.result.waveform is None else "JSON / CSV / PNG / ZIP"
-                self.saved.set(f"Saved {formats}\n{event.output}")
-            self.open_button.configure(state="normal" if event.output.is_dir() else "disabled")
+                self._finish_design(event)
+            self._enable(True)
         self.root.after(80, self._poll)
 
-    def _show_result(self, result):
+    def _finish_design(self, event):
+        self.output, self.result = event.output, event.result
+        self.response_save_label.grid_remove()
+        if event.error:
+            self.status.set("Run could not complete")
+            self.details.set(event.error)
+            self.badge.configure(bg="#fee8e7", fg="#a83229")
+            self.saved.set(f"Partial output: {event.output}" if event.output.exists() else "No result was produced. Check ngspice and the output directory.")
+        else:
+            self._show_result(event.result)
+            formats = "diagnostic JSON / ZIP" if event.result.waveform is None else "JSON / CSV / PNG / ZIP"
+            self.saved.set(f"Saved {formats}\n{event.output}")
+        self.open_button.configure(text="Open results folder", state="normal" if event.output.is_dir() else "disabled")
+
+    def _show_result(self, result, *, redraw=True):
         labels = {"passed": ("PASSED — measured target met", "#ddf3ec", "#08705c"),
                   "target_missed": ("TARGET MISSED — measurement completed", "#fff1d6", "#885400"),
                   "simulation_failed": ("SIMULATION FAILED — no accepted result", "#fee8e7", "#a83229")}
@@ -341,7 +950,14 @@ class DesktopApp:
         self.metrics["error"].set(f"{best.relative_error * 100:.5g}%")
         spec = result.request.spec
         self.details.set(f"Target {spec.cutoff_hz:g} Hz  ·  Allowed error {spec.relative_error_tolerance * 100:g}%  ·  "
-                         f"Independent RC reference checked: {'yes' if best.verified else 'no'}")
+                         f"Independent RC reference checked: {'yes' if best.verified else 'no'}"
+                         + ("  ·  Nominal E24 R/C" if spec.value_policy == "e24" else ""))
+        if spec.has_external_resistance:
+            source, load = spec.boundary_assumptions
+            gain_db = 20 * math.log10(passband_gain(best.candidate, spec))
+            self.details.set(f"{self.details.get()}\n{source} · {load} · reference passband {gain_db:.3g} dB")
+        if not redraw:
+            return
         self._diagram(best.candidate)
         waveform = result.waveform
         if waveform is None:
@@ -359,20 +975,51 @@ class DesktopApp:
         self.canvas.draw_idle()
 
     def open_results(self):
-        if self.output and self.output.is_dir():
+        if self.output:
+            folder = self.output.parent if self.output.is_file() else self.output
+            if not folder.is_dir():
+                return
             try:
-                if os.name == "nt":
-                    os.startfile(self.output)
-                else:
-                    subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(self.output)])
+                _open_path(folder)
             except OSError as exc:
                 self.details.set(f"Could not open the folder: {exc}. Saved results remain at {self.output}")
+
+    def open_comparison(self):
+        report = self.comparison_output
+        if self.controller.busy or report is None:
+            return
+        try:
+            if not report.is_file():
+                self.comparison_output = None
+                self.open_report_button.configure(state="disabled")
+                self.open_report_button.grid_remove()
+                self._comparison_message(f"The last saved report is no longer available. {report}")
+                return
+            _open_path(report)
+        except OSError as exc:
+            self._comparison_message(f"Could not open {report}.\n{exc}")
+        else:
+            self._comparison_message(f"Opening {report}")
+
+    def open_response_comparison(self):
+        output = self.response_comparison_output
+        if self.controller.busy or output is None:
+            return
+        try:
+            if not output.is_file():
+                self.response_comparison_output = None
+                self._enable(True)
+                self._response_message(f"The last comparison PNG is no longer available. {output.name}")
+                return
+            _open_path(output)
+        except OSError as exc:
+            self._response_message(f"Could not open {output.name}. {exc}")
 
     def close(self):
         if self.controller.busy:
             self.closing = True
             self._enable(False)
-            self.status.set("Finishing the current run before closing…")
+            self.status.set("Finishing the current job before closing…")
         else:
             self.root.destroy()
 

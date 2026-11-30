@@ -1,0 +1,265 @@
+"""Exercise comparison export with the app's own withdrawn Tk widgets."""
+from contextlib import contextmanager
+from pathlib import Path
+from shutil import copytree
+from threading import Event
+import time
+import tkinter as tk
+
+from circuforge import artifacts
+from circuforge.cli import main
+from circuforge.desktop import app as desktop, model
+from circuforge.desktop.app import DesktopApp, filedialog
+from circuforge.desktop.model import FormValues, build_request, execute_run
+from circuforge.domain.specs import DesignSpec
+from circuforge.evaluation import comparison_report, response_comparison
+from circuforge.optimization.baselines import compare
+from circuforge.simulation.ngspice import Ngspice
+
+
+def wait_until_idle(root, app):
+    deadline = time.monotonic() + 20
+    while app.controller.busy and time.monotonic() < deadline:
+        root.update()
+        assert root.state() == "withdrawn" and not root.winfo_ismapped()
+        time.sleep(.01)
+    assert not app.controller.busy
+
+
+def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path, monkeypatch):
+    source_a = tmp_path / "design A"
+    source_b = tmp_path / "design B"
+    saved = execute_run(build_request(FormValues()), source_a, None)
+    other = execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), source_b, None)
+    assert saved.status == "passed" and other.status == "target_missed"
+    expected = tmp_path / "CLI reference.png"
+    archive_a = source_a / "bundle.zip"
+    archive_b = source_b / "bundle.zip"
+    assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
+                 "--design-a", str(archive_a), "--design-b", str(source_b), "--output", str(expected)]) == 0
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        assert app.response_compare_button.instate(["disabled"])
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved and app.response_compare_button.instate(["!disabled"])
+        assert app.response_compare_menu.entrycget(3, "state") == "disabled"
+        app.axes[0].set_xlim(55, 7500)
+        axes = [axis.lines[0] for axis in app.axes]
+        displayed_result = app.result
+        design_state = (app.result, app.output, app.status.get(), app.saved.get())
+
+        def forbidden_simulator(*args):
+            raise AssertionError("Offline desktop comparison attempted to start ngspice")
+
+        monkeypatch.setattr(model, "Ngspice", forbidden_simulator)
+        archive_a.rename(source_a / "moved after loading.zip")
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(source_b))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        menu = app.response_compare_menu
+        menu.invoke(0)
+        assert not app.controller.busy and app.response_comparison_output is None
+
+        output = tmp_path / "desktop comparison.png"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(output))
+        entered, release = Event(), Event()
+        actual_writer = response_comparison.write_response_comparison
+
+        def hold_export(displayed, comparison, destination):
+            entered.set()
+            assert release.wait(8)
+            assert displayed is displayed_result
+            actual_writer(displayed, comparison, destination)
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(response_comparison, "write_response_comparison", hold_export)
+            try:
+                menu.invoke(0)
+                assert entered.wait(5) and app.controller.busy
+                assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 3))
+            finally:
+                release.set()
+            wait_until_idle(root, app)
+        assert app.response_comparison_output == output
+        assert app.response_save_label.cget("text") == f"Saved comparison to {output.name}"
+        assert output.read_bytes() == expected.read_bytes()
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive_b))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == output and output.read_bytes() == expected.read_bytes()
+
+        damaged = tmp_path / "damaged.zip"
+        damaged.write_bytes(b"invalid archive")
+        candidate = tmp_path / "second comparison.png"
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(damaged))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(candidate))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert not candidate.exists() and "Design B:" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == output
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive_b))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == candidate and candidate.read_bytes() == expected.read_bytes()
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke(3)
+        assert opened == [candidate]
+        candidate.rename(tmp_path / "moved comparison.png")
+        menu.invoke(3)
+        assert app.response_comparison_output is None and menu.entrycget(3, "state") == "disabled"
+        assert "no longer available" in app.response_save_label.cget("text")
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+        assert [axis.lines[0] for axis in app.axes] == axes and app.axes[0].get_xlim() == (55, 7500)
+        assert not (tmp_path / "unused").exists() and not list(tmp_path.glob(".circuforge-response-compare-*.tmp"))
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path, monkeypatch):
+    simulator = Ngspice()
+    repo = Path(__file__).resolve().parents[2]
+    spec = DesignSpec.model_validate_json((repo / "examples/fixed-target.json").read_bytes())
+    source = tmp_path / "مقایسه ذخیره شده"
+    compare(spec, simulator, seed=42, output=source)
+    output = tmp_path / "گزارش مقایسه.html"
+    expected = tmp_path / "offline.html"
+    comparison_report.write_comparison_report(source, expected)
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "desktop run", executable=simulator.info.executable)
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append, raising=False)
+        assert str(app.open_report_button.cget("state")) == "disabled"
+        app.run_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result.status == "passed" and app.result.simulator_calls == 1
+        app.open_button.invoke()
+        assert opened == [app.output]
+        opened.clear()
+        design_state = (app.result, app.output, app.status.get(), app.saved.get())
+        metrics = {key: var.get() for key, var in app.metrics.items()}
+
+        def forbidden_simulator(*args):
+            raise AssertionError("An offline comparison export does not start ngspice")
+
+        monkeypatch.setattr(model, "Ngspice", forbidden_simulator)
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(source))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        app.comparison_button.invoke()
+        assert not app.controller.busy and not app.comparison_notice.get() and not output.exists()
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(output))
+        entered, release = Event(), Event()
+        actual_writer = comparison_report.write_comparison_report
+
+        def hold_export(comparison, destination):
+            entered.set()
+            assert release.wait(8)
+            actual_writer(comparison, destination)
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(comparison_report, "write_comparison_report", hold_export)
+            try:
+                app.comparison_button.invoke()
+                assert entered.wait(5) and app.controller.busy
+                assert str(app.comparison_button.cget("state")) == "disabled"
+                assert str(app.open_report_button.cget("state")) == "disabled"
+                assert str(app.run_button.cget("state")) == "disabled"
+                app.run_button.invoke()
+                app.comparison_button.invoke()
+            finally:
+                release.set()
+            wait_until_idle(root, app)
+
+        assert output.read_bytes() == expected.read_bytes()
+        assert app.comparison_notice.get() == f"Comparison saved to {output}"
+        assert not opened
+        app.open_report_button.invoke()
+        assert opened == [output]
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+        assert {key: var.get() for key, var in app.metrics.items()} == metrics
+
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert "output already exists" in app.comparison_notice.get()
+        app.open_report_button.invoke()
+        assert opened == [output, output]
+        assert output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+        assert str(app.run_button.cget("state")) == str(app.comparison_button.cget("state")) == "normal"
+
+        damaged = tmp_path / "damaged comparison"
+        copytree(source, damaged)
+        raw = Path("grid/evaluations/call-0001/stdout.log")
+        (damaged / raw).write_text("no AC data", encoding="utf-8")
+        retry_output = tmp_path / "retry.html"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(damaged))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(retry_output))
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert raw.as_posix() in app.comparison_notice.get()
+        assert not retry_output.exists()
+
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(source))
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert retry_output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+
+        recovered_output = tmp_path / "recovered.html"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered_output))
+        temporary_file = artifacts.NamedTemporaryFile
+
+        @contextmanager
+        def failed_close(*args, **kwargs):
+            with temporary_file(*args, **kwargs) as stream:
+                yield stream
+            raise OSError("controlled storage failure")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(artifacts, "NamedTemporaryFile", failed_close)
+            app.comparison_button.invoke()
+            wait_until_idle(root, app)
+        assert "controlled storage failure" in app.comparison_notice.get()
+        assert not recovered_output.exists()
+        assert not list(tmp_path.glob(".circuforge-report-*.tmp"))
+
+        app.comparison_button.invoke()
+        wait_until_idle(root, app)
+        assert recovered_output.read_bytes() == expected.read_bytes()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+
+        def unavailable_handler(path):
+            assert path == recovered_output
+            raise OSError("controlled handler failure")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(desktop, "_open_path", unavailable_handler)
+            app.open_report_button.invoke()
+        assert "controlled handler failure" in app.comparison_notice.get()
+        assert str(app.open_report_button.cget("state")) == "normal"
+        app.open_report_button.invoke()
+        assert opened == [output, output, recovered_output]
+
+        recovered_output.unlink()
+        app.open_report_button.invoke()
+        assert opened == [output, output, recovered_output]
+        assert "no longer available" in app.comparison_notice.get()
+        assert str(app.open_report_button.cget("state")) == "disabled"
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
+    finally:
+        root.destroy()

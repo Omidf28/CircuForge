@@ -4,6 +4,9 @@ from html import escape
 import json
 from pathlib import Path
 
+from pydantic import ValidationError
+
+from circuforge.artifacts import require_new_path, write_new_text
 from circuforge.evaluation.acceptance import METHODS, audit_evaluation, evidence_file, require
 from circuforge.optimization.base import Evaluation
 from circuforge.optimization.baselines import BaselineResult, comparison_summary
@@ -21,6 +24,15 @@ def _read_report(root: Path, name: str) -> bytes:
         data = stream.read(MAX_REPORT_BYTES + 1)
     require(len(data) <= MAX_REPORT_BYTES, f"report exceeds size limit: {name}")
     return data
+
+
+def _read_method(root: Path, method: str) -> BaselineResult:
+    name = f"{method}/report.json"
+    data = _read_report(root, name)
+    try:
+        return BaselineResult.model_validate_json(data)
+    except ValidationError as exc:
+        raise ValueError(f"invalid method report: {name} ({exc.error_count()} validation issues)") from exc
 
 
 def _check_failed_call(root: Path, folder: str, run: BaselineResult, evaluation: Evaluation) -> None:
@@ -95,15 +107,19 @@ def _audit_history(root: Path, method: str, run: BaselineResult, remaining: int)
 
 
 def _load_comparison(root: Path) -> list[BaselineResult]:
-    runs = [BaselineResult.model_validate_json(_read_report(root, f"{method}/report.json"))
-            for method in METHODS]
+    data = _read_report(root, "comparison.json")
+    try:
+        summary = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(f"invalid JSON: comparison.json ({exc})") from exc
+    runs = [_read_method(root, method) for method in METHODS]
     first = runs[0]
     for method, run in zip(METHODS, runs, strict=True):
         require(run.options.method == method and run.options.seed == first.options.seed and
                 run.spec == first.spec and run.environment == first.environment and
                 run.ngspice_version == first.ngspice_version,
                 f"comparison methods do not share inputs and provenance: {method}")
-    require(json.loads(_read_report(root, "comparison.json")) == comparison_summary(runs),
+    require(summary == comparison_summary(runs),
             "comparison.json differs from the method reports")
     remaining = MAX_AUDIT_BYTES
     for method, run in zip(METHODS, runs, strict=True):
@@ -230,8 +246,6 @@ def _render(runs: list[BaselineResult]) -> str:
 def write_comparison_report(root: Path, output: Path) -> None:
     """Check the saved comparison and write a new report without calling ngspice."""
     require(output.suffix.lower() == ".html", "output must be a new .html file")
-    if output.exists():
-        raise FileExistsError(f"output already exists: {output}")
+    require_new_path(output)
     page = _render(_load_comparison(root.resolve()))
-    with output.open("x", encoding="utf-8", newline="\n") as stream:
-        stream.write(page)
+    write_new_text(output, page, temporary_prefix=".circuforge-report-")
