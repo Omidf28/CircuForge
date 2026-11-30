@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Export response differences from the desktop — 2026-11-30
+
+P7-C29 is complete on `codex/desktop-response-difference-csv` at `7105c87`.
+**Compare response** accepts a PNG or CSV filename for the same audited
+comparison. The open action follows the last successful file in either
+format. The displayed measurement and zoom stay in place.
+
+All 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget
+checks passed. A fresh installation reproduced the CLI and prior verified
+CSV bytes for the 601-row archived pair, 801-row mixed-grid pair and
+header-only disjoint pair. The packaged 0.4.27 comparison PNG also
+reproduced byte for byte. The offline comparisons used zero simulator
+calls. Evidence is in
+`Automatic_Acceptance/desktop-difference-csv-2026-11-30/final-proof.json`.
+
 ## Export the difference between two saved responses — 2026-11-30
 
 P7-C28 is complete on `codex/response-difference-csv` at `a75d48d`.

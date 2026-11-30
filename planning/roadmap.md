@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C29 · Codex · Export response differences from the desktop
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Expose the shared CSV comparison through the existing desktop response menu and worker.
+
+**Deliverable:** PNG and CSV filename support and one action to open the latest successful export.
+
+**Acceptance:** Match the installed CLI on overlapping, mixed-grid and disjoint measurements. Preserve the chart, PNG default and existing files.
+
+**Depends on:** P7-C28
+
+**Evidence:** Accepted at 7105c87. All 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Three offline desktop CSVs matched the CLI and the PNG matched 0.4.27. See planning/HANDOFF.md.
+
 #### P7-C28 · Codex · Export the difference between two saved responses
 
 Status: done · Estimate: 5 active hours

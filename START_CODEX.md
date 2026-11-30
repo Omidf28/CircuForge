@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-11-30)
 
+On the local development branch, **Compare response** accepts a CSV filename
+for numerical differences or a PNG filename for the chart. See
+docs/DESKTOP.md and planning/HANDOFF.md.
+
 On the local development branch, `response-compare --format csv` exports
 the signed gain and phase differences within the shared frequency range.
 See docs/OPERATIONS.md and planning/HANDOFF.md.

@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopDifferenceCsv": "P7-C29 at 7105c87 adds CSV to the Compare response menu. 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Desktop matched the CLI for 601-row, 801-row and header-only outputs, and reproduced the existing PNG.",
   "currentResponseDifferenceCsv": "P7-C28 at a75d48d adds offline CSV comparison of gain and phase on the shared frequency range. 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five installed cases were independently recalculated, and the default PNG matched 0.4.27.",
   "currentDesktopResponseComparison": "P7-C27 at 479efbc compares the displayed result with a saved folder or ZIP. 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the CLI offline, with the result view and last successful chart preserved.",
   "currentSavedResponseComparison": "P7-C26 at d859c40 overlays two audited saved RC sweeps on their original frequency grids. 681 tests, 27 installed CLI/HTTP calls and four installed offline comparisons passed, including disjoint sweeps and archived measured misses.",
@@ -908,6 +909,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C29",
+          "owner": "Codex",
+          "title": "Export response differences from the desktop",
+          "action": "Expose the shared CSV comparison through the existing desktop response menu and worker.",
+          "deliverable": "PNG and CSV filename support and one action to open the latest successful export.",
+          "acceptance": "Match the installed CLI on overlapping, mixed-grid and disjoint measurements. Preserve the chart, PNG default and existing files.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C28"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 7105c87. All 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Three offline desktop CSVs matched the CLI and the PNG matched 0.4.27. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C28",
           "owner": "Codex",
