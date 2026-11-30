@@ -54,6 +54,7 @@ class DesktopApp:
         self.root, self.controller = root, RunController()
         self.closing, self.output, self.result = False, None, None
         self.comparison_output: Path | None = None
+        self.response_comparison_output: Path | None = None
         self.loaded_request: DesignRequest | None = None
         self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
@@ -163,8 +164,19 @@ class DesktopApp:
         self._build_tolerance_panel(foot)
         self.response_save_label = tk.Label(foot, bg=BG, fg=MUTED, anchor="w", justify="left",
                                             wraplength=420, font=("Segoe UI", 9))
-        self.response_save_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        self.response_save_label.grid(row=4, column=0, sticky="ew", pady=(4, 0))
         self.response_save_label.grid_remove()
+        self.response_compare_button = ttk.Menubutton(foot, text="Compare response", state="disabled")
+        self.response_compare_button.grid(row=4, column=1, sticky="e", pady=(4, 0))
+        self.response_compare_menu = tk.Menu(self.response_compare_button, tearoff=False)
+        self.response_compare_menu.add_command(label="Compare with design folder…",
+                                               state="disabled", command=self.compare_response)
+        self.response_compare_menu.add_command(label="Compare with design ZIP…",
+                                               state="disabled", command=lambda: self.compare_response(archive=True))
+        self.response_compare_menu.add_separator()
+        self.response_compare_menu.add_command(label="Open last comparison PNG", state="disabled",
+                                               command=self.open_response_comparison)
+        self.response_compare_button.configure(menu=self.response_compare_menu)
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
@@ -439,6 +451,9 @@ class DesktopApp:
         else:
             message = (f"Saved response chart to {path.name}" if suffix == ".png" else
                        f"Saved {count} samples to {path.name}")
+        self._response_message(message)
+
+    def _response_message(self, message):
         self.response_save_label.configure(text=message)
         self.response_save_label.grid()
 
@@ -499,7 +514,7 @@ class DesktopApp:
         self.comparison_label.configure(wraplength=footer_width)
         self.tolerance_label.configure(wraplength=max(200, event.width - 12))
         self.tolerance_save_label.configure(wraplength=max(200, event.width - 12))
-        self.response_save_label.configure(wraplength=max(200, event.width - 12))
+        self.response_save_label.configure(wraplength=max(200, event.width - self.response_compare_button.winfo_reqwidth() - 20))
 
     def _entry(self, frame, key, label, row, column=0):
         ttk.Label(frame, text=label).grid(row=row, column=column, sticky="w", pady=(5, 3))
@@ -733,6 +748,12 @@ class DesktopApp:
         measured = self.result is not None and self.result.waveform is not None
         complete = measured and self.result.status != "simulation_failed"
         self.response_save_button.configure(state="normal" if enabled and complete else "disabled")
+        can_compare = enabled and complete
+        can_open = enabled and self.response_comparison_output is not None
+        self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
+        for index in (0, 1):
+            self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
+        self.response_compare_menu.entryconfigure(3, state="normal" if can_open else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
@@ -770,6 +791,35 @@ class DesktopApp:
             self._comparison_message(f"Comparison export could not start: {exc}")
             return
         self._comparison_message("Checking saved comparison evidence…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def compare_response(self, *, archive=False):
+        displayed = self.result
+        if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
+            return
+        if archive:
+            source = filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
+                                                 filetypes=(("Design ZIP", "*.zip"),))
+        else:
+            source = filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+        if not source:
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save response comparison", initialfile="response-comparison.png",
+            defaultextension=".png", confirmoverwrite=False, filetypes=(("PNG chart", "*.png"),),
+        )
+        if not chosen:
+            return
+        try:
+            output = Path(chosen)
+            if output.suffix.lower() != ".png":
+                raise ValueError("Use a .png filename.")
+            self.controller.start_response_comparison(displayed, Path(source), output)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start comparison. {exc}")
+            return
+        self._response_message("Checking design B and preparing the comparison…")
         self._enable(False)
         self.progress.start(12)
 
@@ -843,6 +893,13 @@ class DesktopApp:
                     self.comparison_output = event.output
                     self.open_report_button.grid(row=1, column=1, padx=(10, 0), pady=(5, 0))
                     self._comparison_message(f"Comparison saved to {event.output}")
+            elif event.kind == "response_comparison":
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    self._response_message(f"Could not save comparison. {message}")
+                else:
+                    self.response_comparison_output = event.output
+                    self._response_message(f"Saved comparison to {event.output.name}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]
@@ -943,6 +1000,20 @@ class DesktopApp:
             self._comparison_message(f"Could not open {report}.\n{exc}")
         else:
             self._comparison_message(f"Opening {report}")
+
+    def open_response_comparison(self):
+        output = self.response_comparison_output
+        if self.controller.busy or output is None:
+            return
+        try:
+            if not output.is_file():
+                self.response_comparison_output = None
+                self._enable(True)
+                self._response_message(f"The last comparison PNG is no longer available. {output.name}")
+                return
+            _open_path(output)
+        except OSError as exc:
+            self._response_message(f"Could not open {output.name}. {exc}")
 
     def close(self):
         if self.controller.busy:

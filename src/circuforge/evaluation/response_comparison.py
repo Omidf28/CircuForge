@@ -3,18 +3,19 @@ from io import BytesIO
 from pathlib import Path
 
 from circuforge.artifacts import require_new_path, write_new_bytes
-from circuforge.contracts import Waveform
+from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
 
 
-def _load_trace(path: Path, label: str) -> tuple[Waveform, dict]:
+def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict]:
     try:
-        result = read_measured_design(path)
+        result = read_measured_design(design) if isinstance(design, Path) else design
     except (OSError, ValueError) as exc:
         raise ValueError(f"Design {label}: {exc}") from exc
 
     wave, best = result.waveform, result.best
-    if wave is None or best is None or not best.verified or best.measured_cutoff_hz is None:
+    if (result.status == "simulation_failed" or wave is None or best is None
+            or not best.verified or best.measured_cutoff_hz is None):
         raise ValueError(f"Design {label}: choose a design with complete measured results")
     spec = result.request.spec
     return wave, {
@@ -29,8 +30,8 @@ def _load_trace(path: Path, label: str) -> tuple[Waveform, dict]:
     }
 
 
-def write_response_comparison(design_a: Path, design_b: Path, output: Path) -> dict:
-    """Write a standalone PNG, keeping each response on its recorded frequency grid."""
+def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path) -> dict:
+    """Compare an archived or already loaded result against a second audited design."""
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
