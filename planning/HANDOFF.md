@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.25 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.25` packages `81eaeb5` with measured
+frequency-response export from the CLI and desktop. All 678 tests, 27
+installed CLI/HTTP calls and 54 archive checksums passed. Fresh installation
+and upgrade from 0.4.24 matched the original response CSV for five archived
+inputs offline. The quickstart example, withdrawn live desktop test and
+both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0425-windows-handoff--2026-11-30).
+
 ## Measured frequency-response CSV — 2026-11-30
 
 P7-C24 is complete on `codex/measured-response-csv` at `373c020`.

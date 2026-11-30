@@ -37,7 +37,7 @@ that negative result is preserved rather than converted to a passing design.
 
 ## Export a saved frequency response
 
-On the local development branch, use `response-export` with a folder or ZIP
+In 0.4.25, use `response-export` with a folder or ZIP
 created by the measured `design` workflow.
 
 ```powershell

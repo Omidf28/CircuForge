@@ -1,5 +1,35 @@
 # Local handoff bundles
 
+## CircuForge 0.4.25 Windows handoff — 2026-11-30
+
+`Releases/CircuForge-0.4.25-local-81eaeb5-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,546,726-byte
+archive has SHA-256 `7a17d19d58b11b3b6fa58ee464622f062ade937ea4ececede0ae7abe564822c8`.
+Start the checked local installation with `Releases/v0425/Open CircuForge 0.4.25.cmd`.
+
+Open the bundled measured design, then choose **Save response CSV…**.
+From the extracted folder, the installed CLI reproduces the same file.
+
+```powershell
+python -m circuforge response-export --design .\examples\measured-design.zip --output .\measured-response.csv
+```
+
+The bundle includes the 601-sample result at
+`examples/measured-frequency-response.csv`. The columns record frequency in
+Hz, the real and imaginary transfer, gain in dB and phase in degrees.
+Exports use saved measurements and preserve the recorded target status.
+
+Source `81eaeb5c3d78dc5a88c4252336304d93fd831036` passed 678 tests without
+skips and 27 installed CLI/HTTP calls. The independent wheel builds matched
+byte for byte. All 42 runtime files and 54 archive checksums were verified.
+
+Fresh installation and upgrade from 0.4.24 both reproduced the original
+CSV byte for byte through the CLI and desktop for five archived inputs,
+including two measured target misses. The export checks used zero simulator
+calls. The quickstart command reproduced the bundled example. The separate
+live desktop test used a withdrawn root, and both launcher checks passed.
+Evidence is in `Releases/v0425/final-proof.json`.
+
 ## CircuForge 0.4.24 Windows handoff — 2026-11-29
 
 `Releases/CircuForge-0.4.24-local-9ae73b2-py312.zip` contains the Python 3.12

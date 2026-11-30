@@ -295,7 +295,7 @@ is available while a measured design and valid percentages are displayed.
 
 ### Export the measured frequency response
 
-On the local development branch, **Save response CSV…** copies the measured
+In 0.4.25, **Save response CSV…** copies the measured
 AC samples to a new file after a run or after opening a saved design folder
 or ZIP. It exports every sample at the original frequency, even if the chart
 is zoomed or shows the tolerance tradeoff. The columns are frequency in Hz,
