@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.26 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.26` packages `03a11b4` with the measured
+gain and phase PNG export. All 679 tests, 27 installed CLI/HTTP calls and
+55 archive checksums passed. Fresh installation and upgrade from 0.4.25
+matched the PNGs from the CLI and desktop for five archived inputs
+offline. Both quickstart exports, the withdrawn live desktop test and both
+launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0426-windows-handoff--2026-11-30).
+
 ## Measured frequency-response PNG — 2026-11-30
 
 P7-C25 is complete on `codex/measured-response-png` at `4628188`.

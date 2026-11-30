@@ -1,8 +1,8 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.25 handoff** exports the full measured frequency
-response as CSV from the CLI and desktop.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0425-windows-handoff--2026-11-30) ·
+The **local Windows 0.4.26 handoff** exports the full measured gain and
+phase chart as PNG from the CLI and desktop.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0426-windows-handoff--2026-11-30) ·
 [CLI export](docs/OPERATIONS.md#export-a-saved-frequency-response) ·
 [Desktop export](docs/DESKTOP.md#export-the-measured-frequency-response).
 

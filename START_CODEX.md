@@ -2,9 +2,9 @@
 
 ## Current continuation (2026-11-30)
 
-The local development branch exports the full gain and phase chart with
+The local 0.4.26 Windows handoff exports the full gain and phase chart with
 `response-export --format png` or **Save response…**. See docs/OPERATIONS.md,
-docs/DESKTOP.md and planning/HANDOFF.md.
+docs/DESKTOP.md, docs/LOCAL_RELEASE.md and planning/HANDOFF.md.
 
 The local 0.4.25 Windows handoff exports recorded frequency-response samples
 through `response-export` and **Save response CSV…**. See docs/OPERATIONS.md,
