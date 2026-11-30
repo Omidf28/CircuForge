@@ -26,7 +26,7 @@ def wait_until_idle(root, app):
     assert not app.controller.busy
 
 
-def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path, monkeypatch):
+def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_path, monkeypatch):
     source_a = tmp_path / "design A"
     source_b = tmp_path / "design B"
     saved = execute_run(build_request(FormValues()), source_a, None)
@@ -37,6 +37,10 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
     archive_b = source_b / "bundle.zip"
     assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
                  "--design-a", str(archive_a), "--design-b", str(source_b), "--output", str(expected)]) == 0
+    expected_csv = tmp_path / "CLI reference.csv"
+    assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
+                 "--design-a", str(archive_a), "--design-b", str(archive_b), "--format", "csv",
+                 "--output", str(expected_csv)]) == 0
 
     root = tk.Tk()
     root.withdraw()
@@ -69,11 +73,12 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
         entered, release = Event(), Event()
         actual_writer = response_comparison.write_response_comparison
 
-        def hold_export(displayed, comparison, destination):
+        def hold_export(displayed, comparison, destination, *, output_format):
             entered.set()
             assert release.wait(8)
             assert displayed is displayed_result
-            actual_writer(displayed, comparison, destination)
+            assert output_format == "png"
+            actual_writer(displayed, comparison, destination, output_format=output_format)
 
         with monkeypatch.context() as fixture:
             fixture.setattr(response_comparison, "write_response_comparison", hold_export)
@@ -113,7 +118,26 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
         monkeypatch.setattr(desktop, "_open_path", opened.append)
         menu.invoke(3)
         assert opened == [candidate]
-        candidate.rename(tmp_path / "moved comparison.png")
+
+        difference = tmp_path / "desktop comparison.CSV"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(difference))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == difference and difference.read_bytes() == expected_csv.read_bytes()
+        menu.invoke(3)
+        assert opened == [candidate, difference]
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference and difference.read_bytes() == expected_csv.read_bytes()
+        unsupported = tmp_path / "bad format.txt"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unsupported))
+        menu.invoke(1)
+        assert not app.controller.busy and not unsupported.exists()
+        assert "Use a .png or .csv filename" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference
+
+        difference.rename(tmp_path / "moved comparison.csv")
         menu.invoke(3)
         assert app.response_comparison_output is None and menu.entrycget(3, "state") == "disabled"
         assert "no longer available" in app.response_save_label.cget("text")

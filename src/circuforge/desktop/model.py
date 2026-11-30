@@ -210,7 +210,8 @@ class RunController:
         reader = read_saved_design_zip if archive else read_saved_design
         self._launch(path, lambda: reader(path), "saved_zip" if archive else "saved_design")
 
-    def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path) -> None:
+    def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path,
+                                  *, output_format: Literal["png", "csv"] = "png") -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         comparison = comparison.expanduser().resolve()
@@ -219,7 +220,7 @@ class RunController:
         def render():
             from circuforge.evaluation.response_comparison import write_response_comparison
 
-            write_response_comparison(displayed, comparison, output)
+            write_response_comparison(displayed, comparison, output, output_format=output_format)
 
         self._launch(output, render, "response_comparison")
 

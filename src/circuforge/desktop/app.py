@@ -174,7 +174,7 @@ class DesktopApp:
         self.response_compare_menu.add_command(label="Compare with design ZIP…",
                                                state="disabled", command=lambda: self.compare_response(archive=True))
         self.response_compare_menu.add_separator()
-        self.response_compare_menu.add_command(label="Open last comparison PNG", state="disabled",
+        self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
         right.bind("<Configure>", self._right_width)
@@ -807,15 +807,18 @@ class DesktopApp:
             return
         chosen = filedialog.asksaveasfilename(
             parent=self.root, title="Save response comparison", initialfile="response-comparison.png",
-            defaultextension=".png", confirmoverwrite=False, filetypes=(("PNG chart", "*.png"),),
+            defaultextension=".png", confirmoverwrite=False,
+            filetypes=(("PNG chart", "*.png"), ("CSV differences", "*.csv")),
         )
         if not chosen:
             return
         try:
             output = Path(chosen)
-            if output.suffix.lower() != ".png":
-                raise ValueError("Use a .png filename.")
-            self.controller.start_response_comparison(displayed, Path(source), output)
+            suffix = output.suffix.lower()
+            if suffix not in {".png", ".csv"}:
+                raise ValueError("Use a .png or .csv filename.")
+            self.controller.start_response_comparison(displayed, Path(source), output,
+                                                      output_format="csv" if suffix == ".csv" else "png")
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start comparison. {exc}")
             return
@@ -1009,7 +1012,7 @@ class DesktopApp:
             if not output.is_file():
                 self.response_comparison_output = None
                 self._enable(True)
-                self._response_message(f"The last comparison PNG is no longer available. {output.name}")
+                self._response_message(f"The last response comparison is no longer available. {output.name}")
                 return
             _open_path(output)
         except OSError as exc:
