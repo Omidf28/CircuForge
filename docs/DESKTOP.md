@@ -305,6 +305,11 @@ Completed measurements remain exportable when they missed the target.
 Export uses the displayed measurement without starting ngspice. Choose
 a new filename to keep existing files intact. See the [CLI equivalent](OPERATIONS.md#export-a-saved-frequency-response).
 
+On the local development branch, **Save response…** accepts a `.csv` or
+`.png` filename. PNG renders the full measured gain and phase curves,
+with markers for the measured and target cutoffs. The chart uses the
+original sweep even when the desktop view is zoomed or shows tolerances.
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

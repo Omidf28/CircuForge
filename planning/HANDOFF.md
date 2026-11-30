@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Measured frequency-response PNG — 2026-11-30
+
+P7-C25 is complete on `codex/measured-response-png` at `4628188`.
+**Save response…** accepts CSV or PNG. Use `response-export --format png`
+for the full gain and phase chart with measured and target cutoff markers.
+The CLI defaults to CSV.
+
+All 679 tests and 27 installed CLI/HTTP calls passed. In a fresh
+installation, five archived inputs, including two measured target misses,
+produced byte-identical desktop and CLI PNGs. The generated charts had the
+same pixels as the recorded PNGs. The checks used zero simulator calls and
+preserved existing files. The source and installed live desktop tests
+passed with withdrawn roots. Evidence is in
+`Automatic_Acceptance/measured-response-png-2026-11-30/final-proof.json`.
+
 ## CircuForge 0.4.25 Windows handoff — 2026-11-30
 
 Local branch `codex/release-0.4.25` packages `81eaeb5` with measured

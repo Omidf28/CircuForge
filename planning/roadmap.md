@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C25 · Codex · Export the measured frequency-response chart
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Render the full measured gain and phase sweep as a PNG from saved evidence.
+
+**Deliverable:** Offline PNG export through the desktop response action and the response-export CLI.
+
+**Acceptance:** Match the recorded chart, preserve the CSV default and existing files, and verify PNG parity using the installed CLI and withdrawn widgets.
+
+**Depends on:** P7-C24
+
+**Evidence:** Accepted at 4628188. All 679 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched the original chart pixels and produced byte-identical PNGs from desktop and CLI offline. See planning/HANDOFF.md.
+
 #### P7-C24 · Codex · Export recorded frequency-response samples
 
 Status: done · Estimate: 4 active hours

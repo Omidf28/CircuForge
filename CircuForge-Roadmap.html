@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentMeasuredResponsePng": "P7-C25 at 4628188 renders the full saved response as PNG via the desktop and CLI. 679 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs reproduced the recorded chart pixels and matched desktop to CLI offline.",
   "currentMeasuredResponseCsv": "P7-C24 at 373c020 exports every recorded AC sample from a saved design with the CLI or desktop. 678 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs matched their original CSV byte for byte offline.",
   "currentCliTradeoffCsv": "P7-C23 at f834471 exports tolerance-budget CSV from the CLI. The 51-row default matched the desktop byte for byte. 677 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed.",
   "currentDesktopTradeoffCsv": "P7-C22 at 626dd57 saves the desktop tolerance boundary as CSV. 677 tests and 27 installed CLI/HTTP calls passed. The 51 rows matched the CLI, and an infeasible nominal design produced only the CSV header.",
@@ -904,6 +905,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C25",
+          "owner": "Codex",
+          "title": "Export the measured frequency-response chart",
+          "action": "Render the full measured gain and phase sweep as a PNG from saved evidence.",
+          "deliverable": "Offline PNG export through the desktop response action and the response-export CLI.",
+          "acceptance": "Match the recorded chart, preserve the CSV default and existing files, and verify PNG parity using the installed CLI and withdrawn widgets.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C24"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 4628188. All 679 tests and 27 installed CLI/HTTP calls passed. Five archived inputs matched the original chart pixels and produced byte-identical PNGs from desktop and CLI offline. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C24",
           "owner": "Codex",

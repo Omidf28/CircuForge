@@ -50,6 +50,14 @@ receipt contains the sample count, original measured status and zero new
 simulator calls. Both passing measurements and measured target misses can
 be exported. Invalid evidence or an existing destination gives exit code 2.
 
+On the local development branch, add `--format png` for a chart of the
+same gain and phase samples. The default format remains CSV. Both formats
+use the same audited measurement and report its recorded target status.
+
+```powershell
+python -m circuforge response-export --design ".\design-run\bundle.zip" --format png --output ".\measured-response.png"
+```
+
 ## HTTP interface
 
 ```powershell
