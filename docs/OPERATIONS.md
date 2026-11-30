@@ -77,6 +77,22 @@ sweeps produce a null common range and the chart identifies the separation.
 The command audits both inputs, preserves an existing destination and
 uses zero new ngspice calls.
 
+### Export gain and phase differences
+
+On the local development branch, add `--format csv` to get a numerical
+comparison. The default output is the PNG chart.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\saved-design" --design-b ".\examples\measured-loaded-analytic.zip" --format csv --output ".\response-difference.csv"
+```
+
+The CSV includes both gains in dB, both phases in degrees and the signed
+difference from A to B for each quantity. Its frequency grid is the sorted
+union of the recorded frequencies within the common range. Values between
+recorded samples use linear interpolation in log frequency. At recorded
+frequencies, the original values are used. A disjoint pair produces a
+header-only CSV and a zero row count in the JSON receipt.
+
 ## HTTP interface
 
 ```powershell

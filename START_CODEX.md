@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-11-30)
 
+On the local development branch, `response-compare --format csv` exports
+the signed gain and phase differences within the shared frequency range.
+See docs/OPERATIONS.md and planning/HANDOFF.md.
+
 The local 0.4.27 Windows handoff compares two saved measurements with
 `response-compare` or **Compare response** and exports the shared PNG.
 See docs/DESKTOP.md, docs/OPERATIONS.md, docs/LOCAL_RELEASE.md and

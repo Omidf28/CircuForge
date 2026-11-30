@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Export the difference between two saved responses — 2026-11-30
+
+P7-C28 is complete on `codex/response-difference-csv` at `a75d48d`.
+`response-compare --format csv` writes gain and phase for both designs and
+the signed difference from A to B. It uses the union of the recorded
+frequencies inside the common range and interpolates in log frequency.
+A disjoint pair produces a header-only file.
+
+All 684 tests, 27 installed CLI/HTTP calls and two withdrawn desktop
+checks passed. Five installed comparisons were checked against an
+independent calculation, including 801 rows from different grids.
+The default PNG reproduced the 0.4.27 sample byte for byte. The offline
+comparisons made zero new simulator calls. Evidence is in
+`Automatic_Acceptance/response-difference-csv-2026-11-30/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-gain-and-phase-differences).
+
 ## CircuForge 0.4.27 Windows handoff — 2026-11-30
 
 Local branch `codex/release-0.4.27` packages `9f69a56` with two-design

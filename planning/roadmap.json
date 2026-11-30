@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseDifferenceCsv": "P7-C28 at a75d48d adds offline CSV comparison of gain and phase on the shared frequency range. 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five installed cases were independently recalculated, and the default PNG matched 0.4.27.",
   "currentDesktopResponseComparison": "P7-C27 at 479efbc compares the displayed result with a saved folder or ZIP. 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the CLI offline, with the result view and last successful chart preserved.",
   "currentSavedResponseComparison": "P7-C26 at d859c40 overlays two audited saved RC sweeps on their original frequency grids. 681 tests, 27 installed CLI/HTTP calls and four installed offline comparisons passed, including disjoint sweeps and archived measured misses.",
   "currentMeasuredResponsePng": "P7-C25 at 4628188 renders the full saved response as PNG via the desktop and CLI. 679 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs reproduced the recorded chart pixels and matched desktop to CLI offline.",
@@ -906,6 +907,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C28",
+          "owner": "Codex",
+          "title": "Export the difference between two saved responses",
+          "action": "Align audited gain and phase samples within the recorded overlap and export signed differences.",
+          "deliverable": "Optional response-compare CSV with both responses, B minus A, and reproducible sample-grid metadata.",
+          "acceptance": "Independently verify log-frequency interpolation, native samples, reversed order, disjoint inputs and unchanged PNG output.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C27"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at a75d48d. All 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five offline installed comparisons matched independent calculations and the PNG default matched 0.4.27. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C27",
           "owner": "Codex",

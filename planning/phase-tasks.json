@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C28",
+          "owner": "Codex",
+          "title": "Export the difference between two saved responses",
+          "action": "Align audited gain and phase samples within the recorded overlap and export signed differences.",
+          "deliverable": "Optional response-compare CSV with both responses, B minus A, and reproducible sample-grid metadata.",
+          "acceptance": "Independently verify log-frequency interpolation, native samples, reversed order, disjoint inputs and unchanged PNG output.",
+          "effort": 5,
+          "dependsOn": ["P7-C27"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at a75d48d. All 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five offline installed comparisons matched independent calculations and the PNG default matched 0.4.27. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C27",
           "owner": "Codex",
           "title": "Compare measured responses from the desktop",
