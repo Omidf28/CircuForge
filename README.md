@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.27 handoff** compares two saved gain and phase
-responses in a single PNG from the CLI and desktop.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0427-windows-handoff--2026-11-30) ·
-[CLI comparison](docs/OPERATIONS.md#compare-two-saved-frequency-responses) ·
+The **local Windows 0.4.28 handoff** compares two saved gain and phase
+responses and exports their differences as CSV from the CLI and desktop.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0428-windows-handoff--2026-11-30) ·
+[CLI difference export](docs/OPERATIONS.md#export-gain-and-phase-differences) ·
 [Desktop comparison](docs/DESKTOP.md#compare-the-displayed-response-with-another-design).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

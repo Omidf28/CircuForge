@@ -323,7 +323,7 @@ settings while creating the comparison. This works without ngspice.
 Use **Open last comparison PNG** in the same menu to open the last
 successful export. See the [CLI equivalent](OPERATIONS.md#compare-two-saved-frequency-responses).
 
-On the local development branch, enter a `.csv` filename to export the
+In 0.4.28, enter a `.csv` filename to export the
 gain and phase differences from A to B. A `.png` filename saves the
 chart. The CSV uses the shared frequency range and the same log-frequency
 interpolation as the CLI. If the frequency ranges are disjoint, the file

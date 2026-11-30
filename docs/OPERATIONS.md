@@ -79,7 +79,7 @@ uses zero new ngspice calls.
 
 ### Export gain and phase differences
 
-On the local development branch, add `--format csv` to get a numerical
+In 0.4.28, add `--format csv` to get a numerical
 comparison. The default output is the PNG chart.
 
 ```powershell

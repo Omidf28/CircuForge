@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.28 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.28` packages `a74a744` with desktop and CLI
+CSV difference export. All 684 tests, 27 installed CLI/HTTP calls and 57
+archive checksums passed. Fresh installation and upgrade from 0.4.27
+matched the desktop and CLI CSVs for three cases offline. The quickstart
+reproduced the packaged 801-row example. The withdrawn desktop tests and
+both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0428-windows-handoff--2026-11-30).
+
 ## Export response differences from the desktop — 2026-11-30
 
 P7-C29 is complete on `codex/desktop-response-difference-csv` at `7105c87`.

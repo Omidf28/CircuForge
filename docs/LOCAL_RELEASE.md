@@ -1,5 +1,39 @@
 # Local handoff bundles
 
+## CircuForge 0.4.28 Windows handoff — 2026-11-30
+
+`Releases/CircuForge-0.4.28-local-a74a744-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,808,722-byte
+archive has SHA-256 `f54714e60fd42e4e5509a3dd3b42840232fbacc4853739f68482973ec110276b`.
+Start the checked local installation with `Releases/v0428/Open CircuForge 0.4.28.cmd`.
+
+Open `examples/measured-e24.zip` in the desktop. Choose **Compare response**,
+select `examples/measured-loaded-analytic.zip` as design B and use a new
+`.csv` filename. From the extracted folder, the installed CLI reproduces
+the same table.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip --format csv --output .\compare-differences.csv
+```
+
+The bundled `examples/measured-response-difference.csv` has 801 rows.
+It records both gains and phases and the signed differences from A to B
+within their common frequency range. The CSV uses log-frequency
+interpolation. A disjoint pair produces a header-only CSV. PNG is the
+default comparison format.
+
+Source `a74a744c5043aac9fe5b05249b9556c7e95b1de1` passed 684 tests without
+skips and 27 installed CLI/HTTP calls. The independent wheel builds matched
+byte for byte. All 43 runtime files and 57 archive checksums were verified.
+
+Fresh installation and upgrade from 0.4.27 both matched the desktop and CLI
+CSV bytes for the 601-row, 801-row and header-only cases. The previous PNG
+and the four quickstart commands reproduced their packaged examples without
+new simulator calls. Two launcher checks and three withdrawn desktop tests
+passed. The comparison tests used separate processes after Tk failed to
+initialize the second root in a combined run. Evidence is in
+`Releases/v0428/final-proof.json`.
+
 ## CircuForge 0.4.27 Windows handoff — 2026-11-30
 
 `Releases/CircuForge-0.4.27-local-9f69a56-py312.zip` contains the Python 3.12
