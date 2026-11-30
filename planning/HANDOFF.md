@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Compare two saved frequency responses — 2026-11-30
+
+P7-C26 is complete on `codex/saved-response-comparison` at `d859c40`.
+`response-compare` audits two saved designs and writes one PNG with gain,
+phase and measured cutoff markers. Its JSON receipt keeps each target
+status, the overlap of the recorded ranges and the signed cutoff change
+from A to B. Each trace uses its original frequency grid.
+
+All 681 tests and 27 installed CLI/HTTP calls passed. In a fresh
+installation, four offline comparisons covered archived folder and ZIP
+inputs, reversed order, different sample counts and disjoint sweeps.
+The installed archived chart matched the source PNG byte for byte.
+The comparison made zero new simulator calls, preserved existing
+destinations and rejected damaged evidence. Evidence is in
+`Automatic_Acceptance/saved-response-comparison-2026-11-30/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#compare-two-saved-frequency-responses).
+
 ## CircuForge 0.4.26 Windows handoff — 2026-11-30
 
 Local branch `codex/release-0.4.26` packages `03a11b4` with the measured

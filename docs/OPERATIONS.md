@@ -58,6 +58,25 @@ use the same audited measurement and report its recorded target status.
 python -m circuforge response-export --design ".\design-run\bundle.zip" --format png --output ".\measured-response.png"
 ```
 
+## Compare two saved frequency responses
+
+On the local development branch, use `response-compare` to put two measured
+designs on the same gain and phase chart. Each input can be a saved design
+folder or ZIP. From the 0.4.26 bundle directory, with the development branch
+installed, compare the bundled unloaded and loaded examples.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\saved-design" --design-b ".\examples\measured-loaded-analytic.zip" --output ".\compare-responses.png"
+```
+
+Each trace uses its original frequency samples. Dotted markers show the
+measured cutoffs, and the legend identifies the cutoff, target and recorded
+status for each design. The JSON receipt reports both sweep ranges, the
+common frequency range and the signed cutoff change from A to B. Disjoint
+sweeps produce a null common range and the chart identifies the separation.
+The command audits both inputs, preserves an existing destination and
+uses zero new ngspice calls.
+
 ## HTTP interface
 
 ```powershell
