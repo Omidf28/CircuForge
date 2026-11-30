@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C27 · Codex · Compare measured responses from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use the displayed measurement and one audited saved design to export the shared comparison PNG in the background.
+
+**Deliverable:** A desktop response comparison menu for folder and ZIP inputs with access to the last successful PNG.
+
+**Acceptance:** Verify desktop and CLI parity, one-job behavior, preservation of the current view and recovery from damaged evidence with withdrawn widgets.
+
+**Depends on:** P7-C26
+
+**Evidence:** Accepted at 479efbc. All 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the installed CLI with zero new simulator calls. See planning/HANDOFF.md.
+
 #### P7-C26 · Codex · Compare two saved frequency responses
 
 Status: done · Estimate: 5 active hours

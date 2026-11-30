@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopResponseComparison": "P7-C27 at 479efbc compares the displayed result with a saved folder or ZIP. 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the CLI offline, with the result view and last successful chart preserved.",
   "currentSavedResponseComparison": "P7-C26 at d859c40 overlays two audited saved RC sweeps on their original frequency grids. 681 tests, 27 installed CLI/HTTP calls and four installed offline comparisons passed, including disjoint sweeps and archived measured misses.",
   "currentMeasuredResponsePng": "P7-C25 at 4628188 renders the full saved response as PNG via the desktop and CLI. 679 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs reproduced the recorded chart pixels and matched desktop to CLI offline.",
   "currentMeasuredResponseCsv": "P7-C24 at 373c020 exports every recorded AC sample from a saved design with the CLI or desktop. 678 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs matched their original CSV byte for byte offline.",

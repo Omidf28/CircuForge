@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Compare responses from the desktop — 2026-11-30
+
+P7-C27 is complete on `codex/desktop-response-comparison` at `479efbc`.
+**Compare response** uses the displayed measurement as design A and lets
+the user select a folder or ZIP for design B. It writes the shared CLI
+chart in the background and keeps the current design and zoom. The last
+successful PNG remains available after a failed attempt.
+
+All 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget
+checks passed. A fresh installation produced byte-identical desktop and
+CLI PNGs for three archived inputs with zero new simulator calls.
+An initial combined widget run stopped at a Tk initialization error.
+The accepted checks ran the two widget modules in separate processes.
+Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-2026-11-30/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#compare-the-displayed-response-with-another-design).
+
 ## Compare two saved frequency responses — 2026-11-30
 
 P7-C26 is complete on `codex/saved-response-comparison` at `d859c40`.

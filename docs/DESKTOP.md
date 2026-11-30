@@ -310,6 +310,19 @@ In 0.4.26, **Save response…** accepts a `.csv` or
 with markers for the measured and target cutoffs. The chart uses the
 original sweep even when the desktop view is zoomed or shows tolerances.
 
+### Compare the displayed response with another design
+
+On the local development branch, open or run a measured design and choose
+**Compare response** below the chart. The displayed measurement is design A.
+Choose **Compare with design folder…** or **Compare with design ZIP…** to
+select design B, then enter a new PNG filename.
+
+CircuForge checks design B and draws both recorded gain and phase sweeps
+in the background. The desktop keeps the current chart, zoom and form
+settings while creating the comparison. This works without ngspice.
+Use **Open last comparison PNG** in the same menu to open the last
+successful export. See the [CLI equivalent](OPERATIONS.md#compare-two-saved-frequency-responses).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

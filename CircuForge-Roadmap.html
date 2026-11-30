@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopResponseComparison": "P7-C27 at 479efbc compares the displayed result with a saved folder or ZIP. 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the CLI offline, with the result view and last successful chart preserved.",
   "currentSavedResponseComparison": "P7-C26 at d859c40 overlays two audited saved RC sweeps on their original frequency grids. 681 tests, 27 installed CLI/HTTP calls and four installed offline comparisons passed, including disjoint sweeps and archived measured misses.",
   "currentMeasuredResponsePng": "P7-C25 at 4628188 renders the full saved response as PNG via the desktop and CLI. 679 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs reproduced the recorded chart pixels and matched desktop to CLI offline.",
   "currentMeasuredResponseCsv": "P7-C24 at 373c020 exports every recorded AC sample from a saved design with the CLI or desktop. 678 tests, 27 installed CLI/HTTP calls and withdrawn widget checks passed. Five archived inputs matched their original CSV byte for byte offline.",
@@ -906,6 +907,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C27",
+          "owner": "Codex",
+          "title": "Compare measured responses from the desktop",
+          "action": "Use the displayed measurement and one audited saved design to export the shared comparison PNG in the background.",
+          "deliverable": "A desktop response comparison menu for folder and ZIP inputs with access to the last successful PNG.",
+          "acceptance": "Verify desktop and CLI parity, one-job behavior, preservation of the current view and recovery from damaged evidence with withdrawn widgets.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C26"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 479efbc. All 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the installed CLI with zero new simulator calls. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C26",
           "owner": "Codex",
