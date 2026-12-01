@@ -41,6 +41,10 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
     assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
                  "--design-a", str(archive_a), "--design-b", str(archive_b), "--format", "csv",
                  "--output", str(expected_csv)]) == 0
+    expected_plot = tmp_path / "CLI differences.png"
+    assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
+                 "--design-a", str(archive_a), "--design-b", str(archive_b), "--format", "difference-png",
+                 "--output", str(expected_plot)]) == 0
 
     root = tk.Tk()
     root.withdraw()
@@ -51,7 +55,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
         assert app.result == saved and app.response_compare_button.instate(["!disabled"])
-        assert app.response_compare_menu.entrycget(3, "state") == "disabled"
+        assert app.response_compare_menu.entrycget("end", "state") == "disabled"
         app.axes[0].set_xlim(55, 7500)
         axes = [axis.lines[0] for axis in app.axes]
         displayed_result = app.result
@@ -86,7 +90,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
                 menu.invoke(0)
                 assert entered.wait(5) and app.controller.busy
                 assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 3))
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 2, 3, "end"))
             finally:
                 release.set()
             wait_until_idle(root, app)
@@ -116,7 +120,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
         assert app.response_comparison_output == candidate and candidate.read_bytes() == expected.read_bytes()
         opened = []
         monkeypatch.setattr(desktop, "_open_path", opened.append)
-        menu.invoke(3)
+        menu.invoke("end")
         assert opened == [candidate]
 
         difference = tmp_path / "desktop comparison.CSV"
@@ -124,7 +128,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
         menu.invoke(1)
         wait_until_idle(root, app)
         assert app.response_comparison_output == difference and difference.read_bytes() == expected_csv.read_bytes()
-        menu.invoke(3)
+        menu.invoke("end")
         assert opened == [candidate, difference]
         menu.invoke(1)
         wait_until_idle(root, app)
@@ -137,9 +141,30 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
         assert "Use a .png or .csv filename" in app.response_save_label.cget("text")
         assert app.response_comparison_output == difference
 
-        difference.rename(tmp_path / "moved comparison.csv")
+        difference_chart = tmp_path / "desktop differences.PNG"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(difference_chart))
+        menu.invoke(2)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == difference_chart
+        assert difference_chart.read_bytes() == expected_plot.read_bytes()
+        menu.invoke("end")
+        assert opened == [candidate, difference, difference_chart]
+
+        rejected = tmp_path / "not a chart.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(rejected))
         menu.invoke(3)
-        assert app.response_comparison_output is None and menu.entrycget(3, "state") == "disabled"
+        assert not app.controller.busy and not rejected.exists()
+        assert "Use a .png filename for the difference chart" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference_chart
+
+        archive_plot = tmp_path / "ZIP differences.png"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(archive_plot))
+        menu.invoke(3)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == archive_plot and archive_plot.read_bytes() == expected_plot.read_bytes()
+        archive_plot.rename(tmp_path / "moved differences.png")
+        menu.invoke("end")
+        assert app.response_comparison_output is None and menu.entrycget("end", "state") == "disabled"
         assert "no longer available" in app.response_save_label.cget("text")
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
         assert [axis.lines[0] for axis in app.axes] == axes and app.axes[0].get_xlim() == (55, 7500)

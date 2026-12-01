@@ -173,6 +173,10 @@ class DesktopApp:
                                                state="disabled", command=self.compare_response)
         self.response_compare_menu.add_command(label="Compare with design ZIP…",
                                                state="disabled", command=lambda: self.compare_response(archive=True))
+        self.response_compare_menu.add_command(label="Plot differences with design folder…", state="disabled",
+                                               command=lambda: self.compare_response(difference_plot=True))
+        self.response_compare_menu.add_command(label="Plot differences with design ZIP…", state="disabled",
+                                               command=lambda: self.compare_response(archive=True, difference_plot=True))
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
@@ -751,9 +755,9 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in (0, 1):
+        for index in range(4):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        self.response_compare_menu.entryconfigure(3, state="normal" if can_open else "disabled")
+        self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
@@ -794,7 +798,7 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
-    def compare_response(self, *, archive=False):
+    def compare_response(self, *, archive=False, difference_plot=False):
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
@@ -805,20 +809,28 @@ class DesktopApp:
             source = filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
         if not source:
             return
+        png = ("PNG chart", "*.png")
         chosen = filedialog.asksaveasfilename(
-            parent=self.root, title="Save response comparison", initialfile="response-comparison.png",
+            parent=self.root, title="Save response differences" if difference_plot else "Save response comparison",
+            initialfile="response-differences.png" if difference_plot else "response-comparison.png",
             defaultextension=".png", confirmoverwrite=False,
-            filetypes=(("PNG chart", "*.png"), ("CSV differences", "*.csv")),
+            filetypes=(png,) if difference_plot else (png, ("CSV differences", "*.csv")),
         )
         if not chosen:
             return
         try:
             output = Path(chosen)
             suffix = output.suffix.lower()
-            if suffix not in {".png", ".csv"}:
-                raise ValueError("Use a .png or .csv filename.")
+            if difference_plot:
+                if suffix != ".png":
+                    raise ValueError("Use a .png filename for the difference chart.")
+                output_format = "difference-png"
+            else:
+                if suffix not in {".png", ".csv"}:
+                    raise ValueError("Use a .png or .csv filename.")
+                output_format = "csv" if suffix == ".csv" else "png"
             self.controller.start_response_comparison(displayed, Path(source), output,
-                                                      output_format="csv" if suffix == ".csv" else "png")
+                                                      output_format=output_format)
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start comparison. {exc}")
             return

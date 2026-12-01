@@ -211,7 +211,7 @@ class RunController:
         self._launch(path, lambda: reader(path), "saved_zip" if archive else "saved_design")
 
     def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path,
-                                  *, output_format: Literal["png", "csv"] = "png") -> None:
+                                  *, output_format: Literal["png", "csv", "difference-png"] = "png") -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         comparison = comparison.expanduser().resolve()
