@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-01)
 
+The development branch adds **Plot differences** to the desktop
+**Compare response** menu for a saved design folder or ZIP. See
+docs/DESKTOP.md and planning/HANDOFF.md.
+
 The development branch plots signed gain and phase differences with
 `response-compare --format difference-png`. The chart marks both peak
 differences within the shared frequency range. See docs/OPERATIONS.md

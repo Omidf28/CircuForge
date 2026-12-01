@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopDifferencePlot": "P7-C31 at 9c2b04d exports the signed difference PNG from the desktop. 685 tests, 27 installed CLI/HTTP calls and two withdrawn desktop checks passed. Desktop matched the CLI for mixed-grid, identical and disjoint pairs offline.",
   "currentResponseDifferencePlot": "P7-C30 at 9a4f12a plots signed gain and phase differences on the CSV grid and reports peaks. 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. The 801-row example matched the CSV, and the original PNG was unchanged.",
   "currentDesktopDifferenceCsv": "P7-C29 at 7105c87 adds CSV to the Compare response menu. 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Desktop matched the CLI for 601-row, 801-row and header-only outputs, and reproduced the existing PNG.",
   "currentResponseDifferenceCsv": "P7-C28 at a75d48d adds offline CSV comparison of gain and phase on the shared frequency range. 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five installed cases were independently recalculated, and the default PNG matched 0.4.27.",
@@ -909,6 +910,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C31",
+          "owner": "Codex",
+          "title": "Plot response differences from the desktop",
+          "action": "Expose the shared difference renderer through the existing desktop menu and worker.",
+          "deliverable": "Difference plot export for an archived design folder or ZIP and access to the latest successful PNG.",
+          "acceptance": "Match the installed CLI on mixed, identical and disjoint grids, preserve the displayed design and existing files, and verify withdrawn widget behavior.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C30"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9c2b04d. All 685 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Three desktop PNGs matched the CLI and prior verified plots byte for byte. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C30",
           "owner": "Codex",

@@ -1,5 +1,18 @@
 # CircuForge — portable handoff
 
+## Plot response differences from the desktop — 2026-12-01
+
+P7-C31 is complete on `codex/desktop-response-difference-plot` at `9c2b04d`.
+The **Compare response** menu can plot differences against a saved folder
+or ZIP. It shares the CLI renderer and reopens the last successful export.
+
+All 685 tests, 27 installed CLI/HTTP calls and two withdrawn desktop checks
+passed. The installed desktop PNGs matched the CLI and the earlier
+verified plots byte for byte for the 801-point mixed-grid pair, 601-point
+identical pair and disjoint pair. The displayed design and zoom stayed in
+place. The comparison made zero simulator calls. Evidence is in
+`Automatic_Acceptance/desktop-difference-plot-2026-12-01/final-proof.json`.
+
 ## Plot gain and phase differences — 2026-12-01
 
 P7-C30 is complete on `codex/response-difference-plot` at `9a4f12a`.

@@ -330,6 +330,13 @@ interpolation as the CLI. If the frequency ranges are disjoint, the file
 contains only the header. **Open last response comparison** opens the most
 recent successful export in either format.
 
+On the development branch, **Plot differences with design folder…** and
+**Plot differences with design ZIP…** create the signed gain and phase chart
+from the shared frequency range. The chart marks both peak differences.
+The displayed design is A and the selected design is B. Save to a new PNG
+filename and use **Open last response comparison** to open it. This uses
+the same offline renderer as `response-compare --format difference-png`.
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes
