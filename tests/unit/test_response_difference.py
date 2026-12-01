@@ -4,7 +4,7 @@ import csv
 import pytest
 
 from circuforge.contracts import Waveform
-from circuforge.evaluation.response_comparison import _write_difference_csv
+from circuforge.evaluation.response_comparison import _align_differences, _write_difference_csv, _write_difference_png
 
 
 def waveform(frequencies, gain, phase):
@@ -24,7 +24,8 @@ def test_difference_interpolates_each_trace_on_the_union_of_overlapping_frequenc
     a = waveform((1., 100., 10000.), (0., 20., 40.), (0., 20., 40.))
     b = waveform((10., 1000.), (-30., -10.), (-60., -20.))
     output = tmp_path / "comparison.csv"
-    assert _write_difference_csv(a, b, 10., 1000., output) == 3
+    aligned = _align_differences(a, b, 10., 1000.)
+    _write_difference_csv(aligned, output)
     header, rows = read_rows(output)
     assert header == ["frequency_hz", "gain_a_db", "gain_b_db", "gain_delta_db_b_minus_a",
                       "phase_a_deg", "phase_b_deg", "phase_delta_deg_b_minus_a"]
@@ -35,7 +36,7 @@ def test_difference_interpolates_each_trace_on_the_union_of_overlapping_frequenc
         assert row == pytest.approx(answer, abs=1e-12)
 
     reversed_path = tmp_path / "reverse.csv"
-    assert _write_difference_csv(b, a, 10., 1000., reversed_path) == 3
+    _write_difference_csv(_align_differences(b, a, 10., 1000.), reversed_path)
     for forward, backward in zip(rows, read_rows(reversed_path)[1], strict=True):
         f, ga, gb, dg, pa, pb, dp = forward
         assert backward == (f, gb, ga, -dg, pb, pa, -dp)
@@ -46,5 +47,22 @@ def test_difference_handles_touching_and_disjoint_ranges(tmp_path, second_grid, 
     a = waveform((1., 10.), (1., 2.), (0., 0.))
     b = waveform(second_grid, (1., 2.), (3., 4.))
     output = tmp_path / "comparison.csv"
-    assert _write_difference_csv(a, b, second_grid[0], 10., output) == len(expected)
+    aligned = _align_differences(a, b, second_grid[0], 10.)
+    _write_difference_csv(aligned, output)
     assert read_rows(output)[1] == expected
+
+    chart = tmp_path / "comparison.png"
+    peaks = _write_difference_png(aligned, chart)
+    assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    if expected:
+        assert peaks == {"gain_db": {"frequency_hz": 10., "delta": -1.},
+                         "phase_deg": {"frequency_hz": 10., "delta": 3.}}
+    else:
+        assert peaks == {"gain_db": None, "phase_deg": None}
+
+
+def test_difference_plot_chooses_lowest_frequency_when_peak_magnitudes_tie(tmp_path):
+    a = waveform((1., 10.), (0., 0.), (0., 0.))
+    b = waveform((1., 10.), (-3., 3.), (9., -9.))
+    peaks = _write_difference_png(_align_differences(a, b, 1., 10.), tmp_path / "tied.png")
+    assert peaks == {"gain_db": {"frequency_hz": 1., "delta": -3.}, "phase_deg": {"frequency_hz": 1., "delta": 9.}}

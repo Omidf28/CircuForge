@@ -34,7 +34,8 @@ def main(argv=None) -> int:
     response_compare.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
     response_compare.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
     response_compare.add_argument("--output", type=Path, required=True, help="new output file")
-    response_compare.add_argument("--format", choices=("png", "csv"), default="png", help="output format (default: png)")
+    response_compare.add_argument("--format", choices=("png", "csv", "difference-png"), default="png",
+                                  help="output format (default: png overlay)")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),

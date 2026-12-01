@@ -2,13 +2,23 @@
 import csv
 from io import BytesIO, StringIO
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import numpy as np
 
 from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
 from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
+
+
+class _AlignedDifferences(NamedTuple):
+    frequency: np.ndarray
+    gain_a: np.ndarray
+    gain_b: np.ndarray
+    gain_delta: np.ndarray
+    phase_a: np.ndarray
+    phase_b: np.ndarray
+    phase_delta: np.ndarray
 
 
 def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict]:
@@ -35,7 +45,7 @@ def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict
 
 
 def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
-                              *, output_format: Literal["png", "csv"] = "png") -> dict:
+                              *, output_format: Literal["png", "csv", "difference-png"] = "png") -> dict:
     """Compare an archived or already loaded result against a second audited design."""
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
@@ -54,12 +64,16 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
     }
     if output_format == "png":
         _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None)
-    elif output_format == "csv":
-        samples = _write_difference_csv(wave_a, wave_b, start, stop, output)
-        report.update(difference_samples=samples, difference_grid="union_of_recorded_frequencies_in_overlap",
+    elif output_format in {"csv", "difference-png"}:
+        aligned = _align_differences(wave_a, wave_b, start, stop)
+        if output_format == "csv":
+            _write_difference_csv(aligned, output)
+        else:
+            report["difference_peaks"] = _write_difference_png(aligned, output)
+        report.update(difference_samples=int(aligned.frequency.size), difference_grid="union_of_recorded_frequencies_in_overlap",
                       difference_interpolation="linear_in_log_frequency")
     else:
-        raise ValueError("Choose PNG or CSV for the comparison")
+        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
     return report
 
 
@@ -98,20 +112,54 @@ def _write_comparison_png(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, 
     write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
 
 
-def _write_difference_csv(a: Waveform, b: Waveform, start: float, stop: float, output: Path) -> int:
+def _align_differences(a: Waveform, b: Waveform, start: float, stop: float) -> _AlignedDifferences:
     """Align the sweeps on the recorded frequencies within their common range."""
     frequency = np.union1d(a.frequency_hz, b.frequency_hz)
     frequency = frequency[(frequency >= start) & (frequency <= stop)]
+    query = np.log(frequency)
+    log_a, log_b = np.log(a.frequency_hz), np.log(b.frequency_hz)
+    gain_a, gain_b = np.interp(query, log_a, a.gain_db), np.interp(query, log_b, b.gain_db)
+    phase_a, phase_b = np.interp(query, log_a, a.phase_deg), np.interp(query, log_b, b.phase_deg)
+    return _AlignedDifferences(frequency, gain_a, gain_b, gain_b - gain_a, phase_a, phase_b, phase_b - phase_a)
+
+
+def _write_difference_csv(aligned: _AlignedDifferences, output: Path) -> None:
     stream = StringIO(newline="")
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(("frequency_hz", "gain_a_db", "gain_b_db", "gain_delta_db_b_minus_a",
                      "phase_a_deg", "phase_b_deg", "phase_delta_deg_b_minus_a"))
-    if frequency.size:
-        query = np.log(frequency)
-        log_a, log_b = np.log(a.frequency_hz), np.log(b.frequency_hz)
-        gain_a, gain_b = np.interp(query, log_a, a.gain_db), np.interp(query, log_b, b.gain_db)
-        phase_a, phase_b = np.interp(query, log_a, a.phase_deg), np.interp(query, log_b, b.phase_deg)
-        columns = (frequency, gain_a, gain_b, gain_b - gain_a, phase_a, phase_b, phase_b - phase_a)
-        writer.writerows(zip(*(column.tolist() for column in columns), strict=True))
+    writer.writerows(zip(*(column.tolist() for column in aligned), strict=True))
     write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-compare-")
-    return int(frequency.size)
+
+
+def _write_difference_png(aligned: _AlignedDifferences, output: Path) -> dict:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    fig = Figure(figsize=(10, 7), layout="constrained")
+    FigureCanvasAgg(fig)
+    fig.suptitle("RC response differences · B minus A")
+    peaks = {"gain_db": None, "phase_deg": None}
+    if aligned.frequency.size:
+        gain, phase = fig.subplots(2, 1, sharex=True)
+        for axis, key, delta, label, unit, color in (
+            (gain, "gain_db", aligned.gain_delta, "Gain difference (dB)", "dB", "#086c78"),
+            (phase, "phase_deg", aligned.phase_delta, "Phase difference (degrees)", "°", "#a44821"),
+        ):
+            index = int(np.argmax(np.abs(delta)))
+            frequency, value = float(aligned.frequency[index]), float(delta[index])
+            peaks[key] = {"frequency_hz": frequency, "delta": value}
+            axis.axhline(0, color="#64748b", linestyle=":", linewidth=1)
+            axis.semilogx(aligned.frequency, delta, color=color)
+            axis.scatter([frequency], [value], color=color, zorder=3,
+                         label=f"Peak difference · {value:+.6g} {unit} at {frequency:.6g} Hz")
+            axis.set_ylabel(label)
+            axis.grid(True, which="both", alpha=.2)
+            axis.legend()
+        phase.set_xlabel("Frequency (Hz) · shared sweep range")
+    else:
+        fig.text(.5, .5, "The recorded frequency ranges do not overlap", ha="center", va="center")
+    image = BytesIO()
+    fig.savefig(image, dpi=140, format="png")
+    write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
+    return peaks

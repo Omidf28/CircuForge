@@ -175,6 +175,28 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     assert "already exists" in json.loads(capsys.readouterr().err)["error"]
     assert difference.read_bytes() == original_csv
 
+    def check_differences(figure, *args, **kwargs):
+        for axis, key in zip(figure.axes, ("gain_delta_db_b_minus_a", "phase_delta_deg_b_minus_a"), strict=True):
+            zero, trace = axis.lines
+            assert tuple(zero.get_ydata()) == (0, 0)
+            assert tuple(trace.get_xdata()) == tuple(float(row["frequency_hz"]) for row in data)
+            assert tuple(trace.get_ydata()) == tuple(float(row[key]) for row in data)
+        return original_save(figure, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", check_differences)
+    chart_path = difference.with_suffix(".png")
+    chart_args = [*args[:-1], str(chart_path), "--format", "difference-png"]
+    assert main(chart_args) == 0
+    plot_report = json.loads(capsys.readouterr().out)
+    assert plot_report["difference_samples"] == len(data) and plot_report["new_simulator_calls"] == 0
+    for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
+        peak = max(data, key=lambda row: abs(float(row[column])))
+        assert plot_report["difference_peaks"][metric] == {
+            "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column])}
+    with Image.open(chart_path) as chart:
+        assert chart.format == "PNG" and chart.size == (1400, 980)
+        chart.verify()
+
 
 @pytest.mark.integration
 def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, capsys):
@@ -201,6 +223,14 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     csv_report = json.loads(capsys.readouterr().out)
     assert csv_report["overlap_hz"] is None and csv_report["difference_samples"] == 0
     assert len(csv_output.read_text(encoding="utf-8").splitlines()) == 1
+
+    difference = tmp_path / "disjoint difference.png"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(difference), "--format", "difference-png"]) == 0
+    png_report = json.loads(capsys.readouterr().out)
+    assert png_report["overlap_hz"] is None and png_report["difference_samples"] == 0
+    assert png_report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    assert difference.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 @pytest.mark.integration
