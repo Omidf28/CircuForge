@@ -1,5 +1,12 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-01)
+
+The development branch plots signed gain and phase differences with
+`response-compare --format difference-png`. The chart marks both peak
+differences within the shared frequency range. See docs/OPERATIONS.md
+and planning/HANDOFF.md.
+
 ## Current continuation (2026-11-30)
 
 The local 0.4.28 Windows handoff exports signed gain and phase differences

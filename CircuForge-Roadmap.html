@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseDifferencePlot": "P7-C30 at 9a4f12a plots signed gain and phase differences on the CSV grid and reports peaks. 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. The 801-row example matched the CSV, and the original PNG was unchanged.",
   "currentDesktopDifferenceCsv": "P7-C29 at 7105c87 adds CSV to the Compare response menu. 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Desktop matched the CLI for 601-row, 801-row and header-only outputs, and reproduced the existing PNG.",
   "currentResponseDifferenceCsv": "P7-C28 at a75d48d adds offline CSV comparison of gain and phase on the shared frequency range. 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five installed cases were independently recalculated, and the default PNG matched 0.4.27.",
   "currentDesktopResponseComparison": "P7-C27 at 479efbc compares the displayed result with a saved folder or ZIP. 681 tests, 27 installed CLI/HTTP calls and six withdrawn widget checks passed. Three archived desktop PNGs matched the CLI offline, with the result view and last successful chart preserved.",
@@ -909,6 +910,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C30",
+          "owner": "Codex",
+          "title": "Plot signed gain and phase differences",
+          "action": "Render both difference traces and mark their peaks on the shared frequency grid.",
+          "deliverable": "Offline difference-png comparison with peak values in the receipt.",
+          "acceptance": "Match every plot point with the CSV and verify sign reversal, ties, touching and disjoint sweeps, and the existing PNG default.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C29"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9a4f12a. All 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. Installed peak reports matched the verified CSV with zero new simulator calls. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C29",
           "owner": "Codex",

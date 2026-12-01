@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C30",
+          "owner": "Codex",
+          "title": "Plot signed gain and phase differences",
+          "action": "Render both difference traces and mark their peaks on the shared frequency grid.",
+          "deliverable": "Offline difference-png comparison with peak values in the receipt.",
+          "acceptance": "Match every plot point with the CSV and verify sign reversal, ties, touching and disjoint sweeps, and the existing PNG default.",
+          "effort": 5,
+          "dependsOn": ["P7-C29"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9a4f12a. All 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. Installed peak reports matched the verified CSV with zero new simulator calls. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C29",
           "owner": "Codex",
           "title": "Export response differences from the desktop",

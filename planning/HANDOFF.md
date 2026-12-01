@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Plot gain and phase differences — 2026-12-01
+
+P7-C30 is complete on `codex/response-difference-plot` at `9a4f12a`.
+`response-compare --format difference-png` plots B minus A on the
+same shared frequency grid as the CSV. Each peak marker shows the
+signed value and frequency of the largest absolute difference.
+
+The retry passed 685 tests, 27 installed CLI/HTTP calls and one
+withdrawn desktop check. The initial integration run reused an
+existing destination filename and correctly hit the overwrite guard.
+Installed plots preserved the 801-row mixed-grid CSV, negated both
+peaks when the input order was reversed, and reported null peaks when
+the sweeps were disjoint. The default comparison PNG reproduced the
+0.4.28 sample byte for byte. Offline comparisons made zero new
+simulator calls. The accepted evidence is in
+`Automatic_Acceptance/response-difference-plot-2026-12-01/retry/final-proof.json`.
+
 ## CircuForge 0.4.28 Windows handoff — 2026-11-30
 
 Local branch `codex/release-0.4.28` packages `a74a744` with desktop and CLI

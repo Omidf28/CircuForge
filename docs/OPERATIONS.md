@@ -93,6 +93,20 @@ recorded samples use linear interpolation in log frequency. At recorded
 frequencies, the original values are used. A disjoint pair produces a
 header-only CSV and a zero row count in the JSON receipt.
 
+### Plot gain and phase differences
+
+On the development branch, `--format difference-png` plots the signed
+gain and phase differences from the same frequency grid as the CSV.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format difference-png --output ".\response-differences.png"
+```
+
+The chart marks the largest absolute difference for each quantity and
+shows its signed value and frequency. The receipt includes those values
+under `difference_peaks`. Exact ties use the lowest frequency. A disjoint
+pair produces a chart with an overlap message and two null peak values.
+
 ## HTTP interface
 
 ```powershell
