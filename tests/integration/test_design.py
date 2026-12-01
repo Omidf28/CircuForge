@@ -184,7 +184,7 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
         return original_save(figure, *args, **kwargs)
 
     monkeypatch.setattr(Figure, "savefig", check_differences)
-    chart_path = difference.with_suffix(".png")
+    chart_path = tmp_path / "A and B differences.png"
     chart_args = [*args[:-1], str(chart_path), "--format", "difference-png"]
     assert main(chart_args) == 0
     plot_report = json.loads(capsys.readouterr().out)
