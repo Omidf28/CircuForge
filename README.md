@@ -1,10 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.29 handoff** plots signed gain and phase differences
-for two saved measurements and marks the peak of each difference.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0429-windows-handoff--2026-12-02) ·
-[CLI difference plot](docs/OPERATIONS.md#plot-gain-and-phase-differences) ·
-[Desktop comparison](docs/DESKTOP.md#compare-the-displayed-response-with-another-design).
+The **local Windows 0.4.30 handoff** checks optional gain and phase
+difference limits for two saved measurements. The desktop and CLI
+report each checked peak over the shared frequency range.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0430-windows-handoff--2026-12-02) ·
+[CLI limits](docs/OPERATIONS.md#check-gain-and-phase-difference-limits) ·
+[Desktop limits](docs/DESKTOP.md#apply-gain-and-phase-difference-limits).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

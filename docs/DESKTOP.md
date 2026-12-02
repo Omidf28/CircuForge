@@ -339,7 +339,7 @@ the same offline renderer as `response-compare --format difference-png`.
 
 ### Apply gain and phase difference limits
 
-With a measured design open, choose **Compare response → Apply difference
+In 0.4.30, with a measured design open, choose **Compare response → Apply difference
 limits**. Enter a maximum absolute gain difference in dB, a maximum absolute
 phase difference in degrees, or both. Blank fields skip their checks. Limits
 are finite, nonnegative and inclusive. Zero requires identical values for

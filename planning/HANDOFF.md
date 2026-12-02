@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.30 Windows handoff — 2026-12-02
+
+P7-C34 packages source `58f6386` with gain and phase difference limits in
+the desktop and CLI. It includes two verified JSON receipts for the
+801-point example. All 688 tests, 27 installed CLI/HTTP calls and 60
+archive checksums passed. Fresh installation and upgrade from 0.4.29
+each matched four offline desktop and CLI comparison artifacts. Six
+quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0430-windows-handoff--2026-12-02).
+
 ## Apply response difference limits from the desktop — 2026-12-02
 
 P7-C33 is complete at `b8c9377`. **Compare response → Apply difference

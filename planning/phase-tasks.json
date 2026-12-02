@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C34",
+          "owner": "Codex",
+          "title": "Package response difference limits for Windows",
+          "action": "Build and verify a local Windows handoff including the desktop and CLI limit checks and real measured examples.",
+          "deliverable": "Python 3.12 wheel, tracked source, quickstart, measured examples and two assessed comparison receipts in a checksummed ZIP.",
+          "acceptance": "Reproduce the wheel and verify the tracked source, fresh installation and upgrade, quickstart exports, and withdrawn desktop agreement with the CLI.",
+          "effort": 5,
+          "dependsOn": ["P7-C33"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.30 at 58f6386 passed 688 tests, 27 installed CLI/HTTP calls, 60 checksums and two independent wheel builds. Fresh installation and upgrade each matched four offline desktop and CLI comparisons. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C33",
           "owner": "Codex",
           "title": "Apply response difference limits from the desktop",

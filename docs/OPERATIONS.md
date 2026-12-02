@@ -109,7 +109,7 @@ pair produces a chart with an overlap message and two null peak values.
 
 ### Check gain and phase difference limits
 
-Supply either or both limits when exporting any comparison format.
+In 0.4.30, supply either or both limits when exporting any comparison format.
 
 ```powershell
 python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format csv --output ".\checked-differences.csv" --max-gain-difference-db 10 --max-phase-difference-deg 12

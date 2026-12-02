@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-02)
 
+The local 0.4.30 Windows handoff includes gain and phase difference limits
+in the desktop and CLI, plus two verified sample receipts. See
+docs/LOCAL_RELEASE.md, docs/DESKTOP.md and docs/OPERATIONS.md.
+
 The development branch applies optional gain and phase difference limits
 from **Compare response** in the desktop app. The verdict appears below
 the current chart. See docs/DESKTOP.md and planning/HANDOFF.md.

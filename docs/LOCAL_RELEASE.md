@@ -1,5 +1,36 @@
 # Local handoff bundles
 
+## CircuForge 0.4.30 Windows handoff — 2026-12-02
+
+`Releases/CircuForge-0.4.30-local-58f6386-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,906,639-byte
+archive has SHA-256 `93a9e0ae45dcf263dab608324caefe815a813ce0116d641f8b726e556f78a1af`.
+Start the checked local installation with `Releases/v0430/Open CircuForge 0.4.30.cmd`.
+
+Open `examples/measured-e24.zip` in the desktop app. Choose **Compare
+response → Apply difference limits**, enter 10 dB and 12°, and select
+`examples/measured-loaded-analytic.zip` as design B. The differences are
+within both limits. With 9 dB and 11°, both limits are exceeded. The two
+receipts are `examples/response-limits-within.json` and
+`examples/response-limits-outside.json`.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip --format csv --output .\checked-differences.csv --max-gain-difference-db 10 --max-phase-difference-deg 12
+```
+
+The sample uses 801 shared frequencies and no new simulator calls. The
+signed peak gain difference is −9.54219 dB at 23 Hz. The signed peak phase
+difference is +11.5366° at 2884.032 Hz. The verdict applies to the shared
+frequency range.
+
+Source `58f63867158be258312a81776fdafe51bd1ea88c` passed 688 tests without
+skips and 27 installed CLI/HTTP simulator calls. Two wheel builds matched
+byte for byte. All 43 runtime files and 60 archive checksums were verified.
+Fresh installation and upgrade from 0.4.29 each matched the desktop and
+CLI outcomes and artifacts for four offline comparisons. Six quickstart
+exports, three withdrawn desktop tests and two window-free launcher
+checks passed. Evidence is in `Releases/v0430/final-proof.json`.
+
 ## CircuForge 0.4.29 Windows handoff — 2026-12-02
 
 `Releases/CircuForge-0.4.29-local-5f5a991-py312.zip` contains the Python 3.12
