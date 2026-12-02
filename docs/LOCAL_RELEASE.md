@@ -1,5 +1,36 @@
 # Local handoff bundles
 
+## CircuForge 0.4.31 Windows handoff — 2026-12-02
+
+`Releases/CircuForge-0.4.31-local-283ec37-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,974,130-byte
+archive has SHA-256 `421f288fd333ffc58bc99e3913102faa80c5aca2fcafd3fbf17346cc93528475`.
+Start the checked local installation with `Releases/v0431/Open CircuForge 0.4.31.cmd`.
+
+Open `examples/measured-e24.zip` in the desktop app. Choose **Compare
+response → Limit to frequency band**, enter 1000 and 2000 Hz, and enable
+**Apply difference limits** with a phase limit of 11°. Select
+`examples/measured-loaded-analytic.zip` as design B. The phase difference
+peaks at +10.84496° at 2000 Hz. Turning off the band exposes the full-sweep
+peak of +11.53660° at 2884.032 Hz, which exceeds the limit.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip --format csv --output .\band-differences.csv --frequency-band-hz 1000 2000 --max-phase-difference-deg 11
+```
+
+The bundle includes the 62-row `examples/measured-band-differences.csv`,
+the signed plot `examples/measured-band-differences.png` and the receipt
+`examples/response-band-assessment.json`. Saved-response comparison uses
+zero new simulator calls.
+
+Source `283ec376be3ef4377085583e02e9f59979a25d9f` passed 695 tests without
+skips and 27 installed CLI/HTTP simulator calls. The two wheel builds
+matched byte for byte. All 43 runtime files and 63 archive checksums
+were verified. A fresh install and upgrade from 0.4.30 each reproduced
+five desktop and CLI comparison artifacts. Seven quickstart exports, three
+withdrawn desktop tests and two window-free launcher checks passed.
+Evidence is in `Releases/v0431/final-proof.json`.
+
 ## CircuForge 0.4.30 Windows handoff — 2026-12-02
 
 `Releases/CircuForge-0.4.30-local-58f6386-py312.zip` contains the Python 3.12

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C37 · Codex · Package frequency-band comparisons for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with the desktop and CLI band selection workflows.
+
+**Deliverable:** Checksummed Python 3.12 wheel, tracked source, quickstart and a measured band CSV, plot and assessment in a ZIP.
+
+**Acceptance:** Reproduce the wheel and verify the tracked source, fresh installation and upgrade, quickstart exports and desktop agreement with the CLI.
+
+**Depends on:** P7-C36
+
+**Evidence:** Version 0.4.31 at 283ec37 passed 695 tests, 27 installed CLI/HTTP calls, 63 archive checksums and two independent wheel builds. Fresh installation and upgrade each matched five desktop and CLI comparisons offline. See docs/LOCAL_RELEASE.md.
+
 #### P7-C36 · Codex · Select a comparison band from the desktop
 
 Status: done · Estimate: 5 active hours

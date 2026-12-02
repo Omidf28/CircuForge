@@ -358,7 +358,7 @@ format. See the [CLI equivalent](OPERATIONS.md#check-gain-and-phase-difference-l
 
 ### Limit a comparison to a frequency band
 
-Open a measured design and choose **Compare response → Limit to frequency
+In 0.4.31, open a measured design and choose **Compare response → Limit to frequency
 band**. Enter the start and end in Hz, then choose a folder or ZIP
 comparison. Both saved sweeps must cover the entire band. The CSV and
 both chart formats include the band endpoints, with interpolation in log

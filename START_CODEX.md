@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-02)
 
+The local 0.4.31 Windows handoff includes desktop and CLI frequency-band
+selection with a verified 1–2 kHz comparison. See docs/LOCAL_RELEASE.md.
+
 The development branch selects a comparison band from the desktop
 **Compare response** menu. Band selection and difference limits can be
 used together. See docs/DESKTOP.md and planning/HANDOFF.md.

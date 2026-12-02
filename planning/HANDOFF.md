@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.31 Windows handoff — 2026-12-02
+
+P7-C37 packages source `283ec37` with desktop and CLI band selection.
+The ZIP includes the 62-row 1–2 kHz comparison, its signed difference plot
+and its phase-limit verdict. All 695 tests, 27 installed CLI/HTTP calls
+and 63 checksums passed. A fresh install and an upgrade from 0.4.30
+each reproduced five offline desktop and CLI comparisons. Seven
+quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0431-windows-handoff--2026-12-02).
+
 ## Select a comparison band from the desktop — 2026-12-02
 
 P7-C36 is complete at `52665af`. **Compare response → Limit to frequency

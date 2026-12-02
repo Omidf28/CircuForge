@@ -128,7 +128,7 @@ limits should read `difference_assessment.status` from standard output.
 
 ### Compare a frequency band
 
-Use `--frequency-band-hz MIN MAX` to restrict the CSV, overlay,
+In 0.4.31, use `--frequency-band-hz MIN MAX` to restrict the CSV, overlay,
 difference plot and optional limit checks to an operating band.
 The bounds are in Hz and both recorded sweeps must cover the entire
 band. The command rejects an uncovered band before writing an export.
