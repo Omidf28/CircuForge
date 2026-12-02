@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Apply response difference limits from the desktop — 2026-12-02
+
+P7-C33 is complete at `b8c9377`. **Compare response → Apply difference
+limits** enables optional gain and phase limits on any saved-design
+comparison. The desktop uses the CLI assessment and shows the verdict,
+signed peaks and frequencies below the chart. The displayed design and
+its zoom stay in place.
+
+All 688 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop checks passed. Four exports matched the installed CLI byte for
+byte across all three formats. The checks covered identical responses at
+zero limits, a result exceeding its gain limit, gain-only assessment and
+disjoint sweeps. All 43 runtime files matched the frozen source, wheel
+and installation. Evidence is in
+`Automatic_Acceptance/desktop-response-difference-limits-2026-12-02/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#apply-gain-and-phase-difference-limits).
+
 ## Check saved-response difference limits — 2026-12-02
 
 P7-C32 is complete at `8026a20`. The CLI accepts optional inclusive

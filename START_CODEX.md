@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-02)
 
+The development branch applies optional gain and phase difference limits
+from **Compare response** in the desktop app. The verdict appears below
+the current chart. See docs/DESKTOP.md and planning/HANDOFF.md.
+
 The development branch checks optional gain and phase difference limits
 with `response-compare`. The JSON receipt gives each peak and verdict in
 the shared frequency range. See docs/OPERATIONS.md and planning/HANDOFF.md.
