@@ -356,6 +356,21 @@ the fields. The values stay available until the app closes. The displayed
 design and zoom stay in place, and the saved CSV or PNG retains its usual
 format. See the [CLI equivalent](OPERATIONS.md#check-gain-and-phase-difference-limits).
 
+### Limit a comparison to a frequency band
+
+Open a measured design and choose **Compare response → Limit to frequency
+band**. Enter the start and end in Hz, then choose a folder or ZIP
+comparison. Both saved sweeps must cover the entire band. The CSV and
+both chart formats include the band endpoints, with interpolation in log
+frequency where needed.
+
+Use **Apply difference limits** alongside the band to check gain or phase
+within that interval. The app shows the band and any verdict below the
+chart. The displayed design and its zoom stay in place. If coverage is
+incomplete, the app explains the error and keeps the last successful export.
+Uncheck **Limit to frequency band** to return to the whole shared range.
+See the [CLI equivalent](OPERATIONS.md#compare-a-frequency-band).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

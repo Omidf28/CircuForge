@@ -92,8 +92,9 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
                 menu.invoke(0)
                 assert entered.wait(5) and app.controller.busy
                 assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 2, 3, 4, "end"))
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 2, 3, 4, 5, "end"))
                 assert all(entry.instate(["disabled"]) for entry in app.difference_limit_entries)
+                assert all(entry.instate(["disabled"]) for entry in app.frequency_band_entries)
             finally:
                 release.set()
             wait_until_idle(root, app)
@@ -274,6 +275,102 @@ def test_desktop_difference_limits_match_cli_and_preserve_the_display(tmp_path, 
         assert app.response_comparison_output == unchecked and unchecked.is_file()
         assert (app.result, app.output, app.status.get(), app.saved.get()) == state
         assert [axis.lines[0] for axis in app.axes] == axes and app.axes[0].get_xlim() == (45, 6000)
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_frequency_band_matches_cli_and_recovers_from_uncovered_bounds(tmp_path, monkeypatch, capsys):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    saved = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    archive = b / "bundle.zip"
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        assert menu.entrycget(5, "state") == "disabled"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        app.saved_design_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved and menu.entrycget(5, "state") == "normal"
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+
+        menu.invoke(5)
+        assert app.limit_to_frequency_band.get() and app.frequency_band_panel.winfo_manager() == "grid"
+        assert all(entry.instate(["!disabled"]) for entry in app.frequency_band_entries)
+        with monkeypatch.context() as patch:
+            patch.setattr(filedialog, "askdirectory", forbidden)
+            patch.setattr(filedialog, "askopenfilename", forbidden)
+            patch.setattr(filedialog, "asksaveasfilename", forbidden)
+            for lower, upper in (("", "2000"), ("1000", ""), ("0", "2000"),
+                                 ("2000", "1000"), ("nan", "2000"), ("1000", "inf")):
+                app.band_min_hz.set(lower)
+                app.band_max_hz.set(upper)
+                menu.invoke(0)
+                assert not app.controller.busy and app.response_comparison_output is None
+                assert "0 < start < end" in app.response_save_label.cget("text")
+
+        menu.invoke(4)
+        app.phase_difference_limit.set("180")
+        app.band_min_hz.set("1000.1")
+        app.band_max_hz.set("1000.2")
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(b))
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive))
+        cli = ["--ngspice", str(tmp_path / "absent-ngspice"), "response-compare", "--design-a", str(a),
+               "--max-phase-difference-deg", "180"]
+        for index, fmt, source in ((0, "csv", b), (1, "png", archive), (3, "difference-png", archive)):
+            suffix = ".csv" if fmt == "csv" else ".png"
+            expected = tmp_path / f"cli-{fmt}{suffix}"
+            output = tmp_path / f"desktop-{fmt}{suffix}"
+            assert main([*cli, "--design-b", str(source), "--format", fmt, "--output", str(expected),
+                         "--frequency-band-hz", "1000.1", "1000.2"]) == 0
+            captured = capsys.readouterr()
+            receipt = json.loads(captured.out)
+            assert not captured.err and receipt["new_simulator_calls"] == 0 and receipt["difference_samples"] == 2
+            monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(output))
+            menu.invoke(index)
+            wait_until_idle(root, app)
+            assert app.response_comparison_output == output and output.read_bytes() == expected.read_bytes()
+            text = app.response_save_label.cget("text")
+            assert "Frequency band 1000.1–1000.2 Hz" in text
+            assert "Within limits in the selected frequency band" in text
+
+        last_output = app.response_comparison_output
+        rejected = tmp_path / "uncovered.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(rejected))
+        app.band_min_hz.set("1")
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert "entire requested frequency band" in app.response_save_label.cget("text")
+        assert not rejected.exists() and app.response_comparison_output == last_output
+
+        menu.invoke(5)
+        assert not app.limit_to_frequency_band.get() and not app.frequency_band_panel.winfo_manager()
+        assert (app.band_min_hz.get(), app.band_max_hz.get()) == ("1", "1000.2")
+        recovered = tmp_path / "full sweep.csv"
+        expected = tmp_path / "cli-full.csv"
+        assert main([*cli, "--design-b", str(b), "--format", "csv", "--output", str(expected)]) == 0
+        captured = capsys.readouterr()
+        assert "comparison_band_hz" not in json.loads(captured.out) and not captured.err
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered))
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == recovered and recovered.read_bytes() == expected.read_bytes()
+        assert "Within limits in the shared frequency range" in app.response_save_label.cget("text")
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
         assert not (tmp_path / "unused").exists()
     finally:
         root.update_idletasks()

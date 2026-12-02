@@ -57,6 +57,12 @@ def validate_difference_limits(max_gain_difference_db: float | None,
     return limits
 
 
+def validate_frequency_band(frequency_band_hz: tuple[float, float]) -> None:
+    lower, upper = frequency_band_hz
+    if not math.isfinite(lower) or not math.isfinite(upper) or not 0 < lower < upper:
+        raise ValueError("Frequency band requires finite bounds in Hz with 0 < minimum < maximum")
+
+
 def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
                               *, output_format: Literal["png", "csv", "difference-png"] = "png",
                               max_gain_difference_db: float | None = None,
@@ -68,9 +74,7 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
     band_selected = frequency_band_hz is not None
     if frequency_band_hz is not None:
-        lower, upper = frequency_band_hz
-        if not math.isfinite(lower) or not math.isfinite(upper) or not 0 < lower < upper:
-            raise ValueError("Frequency band requires finite bounds in Hz with 0 < minimum < maximum")
+        validate_frequency_band(frequency_band_hz)
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
@@ -87,6 +91,7 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         "new_simulator_calls": 0,
     }
     if frequency_band_hz is not None:
+        lower, upper = frequency_band_hz
         if not start <= lower < upper <= stop:
             raise ValueError("Both recorded sweeps must cover the entire requested frequency band")
         start, stop = lower, upper

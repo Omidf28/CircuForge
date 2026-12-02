@@ -165,6 +165,7 @@ class RunEvent:
     error: str | None = None
     kind: RunKind = "design"
     difference_assessment: dict | None = None
+    frequency_band_hz: tuple[float, float] | None = None
 
 
 class RunController:
@@ -216,7 +217,8 @@ class RunController:
     def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path,
                                   *, output_format: Literal["png", "csv", "difference-png"] = "png",
                                   max_gain_difference_db: float | None = None,
-                                  max_phase_difference_deg: float | None = None) -> None:
+                                  max_phase_difference_deg: float | None = None,
+                                  frequency_band_hz: tuple[float, float] | None = None) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         comparison = comparison.expanduser().resolve()
@@ -228,8 +230,10 @@ class RunController:
             report = write_response_comparison(
                 displayed, comparison, output, output_format=output_format,
                 max_gain_difference_db=max_gain_difference_db, max_phase_difference_deg=max_phase_difference_deg,
+                frequency_band_hz=frequency_band_hz,
             )
-            return RunEvent(output, kind="response_comparison", difference_assessment=report.get("difference_assessment"))
+            return RunEvent(output, kind="response_comparison", difference_assessment=report.get("difference_assessment"),
+                            frequency_band_hz=frequency_band_hz)
 
         self._launch(output, render, "response_comparison")
 

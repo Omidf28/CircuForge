@@ -46,11 +46,12 @@ def _open_path(path: Path) -> None:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
-def _difference_assessment_message(assessment: dict) -> str:
+def _difference_assessment_message(assessment: dict, *, band_selected: bool = False) -> str:
     if assessment["status"] == "no_overlap":
         return "No shared frequency range. Difference limits could not be checked."
     verdict = "Within limits" if assessment["status"] == "within_limits" else "Outside limits"
-    lines = [f"{verdict} in the shared frequency range"]
+    scope = "the selected frequency band" if band_selected else "the shared frequency range"
+    lines = [f"{verdict} in {scope}"]
     for metric, label, unit in (("gain_db", "Gain", "dB"), ("phase_deg", "Phase", "°")):
         check = assessment["metrics"].get(metric)
         if check is not None:
@@ -195,12 +196,29 @@ class DesktopApp:
         self.apply_difference_limits = tk.BooleanVar(root, value=False)
         self.response_compare_menu.add_checkbutton(label="Apply difference limits", state="disabled",
                                                     variable=self.apply_difference_limits,
-                                                    command=self._toggle_difference_limits)
+                                                    command=lambda: self._toggle_response_option(
+                                                        self.apply_difference_limits, self.difference_limits_panel,
+                                                        self.difference_limit_entries[0]))
+        self.limit_to_frequency_band = tk.BooleanVar(root, value=False)
+        self.response_compare_menu.add_checkbutton(label="Limit to frequency band", state="disabled",
+                                                    variable=self.limit_to_frequency_band,
+                                                    command=lambda: self._toggle_response_option(
+                                                        self.limit_to_frequency_band, self.frequency_band_panel,
+                                                        self.frequency_band_entries[0]))
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
-        self._build_difference_limits_panel(foot)
+        self.difference_limits_panel, fields, self.difference_limit_entries = (
+            self._build_response_option_panel(foot, 5, ("Gain limit (dB)", "Phase limit (°)"),
+                                              "Leave either field blank to skip that check.")
+        )
+        self.gain_difference_limit, self.phase_difference_limit = fields
+        self.frequency_band_panel, fields, self.frequency_band_entries = (
+            self._build_response_option_panel(foot, 6, ("Band start (Hz)", "Band end (Hz)"),
+                                              "Both saved responses must cover the entire band.")
+        )
+        self.band_min_hz, self.band_max_hz = fields
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
@@ -208,30 +226,28 @@ class DesktopApp:
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
 
-    def _build_difference_limits_panel(self, foot):
-        self.difference_limits_panel = tk.Frame(foot, bg=BG)
-        self.difference_limits_panel.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(5, 0))
-        self.difference_limits_panel.grid_remove()
-        self.gain_difference_limit = tk.StringVar(self.root)
-        self.phase_difference_limit = tk.StringVar(self.root)
-        self.difference_limit_entries = []
-        for column, (label, variable) in enumerate((
-            ("Gain limit (dB)", self.gain_difference_limit),
-            ("Phase limit (°)", self.phase_difference_limit),
-        )):
-            tk.Label(self.difference_limits_panel, text=label, bg=BG, fg=INK).grid(row=0, column=2 * column, sticky="w")
-            entry = ttk.Entry(self.difference_limits_panel, textvariable=variable, width=9, state="disabled")
+    def _build_response_option_panel(self, foot, row, labels, hint):
+        panel = tk.Frame(foot, bg=BG)
+        panel.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        panel.grid_remove()
+        variables = []
+        entries = []
+        for column, label in enumerate(labels):
+            variable = tk.StringVar(self.root)
+            tk.Label(panel, text=label, bg=BG, fg=INK).grid(row=0, column=2 * column, sticky="w")
+            entry = ttk.Entry(panel, textvariable=variable, width=9, state="disabled")
             entry.grid(row=0, column=2 * column + 1, sticky="w", padx=(5, 14))
-            self.difference_limit_entries.append(entry)
-        tk.Label(self.difference_limits_panel, text="Leave either field blank to skip that check.",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=1, column=0, columnspan=4, sticky="w")
+            variables.append(variable)
+            entries.append(entry)
+        tk.Label(panel, text=hint, bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=1, column=0, columnspan=4, sticky="w")
+        return panel, variables, entries
 
-    def _toggle_difference_limits(self):
-        if self.apply_difference_limits.get():
-            self.difference_limits_panel.grid()
-            self.difference_limit_entries[0].focus_set()
+    def _toggle_response_option(self, enabled, panel, first_entry):
+        if enabled.get():
+            panel.grid()
+            first_entry.focus_set()
         else:
-            self.difference_limits_panel.grid_remove()
+            panel.grid_remove()
 
     def _build_tolerance_panel(self, foot):
         toggles = tk.Frame(foot, bg=BG)
@@ -800,10 +816,10 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in range(5):
+        for index in range(6):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
-        for entry in self.difference_limit_entries:
+        for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
             entry.configure(state="normal" if can_compare else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
@@ -850,6 +866,16 @@ class DesktopApp:
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
         gain_limit = phase_limit = None
+        frequency_band_hz = None
+        if self.limit_to_frequency_band.get():
+            from circuforge.evaluation.response_comparison import validate_frequency_band
+
+            try:
+                frequency_band_hz = (float(self.band_min_hz.get()), float(self.band_max_hz.get()))
+                validate_frequency_band(frequency_band_hz)
+            except ValueError:
+                self._response_message("Enter a band start and end in Hz with 0 < start < end. Use finite numbers.")
+                return
         if self.apply_difference_limits.get():
             from circuforge.evaluation.response_comparison import validate_difference_limits
 
@@ -892,6 +918,7 @@ class DesktopApp:
             self.controller.start_response_comparison(
                 displayed, Path(source), output, output_format=output_format,
                 max_gain_difference_db=gain_limit, max_phase_difference_deg=phase_limit,
+                frequency_band_hz=frequency_band_hz,
             )
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start comparison. {exc}")
@@ -977,8 +1004,13 @@ class DesktopApp:
                 else:
                     self.response_comparison_output = event.output
                     message = f"Saved comparison to {event.output.name}"
+                    if event.frequency_band_hz is not None:
+                        lower, upper = event.frequency_band_hz
+                        message += f"\nFrequency band {lower:.12g}–{upper:.12g} Hz"
                     if event.difference_assessment is not None:
-                        message += "\n" + _difference_assessment_message(event.difference_assessment)
+                        message += "\n" + _difference_assessment_message(
+                            event.difference_assessment, band_selected=event.frequency_band_hz is not None,
+                        )
                     self._response_message(message)
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
