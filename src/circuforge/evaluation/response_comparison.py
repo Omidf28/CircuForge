@@ -45,17 +45,24 @@ def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict
     }
 
 
-def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
-                              *, output_format: Literal["png", "csv", "difference-png"] = "png",
-                              max_gain_difference_db: float | None = None,
-                              max_phase_difference_deg: float | None = None) -> dict:
-    """Compare an archived or already loaded result against a second audited design."""
+def validate_difference_limits(max_gain_difference_db: float | None,
+                               max_phase_difference_deg: float | None) -> dict[str, float]:
+    """Return the requested finite, nonnegative limits keyed by response metric."""
     limits = {}
     for metric, limit in (("gain_db", max_gain_difference_db), ("phase_deg", max_phase_difference_deg)):
         if limit is not None:
             if not math.isfinite(limit) or limit < 0:
                 raise ValueError(f"{metric} difference limit must be finite and nonnegative")
             limits[metric] = limit
+    return limits
+
+
+def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
+                              *, output_format: Literal["png", "csv", "difference-png"] = "png",
+                              max_gain_difference_db: float | None = None,
+                              max_phase_difference_deg: float | None = None) -> dict:
+    """Compare an archived or already loaded result against a second audited design."""
+    limits = validate_difference_limits(max_gain_difference_db, max_phase_difference_deg)
     if output_format not in {"png", "csv", "difference-png"}:
         raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
     require_new_path(output)

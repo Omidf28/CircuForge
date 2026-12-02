@@ -46,6 +46,21 @@ def _open_path(path: Path) -> None:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
+def _difference_assessment_message(assessment: dict) -> str:
+    if assessment["status"] == "no_overlap":
+        return "No shared frequency range. Difference limits could not be checked."
+    verdict = "Within limits" if assessment["status"] == "within_limits" else "Outside limits"
+    lines = [f"{verdict} in the shared frequency range"]
+    for metric, label, unit in (("gain_db", "Gain", "dB"), ("phase_deg", "Phase", "°")):
+        check = assessment["metrics"].get(metric)
+        if check is not None:
+            peak = check["peak"]
+            relation = "within" if check["within_limit"] else "exceeds"
+            lines.append(f"{label} {peak['delta']:+.6g} {unit} at {peak['frequency_hz']:.6g} Hz"
+                         f" · {relation} {check['limit']:.6g} {unit} limit")
+    return "\n".join(lines)
+
+
 class DesktopApp:
     def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -177,16 +192,46 @@ class DesktopApp:
                                                command=lambda: self.compare_response(difference_plot=True))
         self.response_compare_menu.add_command(label="Plot differences with design ZIP…", state="disabled",
                                                command=lambda: self.compare_response(archive=True, difference_plot=True))
+        self.apply_difference_limits = tk.BooleanVar(root, value=False)
+        self.response_compare_menu.add_checkbutton(label="Apply difference limits", state="disabled",
+                                                    variable=self.apply_difference_limits,
+                                                    command=self._toggle_difference_limits)
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
+        self._build_difference_limits_panel(foot)
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
         for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
+
+    def _build_difference_limits_panel(self, foot):
+        self.difference_limits_panel = tk.Frame(foot, bg=BG)
+        self.difference_limits_panel.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.difference_limits_panel.grid_remove()
+        self.gain_difference_limit = tk.StringVar(self.root)
+        self.phase_difference_limit = tk.StringVar(self.root)
+        self.difference_limit_entries = []
+        for column, (label, variable) in enumerate((
+            ("Gain limit (dB)", self.gain_difference_limit),
+            ("Phase limit (°)", self.phase_difference_limit),
+        )):
+            tk.Label(self.difference_limits_panel, text=label, bg=BG, fg=INK).grid(row=0, column=2 * column, sticky="w")
+            entry = ttk.Entry(self.difference_limits_panel, textvariable=variable, width=9, state="disabled")
+            entry.grid(row=0, column=2 * column + 1, sticky="w", padx=(5, 14))
+            self.difference_limit_entries.append(entry)
+        tk.Label(self.difference_limits_panel, text="Leave either field blank to skip that check.",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=1, column=0, columnspan=4, sticky="w")
+
+    def _toggle_difference_limits(self):
+        if self.apply_difference_limits.get():
+            self.difference_limits_panel.grid()
+            self.difference_limit_entries[0].focus_set()
+        else:
+            self.difference_limits_panel.grid_remove()
 
     def _build_tolerance_panel(self, foot):
         toggles = tk.Frame(foot, bg=BG)
@@ -755,9 +800,11 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in range(4):
+        for index in range(5):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
+        for entry in self.difference_limit_entries:
+            entry.configure(state="normal" if can_compare else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
@@ -802,6 +849,19 @@ class DesktopApp:
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
+        gain_limit = phase_limit = None
+        if self.apply_difference_limits.get():
+            from circuforge.evaluation.response_comparison import validate_difference_limits
+
+            gain = self.gain_difference_limit.get().strip()
+            phase = self.phase_difference_limit.get().strip()
+            try:
+                gain_limit = float(gain) if gain else None
+                phase_limit = float(phase) if phase else None
+                validate_difference_limits(gain_limit, phase_limit)
+            except ValueError:
+                self._response_message("Enter a finite, nonnegative number for each difference limit you want to check.")
+                return
         if archive:
             source = filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
                                                  filetypes=(("Design ZIP", "*.zip"),))
@@ -829,8 +889,10 @@ class DesktopApp:
                 if suffix not in {".png", ".csv"}:
                     raise ValueError("Use a .png or .csv filename.")
                 output_format = "csv" if suffix == ".csv" else "png"
-            self.controller.start_response_comparison(displayed, Path(source), output,
-                                                      output_format=output_format)
+            self.controller.start_response_comparison(
+                displayed, Path(source), output, output_format=output_format,
+                max_gain_difference_db=gain_limit, max_phase_difference_deg=phase_limit,
+            )
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start comparison. {exc}")
             return
@@ -914,7 +976,10 @@ class DesktopApp:
                     self._response_message(f"Could not save comparison. {message}")
                 else:
                     self.response_comparison_output = event.output
-                    self._response_message(f"Saved comparison to {event.output.name}")
+                    message = f"Saved comparison to {event.output.name}"
+                    if event.difference_assessment is not None:
+                        message += "\n" + _difference_assessment_message(event.difference_assessment)
+                    self._response_message(message)
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]

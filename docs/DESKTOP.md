@@ -337,6 +337,25 @@ The displayed design is A and the selected design is B. Save to a new PNG
 filename and use **Open last response comparison** to open it. This uses
 the same offline renderer as `response-compare --format difference-png`.
 
+### Apply gain and phase difference limits
+
+With a measured design open, choose **Compare response → Apply difference
+limits**. Enter a maximum absolute gain difference in dB, a maximum absolute
+phase difference in degrees, or both. Blank fields skip their checks. Limits
+are finite, nonnegative and inclusive. Zero requires identical values for
+that metric on the shared sweep.
+
+Choose any folder or ZIP comparison and save to a new file. Below the chart,
+the app shows whether the differences are within the limits. For each
+requested metric it shows the signed difference from A to B at the peak and
+its frequency. If the sweeps share no frequencies, the app reports that the
+limits could not be checked. The verdict applies to the shared frequency range.
+
+Uncheck **Apply difference limits** to make comparisons without applying
+the fields. The values stay available until the app closes. The displayed
+design and zoom stay in place, and the saved CSV or PNG retains its usual
+format. See the [CLI equivalent](OPERATIONS.md#check-gain-and-phase-difference-limits).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

@@ -164,6 +164,7 @@ class RunEvent:
     result: DesignResult | None = None
     error: str | None = None
     kind: RunKind = "design"
+    difference_assessment: dict | None = None
 
 
 class RunController:
@@ -184,7 +185,7 @@ class RunController:
         request = validate_desktop_request(request)
         root = root.expanduser().resolve()
         output = root / f"run-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
-        self._launch(output, lambda: self._runner(request, output, executable), "design")
+        self._launch(output, lambda: RunEvent(output, result=self._runner(request, output, executable)), "design")
         return output
 
     def start_comparison(self, comparison: Path, output: Path) -> Path:
@@ -197,6 +198,7 @@ class RunController:
             from circuforge.evaluation.comparison_report import write_comparison_report
 
             write_comparison_report(comparison, output)
+            return RunEvent(output, kind="comparison")
 
         self._launch(output, render, "comparison")
         return output
@@ -208,10 +210,13 @@ class RunController:
 
         path = path.expanduser().resolve()
         reader = read_saved_design_zip if archive else read_saved_design
-        self._launch(path, lambda: reader(path), "saved_zip" if archive else "saved_design")
+        kind: RunKind = "saved_zip" if archive else "saved_design"
+        self._launch(path, lambda: RunEvent(path, result=reader(path), kind=kind), kind)
 
     def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path,
-                                  *, output_format: Literal["png", "csv", "difference-png"] = "png") -> None:
+                                  *, output_format: Literal["png", "csv", "difference-png"] = "png",
+                                  max_gain_difference_db: float | None = None,
+                                  max_phase_difference_deg: float | None = None) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         comparison = comparison.expanduser().resolve()
@@ -220,16 +225,20 @@ class RunController:
         def render():
             from circuforge.evaluation.response_comparison import write_response_comparison
 
-            write_response_comparison(displayed, comparison, output, output_format=output_format)
+            report = write_response_comparison(
+                displayed, comparison, output, output_format=output_format,
+                max_gain_difference_db=max_gain_difference_db, max_phase_difference_deg=max_phase_difference_deg,
+            )
+            return RunEvent(output, kind="response_comparison", difference_assessment=report.get("difference_assessment"))
 
         self._launch(output, render, "response_comparison")
 
-    def _launch(self, output: Path, run: Callable[[], DesignResult | None], kind: RunKind) -> None:
+    def _launch(self, output: Path, run: Callable[[], RunEvent], kind: RunKind) -> None:
         self.busy = True
 
         def work():
             try:
-                event = RunEvent(output, result=run(), kind=kind)
+                event = run()
             except Exception as exc:
                 event = RunEvent(output, error=f"{type(exc).__name__}: {exc}", kind=kind)
             self._events.put(event)
