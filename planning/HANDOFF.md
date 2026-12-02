@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.29 Windows handoff — 2026-12-02
+
+Local branch `codex/release-0.4.29` packages `5f5a991` with the signed
+gain and phase difference plots. All 685 tests, 27 installed CLI/HTTP
+calls and 58 archive checksums passed. Fresh installation and upgrade
+from 0.4.28 reproduced the same desktop and CLI PNGs for all three saved
+pairs. The quickstart reproduced the 801-point sample. The withdrawn
+desktop tests and both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0429-windows-handoff--2026-12-02).
+
 ## Plot response differences from the desktop — 2026-12-01
 
 P7-C31 is complete on `codex/desktop-response-difference-plot` at `9c2b04d`.

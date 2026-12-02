@@ -1,5 +1,38 @@
 # Local handoff bundles
 
+## CircuForge 0.4.29 Windows handoff — 2026-12-02
+
+`Releases/CircuForge-0.4.29-local-5f5a991-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,896,708-byte
+archive has SHA-256 `7ee7eadebc56d2b1ce2caf500bee057fd024c093a4a183ffeda247fda99a575c`.
+Start the checked local installation with `Releases/v0429/Open CircuForge 0.4.29.cmd`.
+
+Open `examples/measured-e24.zip` and choose **Compare response**,
+then **Plot differences with design ZIP…**. Select
+`examples/measured-loaded-analytic.zip` as design B and save a new PNG.
+From the extracted folder, the CLI reproduces the bundled chart.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip --format difference-png --output .\plot-differences.png
+```
+
+`examples/measured-response-difference.png` plots B minus A at the same
+801 frequencies as the CSV. The figure marks the signed gain and phase
+differences with the largest magnitudes. The receipt includes both
+peak frequencies. A pair with disjoint sweeps produces a PNG with an
+overlap message and null peaks.
+
+Source `5f5a991c6d4cd9aafd37968651124a8fdbe4a50a` passed 685 tests without
+skips and 27 installed CLI/HTTP calls. The two independent wheel builds
+matched byte for byte. All 43 runtime files and 58 archive checksums
+were verified.
+
+Fresh installation and upgrade from 0.4.28 both produced byte-identical
+desktop and CLI difference PNGs for the mixed-grid, identical and disjoint
+cases. The quickstart reproduced the packaged 801-point plot with both
+peak values. Three withdrawn desktop checks and two launcher checks passed.
+Evidence is in `Releases/v0429/final-proof.json`.
+
 ## CircuForge 0.4.28 Windows handoff — 2026-11-30
 
 `Releases/CircuForge-0.4.28-local-a74a744-py312.zip` contains the Python 3.12

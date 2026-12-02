@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-02)
+
+The local 0.4.29 Windows handoff exports signed difference plots from
+**Compare response** and `response-compare --format difference-png`.
+See docs/DESKTOP.md, docs/OPERATIONS.md and docs/LOCAL_RELEASE.md.
+
 ## Current continuation (2026-12-01)
 
 The development branch adds **Plot differences** to the desktop

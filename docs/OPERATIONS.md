@@ -95,7 +95,7 @@ header-only CSV and a zero row count in the JSON receipt.
 
 ### Plot gain and phase differences
 
-On the development branch, `--format difference-png` plots the signed
+In 0.4.29, `--format difference-png` plots the signed
 gain and phase differences from the same frequency grid as the CSV.
 
 ```powershell
