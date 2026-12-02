@@ -1,10 +1,15 @@
 """Align measured comparisons without extrapolating or requiring a simulator."""
 import csv
+import json
+import math
 
 import pytest
 
 from circuforge.contracts import Waveform
-from circuforge.evaluation.response_comparison import _align_differences, _write_difference_csv, _write_difference_png
+from circuforge.cli import main
+from circuforge.evaluation.response_comparison import (
+    _align_differences, _assess_differences, _difference_peaks, _write_difference_csv, _write_difference_png,
+)
 
 
 def waveform(frequencies, gain, phase):
@@ -52,7 +57,8 @@ def test_difference_handles_touching_and_disjoint_ranges(tmp_path, second_grid, 
     assert read_rows(output)[1] == expected
 
     chart = tmp_path / "comparison.png"
-    peaks = _write_difference_png(aligned, chart)
+    peaks = _difference_peaks(aligned)
+    _write_difference_png(aligned, chart, peaks)
     assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     if expected:
         assert peaks == {"gain_db": {"frequency_hz": 10., "delta": -1.},
@@ -61,8 +67,32 @@ def test_difference_handles_touching_and_disjoint_ranges(tmp_path, second_grid, 
         assert peaks == {"gain_db": None, "phase_deg": None}
 
 
-def test_difference_plot_chooses_lowest_frequency_when_peak_magnitudes_tie(tmp_path):
+def test_difference_limits_use_signed_peaks_and_include_the_exact_boundary():
     a = waveform((1., 10.), (0., 0.), (0., 0.))
     b = waveform((1., 10.), (-3., 3.), (9., -9.))
-    peaks = _write_difference_png(_align_differences(a, b, 1., 10.), tmp_path / "tied.png")
+    peaks = _difference_peaks(_align_differences(a, b, 1., 10.))
     assert peaks == {"gain_db": {"frequency_hz": 1., "delta": -3.}, "phase_deg": {"frequency_hz": 1., "delta": 9.}}
+    gain_only = _assess_differences({"gain_db": 3.}, peaks)
+    assert gain_only == {
+        "status": "within_limits",
+        "metrics": {"gain_db": {"limit": 3., "peak": peaks["gain_db"], "within_limit": True}},
+    }
+
+    both = _assess_differences({"gain_db": math.nextafter(3., 0.), "phase_deg": 9.}, peaks)
+    assert both["status"] == "outside_limits"
+    assert both["metrics"]["gain_db"]["within_limit"] is False
+    assert both["metrics"]["phase_deg"]["within_limit"] is True
+
+
+@pytest.mark.parametrize("flag,value,metric", [
+    ("--max-gain-difference-db", "-0.1", "gain_db"),
+    ("--max-phase-difference-deg", "nan", "phase_deg"),
+    ("--max-gain-difference-db", "inf", "gain_db"),
+])
+def test_invalid_comparison_limits_are_rejected_before_loading_or_writing(tmp_path, capsys, flag, value, metric):
+    output = tmp_path / "ignored.csv"
+    assert main(["response-compare", "--design-a", "missing-a", "--design-b", "missing-b", "--format", "csv",
+                 "--output", str(output), f"{flag}={value}"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and not output.exists()
+    assert json.loads(captured.err)["error"] == f"{metric} difference limit must be finite and nonnegative"

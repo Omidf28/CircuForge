@@ -107,6 +107,25 @@ shows its signed value and frequency. The receipt includes those values
 under `difference_peaks`. Exact ties use the lowest frequency. A disjoint
 pair produces a chart with an overlap message and two null peak values.
 
+### Check gain and phase difference limits
+
+Supply either or both limits when exporting any comparison format.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format csv --output ".\checked-differences.csv" --max-gain-difference-db 10 --max-phase-difference-deg 12
+```
+
+The limits are finite, nonnegative and inclusive. Zero requires identical
+values for the selected metric on the shared frequency grid. The JSON
+receipt includes a `difference_assessment` with the limit, signed peak,
+peak frequency and verdict for each requested metric. The overall status
+is `within_limits` when every requested check passes, `outside_limits`
+when any fails, or `no_overlap` when there is no shared frequency range.
+With no overlap, each requested peak and verdict is null. The assessment
+covers the recorded and log-interpolated values in the shared range.
+Exit code 0 indicates the requested export was written. Scripts enforcing
+limits should read `difference_assessment.status` from standard output.
+
 ## HTTP interface
 
 ```powershell

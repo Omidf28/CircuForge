@@ -132,6 +132,7 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     assert not captured.err
     report = json.loads(captured.out)
     assert report["status"] == "comparison_written" and report["new_simulator_calls"] == 0
+    assert "difference_assessment" not in report and "difference_samples" not in report
     assert report["output"] == str(output)
     assert report["overlap_hz"] == {"minimum": 1., "maximum": 1e6}
     assert report["design_a"]["measured_status"] == "passed" and report["design_a"]["topology"] == "rc_lowpass"
@@ -185,7 +186,8 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
 
     monkeypatch.setattr(Figure, "savefig", check_differences)
     chart_path = tmp_path / "A and B differences.png"
-    chart_args = [*args[:-1], str(chart_path), "--format", "difference-png"]
+    chart_args = [*args[:-1], str(chart_path), "--format", "difference-png",
+                  "--max-gain-difference-db", "0", "--max-phase-difference-deg", "180"]
     assert main(chart_args) == 0
     plot_report = json.loads(capsys.readouterr().out)
     assert plot_report["difference_samples"] == len(data) and plot_report["new_simulator_calls"] == 0
@@ -196,6 +198,13 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     with Image.open(chart_path) as chart:
         assert chart.format == "PNG" and chart.size == (1400, 980)
         chart.verify()
+    assert plot_report["difference_assessment"] == {
+        "status": "outside_limits",
+        "metrics": {
+            "gain_db": {"limit": 0., "peak": plot_report["difference_peaks"]["gain_db"], "within_limit": False},
+            "phase_deg": {"limit": 180., "peak": plot_report["difference_peaks"]["phase_deg"], "within_limit": True},
+        },
+    }
 
 
 @pytest.mark.integration
@@ -219,9 +228,12 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
 
     csv_output = output.with_suffix(".csv")
     assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
-                 "--output", str(csv_output), "--format", "csv"]) == 0
+                 "--output", str(csv_output), "--format", "csv", "--max-gain-difference-db", "0"]) == 0
     csv_report = json.loads(capsys.readouterr().out)
     assert csv_report["overlap_hz"] is None and csv_report["difference_samples"] == 0
+    assert csv_report["difference_assessment"] == {
+        "status": "no_overlap", "metrics": {"gain_db": {"limit": 0., "peak": None, "within_limit": None}},
+    }
     assert len(csv_output.read_text(encoding="utf-8").splitlines()) == 1
 
     difference = tmp_path / "disjoint difference.png"

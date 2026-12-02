@@ -36,6 +36,10 @@ def main(argv=None) -> int:
     response_compare.add_argument("--output", type=Path, required=True, help="new output file")
     response_compare.add_argument("--format", choices=("png", "csv", "difference-png"), default="png",
                                   help="output format (default: png overlay)")
+    response_compare.add_argument("--max-gain-difference-db", type=float, metavar="DB",
+                                  help="inclusive limit for absolute gain difference in the shared range")
+    response_compare.add_argument("--max-phase-difference-deg", type=float, metavar="DEG",
+                                  help="inclusive limit for absolute phase difference in the shared range")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -92,7 +96,11 @@ def main(argv=None) -> int:
         if args.command == "response-compare":
             from circuforge.evaluation.response_comparison import write_response_comparison
 
-            report = write_response_comparison(args.design_a, args.design_b, args.output, output_format=args.format)
+            report = write_response_comparison(
+                args.design_a, args.design_b, args.output, output_format=args.format,
+                max_gain_difference_db=args.max_gain_difference_db,
+                max_phase_difference_deg=args.max_phase_difference_deg,
+            )
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0
         if args.command in {"tolerance-report", "tolerance-budget"}:

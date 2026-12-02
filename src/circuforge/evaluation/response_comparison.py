@@ -1,6 +1,7 @@
 """Compare the AC sweeps of two audited saved RC designs."""
 import csv
 from io import BytesIO, StringIO
+import math
 from pathlib import Path
 from typing import Literal, NamedTuple
 
@@ -45,8 +46,18 @@ def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict
 
 
 def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
-                              *, output_format: Literal["png", "csv", "difference-png"] = "png") -> dict:
+                              *, output_format: Literal["png", "csv", "difference-png"] = "png",
+                              max_gain_difference_db: float | None = None,
+                              max_phase_difference_deg: float | None = None) -> dict:
     """Compare an archived or already loaded result against a second audited design."""
+    limits = {}
+    for metric, limit in (("gain_db", max_gain_difference_db), ("phase_deg", max_phase_difference_deg)):
+        if limit is not None:
+            if not math.isfinite(limit) or limit < 0:
+                raise ValueError(f"{metric} difference limit must be finite and nonnegative")
+            limits[metric] = limit
+    if output_format not in {"png", "csv", "difference-png"}:
+        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
@@ -62,18 +73,21 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         "cutoff_delta_hz_b_minus_a": b["measured_cutoff_hz"] - a["measured_cutoff_hz"],
         "new_simulator_calls": 0,
     }
-    if output_format == "png":
-        _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None)
-    elif output_format in {"csv", "difference-png"}:
+    if output_format != "png" or limits:
         aligned = _align_differences(wave_a, wave_b, start, stop)
-        if output_format == "csv":
-            _write_difference_csv(aligned, output)
-        else:
-            report["difference_peaks"] = _write_difference_png(aligned, output)
         report.update(difference_samples=int(aligned.frequency.size), difference_grid="union_of_recorded_frequencies_in_overlap",
                       difference_interpolation="linear_in_log_frequency")
-    else:
-        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
+        if output_format == "difference-png" or limits:
+            peaks = _difference_peaks(aligned)
+        if limits:
+            report["difference_assessment"] = _assess_differences(limits, peaks)
+        if output_format == "csv":
+            _write_difference_csv(aligned, output)
+        elif output_format == "difference-png":
+            _write_difference_png(aligned, output, peaks)
+            report["difference_peaks"] = peaks
+    if output_format == "png":
+        _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None)
     return report
 
 
@@ -132,23 +146,48 @@ def _write_difference_csv(aligned: _AlignedDifferences, output: Path) -> None:
     write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-compare-")
 
 
-def _write_difference_png(aligned: _AlignedDifferences, output: Path) -> dict:
+def _difference_peaks(aligned: _AlignedDifferences) -> dict:
+    peaks = {"gain_db": None, "phase_deg": None}
+    if aligned.frequency.size:
+        for metric, delta in (("gain_db", aligned.gain_delta), ("phase_deg", aligned.phase_delta)):
+            index = int(np.argmax(np.abs(delta)))
+            peaks[metric] = {"frequency_hz": float(aligned.frequency[index]), "delta": float(delta[index])}
+    return peaks
+
+
+def _assess_differences(limits: dict, peaks: dict) -> dict:
+    metrics = {}
+    for metric, limit in limits.items():
+        peak = peaks[metric]
+        magnitude = abs(peak["delta"]) if peak is not None else None
+        metrics[metric] = {
+            "limit": limit,
+            "peak": peak,
+            "within_limit": magnitude <= limit if magnitude is not None else None,
+        }
+    if all(check["peak"] is None for check in metrics.values()):
+        status = "no_overlap"
+    elif all(check["within_limit"] for check in metrics.values()):
+        status = "within_limits"
+    else:
+        status = "outside_limits"
+    return {"status": status, "metrics": metrics}
+
+
+def _write_difference_png(aligned: _AlignedDifferences, output: Path, peaks: dict) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
     fig = Figure(figsize=(10, 7), layout="constrained")
     FigureCanvasAgg(fig)
     fig.suptitle("RC response differences · B minus A")
-    peaks = {"gain_db": None, "phase_deg": None}
     if aligned.frequency.size:
         gain, phase = fig.subplots(2, 1, sharex=True)
         for axis, key, delta, label, unit, color in (
             (gain, "gain_db", aligned.gain_delta, "Gain difference (dB)", "dB", "#086c78"),
             (phase, "phase_deg", aligned.phase_delta, "Phase difference (degrees)", "°", "#a44821"),
         ):
-            index = int(np.argmax(np.abs(delta)))
-            frequency, value = float(aligned.frequency[index]), float(delta[index])
-            peaks[key] = {"frequency_hz": frequency, "delta": value}
+            frequency, value = peaks[key]["frequency_hz"], peaks[key]["delta"]
             axis.axhline(0, color="#64748b", linestyle=":", linewidth=1)
             axis.semilogx(aligned.frequency, delta, color=color)
             axis.scatter([frequency], [value], color=color, zorder=3,
@@ -162,4 +201,3 @@ def _write_difference_png(aligned: _AlignedDifferences, output: Path) -> dict:
     image = BytesIO()
     fig.savefig(image, dpi=140, format="png")
     write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
-    return peaks
