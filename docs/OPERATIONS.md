@@ -134,13 +134,15 @@ The bounds are in Hz and both recorded sweeps must cover the entire
 band. The command rejects an uncovered band before writing an export.
 
 ```powershell
-python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-gain-difference-db 10 --max-phase-difference-deg 12 --format csv --output ".\band-differences.csv"
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11 --format csv --output ".\band-differences.csv"
 ```
 
 The receipt keeps the full sweep intersection in `overlap_hz` and
 reports the requested interval in `comparison_band_hz`. The comparison
 includes both band endpoints once, interpolated in log frequency where
 needed. This also supports a band between two recorded samples.
+Between successive grid points the interpolated difference is linear
+in log frequency, so its absolute maximum occurs at a grid point.
 Saved cutoff values still describe the full recorded measurements.
 
 ## HTTP interface

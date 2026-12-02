@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonBand": "P7-C35 at 4a3b6f3 limits saved-response comparisons to a selected frequency band in the CLI. All 695 tests, 27 installed CLI/HTTP calls, eight offline exports and one withdrawn desktop regression passed. The 62-row mixed-grid result matched independent interpolation.",
   "currentDesktopDifferenceLimits": "P7-C33 at b8c9377 applies optional gain and phase difference limits from the desktop Compare response menu. All 688 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Four desktop exports matched the installed CLI byte for byte.",
   "currentResponseDifferenceLimits": "P7-C32 at 8026a20 checks optional inclusive gain and phase limits on saved responses. All 688 tests, 27 installed CLI/HTTP calls, eight offline comparisons and one withdrawn desktop check passed.",
   "currentDesktopDifferencePlot": "P7-C31 at 9c2b04d exports the signed difference PNG from the desktop. 685 tests, 27 installed CLI/HTTP calls and two withdrawn desktop checks passed. Desktop matched the CLI for mixed-grid, identical and disjoint pairs offline.",

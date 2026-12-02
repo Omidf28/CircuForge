@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Compare a selected frequency band — 2026-12-02
+
+P7-C35 is complete at `4a3b6f3`. The CLI accepts `--frequency-band-hz MIN MAX`
+for CSV, overlay, signed difference plots and optional difference limits.
+The requested band must be covered by both sweeps. Both endpoints take
+part in log-frequency interpolation, even between recorded samples.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and one withdrawn desktop
+regression passed. Eight installed offline exports and two coverage
+rejections passed. An independent interpolation matched all 62 rows in
+the 1–2 kHz mixed-grid example. Its phase peak was +10.84496° at 2000 Hz,
+within 11°. The full sweep peaked at +11.53660° at 2884.032 Hz. The three
+full-sweep exports matched the 0.4.30 reference files byte for byte.
+Evidence is in `Automatic_Acceptance/response-comparison-band-2026-12-02/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#compare-a-frequency-band).
+
 ## CircuForge 0.4.30 Windows handoff — 2026-12-02
 
 P7-C34 packages source `58f6386` with gain and phase difference limits in

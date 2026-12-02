@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C35",
+          "owner": "Codex",
+          "title": "Compare a selected frequency band",
+          "action": "Allow CLI response comparisons and limit assessments over a frequency band covered by both saved sweeps.",
+          "deliverable": "Band option for all comparison formats with interpolated endpoints and band metadata in the JSON receipt.",
+          "acceptance": "Verify invalid and uncovered bands, a band between samples, interpolation on mixed grids, all chart formats and preserved full-sweep outputs.",
+          "effort": 5,
+          "dependsOn": ["P7-C34"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 4a3b6f3. All 695 tests, 27 installed CLI/HTTP calls, eight offline exports, two coverage rejections and one withdrawn desktop regression passed. All 62 mixed-grid rows matched independent interpolation. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C34",
           "owner": "Codex",
           "title": "Package response difference limits for Windows",

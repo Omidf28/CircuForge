@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-02)
 
+The development branch restricts saved-response comparisons to an optional
+frequency band in the CLI. Both sweeps must cover the selected band. See
+docs/OPERATIONS.md and planning/HANDOFF.md.
+
 The local 0.4.30 Windows handoff includes gain and phase difference limits
 in the desktop and CLI, plus two verified sample receipts. See
 docs/LOCAL_RELEASE.md, docs/DESKTOP.md and docs/OPERATIONS.md.

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C35 · Codex · Compare a selected frequency band
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Allow CLI response comparisons and limit assessments over a frequency band covered by both saved sweeps.
+
+**Deliverable:** Band option for all comparison formats with interpolated endpoints and band metadata in the JSON receipt.
+
+**Acceptance:** Verify invalid and uncovered bands, a band between samples, interpolation on mixed grids, all chart formats and preserved full-sweep outputs.
+
+**Depends on:** P7-C34
+
+**Evidence:** Accepted at 4a3b6f3. All 695 tests, 27 installed CLI/HTTP calls, eight offline exports, two coverage rejections and one withdrawn desktop regression passed. All 62 mixed-grid rows matched independent interpolation. See planning/HANDOFF.md.
+
 #### P7-C34 · Codex · Package response difference limits for Windows
 
 Status: done · Estimate: 5 active hours
