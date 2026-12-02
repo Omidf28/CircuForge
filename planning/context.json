@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseDifferenceLimits": "P7-C32 at 8026a20 checks optional inclusive gain and phase limits on saved responses. All 688 tests, 27 installed CLI/HTTP calls, eight offline comparisons and one withdrawn desktop check passed.",
   "currentDesktopDifferencePlot": "P7-C31 at 9c2b04d exports the signed difference PNG from the desktop. 685 tests, 27 installed CLI/HTTP calls and two withdrawn desktop checks passed. Desktop matched the CLI for mixed-grid, identical and disjoint pairs offline.",
   "currentResponseDifferencePlot": "P7-C30 at 9a4f12a plots signed gain and phase differences on the CSV grid and reports peaks. 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. The 801-row example matched the CSV, and the original PNG was unchanged.",
   "currentDesktopDifferenceCsv": "P7-C29 at 7105c87 adds CSV to the Compare response menu. 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Desktop matched the CLI for 601-row, 801-row and header-only outputs, and reproduced the existing PNG.",

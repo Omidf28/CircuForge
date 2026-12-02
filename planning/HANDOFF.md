@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Check saved-response difference limits — 2026-12-02
+
+P7-C32 is complete at `8026a20`. The CLI accepts optional inclusive
+gain and phase difference limits for CSV and both PNG formats. The JSON
+receipt reports the signed peak, its frequency and the verdict for each
+requested metric over the shared sweep. Disjoint sweeps report `no_overlap`.
+
+All 688 tests, 27 installed CLI/HTTP simulator calls and one withdrawn
+desktop regression passed. Eight installed offline comparisons verified the
+three formats, stricter limits, reversed inputs, zero limits on identical
+inputs, disjoint sweeps and the existing overlay. The 801-point mixed-grid
+example met 10 dB and 12° limits and exceeded 9 dB and 11° limits. Its CSV
+and difference PNG matched the 0.4.29 files byte for byte. The original
+overlay also matched its reference file. Evidence is in
+`Automatic_Acceptance/response-difference-limits-2026-12-02/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#check-gain-and-phase-difference-limits).
+
 ## CircuForge 0.4.29 Windows handoff — 2026-12-02
 
 Local branch `codex/release-0.4.29` packages `5f5a991` with the signed

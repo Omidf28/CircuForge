@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C32 · Codex · Check saved-response difference limits
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Check optional gain and phase limits against the peak absolute differences over the shared sweep.
+
+**Deliverable:** CLI flags and a JSON assessment with the signed peaks and per-metric verdicts.
+
+**Acceptance:** Verify inclusive limits, invalid values, reversed inputs, identical and disjoint sweeps, all comparison formats and unchanged reference outputs.
+
+**Depends on:** P7-C31
+
+**Evidence:** Accepted at 8026a20. All 688 tests, 27 installed CLI/HTTP calls, eight offline comparisons and one withdrawn desktop check passed. The reference CSV and PNG files matched byte for byte. See planning/HANDOFF.md.
+
 #### P7-C31 · Codex · Plot response differences from the desktop
 
 Status: done · Estimate: 4 active hours

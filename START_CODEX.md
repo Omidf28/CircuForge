@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-02)
 
+The development branch checks optional gain and phase difference limits
+with `response-compare`. The JSON receipt gives each peak and verdict in
+the shared frequency range. See docs/OPERATIONS.md and planning/HANDOFF.md.
+
 The local 0.4.29 Windows handoff exports signed difference plots from
 **Compare response** and `response-compare --format difference-png`.
 See docs/DESKTOP.md, docs/OPERATIONS.md and docs/LOCAL_RELEASE.md.
