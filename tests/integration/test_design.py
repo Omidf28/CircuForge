@@ -208,6 +208,52 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
 
 
 @pytest.mark.integration
+def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_path, capsys, monkeypatch):
+    from matplotlib.figure import Figure
+
+    a = real_designs / "design-lowpass/cli"
+    b = real_designs / "design-target-miss/cli/bundle.zip"
+    args = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-compare",
+            "--design-a", str(a), "--design-b", str(b)]
+    lower, upper = 1000.1, 1000.2
+    bounded = [*args, "--frequency-band-hz", str(lower), str(upper), "--max-phase-difference-deg", "180"]
+    output = tmp_path / "band.csv"
+    assert main([*bounded, "--format", "csv", "--output", str(output)]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["comparison_band_hz"] == {"minimum": lower, "maximum": upper}
+    assert receipt["overlap_hz"] == {"minimum": 1., "maximum": 1e6}
+    assert receipt["difference_samples"] == 2 and receipt["new_simulator_calls"] == 0
+    assert receipt["difference_grid"] == "union_of_recorded_frequencies_and_band_endpoints"
+    assert receipt["difference_assessment"]["status"] == "within_limits"
+    with output.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [float(row["frequency_hz"]) for row in rows] == [lower, upper]
+
+    saved = Figure.savefig
+
+    def check_chart(figure, *args, **kwargs):
+        assert all(axis.get_xlim() == (lower, upper) for axis in figure.axes)
+        for axis in figure.axes:
+            assert any(tuple(line.get_xdata()) == (lower, upper) for line in axis.lines)
+        return saved(figure, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", check_chart)
+    for fmt in ("png", "difference-png"):
+        chart = tmp_path / f"band-{fmt}.png"
+        assert main([*bounded, "--format", fmt, "--output", str(chart)]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert report["difference_assessment"] == receipt["difference_assessment"]
+        assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    for low, high in (("0.5", "10"), ("2e6", "3e6")):
+        rejected = tmp_path / "out of coverage.csv"
+        assert main([*args, "--frequency-band-hz", low, high, "--format", "csv", "--output", str(rejected)]) == 2
+        captured = capsys.readouterr()
+        assert not captured.out and not rejected.exists()
+        assert "entire requested frequency band" in json.loads(captured.err)["error"]
+
+
+@pytest.mark.integration
 def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, capsys):
     request = DesignRequest.model_validate({
         "spec": {"cutoff_hz": 15915494.309, "max_evaluations": 1, "timeout_s": 2.0,

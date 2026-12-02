@@ -126,6 +126,23 @@ covers the recorded and log-interpolated values in the shared range.
 Exit code 0 indicates the requested export was written. Scripts enforcing
 limits should read `difference_assessment.status` from standard output.
 
+### Compare a frequency band
+
+Use `--frequency-band-hz MIN MAX` to restrict the CSV, overlay,
+difference plot and optional limit checks to an operating band.
+The bounds are in Hz and both recorded sweeps must cover the entire
+band. The command rejects an uncovered band before writing an export.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-gain-difference-db 10 --max-phase-difference-deg 12 --format csv --output ".\band-differences.csv"
+```
+
+The receipt keeps the full sweep intersection in `overlap_hz` and
+reports the requested interval in `comparison_band_hz`. The comparison
+includes both band endpoints once, interpolated in log frequency where
+needed. This also supports a band between two recorded samples.
+Saved cutoff values still describe the full recorded measurements.
+
 ## HTTP interface
 
 ```powershell

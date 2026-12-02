@@ -40,6 +40,8 @@ def main(argv=None) -> int:
                                   help="inclusive limit for absolute gain difference in the shared range")
     response_compare.add_argument("--max-phase-difference-deg", type=float, metavar="DEG",
                                   help="inclusive limit for absolute phase difference in the shared range")
+    response_compare.add_argument("--frequency-band-hz", type=float, nargs=2, metavar=("MIN", "MAX"),
+                                  help="compare only within this band, which both sweeps must cover")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -100,6 +102,7 @@ def main(argv=None) -> int:
                 args.design_a, args.design_b, args.output, output_format=args.format,
                 max_gain_difference_db=args.max_gain_difference_db,
                 max_phase_difference_deg=args.max_phase_difference_deg,
+                frequency_band_hz=tuple(args.frequency_band_hz) if args.frequency_band_hz is not None else None,
             )
             print(json.dumps(report, indent=2, allow_nan=False))
             return 0

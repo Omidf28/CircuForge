@@ -84,6 +84,31 @@ def test_difference_limits_use_signed_peaks_and_include_the_exact_boundary():
     assert both["metrics"]["phase_deg"]["within_limit"] is True
 
 
+def test_band_interpolates_both_endpoints_even_without_recorded_samples():
+    a = waveform((1., 100.), (0., 20.), (0., 40.))
+    b = waveform((1., 100.), (0., 40.), (0., 20.))
+    aligned = _align_differences(a, b, 10., 10. ** 1.5, include_endpoints=True)
+    assert aligned.frequency.tolist() == [10., 10. ** 1.5]
+    assert aligned.gain_delta.tolist() == pytest.approx([10., 15.])
+    assert aligned.phase_delta.tolist() == pytest.approx([-10., -15.])
+    peaks = _difference_peaks(aligned)
+    assert all(peak["frequency_hz"] == 10. ** 1.5 for peak in peaks.values())
+    assert _assess_differences({"gain_db": 16., "phase_deg": 16.}, peaks)["status"] == "within_limits"
+
+    aligned = _align_differences(a, b, 1., 100., include_endpoints=True)
+    assert aligned.frequency.tolist() == [1., 100.]
+
+
+@pytest.mark.parametrize("bounds", [("0", "10"), ("10", "10"), ("20", "10"), ("nan", "10"), ("10", "inf")])
+def test_invalid_frequency_bands_are_rejected_before_loading_or_writing(tmp_path, capsys, bounds):
+    output = tmp_path / "ignored.csv"
+    assert main(["response-compare", "--design-a", "missing-a", "--design-b", "missing-b", "--format", "csv",
+                 "--output", str(output), "--frequency-band-hz", *bounds]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and not output.exists()
+    assert "finite bounds in Hz" in json.loads(captured.err)["error"]
+
+
 @pytest.mark.parametrize("flag,value,metric", [
     ("--max-gain-difference-db", "-0.1", "gain_db"),
     ("--max-phase-difference-deg", "nan", "phase_deg"),
