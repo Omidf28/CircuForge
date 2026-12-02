@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C36",
+          "owner": "Codex",
+          "title": "Select a comparison band from the desktop",
+          "action": "Expose frequency bounds in the comparison menu and display their scope with the optional limit verdict.",
+          "deliverable": "Band fields for folder and ZIP comparisons with the shared CLI validation and rendering.",
+          "acceptance": "Verify invalid and uncovered bands, all three formats, mixed and narrow grids, full-range recovery and the preserved displayed design using withdrawn widgets.",
+          "effort": 5,
+          "dependsOn": ["P7-C35"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 52665af. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Five offline exports matched the installed CLI and prior verified outputs. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C35",
           "owner": "Codex",
           "title": "Compare a selected frequency band",

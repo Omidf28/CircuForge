@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-02)
 
+The development branch selects a comparison band from the desktop
+**Compare response** menu. Band selection and difference limits can be
+used together. See docs/DESKTOP.md and planning/HANDOFF.md.
+
 The development branch restricts saved-response comparisons to an optional
 frequency band in the CLI. Both sweeps must cover the selected band. See
 docs/OPERATIONS.md and planning/HANDOFF.md.

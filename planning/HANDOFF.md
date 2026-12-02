@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Select a comparison band from the desktop — 2026-12-02
+
+P7-C36 is complete at `52665af`. **Compare response → Limit to frequency
+band** accepts two bounds in Hz. The desktop uses the same band rules as
+the CLI and shows the band and any difference-limit verdict below the
+chart. Incomplete coverage preserves the last successful export.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop tests passed. Five offline desktop exports matched the installed
+CLI and prior verified outputs byte for byte. The 62-row 1–2 kHz example
+met the 11° phase limit across all three formats. A band between samples
+included both endpoints. Turning off the band restored the 801-row
+comparison and its outside-limit verdict. The displayed design and zoom
+stayed in place. Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-band-2026-12-02/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#limit-a-comparison-to-a-frequency-band).
+
 ## Compare a selected frequency band — 2026-12-02
 
 P7-C35 is complete at `4a3b6f3`. The CLI accepts `--frequency-band-hz MIN MAX`
