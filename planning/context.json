@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
   "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
   "currentResponseComparisonExit": "P7-C41 at 8b90d80 adds opt-in CLI exit codes for saved-response difference limits. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. Reports are preserved for exceeded limits and disjoint sweeps.",
   "currentDesktopResponseComparisonJson": "P7-C39 at 69887b5 saves response comparison JSON from the desktop. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data.",

@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## Check the responses cited in a saved comparison — 2026-12-03
+
+P7-C44 is complete at `5bda0ee`. The CLI `response-verify` command audits
+two explicit saved inputs and compares their SHA-256 fingerprints with
+the report. The receipt identifies mismatches per input. Exit 0 means
+both match, 1 means a mismatch, and 2 indicates an invalid input.
+
+All 706 tests and 27 installed CLI/HTTP simulator calls passed. Eight
+installed offline cases confirmed four matches, two mismatches and two
+rejections, with zero new simulation calls and the original files
+preserved. Evidence is in
+`Automatic_Acceptance/verify-comparison-responses-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#check-the-input-responses-of-a-saved-report).
+
 ## Identify the responses used in a comparison — 2026-12-03
 
 P7-C43 is complete at `740ad74`. JSON exports from the CLI and desktop

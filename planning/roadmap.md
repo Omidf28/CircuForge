@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C44 · Codex · Check the responses cited in a saved comparison
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Audit explicit folder or ZIP inputs and compare each response fingerprint with the existing JSON report.
+
+**Deliverable:** Offline verification command with per-input results and distinct exit codes for matches, mismatches and invalid input.
+
+**Acceptance:** Verify matching responses, swapped or replaced inputs, malformed and legacy reports, preserved files and no simulator calls.
+
+**Depends on:** P7-C43
+
+**Evidence:** Accepted at 5bda0ee. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed. See planning/HANDOFF.md.
+
 #### P7-C43 · Codex · Identify the recorded responses in comparison reports
 
 Status: done · Estimate: 4 active hours

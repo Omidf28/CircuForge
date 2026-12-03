@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-03)
 
+The development CLI can verify the recorded responses cited in a saved
+comparison using `response-verify`. See docs/OPERATIONS.md.
+
 The development desktop and CLI JSON reports include an independently
 reproducible SHA-256 digest for each full recorded response.
 See docs/OPERATIONS.md and planning/HANDOFF.md.

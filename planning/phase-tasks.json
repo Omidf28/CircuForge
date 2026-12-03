@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C44",
+          "owner": "Codex",
+          "title": "Check the responses cited in a saved comparison",
+          "action": "Audit explicit folder or ZIP inputs and compare each response fingerprint with the existing JSON report.",
+          "deliverable": "Offline verification command with per-input results and distinct exit codes for matches, mismatches and invalid input.",
+          "acceptance": "Verify matching responses, swapped or replaced inputs, malformed and legacy reports, preserved files and no simulator calls.",
+          "effort": 4,
+          "dependsOn": ["P7-C43"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 5bda0ee. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C43",
           "owner": "Codex",
           "title": "Identify the recorded responses in comparison reports",

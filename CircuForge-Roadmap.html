@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
   "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
   "currentResponseComparisonExit": "P7-C41 at 8b90d80 adds opt-in CLI exit codes for saved-response difference limits. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. Reports are preserved for exceeded limits and disjoint sweeps.",
   "currentDesktopResponseComparisonJson": "P7-C39 at 69887b5 saves response comparison JSON from the desktop. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data.",
@@ -919,6 +920,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C44",
+          "owner": "Codex",
+          "title": "Check the responses cited in a saved comparison",
+          "action": "Audit explicit folder or ZIP inputs and compare each response fingerprint with the existing JSON report.",
+          "deliverable": "Offline verification command with per-input results and distinct exit codes for matches, mismatches and invalid input.",
+          "acceptance": "Verify matching responses, swapped or replaced inputs, malformed and legacy reports, preserved files and no simulator calls.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C43"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 5bda0ee. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C43",
           "owner": "Codex",
