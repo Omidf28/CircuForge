@@ -1,5 +1,34 @@
 # Local handoff bundles
 
+## CircuForge 0.4.32 Windows handoff — 2026-12-03
+
+`Releases/CircuForge-0.4.32-local-c7898de-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,979,844-byte
+archive has SHA-256 `a7c520c00cd4c890afc556495642338370e4ba3810e40f58ca0fe3e185833327`.
+Start the checked local installation with `Releases/v0432/Open CircuForge 0.4.32.cmd`.
+
+Open `examples/measured-e24.zip` in the desktop app. In **Compare
+response**, select `examples/measured-loaded-analytic.zip` as design B and
+save with the **JSON report** format. To reproduce the band report, set
+the band to 1000–2000 Hz and apply an 11° phase limit.
+
+```powershell
+python -m circuforge response-compare --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip --format json --output .\comparison-band-report.json --frequency-band-hz 1000 2000 --max-phase-difference-deg 11
+```
+
+The packaged `examples/comparison-band-report.json` records a peak phase
+difference of +10.84496° within the limit. `examples/comparison-full-report.json`
+records +11.53660° and exceeds the same limit over the full shared sweep.
+Both reports use the archived measurements without new simulator calls.
+
+Source `c7898de0b8216032a9837e78e25b53d556fe8a65` passed 695 tests without
+skips and 27 installed CLI/HTTP simulator calls. Two wheel builds matched
+byte for byte. All 43 runtime files and 65 archive checksums were verified.
+A fresh install and upgrade from 0.4.31 each reproduced both JSON reports
+through the desktop. Eight quickstart exports, three withdrawn desktop
+tests and two window-free launcher checks passed. Evidence is in
+`Releases/v0432/final-proof.json`.
+
 ## CircuForge 0.4.31 Windows handoff — 2026-12-02
 
 `Releases/CircuForge-0.4.31-local-283ec37-py312.zip` contains the Python 3.12

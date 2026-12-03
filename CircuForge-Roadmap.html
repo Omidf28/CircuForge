@@ -29,7 +29,7 @@
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceExport": "P7-C13 at 19ff862 exports the displayed component-tolerance report from the desktop as CLI-compatible JSON. The 604-test suite and 27 installed CLI/HTTP calls passed. Three withdrawn installed exports matched the CLI without new simulations. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopTolerance": "P7-C12 at ec71f1b shows the predicted cutoff interval and saved target coverage for the current desktop measurement. 604 core tests, 27 installed CLI/HTTP calls and withdrawn source and fresh-installed widget checks passed. Reopening saved evidence and changing tolerances made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.",
-  "currentStableHandoff": "Local 0.4.31 Windows ZIP builds from 283ec37 with desktop and CLI frequency-band comparisons. 695 tests and 27 installed CLI/HTTP calls passed. Fresh installation and upgrade from 0.4.30 each matched five desktop and CLI comparisons offline. Archive SHA-256 421f288fd333ffc58bc99e3913102faa80c5aca2fcafd3fbf17346cc93528475. See docs/LOCAL_RELEASE.md.",
+  "currentStableHandoff": "Local 0.4.32 Windows ZIP builds from c7898de with desktop and CLI JSON comparison reports. 695 tests, 27 installed CLI/HTTP calls and 65 checksums passed. Fresh installation and upgrade from 0.4.31 each reproduced both desktop JSON reports. Archive SHA-256 a7c520c00cd4c890afc556495642338370e4ba3810e40f58ca0fe3e185833327. See docs/LOCAL_RELEASE.md.",
   "currentNominalE24": "P7-C8 passed phase7-rc-e24-v1 at 56326f8 on codex/rc-e24. Nominal E24 selection and explicit simulation use the existing typed RC pipeline. Accepted evidence includes 573 core tests, 27 standard interface calls, six E24 interface calls and three additional raw-audited manual and withdrawn widget calls. The independent Cartesian check matched in 256 cases. See docs/ANALYTIC_RC.md and planning/HANDOFF.md.",
   "currentLoadedRc": "P7-C9 passed phase7-loaded-rc-v1 at e4785c1 on codex/rc-source-and-load. Explicit simulation measures both RC topologies with series source resistance and shunt load, with cutoff relative to the modeled passband. 595 core tests, 27 standard installed calls, six loaded interface calls, one direct CLI call, two withdrawn GUI calls and three boundary calls passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentLoadedDesign": "P7-C10 passed phase7-loaded-design-v1 at 5db131d. The analytic workflow selects continuous or E24 R/C values for the specified source and load, then measures one pair. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call and four withdrawn GUI calls passed. An independent check covered 256 numeric cases. See docs/LOADED_RC.md and planning/HANDOFF.md.",
@@ -917,6 +917,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C40",
+          "owner": "Codex",
+          "title": "Package JSON response comparison reports for Windows",
+          "action": "Build and verify a local Windows handoff with desktop and CLI report export.",
+          "deliverable": "Checksummed Python 3.12 wheel, tracked source, quickstart and measured band and full-sweep JSON reports.",
+          "acceptance": "Reproduce the wheel and verify fresh installation, upgrade, quickstart exports and desktop agreement with CLI reports.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C39"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.32 at c7898de passed 695 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each reproduced both desktop reports. See docs/LOCAL_RELEASE.md."
+        },
         {
           "id": "P7-C39",
           "owner": "Codex",

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-03)
 
+The local 0.4.32 Windows handoff includes desktop and CLI JSON comparison
+reports and verified examples. See docs/LOCAL_RELEASE.md.
+
 The development desktop exports a JSON report from **Compare response**
 with the selected band and limit verdict. See docs/DESKTOP.md.
 

@@ -147,7 +147,7 @@ Saved cutoff values still describe the full recorded measurements.
 
 ### Save a comparison report as JSON
 
-Use `response-compare --format json` with a new output filename to save
+In 0.4.32, use `response-compare --format json` with a new output filename to save
 the comparison receipt directly. The file and standard output contain
 the same JSON, including the measured design summaries, overlap and
 signed gain and phase peaks with their frequencies. With no shared

@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.32 Windows handoff — 2026-12-03
+
+P7-C40 packages source `c7898de` with desktop and CLI JSON comparison
+reports. The ZIP includes a band report and a full-sweep report for the
+same archived pair and 11° phase limit. All 695 tests, 27 installed
+CLI/HTTP calls and 65 checksums passed. A fresh install and upgrade from
+0.4.31 each reproduced both desktop reports. Eight quickstart exports,
+three withdrawn desktop tests and two launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0432-windows-handoff--2026-12-03).
+
 ## Save a response comparison report from the desktop — 2026-12-03
 
 P7-C39 is complete at `69887b5`. **Compare response** accepts a JSON

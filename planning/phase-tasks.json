@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C40",
+          "owner": "Codex",
+          "title": "Package JSON response comparison reports for Windows",
+          "action": "Build and verify a local Windows handoff with desktop and CLI report export.",
+          "deliverable": "Checksummed Python 3.12 wheel, tracked source, quickstart and measured band and full-sweep JSON reports.",
+          "acceptance": "Reproduce the wheel and verify fresh installation, upgrade, quickstart exports and desktop agreement with CLI reports.",
+          "effort": 5,
+          "dependsOn": ["P7-C39"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.32 at c7898de passed 695 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each reproduced both desktop reports. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C39",
           "owner": "Codex",
           "title": "Save a response comparison report from the desktop",

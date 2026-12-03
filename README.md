@@ -1,11 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.31 handoff** compares saved responses within
-a selected frequency band. The desktop and CLI can check gain and
-phase difference limits in that band and export CSV or PNG.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0431-windows-handoff--2026-12-02) ·
-[CLI band selection](docs/OPERATIONS.md#compare-a-frequency-band) ·
-[Desktop band selection](docs/DESKTOP.md#limit-a-comparison-to-a-frequency-band).
+The **local Windows 0.4.32 handoff** saves response comparisons as JSON
+from the desktop and CLI. Reports include signed gain and phase peaks
+and any selected frequency band and limit verdict.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0432-windows-handoff--2026-12-03) ·
+[CLI reports](docs/OPERATIONS.md#save-a-comparison-report-as-json) ·
+[Desktop reports](docs/DESKTOP.md#save-a-response-comparison-report-as-json).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

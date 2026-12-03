@@ -373,7 +373,7 @@ See the [CLI equivalent](OPERATIONS.md#compare-a-frequency-band).
 
 ### Save a response comparison report as JSON
 
-Choose **Compare with design folder…** or **Compare with design ZIP…**
+In 0.4.32, choose **Compare with design folder…** or **Compare with design ZIP…**
 from **Compare response**, then select **JSON report** or enter a new
 `.json` filename. The report includes both measured design summaries,
 the signed gain and phase peaks and any active band and limit verdict.
