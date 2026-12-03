@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C41",
+          "owner": "Codex",
+          "title": "Enforce response comparison limits in scripts",
+          "action": "Use the audited response assessment to choose an opt-in CLI exit code while preserving completed exports.",
+          "deliverable": "A CLI switch that returns 0 for limits met, 1 for an exceeded or uncheckable limit and 2 for an input or export error.",
+          "acceptance": "Verify passing and failing limits, no overlap, invalid inputs, existing destinations, all formats and default exit behavior.",
+          "effort": 4,
+          "dependsOn": ["P7-C40"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 8b90d80. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C40",
           "owner": "Codex",
           "title": "Package JSON response comparison reports for Windows",

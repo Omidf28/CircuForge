@@ -128,9 +128,9 @@ By default, the command exits 0 after writing the export. Read
 
 ### Enforce comparison limits in scripts
 
-Use `--require-within-limits` with at least one gain or phase limit. The
-command writes the requested export and prints its receipt before returning
-the exit code.
+Use `--require-within-limits` with at least one gain or phase limit. A
+completed comparison writes its export and prints its receipt before
+returning the exit code.
 
 - `0` means all requested limits were met.
 - `1` means at least one limit was exceeded or the sweeps had no shared

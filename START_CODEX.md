@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-03)
 
+The development CLI supports `--require-within-limits` for automated
+comparison checks. Completed exports retain the receipt even when a limit
+is exceeded or the sweeps have no shared range. See docs/OPERATIONS.md.
+
 The local 0.4.32 Windows handoff includes desktop and CLI JSON comparison
 reports and verified examples. See docs/LOCAL_RELEASE.md.
 

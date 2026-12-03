@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Enforce response comparison limits in scripts — 2026-12-03
+
+P7-C41 is complete at `8b90d80`. The CLI supports
+`--require-within-limits` with at least one requested limit. Exit 0 means
+all requested limits pass. Exit 1 preserves the completed export and
+receipt for exceeded limits or disjoint sweeps. Exit 2 denotes an input
+or export error. The default exit behavior is preserved.
+
+All 696 tests and 27 installed CLI/HTTP simulator calls passed. Ten installed
+offline cases covered six exports across four formats and four rejected
+requests. The 1–2 kHz report passed its 11° phase limit with exit 0. The
+full-sweep report exceeded the same limit with exit 1. The disjoint CSV
+retained its header and returned exit 1. Evidence is in
+`Automatic_Acceptance/response-comparison-exit-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#enforce-comparison-limits-in-scripts).
+
 ## CircuForge 0.4.32 Windows handoff — 2026-12-03
 
 P7-C40 packages source `c7898de` with desktop and CLI JSON comparison

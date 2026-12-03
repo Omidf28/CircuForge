@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonExit": "P7-C41 at 8b90d80 adds opt-in CLI exit codes for saved-response difference limits. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. Reports are preserved for exceeded limits and disjoint sweeps.",
   "currentDesktopResponseComparisonJson": "P7-C39 at 69887b5 saves response comparison JSON from the desktop. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data.",
   "currentResponseComparisonJson": "P7-C38 at 47a773a saves an audited response comparison receipt as JSON. All 695 tests, 27 installed CLI/HTTP calls and four installed offline reports passed. The file matches the CLI receipt and includes signed peaks and optional limit verdicts.",
   "currentDesktopResponseBand": "P7-C36 at 52665af selects a frequency band in the desktop Compare response menu. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Five offline exports matched the installed CLI and prior verified outputs byte for byte.",
@@ -917,6 +918,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C41",
+          "owner": "Codex",
+          "title": "Enforce response comparison limits in scripts",
+          "action": "Use the audited response assessment to choose an opt-in CLI exit code while preserving completed exports.",
+          "deliverable": "A CLI switch that returns 0 for limits met, 1 for an exceeded or uncheckable limit and 2 for an input or export error.",
+          "acceptance": "Verify passing and failing limits, no overlap, invalid inputs, existing destinations, all formats and default exit behavior.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C40"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 8b90d80. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C40",
           "owner": "Codex",

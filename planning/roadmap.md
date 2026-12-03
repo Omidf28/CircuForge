@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C41 · Codex · Enforce response comparison limits in scripts
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Use the audited response assessment to choose an opt-in CLI exit code while preserving completed exports.
+
+**Deliverable:** A CLI switch that returns 0 for limits met, 1 for an exceeded or uncheckable limit and 2 for an input or export error.
+
+**Acceptance:** Verify passing and failing limits, no overlap, invalid inputs, existing destinations, all formats and default exit behavior.
+
+**Depends on:** P7-C40
+
+**Evidence:** Accepted at 8b90d80. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. See planning/HANDOFF.md.
+
 #### P7-C40 · Codex · Package JSON response comparison reports for Windows
 
 Status: done · Estimate: 5 active hours
