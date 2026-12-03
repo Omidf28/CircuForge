@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C39",
+          "owner": "Codex",
+          "title": "Save a response comparison report from the desktop",
+          "action": "Expose JSON in the existing response comparison save dialog for folders and ZIPs.",
+          "deliverable": "Desktop JSON export with the shared CLI receipt and access through Open last response comparison.",
+          "acceptance": "Verify band and full-sweep parity, disjoint sweeps, existing destination protection, the open-last action and preserved displayed design using withdrawn widgets.",
+          "effort": 4,
+          "dependsOn": ["P7-C38"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 69887b5. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C38",
           "owner": "Codex",
           "title": "Save a response comparison report as JSON",

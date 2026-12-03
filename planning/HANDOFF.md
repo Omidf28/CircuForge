@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Save a response comparison report from the desktop — 2026-12-03
+
+P7-C39 is complete at `69887b5`. **Compare response** accepts a JSON
+destination for folder and ZIP comparisons. The report retains the
+selected band, signed peaks and limit verdict. **Open last response
+comparison** opens the last successful export.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop tests passed. The installed desktop reports matched the audited
+CLI data for the 1–2 kHz band and full sweep, with zero simulator calls.
+The checks covered disjoint sweeps, preserving existing files and keeping
+the displayed design and zoom. Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-json-2026-12-03/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#save-a-response-comparison-report-as-json).
+
 ## Save a response comparison report — 2026-12-03
 
 P7-C38 is complete at `47a773a`. The CLI saves the comparison receipt

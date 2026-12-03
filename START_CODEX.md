@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-03)
 
+The development desktop exports a JSON report from **Compare response**
+with the selected band and limit verdict. See docs/DESKTOP.md.
+
 The development CLI saves a comparison receipt with `response-compare
 --format json`. It includes both signed peaks and any selected band and
 limit verdict. See docs/OPERATIONS.md and planning/HANDOFF.md.

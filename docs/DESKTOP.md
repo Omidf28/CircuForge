@@ -320,7 +320,7 @@ select design B, then enter a new PNG filename.
 CircuForge checks design B and draws both recorded gain and phase sweeps
 in the background. The desktop keeps the current chart, zoom and form
 settings while creating the comparison. This works without ngspice.
-Use **Open last comparison PNG** in the same menu to open the last
+Use **Open last response comparison** in the same menu to open the last
 successful export. See the [CLI equivalent](OPERATIONS.md#compare-two-saved-frequency-responses).
 
 In 0.4.28, enter a `.csv` filename to export the
