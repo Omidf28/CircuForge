@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopResponseVerification": "P7-C46 at 7c3a22a verifies comparison inputs in the desktop. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three offline desktop outcomes matched the CLI.",
   "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
   "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
   "currentResponseComparisonExit": "P7-C41 at 8b90d80 adds opt-in CLI exit codes for saved-response difference limits. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. Reports are preserved for exceeded limits and disjoint sweeps.",
@@ -919,6 +920,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C46",
+          "owner": "Codex",
+          "title": "Verify comparison inputs from the desktop",
+          "action": "Use the displayed response and a selected design B to verify the fingerprints in a saved report.",
+          "deliverable": "Folder and ZIP actions under Compare response with a per-input result and the existing background worker.",
+          "acceptance": "Verify CLI parity, input replacement and swapping, invalid reports, cancellation, busy state and preserving the displayed chart and last export.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C45"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 7c3a22a. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three installed offline desktop outcomes matched the CLI. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C45",
           "owner": "Codex",

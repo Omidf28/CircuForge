@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## Verify comparison inputs from the desktop — 2026-12-03
+
+P7-C46 is complete at `7c3a22a`. The desktop uses its displayed measurement
+as design A and checks it with a selected comparison report and design B.
+The result under the chart identifies which responses match.
+
+All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop
+checks passed. Three installed desktop outcomes matched CLI verification
+for the original pair, one replacement and swapped inputs. The check made
+zero simulator calls and preserved the displayed chart, zoom and last export.
+Evidence is in
+`Automatic_Acceptance/desktop-response-verification-2026-12-03/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-a-report-against-its-saved-responses).
+
 ## CircuForge 0.4.34 Windows handoff — 2026-12-03
 
 P7-C45 packages `2a21e43` with SHA-256 fingerprints and `response-verify`.

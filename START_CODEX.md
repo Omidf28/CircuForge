@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-03)
 
+The development desktop verifies the two recorded responses in a saved
+comparison report from **Compare response**. See docs/DESKTOP.md.
+
 The local 0.4.34 Windows handoff includes response fingerprints in JSON
 and `response-verify` examples. See docs/LOCAL_RELEASE.md.
 
