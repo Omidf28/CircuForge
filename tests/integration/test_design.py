@@ -1,5 +1,6 @@
 """Measured export/ASGI checks; the acceptance walkthrough also uses real HTTP."""
 import asyncio
+import csv
 import json
 from pathlib import Path
 import shutil
@@ -131,6 +132,7 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     assert not captured.err
     report = json.loads(captured.out)
     assert report["status"] == "comparison_written" and report["new_simulator_calls"] == 0
+    assert "difference_assessment" not in report and "difference_samples" not in report
     assert report["output"] == str(output)
     assert report["overlap_hz"] == {"minimum": 1., "maximum": 1e6}
     assert report["design_a"]["measured_status"] == "passed" and report["design_a"]["topology"] == "rc_lowpass"
@@ -152,6 +154,156 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
     assert not captured.out and json.loads(captured.err)["error"].startswith("Design B:")
     assert not absent.exists() and not list(tmp_path.glob(".circuforge-response-compare-*.tmp"))
 
+    difference = tmp_path / "A and B.csv"
+    csv_args = [*args[:-1], str(difference), "--format", "csv"]
+    assert main(csv_args) == 0
+    csv_report = json.loads(capsys.readouterr().out)
+    assert csv_report["new_simulator_calls"] == 0 and csv_report["design_b"] == report["design_b"]
+    assert csv_report["difference_interpolation"] == "linear_in_log_frequency"
+    assert csv_report["difference_grid"] == "union_of_recorded_frequencies_in_overlap"
+    with difference.open(encoding="utf-8", newline="") as stream:
+        data = list(csv.DictReader(stream))
+    assert len(data) == csv_report["difference_samples"] == len(recorded[0].waveform.frequency_hz)
+    left, right = (m.waveform for m in recorded)
+    for index, row in enumerate(data):
+        assert float(row["frequency_hz"]) == left.frequency_hz[index] == right.frequency_hz[index]
+        assert float(row["gain_a_db"]) == left.gain_db[index]
+        assert float(row["gain_b_db"]) == right.gain_db[index]
+        assert float(row["gain_delta_db_b_minus_a"]) == right.gain_db[index] - left.gain_db[index]
+        assert float(row["phase_delta_deg_b_minus_a"]) == right.phase_deg[index] - left.phase_deg[index]
+    original_csv = difference.read_bytes()
+    assert main(csv_args) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert difference.read_bytes() == original_csv
+
+    def check_differences(figure, *args, **kwargs):
+        for axis, key in zip(figure.axes, ("gain_delta_db_b_minus_a", "phase_delta_deg_b_minus_a"), strict=True):
+            zero, trace = axis.lines
+            assert tuple(zero.get_ydata()) == (0, 0)
+            assert tuple(trace.get_xdata()) == tuple(float(row["frequency_hz"]) for row in data)
+            assert tuple(trace.get_ydata()) == tuple(float(row[key]) for row in data)
+        return original_save(figure, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", check_differences)
+    chart_path = tmp_path / "A and B differences.png"
+    chart_args = [*args[:-1], str(chart_path), "--format", "difference-png",
+                  "--max-gain-difference-db", "0", "--max-phase-difference-deg", "180"]
+    assert main(chart_args) == 0
+    plot_report = json.loads(capsys.readouterr().out)
+    assert plot_report["difference_samples"] == len(data) and plot_report["new_simulator_calls"] == 0
+    for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
+        peak = max(data, key=lambda row: abs(float(row[column])))
+        assert plot_report["difference_peaks"][metric] == {
+            "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column])}
+    with Image.open(chart_path) as chart:
+        assert chart.format == "PNG" and chart.size == (1400, 980)
+        chart.verify()
+    assert plot_report["difference_assessment"] == {
+        "status": "outside_limits",
+        "metrics": {
+            "gain_db": {"limit": 0., "peak": plot_report["difference_peaks"]["gain_db"], "within_limit": False},
+            "phase_deg": {"limit": 180., "peak": plot_report["difference_peaks"]["phase_deg"], "within_limit": True},
+        },
+    }
+
+
+@pytest.mark.integration
+def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_path, capsys, monkeypatch):
+    from matplotlib.figure import Figure
+
+    a = real_designs / "design-lowpass/cli"
+    b = real_designs / "design-target-miss/cli/bundle.zip"
+    args = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-compare",
+            "--design-a", str(a), "--design-b", str(b)]
+    lower, upper = 1000.1, 1000.2
+    bounded = [*args, "--frequency-band-hz", str(lower), str(upper), "--max-phase-difference-deg", "180"]
+    output = tmp_path / "band.csv"
+    assert main([*bounded, "--format", "csv", "--output", str(output)]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["comparison_band_hz"] == {"minimum": lower, "maximum": upper}
+    assert receipt["overlap_hz"] == {"minimum": 1., "maximum": 1e6}
+    assert receipt["difference_samples"] == 2 and receipt["new_simulator_calls"] == 0
+    assert receipt["difference_grid"] == "union_of_recorded_frequencies_and_band_endpoints"
+    assert receipt["difference_assessment"]["status"] == "within_limits"
+    with output.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [float(row["frequency_hz"]) for row in rows] == [lower, upper]
+
+    saved = Figure.savefig
+
+    def check_chart(figure, *args, **kwargs):
+        assert all(axis.get_xlim() == (lower, upper) for axis in figure.axes)
+        for axis in figure.axes:
+            assert any(tuple(line.get_xdata()) == (lower, upper) for line in axis.lines)
+        return saved(figure, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", check_chart)
+    for fmt in ("png", "difference-png"):
+        chart = tmp_path / f"band-{fmt}.png"
+        assert main([*bounded, "--format", fmt, "--output", str(chart)]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert report["difference_assessment"] == receipt["difference_assessment"]
+        assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    summary = tmp_path / "band report.json"
+    summary_args = [*bounded, "--format", "json", "--output", str(summary)]
+    assert main([*summary_args, "--require-within-limits"]) == 0
+    captured = capsys.readouterr()
+    saved_summary = summary.read_bytes()
+    report = json.loads(saved_summary)
+    assert not captured.err and report == json.loads(captured.out)
+    assert report["comparison_band_hz"] == receipt["comparison_band_hz"]
+    assert report["difference_assessment"] == receipt["difference_assessment"]
+    fingerprints = report["response_fingerprints"]
+    assert fingerprints["encoding"] == "frequency-gain-phase-f64le-v1"
+    assert fingerprints["design_a_sha256"] != fingerprints["design_b_sha256"]
+    for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
+        peak = max(rows, key=lambda row: abs(float(row[column])))
+        assert report["difference_peaks"][metric] == {
+            "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column]),
+        }
+    assert main([*summary_args, "--require-within-limits"]) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert summary.read_bytes() == saved_summary
+
+    strict = tmp_path / "outside limit.json"
+    assert main([*args, "--format", "json", "--output", str(strict), "--frequency-band-hz", str(lower), str(upper),
+                 "--max-gain-difference-db", "0", "--max-phase-difference-deg", "180",
+                 "--require-within-limits"]) == 1
+    captured = capsys.readouterr()
+    report = json.loads(strict.read_bytes())
+    assert not captured.err and report == json.loads(captured.out)
+    assessment = report["difference_assessment"]
+    assert assessment["status"] == "outside_limits"
+    assert assessment["metrics"]["gain_db"]["within_limit"] is False
+    assert assessment["metrics"]["phase_deg"]["within_limit"] is True
+    assert report["response_fingerprints"] == fingerprints
+
+    verify = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-verify", "--report", str(summary)]
+    for left, right, code, matches in ((a, b, 0, (True, True)), (b, a, 1, (False, False)),
+                                       (a, a, 1, (True, False))):
+        assert main([*verify, "--design-a", str(left), "--design-b", str(right)]) == code
+        captured = capsys.readouterr()
+        result = json.loads(captured.out)
+        assert not captured.err and result["new_simulator_calls"] == 0
+        assert result["status"] == ("responses_match" if code == 0 else "response_mismatch")
+        for slot, match in zip(("design_a", "design_b"), matches, strict=True):
+            check = result[slot]
+            assert check["matches"] is match and check["expected_sha256"] == fingerprints[f"{slot}_sha256"]
+            assert (check["actual_sha256"] == check["expected_sha256"]) is match
+    assert summary.read_bytes() == saved_summary
+
+    full = tmp_path / "full fingerprint report.json"
+    assert main([*args, "--format", "json", "--output", str(full)]) == 0
+    assert json.loads(capsys.readouterr().out)["response_fingerprints"] == fingerprints
+
+    for low, high in (("0.5", "10"), ("2e6", "3e6")):
+        rejected = tmp_path / "out of coverage.csv"
+        assert main([*args, "--frequency-band-hz", low, high, "--format", "csv", "--output", str(rejected)]) == 2
+        captured = capsys.readouterr()
+        assert not captured.out and not rejected.exists()
+        assert "entire requested frequency band" in json.loads(captured.err)["error"]
+
 
 @pytest.mark.integration
 def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, capsys):
@@ -171,6 +323,41 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     assert report["design_b"]["frequency_range_hz"]["minimum"] > report["design_a"]["frequency_range_hz"]["maximum"]
     assert report["design_a"]["samples"] != report["design_b"]["samples"]
     assert output.is_file()
+
+    csv_output = output.with_suffix(".csv")
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(csv_output), "--format", "csv", "--max-gain-difference-db", "0"]) == 0
+    csv_report = json.loads(capsys.readouterr().out)
+    assert csv_report["overlap_hz"] is None and csv_report["difference_samples"] == 0
+    assert csv_report["difference_assessment"] == {
+        "status": "no_overlap", "metrics": {"gain_db": {"limit": 0., "peak": None, "within_limit": None}},
+    }
+    assert len(csv_output.read_text(encoding="utf-8").splitlines()) == 1
+
+    required = tmp_path / "required disjoint.csv"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(required), "--format", "csv", "--max-gain-difference-db", "0",
+                 "--require-within-limits"]) == 1
+    captured = capsys.readouterr()
+    assert not captured.err and json.loads(captured.out)["difference_assessment"] == csv_report["difference_assessment"]
+    assert required.read_bytes() == csv_output.read_bytes()
+
+    difference = tmp_path / "disjoint difference.png"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(difference), "--format", "difference-png"]) == 0
+    png_report = json.loads(capsys.readouterr().out)
+    assert png_report["overlap_hz"] is None and png_report["difference_samples"] == 0
+    assert png_report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    assert difference.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    summary = tmp_path / "disjoint.json"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(summary), "--format", "json"]) == 0
+    report = json.loads(summary.read_bytes())
+    assert report == json.loads(capsys.readouterr().out)
+    assert report["overlap_hz"] is None and report["difference_samples"] == 0
+    assert report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    assert "difference_assessment" not in report and report["new_simulator_calls"] == 0
 
 
 @pytest.mark.integration

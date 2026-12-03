@@ -1,6 +1,84 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-03)
+
+The development desktop verifies the two recorded responses in a saved
+comparison report from **Compare response**. See docs/DESKTOP.md.
+
+The local 0.4.34 Windows handoff includes response fingerprints in JSON
+and `response-verify` examples. See docs/LOCAL_RELEASE.md.
+
+The development CLI can verify the recorded responses cited in a saved
+comparison using `response-verify`. See docs/OPERATIONS.md.
+
+The development desktop and CLI JSON reports include an independently
+reproducible SHA-256 digest for each full recorded response.
+See docs/OPERATIONS.md and planning/HANDOFF.md.
+
+The local 0.4.33 Windows handoff includes `--require-within-limits` and
+quickstart examples for both a passing and an exceeded phase limit.
+See docs/LOCAL_RELEASE.md and docs/OPERATIONS.md.
+
+The development CLI supports `--require-within-limits` for automated
+comparison checks. Completed exports retain the receipt even when a limit
+is exceeded or the sweeps have no shared range. See docs/OPERATIONS.md.
+
+The local 0.4.32 Windows handoff includes desktop and CLI JSON comparison
+reports and verified examples. See docs/LOCAL_RELEASE.md.
+
+The development desktop exports a JSON report from **Compare response**
+with the selected band and limit verdict. See docs/DESKTOP.md.
+
+The development CLI saves a comparison receipt with `response-compare
+--format json`. It includes both signed peaks and any selected band and
+limit verdict. See docs/OPERATIONS.md and planning/HANDOFF.md.
+
+## Current continuation (2026-12-02)
+
+The local 0.4.31 Windows handoff includes desktop and CLI frequency-band
+selection with a verified 1–2 kHz comparison. See docs/LOCAL_RELEASE.md.
+
+The development branch selects a comparison band from the desktop
+**Compare response** menu. Band selection and difference limits can be
+used together. See docs/DESKTOP.md and planning/HANDOFF.md.
+
+The development branch restricts saved-response comparisons to an optional
+frequency band in the CLI. Both sweeps must cover the selected band. See
+docs/OPERATIONS.md and planning/HANDOFF.md.
+
+The local 0.4.30 Windows handoff includes gain and phase difference limits
+in the desktop and CLI, plus two verified sample receipts. See
+docs/LOCAL_RELEASE.md, docs/DESKTOP.md and docs/OPERATIONS.md.
+
+The development branch applies optional gain and phase difference limits
+from **Compare response** in the desktop app. The verdict appears below
+the current chart. See docs/DESKTOP.md and planning/HANDOFF.md.
+
+The development branch checks optional gain and phase difference limits
+with `response-compare`. The JSON receipt gives each peak and verdict in
+the shared frequency range. See docs/OPERATIONS.md and planning/HANDOFF.md.
+
+The local 0.4.29 Windows handoff exports signed difference plots from
+**Compare response** and `response-compare --format difference-png`.
+See docs/DESKTOP.md, docs/OPERATIONS.md and docs/LOCAL_RELEASE.md.
+
+## Current continuation (2026-12-01)
+
+The development branch adds **Plot differences** to the desktop
+**Compare response** menu for a saved design folder or ZIP. See
+docs/DESKTOP.md and planning/HANDOFF.md.
+
+The development branch plots signed gain and phase differences with
+`response-compare --format difference-png`. The chart marks both peak
+differences within the shared frequency range. See docs/OPERATIONS.md
+and planning/HANDOFF.md.
+
 ## Current continuation (2026-11-30)
+
+The local 0.4.28 Windows handoff exports signed gain and phase differences
+through **Compare response** or `response-compare --format csv`.
+See docs/DESKTOP.md, docs/OPERATIONS.md, docs/LOCAL_RELEASE.md and
+planning/HANDOFF.md.
 
 The local 0.4.27 Windows handoff compares two saved measurements with
 `response-compare` or **Compare response** and exports the shared PNG.

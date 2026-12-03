@@ -320,8 +320,78 @@ select design B, then enter a new PNG filename.
 CircuForge checks design B and draws both recorded gain and phase sweeps
 in the background. The desktop keeps the current chart, zoom and form
 settings while creating the comparison. This works without ngspice.
-Use **Open last comparison PNG** in the same menu to open the last
+Use **Open last response comparison** in the same menu to open the last
 successful export. See the [CLI equivalent](OPERATIONS.md#compare-two-saved-frequency-responses).
+
+In 0.4.28, enter a `.csv` filename to export the
+gain and phase differences from A to B. A `.png` filename saves the
+chart. The CSV uses the shared frequency range and the same log-frequency
+interpolation as the CLI. If the frequency ranges are disjoint, the file
+contains only the header. **Open last response comparison** opens the most
+recent successful export in either format.
+
+In 0.4.29, **Plot differences with design folder…** and
+**Plot differences with design ZIP…** create the signed gain and phase chart
+from the shared frequency range. The chart marks both peak differences.
+The displayed design is A and the selected design is B. Save to a new PNG
+filename and use **Open last response comparison** to open it. This uses
+the same offline renderer as `response-compare --format difference-png`.
+
+### Apply gain and phase difference limits
+
+In 0.4.30, with a measured design open, choose **Compare response → Apply difference
+limits**. Enter a maximum absolute gain difference in dB, a maximum absolute
+phase difference in degrees, or both. Blank fields skip their checks. Limits
+are finite, nonnegative and inclusive. Zero requires identical values for
+that metric on the shared sweep.
+
+Choose any folder or ZIP comparison and save to a new file. Below the chart,
+the app shows whether the differences are within the limits. For each
+requested metric it shows the signed difference from A to B at the peak and
+its frequency. If the sweeps share no frequencies, the app reports that the
+limits could not be checked. The verdict applies to the shared frequency range.
+
+Uncheck **Apply difference limits** to make comparisons without applying
+the fields. The values stay available until the app closes. The displayed
+design and zoom stay in place, and the saved CSV or PNG retains its usual
+format. See the [CLI equivalent](OPERATIONS.md#check-gain-and-phase-difference-limits).
+
+### Limit a comparison to a frequency band
+
+In 0.4.31, open a measured design and choose **Compare response → Limit to frequency
+band**. Enter the start and end in Hz, then choose a folder or ZIP
+comparison. Both saved sweeps must cover the entire band. The CSV and
+both chart formats include the band endpoints, with interpolation in log
+frequency where needed.
+
+Use **Apply difference limits** alongside the band to check gain or phase
+within that interval. The app shows the band and any verdict below the
+chart. The displayed design and its zoom stay in place. If coverage is
+incomplete, the app explains the error and keeps the last successful export.
+Uncheck **Limit to frequency band** to return to the whole shared range.
+See the [CLI equivalent](OPERATIONS.md#compare-a-frequency-band).
+
+### Save a response comparison report as JSON
+
+In 0.4.32, choose **Compare with design folder…** or **Compare with design ZIP…**
+from **Compare response**, then select **JSON report** or enter a new
+`.json` filename. The report includes both measured design summaries,
+the signed gain and phase peaks and any active band and limit verdict.
+Since 0.4.34, the report includes a SHA-256 fingerprint for each recorded
+response so you can match the report to the same sweeps later.
+Use **Open last response comparison** to open the saved report. The export
+uses the saved sweeps and makes no new simulator calls.
+See the [CLI equivalent](OPERATIONS.md#save-a-comparison-report-as-json).
+
+### Check a report against its saved responses
+
+Open the measured response that served as design A. In **Compare response**,
+choose **Verify report with design folder…** or **Verify report with design ZIP…**.
+Select the comparison JSON report and then choose design B. The app shows
+whether each response matches the fingerprint recorded in the report.
+The check uses the full recorded sweeps and runs without ngspice. It keeps
+the chart, zoom and last successful comparison export available.
+See the [CLI equivalent](OPERATIONS.md#check-the-input-responses-of-a-saved-report).
 
 ## Design and inspect
 

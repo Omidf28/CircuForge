@@ -46,6 +46,22 @@ def _open_path(path: Path) -> None:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
 
 
+def _difference_assessment_message(assessment: dict, *, band_selected: bool = False) -> str:
+    if assessment["status"] == "no_overlap":
+        return "No shared frequency range. Difference limits could not be checked."
+    verdict = "Within limits" if assessment["status"] == "within_limits" else "Outside limits"
+    scope = "the selected frequency band" if band_selected else "the shared frequency range"
+    lines = [f"{verdict} in {scope}"]
+    for metric, label, unit in (("gain_db", "Gain", "dB"), ("phase_deg", "Phase", "°")):
+        check = assessment["metrics"].get(metric)
+        if check is not None:
+            peak = check["peak"]
+            relation = "within" if check["within_limit"] else "exceeds"
+            lines.append(f"{label} {peak['delta']:+.6g} {unit} at {peak['frequency_hz']:.6g} Hz"
+                         f" · {relation} {check['limit']:.6g} {unit} limit")
+    return "\n".join(lines)
+
+
 class DesktopApp:
     def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -173,16 +189,69 @@ class DesktopApp:
                                                state="disabled", command=self.compare_response)
         self.response_compare_menu.add_command(label="Compare with design ZIP…",
                                                state="disabled", command=lambda: self.compare_response(archive=True))
+        self.response_compare_menu.add_command(label="Plot differences with design folder…", state="disabled",
+                                               command=lambda: self.compare_response(difference_plot=True))
+        self.response_compare_menu.add_command(label="Plot differences with design ZIP…", state="disabled",
+                                               command=lambda: self.compare_response(archive=True, difference_plot=True))
+        self.apply_difference_limits = tk.BooleanVar(root, value=False)
+        self.response_compare_menu.add_checkbutton(label="Apply difference limits", state="disabled",
+                                                    variable=self.apply_difference_limits,
+                                                    command=lambda: self._toggle_response_option(
+                                                        self.apply_difference_limits, self.difference_limits_panel,
+                                                        self.difference_limit_entries[0]))
+        self.limit_to_frequency_band = tk.BooleanVar(root, value=False)
+        self.response_compare_menu.add_checkbutton(label="Limit to frequency band", state="disabled",
+                                                    variable=self.limit_to_frequency_band,
+                                                    command=lambda: self._toggle_response_option(
+                                                        self.limit_to_frequency_band, self.frequency_band_panel,
+                                                        self.frequency_band_entries[0]))
+        self.response_compare_menu.add_command(label="Verify report with design folder…", state="disabled",
+                                               command=self.verify_response)
+        self.response_compare_menu.add_command(label="Verify report with design ZIP…", state="disabled",
+                                               command=lambda: self.verify_response(archive=True))
         self.response_compare_menu.add_separator()
-        self.response_compare_menu.add_command(label="Open last comparison PNG", state="disabled",
+        self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
+        self.difference_limits_panel, fields, self.difference_limit_entries = (
+            self._build_response_option_panel(foot, 5, ("Gain limit (dB)", "Phase limit (°)"),
+                                              "Leave either field blank to skip that check.")
+        )
+        self.gain_difference_limit, self.phase_difference_limit = fields
+        self.frequency_band_panel, fields, self.frequency_band_entries = (
+            self._build_response_option_panel(foot, 6, ("Band start (Hz)", "Band end (Hz)"),
+                                              "Both saved responses must cover the entire band.")
+        )
+        self.band_min_hz, self.band_max_hz = fields
         right.bind("<Configure>", self._right_width)
         for variable in self.variables.values():
             variable.trace_add("write", self._form_changed)
         for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
         self.root.after(80, self._poll)
+
+    def _build_response_option_panel(self, foot, row, labels, hint):
+        panel = tk.Frame(foot, bg=BG)
+        panel.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        panel.grid_remove()
+        variables = []
+        entries = []
+        for column, label in enumerate(labels):
+            variable = tk.StringVar(self.root)
+            tk.Label(panel, text=label, bg=BG, fg=INK).grid(row=0, column=2 * column, sticky="w")
+            entry = ttk.Entry(panel, textvariable=variable, width=9, state="disabled")
+            entry.grid(row=0, column=2 * column + 1, sticky="w", padx=(5, 14))
+            variables.append(variable)
+            entries.append(entry)
+        tk.Label(panel, text=hint, bg=BG, fg=MUTED, font=("Segoe UI", 9)).grid(row=1, column=0, columnspan=4, sticky="w")
+        return panel, variables, entries
+
+    def _toggle_response_option(self, enabled, panel, first_entry):
+        if enabled.get():
+            panel.grid()
+            first_entry.focus_set()
+        else:
+            panel.grid_remove()
 
     def _build_tolerance_panel(self, foot):
         toggles = tk.Frame(foot, bg=BG)
@@ -751,9 +820,11 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in (0, 1):
+        for index in range(8):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        self.response_compare_menu.entryconfigure(3, state="normal" if can_open else "disabled")
+        self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
+        for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
+            entry.configure(state="normal" if can_compare else "disabled")
         self.reuse_request_button.configure(state="normal" if enabled and measured else "disabled")
         self.open_report_button.configure(state="normal" if enabled and self.comparison_output else "disabled")
         self.tolerance_button.configure(state="normal" if enabled and measured else "disabled")
@@ -794,32 +865,91 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
-    def compare_response(self, *, archive=False):
+    def compare_response(self, *, archive=False, difference_plot=False):
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
-        if archive:
-            source = filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
-                                                 filetypes=(("Design ZIP", "*.zip"),))
-        else:
-            source = filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+        gain_limit = phase_limit = None
+        frequency_band_hz = None
+        if self.limit_to_frequency_band.get():
+            from circuforge.evaluation.response_comparison import validate_frequency_band
+
+            try:
+                frequency_band_hz = (float(self.band_min_hz.get()), float(self.band_max_hz.get()))
+                validate_frequency_band(frequency_band_hz)
+            except ValueError:
+                self._response_message("Enter a band start and end in Hz with 0 < start < end. Use finite numbers.")
+                return
+        if self.apply_difference_limits.get():
+            from circuforge.evaluation.response_comparison import validate_difference_limits
+
+            gain = self.gain_difference_limit.get().strip()
+            phase = self.phase_difference_limit.get().strip()
+            try:
+                gain_limit = float(gain) if gain else None
+                phase_limit = float(phase) if phase else None
+                validate_difference_limits(gain_limit, phase_limit)
+            except ValueError:
+                self._response_message("Enter a finite, nonnegative number for each difference limit you want to check.")
+                return
+        source = self._choose_comparison_design(archive)
         if not source:
             return
+        png = ("PNG chart", "*.png")
         chosen = filedialog.asksaveasfilename(
-            parent=self.root, title="Save response comparison", initialfile="response-comparison.png",
-            defaultextension=".png", confirmoverwrite=False, filetypes=(("PNG chart", "*.png"),),
+            parent=self.root, title="Save response differences" if difference_plot else "Save response comparison",
+            initialfile="response-differences.png" if difference_plot else "response-comparison.png",
+            defaultextension=".png", confirmoverwrite=False,
+            filetypes=(png,) if difference_plot else (png, ("CSV differences", "*.csv"), ("JSON report", "*.json")),
         )
         if not chosen:
             return
         try:
             output = Path(chosen)
-            if output.suffix.lower() != ".png":
-                raise ValueError("Use a .png filename.")
-            self.controller.start_response_comparison(displayed, Path(source), output)
+            suffix = output.suffix.lower()
+            if difference_plot:
+                if suffix != ".png":
+                    raise ValueError("Use a .png filename for the difference chart.")
+                output_format = "difference-png"
+            else:
+                if suffix not in {".png", ".csv", ".json"}:
+                    raise ValueError("Use a .png, .csv or .json filename.")
+                output_format = suffix[1:]
+            self.controller.start_response_comparison(
+                displayed, Path(source), output, output_format=output_format,
+                max_gain_difference_db=gain_limit, max_phase_difference_deg=phase_limit,
+                frequency_band_hz=frequency_band_hz,
+            )
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start comparison. {exc}")
             return
         self._response_message("Checking design B and preparing the comparison…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def _choose_comparison_design(self, archive):
+        if archive:
+            return filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
+                                              filetypes=(("Design ZIP", "*.zip"),))
+        return filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+
+    def verify_response(self, *, archive=False):
+        displayed = self.result
+        if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
+            return
+        report = filedialog.askopenfilename(parent=self.root, title="Choose the comparison report",
+                                            filetypes=(("JSON comparison report", "*.json"),))
+        if not report:
+            return
+        source = self._choose_comparison_design(archive)
+        if not source:
+            return
+        try:
+            self.controller.start_response_verification(displayed, Path(report), Path(source))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start verification. {exc}")
+            return
+        self._response_message("Checking the report’s response fingerprints…")
         self._enable(False)
         self.progress.start(12)
 
@@ -899,7 +1029,24 @@ class DesktopApp:
                     self._response_message(f"Could not save comparison. {message}")
                 else:
                     self.response_comparison_output = event.output
-                    self._response_message(f"Saved comparison to {event.output.name}")
+                    message = f"Saved comparison to {event.output.name}"
+                    if event.frequency_band_hz is not None:
+                        lower, upper = event.frequency_band_hz
+                        message += f"\nFrequency band {lower:.12g}–{upper:.12g} Hz"
+                    if event.difference_assessment is not None:
+                        message += "\n" + _difference_assessment_message(
+                            event.difference_assessment, band_selected=event.frequency_band_hz is not None,
+                        )
+                    self._response_message(message)
+            elif event.kind == "response_verification":
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    self._response_message(f"Could not verify report inputs. {message}")
+                else:
+                    result = event.response_verification
+                    a = "matches" if result["design_a"]["matches"] else "differs"
+                    b = "matches" if result["design_b"]["matches"] else "differs"
+                    self._response_message(f"{event.output.name}\nDesign A (displayed) {a} · Design B {b}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]
@@ -1009,7 +1156,7 @@ class DesktopApp:
             if not output.is_file():
                 self.response_comparison_output = None
                 self._enable(True)
-                self._response_message(f"The last comparison PNG is no longer available. {output.name}")
+                self._response_message(f"The last response comparison is no longer available. {output.name}")
                 return
             _open_path(output)
         except OSError as exc:

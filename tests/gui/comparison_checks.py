@@ -1,5 +1,6 @@
 """Exercise comparison export with the app's own withdrawn Tk widgets."""
 from contextlib import contextmanager
+import json
 from pathlib import Path
 from shutil import copytree
 from threading import Event
@@ -26,7 +27,7 @@ def wait_until_idle(root, app):
     assert not app.controller.busy
 
 
-def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path, monkeypatch):
+def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_path, monkeypatch):
     source_a = tmp_path / "design A"
     source_b = tmp_path / "design B"
     saved = execute_run(build_request(FormValues()), source_a, None)
@@ -37,6 +38,14 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
     archive_b = source_b / "bundle.zip"
     assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
                  "--design-a", str(archive_a), "--design-b", str(source_b), "--output", str(expected)]) == 0
+    expected_csv = tmp_path / "CLI reference.csv"
+    assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
+                 "--design-a", str(archive_a), "--design-b", str(archive_b), "--format", "csv",
+                 "--output", str(expected_csv)]) == 0
+    expected_plot = tmp_path / "CLI differences.png"
+    assert main(["--ngspice", str(tmp_path / "missing simulator"), "response-compare",
+                 "--design-a", str(archive_a), "--design-b", str(archive_b), "--format", "difference-png",
+                 "--output", str(expected_plot)]) == 0
 
     root = tk.Tk()
     root.withdraw()
@@ -47,7 +56,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
         assert app.result == saved and app.response_compare_button.instate(["!disabled"])
-        assert app.response_compare_menu.entrycget(3, "state") == "disabled"
+        assert app.response_compare_menu.entrycget("end", "state") == "disabled"
         app.axes[0].set_xlim(55, 7500)
         axes = [axis.lines[0] for axis in app.axes]
         displayed_result = app.result
@@ -69,11 +78,13 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
         entered, release = Event(), Event()
         actual_writer = response_comparison.write_response_comparison
 
-        def hold_export(displayed, comparison, destination):
+        def hold_export(displayed, comparison, destination, *, output_format, **limits):
             entered.set()
             assert release.wait(8)
             assert displayed is displayed_result
-            actual_writer(displayed, comparison, destination)
+            assert output_format == "png"
+            assert all(value is None for value in limits.values())
+            return actual_writer(displayed, comparison, destination, output_format=output_format, **limits)
 
         with monkeypatch.context() as fixture:
             fixture.setattr(response_comparison, "write_response_comparison", hold_export)
@@ -81,7 +92,9 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
                 menu.invoke(0)
                 assert entered.wait(5) and app.controller.busy
                 assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 3))
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
+                assert all(entry.instate(["disabled"]) for entry in app.difference_limit_entries)
+                assert all(entry.instate(["disabled"]) for entry in app.frequency_band_entries)
             finally:
                 release.set()
             wait_until_idle(root, app)
@@ -111,15 +124,382 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_png(tmp_path
         assert app.response_comparison_output == candidate and candidate.read_bytes() == expected.read_bytes()
         opened = []
         monkeypatch.setattr(desktop, "_open_path", opened.append)
-        menu.invoke(3)
+        menu.invoke("end")
         assert opened == [candidate]
-        candidate.rename(tmp_path / "moved comparison.png")
+
+        difference = tmp_path / "desktop comparison.CSV"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(difference))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == difference and difference.read_bytes() == expected_csv.read_bytes()
+        menu.invoke("end")
+        assert opened == [candidate, difference]
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference and difference.read_bytes() == expected_csv.read_bytes()
+        unsupported = tmp_path / "bad format.txt"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unsupported))
+        menu.invoke(1)
+        assert not app.controller.busy and not unsupported.exists()
+        assert "Use a .png, .csv or .json filename" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference
+
+        difference_chart = tmp_path / "desktop differences.PNG"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(difference_chart))
+        menu.invoke(2)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == difference_chart
+        assert difference_chart.read_bytes() == expected_plot.read_bytes()
+        menu.invoke("end")
+        assert opened == [candidate, difference, difference_chart]
+
+        rejected = tmp_path / "not a chart.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(rejected))
         menu.invoke(3)
-        assert app.response_comparison_output is None and menu.entrycget(3, "state") == "disabled"
+        assert not app.controller.busy and not rejected.exists()
+        assert "Use a .png filename for the difference chart" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == difference_chart
+
+        archive_plot = tmp_path / "ZIP differences.png"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(archive_plot))
+        menu.invoke(3)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == archive_plot and archive_plot.read_bytes() == expected_plot.read_bytes()
+        archive_plot.rename(tmp_path / "moved differences.png")
+        menu.invoke("end")
+        assert app.response_comparison_output is None and menu.entrycget("end", "state") == "disabled"
         assert "no longer available" in app.response_save_label.cget("text")
         assert (app.result, app.output, app.status.get(), app.saved.get()) == design_state
         assert [axis.lines[0] for axis in app.axes] == axes and app.axes[0].get_xlim() == (55, 7500)
         assert not (tmp_path / "unused").exists() and not list(tmp_path.glob(".circuforge-response-compare-*.tmp"))
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_difference_limits_match_cli_and_preserve_the_display(tmp_path, monkeypatch, capsys):
+    a, b, far = (tmp_path / name for name in ("Design A", "Design B", "Far band"))
+    saved = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    far_request = build_request(FormValues(mode="Simulate R/C", target_hz="1e9",
+                                           resistance_ohm="100", capacitance_nf="0.0015915494309"))
+    assert execute_run(far_request, far, None).status == "passed"
+
+    def forbidden_simulator(*args, **kwargs):
+        raise AssertionError("Offline comparison tried to start ngspice")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden_simulator)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        assert menu.entrycget(4, "state") == "disabled"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        app.saved_design_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved and menu.entrycget(4, "state") == "normal"
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        axes = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+
+        menu.invoke(4)
+        assert app.apply_difference_limits.get() and app.difference_limits_panel.winfo_manager() == "grid"
+
+        def unexpected_dialog(**options):
+            raise AssertionError("Invalid limits should be rejected before choosing an input or destination")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(filedialog, "askdirectory", unexpected_dialog)
+            patch.setattr(filedialog, "asksaveasfilename", unexpected_dialog)
+            for value in ("-1", "nan", "inf", "word"):
+                app.gain_difference_limit.set(value)
+                menu.invoke(0)
+                assert not app.controller.busy and app.response_comparison_output is None
+                assert "finite, nonnegative" in app.response_save_label.cget("text")
+
+        def compare_limits(name, source, index, fmt, gain, phase, expected_status):
+            suffix = ".png" if fmt == "difference-png" else f".{fmt}"
+            expected = tmp_path / f"cli-{name}{suffix}"
+            output = tmp_path / f"desktop-{name}{suffix}"
+            args = ["--ngspice", str(tmp_path / "absent-ngspice"), "response-compare",
+                    "--design-a", str(a), "--design-b", str(source), "--output", str(expected), "--format", fmt]
+            for flag, limit in (("--max-gain-difference-db", gain), ("--max-phase-difference-deg", phase)):
+                if limit:
+                    args.extend((flag, limit))
+            assert main(args) == 0
+            captured = capsys.readouterr()
+            receipt = json.loads(captured.out)
+            assert not captured.err and receipt["new_simulator_calls"] == 0
+            assert receipt["difference_assessment"]["status"] == expected_status
+            with monkeypatch.context() as patch:
+                dialog = "askopenfilename" if source.suffix == ".zip" else "askdirectory"
+                patch.setattr(filedialog, dialog, lambda **options: str(source))
+                patch.setattr(filedialog, "asksaveasfilename", lambda **options: str(output))
+                app.gain_difference_limit.set(gain)
+                app.phase_difference_limit.set(phase)
+                menu.invoke(index)
+                wait_until_idle(root, app)
+            assert app.response_comparison_output == output
+            if fmt == "json":
+                assert json.loads(output.read_bytes()) == {**receipt, "output": str(output)}
+                assert json.loads(expected.read_bytes()) == receipt
+            else:
+                assert output.read_bytes() == expected.read_bytes()
+            return app.response_save_label.cget("text")
+
+        text = compare_limits("same", a, 0, "csv", "0", "0", "within_limits")
+        assert "Within limits" in text and "Gain +0 dB" in text and "Phase +0 °" in text
+        text = compare_limits("different", b / "bundle.zip", 3, "difference-png", "0", "180", "outside_limits")
+        assert "Outside limits" in text and "exceeds 0 dB limit" in text and "within 180 ° limit" in text
+        text = compare_limits("gain-only", a / "bundle.zip", 1, "png", "0", "", "within_limits")
+        assert "Within limits" in text and "Gain +0 dB" in text and "Phase" not in text
+        text = compare_limits("disjoint", far, 0, "csv", "", "90", "no_overlap")
+        assert "No shared frequency range" in text and "Within limits" not in text
+        text = compare_limits("disjoint-report", far, 0, "json", "", "90", "no_overlap")
+        assert "No shared frequency range" in text
+        report = json.loads(app.response_comparison_output.read_bytes())
+        assert report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+
+        last_output = app.response_comparison_output
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(last_output))
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == last_output
+
+        menu.invoke(4)
+        assert not app.apply_difference_limits.get() and not app.difference_limits_panel.winfo_manager()
+        assert app.phase_difference_limit.get() == "90"
+        app.phase_difference_limit.set("inf")
+        unchecked = tmp_path / "unchecked.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unchecked))
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert app.response_save_label.cget("text") == f"Saved comparison to {unchecked.name}"
+        assert app.response_comparison_output == unchecked and unchecked.is_file()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == axes and app.axes[0].get_xlim() == (45, 6000)
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_frequency_band_matches_cli_and_recovers_from_uncovered_bounds(tmp_path, monkeypatch, capsys):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    saved = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    archive = b / "bundle.zip"
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        assert menu.entrycget(5, "state") == "disabled"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        app.saved_design_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved and menu.entrycget(5, "state") == "normal"
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+
+        menu.invoke(5)
+        assert app.limit_to_frequency_band.get() and app.frequency_band_panel.winfo_manager() == "grid"
+        assert all(entry.instate(["!disabled"]) for entry in app.frequency_band_entries)
+        with monkeypatch.context() as patch:
+            patch.setattr(filedialog, "askdirectory", forbidden)
+            patch.setattr(filedialog, "askopenfilename", forbidden)
+            patch.setattr(filedialog, "asksaveasfilename", forbidden)
+            for lower, upper in (("", "2000"), ("1000", ""), ("0", "2000"),
+                                 ("2000", "1000"), ("nan", "2000"), ("1000", "inf")):
+                app.band_min_hz.set(lower)
+                app.band_max_hz.set(upper)
+                menu.invoke(0)
+                assert not app.controller.busy and app.response_comparison_output is None
+                assert "0 < start < end" in app.response_save_label.cget("text")
+
+        menu.invoke(4)
+        app.phase_difference_limit.set("180")
+        app.band_min_hz.set("1000.1")
+        app.band_max_hz.set("1000.2")
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(b))
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive))
+        cli = ["--ngspice", str(tmp_path / "absent-ngspice"), "response-compare", "--design-a", str(a),
+               "--max-phase-difference-deg", "180"]
+        formats = ((0, "csv", b), (1, "png", archive), (3, "difference-png", archive), (1, "json", archive))
+        for index, fmt, source in formats:
+            suffix = ".png" if fmt == "difference-png" else f".{fmt}"
+            expected = tmp_path / f"cli-{fmt}{suffix}"
+            output = tmp_path / f"desktop-{fmt}{suffix.upper()}"
+            assert main([*cli, "--design-b", str(source), "--format", fmt, "--output", str(expected),
+                         "--frequency-band-hz", "1000.1", "1000.2"]) == 0
+            captured = capsys.readouterr()
+            receipt = json.loads(captured.out)
+            assert not captured.err and receipt["new_simulator_calls"] == 0 and receipt["difference_samples"] == 2
+            def choose_output(**options):
+                assert (("JSON report", "*.json") in options["filetypes"]) == (fmt != "difference-png")
+                return str(output)
+
+            monkeypatch.setattr(filedialog, "asksaveasfilename", choose_output)
+            menu.invoke(index)
+            wait_until_idle(root, app)
+            assert app.response_comparison_output == output
+            if fmt == "json":
+                assert json.loads(output.read_bytes()) == {**receipt, "output": str(output)}
+                assert all(1000.1 <= peak["frequency_hz"] <= 1000.2 for peak in receipt["difference_peaks"].values())
+            else:
+                assert output.read_bytes() == expected.read_bytes()
+            text = app.response_save_label.cget("text")
+            assert "Frequency band 1000.1–1000.2 Hz" in text
+            assert "Within limits in the selected frequency band" in text
+
+        last_output = app.response_comparison_output
+        original = last_output.read_bytes()
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == last_output and last_output.read_bytes() == original
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("end")
+        assert opened == [last_output]
+
+        rejected = tmp_path / "uncovered.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(rejected))
+        app.band_min_hz.set("1")
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert "entire requested frequency band" in app.response_save_label.cget("text")
+        assert not rejected.exists() and app.response_comparison_output == last_output
+
+        menu.invoke(5)
+        assert not app.limit_to_frequency_band.get() and not app.frequency_band_panel.winfo_manager()
+        assert (app.band_min_hz.get(), app.band_max_hz.get()) == ("1", "1000.2")
+        recovered = tmp_path / "full sweep.csv"
+        expected = tmp_path / "cli-full.csv"
+        assert main([*cli, "--design-b", str(b), "--format", "csv", "--output", str(expected)]) == 0
+        captured = capsys.readouterr()
+        assert "comparison_band_hz" not in json.loads(captured.out) and not captured.err
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(recovered))
+        menu.invoke(0)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == recovered and recovered.read_bytes() == expected.read_bytes()
+        assert "Within limits in the shared frequency range" in app.response_save_label.cget("text")
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    saved = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a = a / "bundle.zip"
+    source_b = b / "bundle.zip"
+    report = tmp_path / "comparison report.json"
+    legacy = tmp_path / "legacy report.json"
+    legacy.write_text('{"status":"comparison_written"}', encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        assert all(menu.entrycget(index, "state") == "disabled" for index in (6, 7))
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved
+        assert all(menu.entrycget(index, "state") == "normal" for index in (6, 7))
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(report))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == report
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+        originals = {path: path.read_bytes() for path in (source_a, source_b, report, legacy)}
+
+        def choose_files(report_path, zip_b):
+            def select(**options):
+                if options["title"] == "Choose the comparison report":
+                    return str(report_path)
+                assert options["title"] == "Choose design B ZIP"
+                return str(zip_b)
+            return select
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        monkeypatch.setattr(filedialog, "askdirectory", forbidden)
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files("", source_b))
+        menu.invoke(6)
+        assert not app.controller.busy
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, ""))
+        menu.invoke(7)
+        assert not app.controller.busy
+
+        entered, release = Event(), Event()
+        verifier = response_comparison.verify_response_fingerprints
+
+        def hold_verify(path, displayed, other):
+            assert displayed is state[0]
+            entered.set()
+            assert release.wait(8)
+            return verifier(path, displayed, other)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, source_b))
+        with monkeypatch.context() as fixture:
+            fixture.setattr(response_comparison, "verify_response_fingerprints", hold_verify)
+            try:
+                menu.invoke(7)
+                assert entered.wait(5) and app.controller.busy
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
+                assert app.run_button.instate(["disabled"])
+            finally:
+                release.set()
+            wait_until_idle(root, app)
+        assert "Design A (displayed) matches · Design B matches" in app.response_save_label.cget("text")
+
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        menu.invoke(6)
+        wait_until_idle(root, app)
+        assert "Design A (displayed) matches · Design B differs" in app.response_save_label.cget("text")
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(legacy, source_b))
+        menu.invoke(7)
+        wait_until_idle(root, app)
+        assert "no supported response fingerprints" in app.response_save_label.cget("text")
+
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("end")
+        assert opened == [report] and app.response_comparison_output == report
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert originals == {path: path.read_bytes() for path in originals}
+        assert not (tmp_path / "unused").exists()
     finally:
         root.update_idletasks()
         for callback in root.tk.splitlist(root.tk.call("after", "info")):

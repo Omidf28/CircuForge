@@ -1,10 +1,31 @@
-"""Compare the original AC sweeps of two audited saved RC designs."""
-from io import BytesIO
+"""Compare the AC sweeps of two audited saved RC designs."""
+import csv
+from hashlib import sha256
+from io import BytesIO, StringIO
+import json
+import math
 from pathlib import Path
+import re
+from typing import Literal, NamedTuple
 
-from circuforge.artifacts import require_new_path, write_new_bytes
+import numpy as np
+
+from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
 from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
+
+_FINGERPRINT_ENCODING = "frequency-gain-phase-f64le-v1"
+_MAX_REPORT_BYTES = 64 * 1024
+
+
+class _AlignedDifferences(NamedTuple):
+    frequency: np.ndarray
+    gain_a: np.ndarray
+    gain_b: np.ndarray
+    gain_delta: np.ndarray
+    phase_a: np.ndarray
+    phase_b: np.ndarray
+    phase_delta: np.ndarray
 
 
 def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict]:
@@ -30,33 +51,163 @@ def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict
     }
 
 
-def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path) -> dict:
+def validate_difference_limits(max_gain_difference_db: float | None,
+                               max_phase_difference_deg: float | None) -> dict[str, float]:
+    """Return the requested finite, nonnegative limits keyed by response metric."""
+    limits = {}
+    for metric, limit in (("gain_db", max_gain_difference_db), ("phase_deg", max_phase_difference_deg)):
+        if limit is not None:
+            if not math.isfinite(limit) or limit < 0:
+                raise ValueError(f"{metric} difference limit must be finite and nonnegative")
+            limits[metric] = limit
+    return limits
+
+
+def validate_frequency_band(frequency_band_hz: tuple[float, float]) -> None:
+    lower, upper = frequency_band_hz
+    if not math.isfinite(lower) or not math.isfinite(upper) or not 0 < lower < upper:
+        raise ValueError("Frequency band requires finite bounds in Hz with 0 < minimum < maximum")
+
+
+def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
+                              *, output_format: Literal["png", "csv", "difference-png", "json"] = "png",
+                              max_gain_difference_db: float | None = None,
+                              max_phase_difference_deg: float | None = None,
+                              frequency_band_hz: tuple[float, float] | None = None) -> dict:
     """Compare an archived or already loaded result against a second audited design."""
+    limits = validate_difference_limits(max_gain_difference_db, max_phase_difference_deg)
+    if output_format not in {"png", "csv", "difference-png", "json"}:
+        raise ValueError("Choose PNG, CSV, difference PNG or JSON for the comparison")
+    band_selected = frequency_band_hz is not None
+    if frequency_band_hz is not None:
+        validate_frequency_band(frequency_band_hz)
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
     start = max(wave_a.frequency_hz[0], wave_b.frequency_hz[0])
     stop = min(wave_a.frequency_hz[-1], wave_b.frequency_hz[-1])
+    overlap = {"minimum": start, "maximum": stop} if start <= stop else None
+    report = {
+        "status": "comparison_written",
+        "output": str(output),
+        "design_a": a,
+        "design_b": b,
+        "overlap_hz": overlap,
+        "cutoff_delta_hz_b_minus_a": b["measured_cutoff_hz"] - a["measured_cutoff_hz"],
+        "new_simulator_calls": 0,
+    }
+    if frequency_band_hz is not None:
+        lower, upper = frequency_band_hz
+        if not start <= lower < upper <= stop:
+            raise ValueError("Both recorded sweeps must cover the entire requested frequency band")
+        start, stop = lower, upper
+        report["comparison_band_hz"] = {"minimum": start, "maximum": stop}
+    aligned = None
+    if output_format != "png" or limits or band_selected:
+        aligned = _align_differences(wave_a, wave_b, start, stop, include_endpoints=band_selected)
+        grid = ("union_of_recorded_frequencies_and_band_endpoints" if band_selected
+                else "union_of_recorded_frequencies_in_overlap")
+        report.update(difference_samples=int(aligned.frequency.size), difference_grid=grid,
+                      difference_interpolation="linear_in_log_frequency")
+        if output_format in {"difference-png", "json"} or limits:
+            peaks = _difference_peaks(aligned)
+        if limits:
+            report["difference_assessment"] = _assess_differences(limits, peaks)
+        if output_format == "csv":
+            _write_difference_csv(aligned, output)
+        elif output_format == "difference-png":
+            _write_difference_png(aligned, output, peaks, frequency_band_hz=frequency_band_hz)
+            report["difference_peaks"] = peaks
+        elif output_format == "json":
+            report["difference_peaks"] = peaks
+            report["response_fingerprints"] = {
+                "encoding": _FINGERPRINT_ENCODING,
+                "design_a_sha256": _response_sha256(wave_a),
+                "design_b_sha256": _response_sha256(wave_b),
+            }
+            write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
+                           temporary_prefix=".circuforge-response-compare-")
+    if output_format == "png":
+        _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None,
+                              band_trace=aligned if band_selected else None)
+    return report
 
+
+def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError("Comparison report contains duplicate JSON fields")
+        fields[name] = value
+    return fields
+
+
+def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path) -> dict:
+    """Check the response fingerprints in an existing report against two audited sweeps."""
+    with report_path.open("rb") as stream:
+        data = stream.read(_MAX_REPORT_BYTES + 1)
+    if len(data) > _MAX_REPORT_BYTES:
+        raise ValueError("Comparison report exceeds 64 KiB")
+    try:
+        report = json.loads(data, object_pairs_hook=_unique_report_fields)
+    except (json.JSONDecodeError, UnicodeError, RecursionError) as exc:
+        raise ValueError("Comparison report is not valid JSON") from exc
+    if not isinstance(report, dict) or report.get("status") != "comparison_written":
+        raise ValueError("Expected a response comparison JSON report")
+    fingerprints = report.get("response_fingerprints")
+    if not isinstance(fingerprints, dict) or fingerprints.get("encoding") != _FINGERPRINT_ENCODING:
+        raise ValueError("Comparison report has no supported response fingerprints")
+
+    expected_a = fingerprints.get("design_a_sha256")
+    expected_b = fingerprints.get("design_b_sha256")
+    for digest in (expected_a, expected_b):
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("Comparison report requires a lowercase SHA-256 digest for each response")
+
+    checks = {}
+    for label, path, expected in (("A", design_a, expected_a), ("B", design_b, expected_b)):
+        wave, _ = _load_trace(path, label)
+        actual = _response_sha256(wave)
+        checks[f"design_{label.lower()}"] = {
+            "expected_sha256": expected, "actual_sha256": actual, "matches": actual == expected,
+        }
+    matches = all(check["matches"] for check in checks.values())
+    return {"status": "responses_match" if matches else "response_mismatch",
+            "encoding": _FINGERPRINT_ENCODING, **checks, "new_simulator_calls": 0}
+
+
+def _response_sha256(wave: Waveform) -> str:
+    """Hash recorded frequency, gain and phase triplets in sweep order."""
+    rows = np.column_stack((wave.frequency_hz, wave.gain_db, wave.phase_deg))
+    return sha256(rows.astype("<f8", copy=False).tobytes(order="C")).hexdigest()
+
+
+def _write_comparison_png(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, output: Path,
+                          *, has_overlap: bool, band_trace: _AlignedDifferences | None = None) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
     fig = Figure(figsize=(10, 7), layout="constrained")
     FigureCanvasAgg(fig)
     gain, phase = fig.subplots(2, 1, sharex=True)
-    for label, wave, summary, color, style in (
-        ("A", wave_a, a, "#086c78", "-"),
-        ("B", wave_b, b, "#a44821", "--"),
+    series_a = ((wave_a.frequency_hz, wave_a.gain_db, wave_a.phase_deg) if band_trace is None
+                else (band_trace.frequency, band_trace.gain_a, band_trace.phase_a))
+    series_b = ((wave_b.frequency_hz, wave_b.gain_db, wave_b.phase_deg) if band_trace is None
+                else (band_trace.frequency, band_trace.gain_b, band_trace.phase_b))
+    for label, (frequency, gain_db, phase_deg), summary, color, style in (
+        ("A", series_a, a, "#086c78", "-"),
+        ("B", series_b, b, "#a44821", "--"),
     ):
         cutoff = summary["measured_cutoff_hz"]
         target = summary["target_cutoff_hz"]
         topology = "Low-pass" if summary["topology"] == "rc_lowpass" else "High-pass"
         status = "target met" if summary["measured_status"] == "passed" else "target missed"
         legend = f"{label} · {topology} · {status}\nCutoff {cutoff:.6g} Hz · Target {target:.6g} Hz"
-        gain.semilogx(wave.frequency_hz, wave.gain_db, color=color, linestyle=style, label=legend)
-        phase.semilogx(wave.frequency_hz, wave.phase_deg, color=color, linestyle=style)
-        for axis in (gain, phase):
-            axis.axvline(cutoff, color=color, linestyle=":", linewidth=1)
+        gain.semilogx(frequency, gain_db, color=color, linestyle=style, label=legend)
+        phase.semilogx(frequency, phase_deg, color=color, linestyle=style)
+        if band_trace is None or frequency[0] <= cutoff <= frequency[-1]:
+            for axis in (gain, phase):
+                axis.axvline(cutoff, color=color, linestyle=":", linewidth=1)
 
     gain.set_ylabel("Gain (dB)")
     phase.set_ylabel("Phase (degrees)")
@@ -64,17 +215,96 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
     for axis in (gain, phase):
         axis.grid(True, which="both", alpha=.2)
     gain.legend()
-    subtitle = "Dotted lines mark measured cutoffs" if start <= stop else "The recorded frequency ranges do not overlap"
+    subtitle = "Dotted lines mark measured cutoffs" if has_overlap else "The recorded frequency ranges do not overlap"
+    if band_trace is not None:
+        phase.set_xlim(band_trace.frequency[0], band_trace.frequency[-1])
+        subtitle = "Selected frequency band · dotted lines mark cutoffs within the band"
     fig.suptitle(f"Measured RC frequency responses\n{subtitle}")
     image = BytesIO()
     fig.savefig(image, dpi=140, format="png")
     write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
-    return {
-        "status": "comparison_written",
-        "output": str(output),
-        "design_a": a,
-        "design_b": b,
-        "overlap_hz": {"minimum": start, "maximum": stop} if start <= stop else None,
-        "cutoff_delta_hz_b_minus_a": b["measured_cutoff_hz"] - a["measured_cutoff_hz"],
-        "new_simulator_calls": 0,
-    }
+
+
+def _align_differences(a: Waveform, b: Waveform, start: float, stop: float,
+                       *, include_endpoints: bool = False) -> _AlignedDifferences:
+    """Align the sweeps on recorded frequencies and any selected band endpoints."""
+    frequency = np.union1d(a.frequency_hz, b.frequency_hz)
+    frequency = frequency[(frequency >= start) & (frequency <= stop)]
+    if include_endpoints:
+        frequency = np.union1d(frequency, (start, stop))
+    query = np.log(frequency)
+    log_a, log_b = np.log(a.frequency_hz), np.log(b.frequency_hz)
+    gain_a, gain_b = np.interp(query, log_a, a.gain_db), np.interp(query, log_b, b.gain_db)
+    phase_a, phase_b = np.interp(query, log_a, a.phase_deg), np.interp(query, log_b, b.phase_deg)
+    return _AlignedDifferences(frequency, gain_a, gain_b, gain_b - gain_a, phase_a, phase_b, phase_b - phase_a)
+
+
+def _write_difference_csv(aligned: _AlignedDifferences, output: Path) -> None:
+    stream = StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(("frequency_hz", "gain_a_db", "gain_b_db", "gain_delta_db_b_minus_a",
+                     "phase_a_deg", "phase_b_deg", "phase_delta_deg_b_minus_a"))
+    writer.writerows(zip(*(column.tolist() for column in aligned), strict=True))
+    write_new_text(output, stream.getvalue(), temporary_prefix=".circuforge-response-compare-")
+
+
+def _difference_peaks(aligned: _AlignedDifferences) -> dict:
+    peaks = {"gain_db": None, "phase_deg": None}
+    if aligned.frequency.size:
+        for metric, delta in (("gain_db", aligned.gain_delta), ("phase_deg", aligned.phase_delta)):
+            index = int(np.argmax(np.abs(delta)))
+            peaks[metric] = {"frequency_hz": float(aligned.frequency[index]), "delta": float(delta[index])}
+    return peaks
+
+
+def _assess_differences(limits: dict, peaks: dict) -> dict:
+    metrics = {}
+    for metric, limit in limits.items():
+        peak = peaks[metric]
+        magnitude = abs(peak["delta"]) if peak is not None else None
+        metrics[metric] = {
+            "limit": limit,
+            "peak": peak,
+            "within_limit": magnitude <= limit if magnitude is not None else None,
+        }
+    if all(check["peak"] is None for check in metrics.values()):
+        status = "no_overlap"
+    elif all(check["within_limit"] for check in metrics.values()):
+        status = "within_limits"
+    else:
+        status = "outside_limits"
+    return {"status": status, "metrics": metrics}
+
+
+def _write_difference_png(aligned: _AlignedDifferences, output: Path, peaks: dict,
+                          *, frequency_band_hz: tuple[float, float] | None = None) -> None:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    fig = Figure(figsize=(10, 7), layout="constrained")
+    FigureCanvasAgg(fig)
+    fig.suptitle("RC response differences · B minus A")
+    if aligned.frequency.size:
+        gain, phase = fig.subplots(2, 1, sharex=True)
+        for axis, key, delta, label, unit, color in (
+            (gain, "gain_db", aligned.gain_delta, "Gain difference (dB)", "dB", "#086c78"),
+            (phase, "phase_deg", aligned.phase_delta, "Phase difference (degrees)", "°", "#a44821"),
+        ):
+            frequency, value = peaks[key]["frequency_hz"], peaks[key]["delta"]
+            axis.axhline(0, color="#64748b", linestyle=":", linewidth=1)
+            axis.semilogx(aligned.frequency, delta, color=color)
+            axis.scatter([frequency], [value], color=color, zorder=3,
+                         label=f"Peak difference · {value:+.6g} {unit} at {frequency:.6g} Hz")
+            axis.set_ylabel(label)
+            axis.grid(True, which="both", alpha=.2)
+            axis.legend()
+        if frequency_band_hz is not None:
+            phase.set_xlim(*frequency_band_hz)
+            phase.set_xlabel("Frequency (Hz) · selected band")
+        else:
+            phase.set_xlabel("Frequency (Hz) · shared sweep range")
+    else:
+        fig.text(.5, .5, "The recorded frequency ranges do not overlap", ha="center", va="center")
+    image = BytesIO()
+    fig.savefig(image, dpi=140, format="png")
+    write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")

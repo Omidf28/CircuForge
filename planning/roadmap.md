@@ -648,6 +648,272 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C46 · Codex · Verify comparison inputs from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use the displayed response and a selected design B to verify the fingerprints in a saved report.
+
+**Deliverable:** Folder and ZIP actions under Compare response with a per-input result and the existing background worker.
+
+**Acceptance:** Verify CLI parity, input replacement and swapping, invalid reports, cancellation, busy state and preserving the displayed chart and last export.
+
+**Depends on:** P7-C45
+
+**Evidence:** Accepted at 7c3a22a. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three installed offline desktop outcomes matched the CLI. See planning/HANDOFF.md.
+
+#### P7-C45 · Codex · Package response verification for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with fingerprinted reports and runnable verification examples.
+
+**Deliverable:** Checksummed source, Python 3.12 wheel and comparison reports with a verified quickstart.
+
+**Acceptance:** Reproduce the wheel and verify both reports, fresh installation, upgrade and matching and mismatching command outcomes.
+
+**Depends on:** P7-C44
+
+**Evidence:** Version 0.4.34 at 2a21e43 passed 706 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each verified eight offline cases. See docs/LOCAL_RELEASE.md.
+
+#### P7-C44 · Codex · Check the responses cited in a saved comparison
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Audit explicit folder or ZIP inputs and compare each response fingerprint with the existing JSON report.
+
+**Deliverable:** Offline verification command with per-input results and distinct exit codes for matches, mismatches and invalid input.
+
+**Acceptance:** Verify matching responses, swapped or replaced inputs, malformed and legacy reports, preserved files and no simulator calls.
+
+**Depends on:** P7-C43
+
+**Evidence:** Accepted at 5bda0ee. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed. See planning/HANDOFF.md.
+
+#### P7-C43 · Codex · Identify the recorded responses in comparison reports
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Add reproducible SHA-256 fingerprints of the two input sweeps to JSON reports.
+
+**Deliverable:** One digest per input and a documented encoding for the recorded frequency, gain and phase triplets.
+
+**Acceptance:** Verify independent hashes, sensitivity to sample changes, stable folder and ZIP hashes, stable hashes across bands and desktop parity.
+
+**Depends on:** P7-C42
+
+**Evidence:** Accepted at 740ad74. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent hashes matched five installed reports. See planning/HANDOFF.md.
+
+#### P7-C42 · Codex · Package automated comparison checks for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with the strict comparison switch and runnable quickstart examples.
+
+**Deliverable:** Checksummed source, Python 3.12 wheel and example reports with verified exit codes.
+
+**Acceptance:** Reproduce the wheel and verify exit codes, saved reports, fresh install, upgrade and quickstart commands.
+
+**Depends on:** P7-C41
+
+**Evidence:** Version 0.4.33 at 6252170 passed 696 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each verified ten offline exit-code scenarios. See docs/LOCAL_RELEASE.md.
+
+#### P7-C41 · Codex · Enforce response comparison limits in scripts
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Use the audited response assessment to choose an opt-in CLI exit code while preserving completed exports.
+
+**Deliverable:** A CLI switch that returns 0 for limits met, 1 for an exceeded or uncheckable limit and 2 for an input or export error.
+
+**Acceptance:** Verify passing and failing limits, no overlap, invalid inputs, existing destinations, all formats and default exit behavior.
+
+**Depends on:** P7-C40
+
+**Evidence:** Accepted at 8b90d80. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. See planning/HANDOFF.md.
+
+#### P7-C40 · Codex · Package JSON response comparison reports for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with desktop and CLI report export.
+
+**Deliverable:** Checksummed Python 3.12 wheel, tracked source, quickstart and measured band and full-sweep JSON reports.
+
+**Acceptance:** Reproduce the wheel and verify fresh installation, upgrade, quickstart exports and desktop agreement with CLI reports.
+
+**Depends on:** P7-C39
+
+**Evidence:** Version 0.4.32 at c7898de passed 695 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each reproduced both desktop reports. See docs/LOCAL_RELEASE.md.
+
+#### P7-C39 · Codex · Save a response comparison report from the desktop
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Expose JSON in the existing response comparison save dialog for folders and ZIPs.
+
+**Deliverable:** Desktop JSON export with the shared CLI receipt and access through Open last response comparison.
+
+**Acceptance:** Verify band and full-sweep parity, disjoint sweeps, existing destination protection, the open-last action and preserved displayed design using withdrawn widgets.
+
+**Depends on:** P7-C38
+
+**Evidence:** Accepted at 69887b5. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data. See planning/HANDOFF.md.
+
+#### P7-C38 · Codex · Save a response comparison report as JSON
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Write the audited comparison receipt and both signed peaks to a new JSON file.
+
+**Deliverable:** CLI JSON export with optional band metadata and limit verdict.
+
+**Acceptance:** Verify matching file and standard output, band and full-sweep verdicts, disjoint sweeps, unavailable plotting dependencies and preserved existing files.
+
+**Depends on:** P7-C37
+
+**Evidence:** Accepted at 47a773a. All 695 tests, 27 installed CLI/HTTP calls, four offline reports and two rejection checks passed. See planning/HANDOFF.md.
+
+#### P7-C37 · Codex · Package frequency-band comparisons for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with the desktop and CLI band selection workflows.
+
+**Deliverable:** Checksummed Python 3.12 wheel, tracked source, quickstart and a measured band CSV, plot and assessment in a ZIP.
+
+**Acceptance:** Reproduce the wheel and verify the tracked source, fresh installation and upgrade, quickstart exports and desktop agreement with the CLI.
+
+**Depends on:** P7-C36
+
+**Evidence:** Version 0.4.31 at 283ec37 passed 695 tests, 27 installed CLI/HTTP calls, 63 archive checksums and two independent wheel builds. Fresh installation and upgrade each matched five desktop and CLI comparisons offline. See docs/LOCAL_RELEASE.md.
+
+#### P7-C36 · Codex · Select a comparison band from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Expose frequency bounds in the comparison menu and display their scope with the optional limit verdict.
+
+**Deliverable:** Band fields for folder and ZIP comparisons with the shared CLI validation and rendering.
+
+**Acceptance:** Verify invalid and uncovered bands, all three formats, mixed and narrow grids, full-range recovery and the preserved displayed design using withdrawn widgets.
+
+**Depends on:** P7-C35
+
+**Evidence:** Accepted at 52665af. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Five offline exports matched the installed CLI and prior verified outputs. See planning/HANDOFF.md.
+
+#### P7-C35 · Codex · Compare a selected frequency band
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Allow CLI response comparisons and limit assessments over a frequency band covered by both saved sweeps.
+
+**Deliverable:** Band option for all comparison formats with interpolated endpoints and band metadata in the JSON receipt.
+
+**Acceptance:** Verify invalid and uncovered bands, a band between samples, interpolation on mixed grids, all chart formats and preserved full-sweep outputs.
+
+**Depends on:** P7-C34
+
+**Evidence:** Accepted at 4a3b6f3. All 695 tests, 27 installed CLI/HTTP calls, eight offline exports, two coverage rejections and one withdrawn desktop regression passed. All 62 mixed-grid rows matched independent interpolation. See planning/HANDOFF.md.
+
+#### P7-C34 · Codex · Package response difference limits for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff including the desktop and CLI limit checks and real measured examples.
+
+**Deliverable:** Python 3.12 wheel, tracked source, quickstart, measured examples and two assessed comparison receipts in a checksummed ZIP.
+
+**Acceptance:** Reproduce the wheel and verify the tracked source, fresh installation and upgrade, quickstart exports, and withdrawn desktop agreement with the CLI.
+
+**Depends on:** P7-C33
+
+**Evidence:** Version 0.4.30 at 58f6386 passed 688 tests, 27 installed CLI/HTTP calls, 60 checksums and two independent wheel builds. Fresh installation and upgrade each matched four offline desktop and CLI comparisons. See docs/LOCAL_RELEASE.md.
+
+#### P7-C33 · Codex · Apply response difference limits from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Expose optional gain and phase limits in the comparison menu and display the shared assessment after export.
+
+**Deliverable:** Desktop limit fields and per-metric peak and verdict text for folder and ZIP comparisons.
+
+**Acceptance:** Verify invalid and optional inputs, zero limits, exceeded limits, disjoint sweeps, CLI export parity and preservation of the displayed design and zoom using withdrawn widgets.
+
+**Depends on:** P7-C32
+
+**Evidence:** Accepted at b8c9377. All 688 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Four exports matched the installed CLI byte for byte and 43 runtime files matched the frozen source, wheel and installation. See planning/HANDOFF.md.
+
+#### P7-C32 · Codex · Check saved-response difference limits
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Check optional gain and phase limits against the peak absolute differences over the shared sweep.
+
+**Deliverable:** CLI flags and a JSON assessment with the signed peaks and per-metric verdicts.
+
+**Acceptance:** Verify inclusive limits, invalid values, reversed inputs, identical and disjoint sweeps, all comparison formats and unchanged reference outputs.
+
+**Depends on:** P7-C31
+
+**Evidence:** Accepted at 8026a20. All 688 tests, 27 installed CLI/HTTP calls, eight offline comparisons and one withdrawn desktop check passed. The reference CSV and PNG files matched byte for byte. See planning/HANDOFF.md.
+
+#### P7-C31 · Codex · Plot response differences from the desktop
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Expose the shared difference renderer through the existing desktop menu and worker.
+
+**Deliverable:** Difference plot export for an archived design folder or ZIP and access to the latest successful PNG.
+
+**Acceptance:** Match the installed CLI on mixed, identical and disjoint grids, preserve the displayed design and existing files, and verify withdrawn widget behavior.
+
+**Depends on:** P7-C30
+
+**Evidence:** Accepted at 9c2b04d. All 685 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Three desktop PNGs matched the CLI and prior verified plots byte for byte. See planning/HANDOFF.md.
+
+#### P7-C30 · Codex · Plot signed gain and phase differences
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Render both difference traces and mark their peaks on the shared frequency grid.
+
+**Deliverable:** Offline difference-png comparison with peak values in the receipt.
+
+**Acceptance:** Match every plot point with the CSV and verify sign reversal, ties, touching and disjoint sweeps, and the existing PNG default.
+
+**Depends on:** P7-C29
+
+**Evidence:** Accepted at 9a4f12a. All 685 tests, 27 installed CLI/HTTP calls and one withdrawn widget check passed. Installed peak reports matched the verified CSV with zero new simulator calls. See planning/HANDOFF.md.
+
+#### P7-C29 · Codex · Export response differences from the desktop
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Expose the shared CSV comparison through the existing desktop response menu and worker.
+
+**Deliverable:** PNG and CSV filename support and one action to open the latest successful export.
+
+**Acceptance:** Match the installed CLI on overlapping, mixed-grid and disjoint measurements. Preserve the chart, PNG default and existing files.
+
+**Depends on:** P7-C28
+
+**Evidence:** Accepted at 7105c87. All 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget checks passed. Three offline desktop CSVs matched the CLI and the PNG matched 0.4.27. See planning/HANDOFF.md.
+
+#### P7-C28 · Codex · Export the difference between two saved responses
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Align audited gain and phase samples within the recorded overlap and export signed differences.
+
+**Deliverable:** Optional response-compare CSV with both responses, B minus A, and reproducible sample-grid metadata.
+
+**Acceptance:** Independently verify log-frequency interpolation, native samples, reversed order, disjoint inputs and unchanged PNG output.
+
+**Depends on:** P7-C27
+
+**Evidence:** Accepted at a75d48d. All 684 tests, 27 installed CLI/HTTP calls and two withdrawn widget checks passed. Five offline installed comparisons matched independent calculations and the PNG default matched 0.4.27. See planning/HANDOFF.md.
+
 #### P7-C27 · Codex · Compare measured responses from the desktop
 
 Status: done · Estimate: 5 active hours

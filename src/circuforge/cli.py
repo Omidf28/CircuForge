@@ -30,10 +30,24 @@ def main(argv=None) -> int:
     response_export.add_argument("--design", type=Path, required=True, help="saved design directory or ZIP")
     response_export.add_argument("--output", type=Path, required=True, help="new output file")
     response_export.add_argument("--format", choices=("csv", "png"), default="csv", help="output format (default: csv)")
-    response_compare = sub.add_parser("response-compare", help="plot the responses of two saved designs")
+    response_compare = sub.add_parser("response-compare", help="compare the responses of two saved designs")
     response_compare.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
     response_compare.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
-    response_compare.add_argument("--output", type=Path, required=True, help="new PNG file")
+    response_compare.add_argument("--output", type=Path, required=True, help="new output file")
+    response_compare.add_argument("--format", choices=("png", "csv", "difference-png", "json"), default="png",
+                                  help="output format (default: png overlay)")
+    response_compare.add_argument("--max-gain-difference-db", type=float, metavar="DB",
+                                  help="inclusive limit for absolute gain difference in the shared range")
+    response_compare.add_argument("--max-phase-difference-deg", type=float, metavar="DEG",
+                                  help="inclusive limit for absolute phase difference in the shared range")
+    response_compare.add_argument("--frequency-band-hz", type=float, nargs=2, metavar=("MIN", "MAX"),
+                                  help="compare only within this band, which both sweeps must cover")
+    response_compare.add_argument("--require-within-limits", action="store_true",
+                                  help="require at least one limit and exit 1 unless all requested limits are met")
+    response_verify = sub.add_parser("response-verify", help="check the input response fingerprints in a saved report")
+    response_verify.add_argument("--report", type=Path, required=True, help="JSON exported by response-compare")
+    response_verify.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
+    response_verify.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -90,9 +104,24 @@ def main(argv=None) -> int:
         if args.command == "response-compare":
             from circuforge.evaluation.response_comparison import write_response_comparison
 
-            report = write_response_comparison(args.design_a, args.design_b, args.output)
+            if args.require_within_limits and args.max_gain_difference_db is None and args.max_phase_difference_deg is None:
+                raise ValueError("--require-within-limits requires a gain or phase difference limit")
+            report = write_response_comparison(
+                args.design_a, args.design_b, args.output, output_format=args.format,
+                max_gain_difference_db=args.max_gain_difference_db,
+                max_phase_difference_deg=args.max_phase_difference_deg,
+                frequency_band_hz=tuple(args.frequency_band_hz) if args.frequency_band_hz is not None else None,
+            )
             print(json.dumps(report, indent=2, allow_nan=False))
+            if args.require_within_limits and report["difference_assessment"]["status"] != "within_limits":
+                return 1
             return 0
+        if args.command == "response-verify":
+            from circuforge.evaluation.response_comparison import verify_response_fingerprints
+
+            verification = verify_response_fingerprints(args.report, args.design_a, args.design_b)
+            print(json.dumps(verification, indent=2))
+            return 0 if verification["status"] == "responses_match" else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
             from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_budget, tolerance_report

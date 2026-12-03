@@ -77,6 +77,127 @@ sweeps produce a null common range and the chart identifies the separation.
 The command audits both inputs, preserves an existing destination and
 uses zero new ngspice calls.
 
+### Export gain and phase differences
+
+In 0.4.28, add `--format csv` to get a numerical
+comparison. The default output is the PNG chart.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\saved-design" --design-b ".\examples\measured-loaded-analytic.zip" --format csv --output ".\response-difference.csv"
+```
+
+The CSV includes both gains in dB, both phases in degrees and the signed
+difference from A to B for each quantity. Its frequency grid is the sorted
+union of the recorded frequencies within the common range. Values between
+recorded samples use linear interpolation in log frequency. At recorded
+frequencies, the original values are used. A disjoint pair produces a
+header-only CSV and a zero row count in the JSON receipt.
+
+### Plot gain and phase differences
+
+In 0.4.29, `--format difference-png` plots the signed
+gain and phase differences from the same frequency grid as the CSV.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format difference-png --output ".\response-differences.png"
+```
+
+The chart marks the largest absolute difference for each quantity and
+shows its signed value and frequency. The receipt includes those values
+under `difference_peaks`. Exact ties use the lowest frequency. A disjoint
+pair produces a chart with an overlap message and two null peak values.
+
+### Check gain and phase difference limits
+
+In 0.4.30, supply either or both limits when exporting any comparison format.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format csv --output ".\checked-differences.csv" --max-gain-difference-db 10 --max-phase-difference-deg 12
+```
+
+The limits are finite, nonnegative and inclusive. Zero requires identical
+values for the selected metric on the shared frequency grid. The JSON
+receipt includes a `difference_assessment` with the limit, signed peak,
+peak frequency and verdict for each requested metric. The overall status
+is `within_limits` when every requested check passes, `outside_limits`
+when any fails, or `no_overlap` when there is no shared frequency range.
+With no overlap, each requested peak and verdict is null. The assessment
+covers the recorded and log-interpolated values in the shared range.
+By default, the command exits 0 after writing the export. Read
+`difference_assessment.status` for the verdict.
+
+### Enforce comparison limits in scripts
+
+In 0.4.33, use `--require-within-limits` with at least one gain or phase limit. A
+completed comparison writes its export and prints its receipt before
+returning the exit code.
+
+- `0` means all requested limits were met.
+- `1` means at least one limit was exceeded or the sweeps had no shared
+  frequency range. The receipt distinguishes `outside_limits` and `no_overlap`.
+- `2` means the input or export failed. A missing limit or uncovered
+  explicitly requested band returns this code.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11 --require-within-limits --format json --output ".\band-check.json"
+exit $LASTEXITCODE
+```
+
+### Compare a frequency band
+
+In 0.4.31, use `--frequency-band-hz MIN MAX` to restrict the CSV, overlay,
+difference plot and optional limit checks to an operating band.
+The bounds are in Hz and both recorded sweeps must cover the entire
+band. The command rejects an uncovered band before writing an export.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11 --format csv --output ".\band-differences.csv"
+```
+
+The receipt keeps the full sweep intersection in `overlap_hz` and
+reports the requested interval in `comparison_band_hz`. The comparison
+includes both band endpoints once, interpolated in log frequency where
+needed. This also supports a band between two recorded samples.
+Between successive grid points the interpolated difference is linear
+in log frequency, so its absolute maximum occurs at a grid point.
+Saved cutoff values still describe the full recorded measurements.
+
+### Save a comparison report as JSON
+
+In 0.4.32, use `response-compare --format json` with a new output filename to save
+the comparison receipt directly. The file and standard output contain
+the same JSON, including the measured design summaries, overlap and
+signed gain and phase peaks with their frequencies. With no shared
+frequencies the peaks are null. Pass the same optional band and limit
+flags to record their scope and verdict in the report.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format json --output ".\band-assessment.json" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11
+```
+
+Since 0.4.34, JSON reports include `response_fingerprints` with one SHA-256
+digest per input and the encoding `frequency-gain-phase-f64le-v1`. To reproduce a
+digest, pack each recorded row as three little-endian 64-bit floats in
+frequency (Hz), gain (dB), phase (degrees) order. Hash the concatenated
+rows in sweep order. The digest covers the full recorded response before
+band selection or interpolation. It has the same value whether the input
+was loaded from a folder, a ZIP or the displayed desktop measurement.
+
+### Check the input responses of a saved report
+
+Use `response-verify` with a comparison report that includes response
+fingerprints and the two saved designs. Supply them in the report's
+original A/B order. Each design can be a folder or ZIP.
+
+```powershell
+python -m circuforge response-verify --report ".\band-assessment.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
+```
+
+The receipt gives each expected and computed hash. Exit `0` means both
+responses match, `1` means at least one differs, and `2` means the report
+or design could not be read or validated. The command checks the recorded
+responses. To recheck the peaks and verdict, run the original comparison.
+
 ## HTTP interface
 
 ```powershell

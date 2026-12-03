@@ -1,5 +1,290 @@
 # CircuForge — portable handoff
 
+## Verify comparison inputs from the desktop — 2026-12-03
+
+P7-C46 is complete at `7c3a22a`. The desktop uses its displayed measurement
+as design A and checks it with a selected comparison report and design B.
+The result under the chart identifies which responses match.
+
+All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop
+checks passed. Three installed desktop outcomes matched CLI verification
+for the original pair, one replacement and swapped inputs. The check made
+zero simulator calls and preserved the displayed chart, zoom and last export.
+Evidence is in
+`Automatic_Acceptance/desktop-response-verification-2026-12-03/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#check-a-report-against-its-saved-responses).
+
+## CircuForge 0.4.34 Windows handoff — 2026-12-03
+
+P7-C45 packages `2a21e43` with SHA-256 fingerprints and `response-verify`.
+All 706 tests, 27 installed CLI/HTTP simulator calls and 65 checksums passed.
+Fresh installation and upgrade from 0.4.33 each reproduced both desktop
+reports and eight offline verification cases. The quickstart reproduced
+nine exports and both verification outcomes. Three withdrawn desktop tests
+and both launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0434-windows-handoff--2026-12-03).
+
+## Check the responses cited in a saved comparison — 2026-12-03
+
+P7-C44 is complete at `5bda0ee`. The CLI `response-verify` command audits
+two explicit saved inputs and compares their SHA-256 fingerprints with
+the report. The receipt identifies mismatches per input. Exit 0 means
+both match, 1 means a mismatch, and 2 indicates an invalid input.
+
+All 706 tests and 27 installed CLI/HTTP simulator calls passed. Eight
+installed offline cases confirmed four matches, two mismatches and two
+rejections, with zero new simulation calls and the original files
+preserved. Evidence is in
+`Automatic_Acceptance/verify-comparison-responses-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#check-the-input-responses-of-a-saved-report).
+
+## Identify the responses used in a comparison — 2026-12-03
+
+P7-C43 is complete at `740ad74`. JSON exports from the CLI and desktop
+include a SHA-256 digest for each input sweep. The digest uses the full
+recorded frequency, gain and phase samples in a specified binary encoding
+that is independent of the selected band and archive layout.
+
+All 699 tests, 27 installed CLI/HTTP simulator calls and one withdrawn
+desktop regression passed. Independent hashing matched five installed
+reports. The checks covered full and restricted ranges, reversed inputs,
+repacked ZIPs and identical responses read from a folder and ZIP.
+Evidence is in
+`Automatic_Acceptance/response-comparison-fingerprints-2026-12-03/final-proof.json`.
+See [report format](../docs/OPERATIONS.md#save-a-comparison-report-as-json).
+
+## CircuForge 0.4.33 Windows handoff — 2026-12-03
+
+P7-C42 packages source `6252170` with automated comparison exit codes
+and quickstart examples. All 696 tests, 27 installed CLI/HTTP calls
+and 65 checksums passed. Fresh installation and upgrade from 0.4.32
+each reproduced both desktop reports and ten offline exit-code scenarios.
+Nine quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0433-windows-handoff--2026-12-03).
+
+## Enforce response comparison limits in scripts — 2026-12-03
+
+P7-C41 is complete at `8b90d80`. The CLI supports
+`--require-within-limits` with at least one requested limit. Exit 0 means
+all requested limits pass. Exit 1 preserves the completed export and
+receipt for exceeded limits or disjoint sweeps. Exit 2 denotes an input
+or export error. The default exit behavior is preserved.
+
+All 696 tests and 27 installed CLI/HTTP simulator calls passed. Ten installed
+offline cases covered six exports across four formats and four rejected
+requests. The 1–2 kHz report passed its 11° phase limit with exit 0. The
+full-sweep report exceeded the same limit with exit 1. The disjoint CSV
+retained its header and returned exit 1. Evidence is in
+`Automatic_Acceptance/response-comparison-exit-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#enforce-comparison-limits-in-scripts).
+
+## CircuForge 0.4.32 Windows handoff — 2026-12-03
+
+P7-C40 packages source `c7898de` with desktop and CLI JSON comparison
+reports. The ZIP includes a band report and a full-sweep report for the
+same archived pair and 11° phase limit. All 695 tests, 27 installed
+CLI/HTTP calls and 65 checksums passed. A fresh install and upgrade from
+0.4.31 each reproduced both desktop reports. Eight quickstart exports,
+three withdrawn desktop tests and two launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0432-windows-handoff--2026-12-03).
+
+## Save a response comparison report from the desktop — 2026-12-03
+
+P7-C39 is complete at `69887b5`. **Compare response** accepts a JSON
+destination for folder and ZIP comparisons. The report retains the
+selected band, signed peaks and limit verdict. **Open last response
+comparison** opens the last successful export.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop tests passed. The installed desktop reports matched the audited
+CLI data for the 1–2 kHz band and full sweep, with zero simulator calls.
+The checks covered disjoint sweeps, preserving existing files and keeping
+the displayed design and zoom. Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-json-2026-12-03/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#save-a-response-comparison-report-as-json).
+
+## Save a response comparison report — 2026-12-03
+
+P7-C38 is complete at `47a773a`. The CLI saves the comparison receipt
+with `--format json`, including the signed gain and phase peaks, optional
+band and limit assessment. Standard output contains the same JSON.
+
+All 695 tests and 27 installed CLI/HTTP simulator calls passed. The
+fresh installation produced four offline reports with Matplotlib imports
+blocked. The 62-row band report matched the packaged 0.4.31 assessment.
+Full-sweep and disjoint reports were verified. Uncovered bands and
+existing destinations were rejected. Evidence is in
+`Automatic_Acceptance/response-comparison-json-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#save-a-comparison-report-as-json).
+
+## CircuForge 0.4.31 Windows handoff — 2026-12-02
+
+P7-C37 packages source `283ec37` with desktop and CLI band selection.
+The ZIP includes the 62-row 1–2 kHz comparison, its signed difference plot
+and its phase-limit verdict. All 695 tests, 27 installed CLI/HTTP calls
+and 63 checksums passed. A fresh install and an upgrade from 0.4.30
+each reproduced five offline desktop and CLI comparisons. Seven
+quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0431-windows-handoff--2026-12-02).
+
+## Select a comparison band from the desktop — 2026-12-02
+
+P7-C36 is complete at `52665af`. **Compare response → Limit to frequency
+band** accepts two bounds in Hz. The desktop uses the same band rules as
+the CLI and shows the band and any difference-limit verdict below the
+chart. Incomplete coverage preserves the last successful export.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop tests passed. Five offline desktop exports matched the installed
+CLI and prior verified outputs byte for byte. The 62-row 1–2 kHz example
+met the 11° phase limit across all three formats. A band between samples
+included both endpoints. Turning off the band restored the 801-row
+comparison and its outside-limit verdict. The displayed design and zoom
+stayed in place. Evidence is in
+`Automatic_Acceptance/desktop-response-comparison-band-2026-12-02/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#limit-a-comparison-to-a-frequency-band).
+
+## Compare a selected frequency band — 2026-12-02
+
+P7-C35 is complete at `4a3b6f3`. The CLI accepts `--frequency-band-hz MIN MAX`
+for CSV, overlay, signed difference plots and optional difference limits.
+The requested band must be covered by both sweeps. Both endpoints take
+part in log-frequency interpolation, even between recorded samples.
+
+All 695 tests, 27 installed CLI/HTTP simulator calls and one withdrawn desktop
+regression passed. Eight installed offline exports and two coverage
+rejections passed. An independent interpolation matched all 62 rows in
+the 1–2 kHz mixed-grid example. Its phase peak was +10.84496° at 2000 Hz,
+within 11°. The full sweep peaked at +11.53660° at 2884.032 Hz. The three
+full-sweep exports matched the 0.4.30 reference files byte for byte.
+Evidence is in `Automatic_Acceptance/response-comparison-band-2026-12-02/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#compare-a-frequency-band).
+
+## CircuForge 0.4.30 Windows handoff — 2026-12-02
+
+P7-C34 packages source `58f6386` with gain and phase difference limits in
+the desktop and CLI. It includes two verified JSON receipts for the
+801-point example. All 688 tests, 27 installed CLI/HTTP calls and 60
+archive checksums passed. Fresh installation and upgrade from 0.4.29
+each matched four offline desktop and CLI comparison artifacts. Six
+quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0430-windows-handoff--2026-12-02).
+
+## Apply response difference limits from the desktop — 2026-12-02
+
+P7-C33 is complete at `b8c9377`. **Compare response → Apply difference
+limits** enables optional gain and phase limits on any saved-design
+comparison. The desktop uses the CLI assessment and shows the verdict,
+signed peaks and frequencies below the chart. The displayed design and
+its zoom stay in place.
+
+All 688 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+desktop checks passed. Four exports matched the installed CLI byte for
+byte across all three formats. The checks covered identical responses at
+zero limits, a result exceeding its gain limit, gain-only assessment and
+disjoint sweeps. All 43 runtime files matched the frozen source, wheel
+and installation. Evidence is in
+`Automatic_Acceptance/desktop-response-difference-limits-2026-12-02/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#apply-gain-and-phase-difference-limits).
+
+## Check saved-response difference limits — 2026-12-02
+
+P7-C32 is complete at `8026a20`. The CLI accepts optional inclusive
+gain and phase difference limits for CSV and both PNG formats. The JSON
+receipt reports the signed peak, its frequency and the verdict for each
+requested metric over the shared sweep. Disjoint sweeps report `no_overlap`.
+
+All 688 tests, 27 installed CLI/HTTP simulator calls and one withdrawn
+desktop regression passed. Eight installed offline comparisons verified the
+three formats, stricter limits, reversed inputs, zero limits on identical
+inputs, disjoint sweeps and the existing overlay. The 801-point mixed-grid
+example met 10 dB and 12° limits and exceeded 9 dB and 11° limits. Its CSV
+and difference PNG matched the 0.4.29 files byte for byte. The original
+overlay also matched its reference file. Evidence is in
+`Automatic_Acceptance/response-difference-limits-2026-12-02/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#check-gain-and-phase-difference-limits).
+
+## CircuForge 0.4.29 Windows handoff — 2026-12-02
+
+Local branch `codex/release-0.4.29` packages `5f5a991` with the signed
+gain and phase difference plots. All 685 tests, 27 installed CLI/HTTP
+calls and 58 archive checksums passed. Fresh installation and upgrade
+from 0.4.28 reproduced the same desktop and CLI PNGs for all three saved
+pairs. The quickstart reproduced the 801-point sample. The withdrawn
+desktop tests and both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0429-windows-handoff--2026-12-02).
+
+## Plot response differences from the desktop — 2026-12-01
+
+P7-C31 is complete on `codex/desktop-response-difference-plot` at `9c2b04d`.
+The **Compare response** menu can plot differences against a saved folder
+or ZIP. It shares the CLI renderer and reopens the last successful export.
+
+All 685 tests, 27 installed CLI/HTTP calls and two withdrawn desktop checks
+passed. The installed desktop PNGs matched the CLI and the earlier
+verified plots byte for byte for the 801-point mixed-grid pair, 601-point
+identical pair and disjoint pair. The displayed design and zoom stayed in
+place. The comparison made zero simulator calls. Evidence is in
+`Automatic_Acceptance/desktop-difference-plot-2026-12-01/final-proof.json`.
+
+## Plot gain and phase differences — 2026-12-01
+
+P7-C30 is complete on `codex/response-difference-plot` at `9a4f12a`.
+`response-compare --format difference-png` plots B minus A on the
+same shared frequency grid as the CSV. Each peak marker shows the
+signed value and frequency of the largest absolute difference.
+
+The retry passed 685 tests, 27 installed CLI/HTTP calls and one
+withdrawn desktop check. The initial integration run reused an
+existing destination filename and correctly hit the overwrite guard.
+Installed plots preserved the 801-row mixed-grid CSV, negated both
+peaks when the input order was reversed, and reported null peaks when
+the sweeps were disjoint. The default comparison PNG reproduced the
+0.4.28 sample byte for byte. Offline comparisons made zero new
+simulator calls. The accepted evidence is in
+`Automatic_Acceptance/response-difference-plot-2026-12-01/retry/final-proof.json`.
+
+## CircuForge 0.4.28 Windows handoff — 2026-11-30
+
+Local branch `codex/release-0.4.28` packages `a74a744` with desktop and CLI
+CSV difference export. All 684 tests, 27 installed CLI/HTTP calls and 57
+archive checksums passed. Fresh installation and upgrade from 0.4.27
+matched the desktop and CLI CSVs for three cases offline. The quickstart
+reproduced the packaged 801-row example. The withdrawn desktop tests and
+both launcher checks passed. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0428-windows-handoff--2026-11-30).
+
+## Export response differences from the desktop — 2026-11-30
+
+P7-C29 is complete on `codex/desktop-response-difference-csv` at `7105c87`.
+**Compare response** accepts a PNG or CSV filename for the same audited
+comparison. The open action follows the last successful file in either
+format. The displayed measurement and zoom stay in place.
+
+All 684 tests, 27 installed CLI/HTTP calls and four withdrawn widget
+checks passed. A fresh installation reproduced the CLI and prior verified
+CSV bytes for the 601-row archived pair, 801-row mixed-grid pair and
+header-only disjoint pair. The packaged 0.4.27 comparison PNG also
+reproduced byte for byte. The offline comparisons used zero simulator
+calls. Evidence is in
+`Automatic_Acceptance/desktop-difference-csv-2026-11-30/final-proof.json`.
+
+## Export the difference between two saved responses — 2026-11-30
+
+P7-C28 is complete on `codex/response-difference-csv` at `a75d48d`.
+`response-compare --format csv` writes gain and phase for both designs and
+the signed difference from A to B. It uses the union of the recorded
+frequencies inside the common range and interpolates in log frequency.
+A disjoint pair produces a header-only file.
+
+All 684 tests, 27 installed CLI/HTTP calls and two withdrawn desktop
+checks passed. Five installed comparisons were checked against an
+independent calculation, including 801 rows from different grids.
+The default PNG reproduced the 0.4.27 sample byte for byte. The offline
+comparisons made zero new simulator calls. Evidence is in
+`Automatic_Acceptance/response-difference-csv-2026-11-30/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-gain-and-phase-differences).
+
 ## CircuForge 0.4.27 Windows handoff — 2026-11-30
 
 Local branch `codex/release-0.4.27` packages `9f69a56` with two-design
