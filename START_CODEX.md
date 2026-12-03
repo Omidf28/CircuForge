@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-03)
 
+The local 0.4.34 Windows handoff includes response fingerprints in JSON
+and `response-verify` examples. See docs/LOCAL_RELEASE.md.
+
 The development CLI can verify the recorded responses cited in a saved
 comparison using `response-verify`. See docs/OPERATIONS.md.
 

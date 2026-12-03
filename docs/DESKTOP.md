@@ -377,8 +377,8 @@ In 0.4.32, choose **Compare with design folder…** or **Compare with design ZIP
 from **Compare response**, then select **JSON report** or enter a new
 `.json` filename. The report includes both measured design summaries,
 the signed gain and phase peaks and any active band and limit verdict.
-The development version also includes a SHA-256 fingerprint for each
-recorded response so you can match the report to the same sweeps later.
+Since 0.4.34, the report includes a SHA-256 fingerprint for each recorded
+response so you can match the report to the same sweeps later.
 Use **Open last response comparison** to open the saved report. The export
 uses the saved sweeps and makes no new simulator calls.
 See the [CLI equivalent](OPERATIONS.md#save-a-comparison-report-as-json).

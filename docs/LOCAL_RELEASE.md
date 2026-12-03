@@ -1,5 +1,31 @@
 # Local handoff bundles
 
+## CircuForge 0.4.34 Windows handoff — 2026-12-03
+
+`Releases/CircuForge-0.4.34-local-2a21e43-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,990,723-byte
+archive has SHA-256 `401034d510a55d262775bccfed42bfdbda666e71bc1b5efdb7cb9d9f5f379bd7`.
+Start the checked local installation with `Releases/v0434/Open CircuForge 0.4.34.cmd`.
+
+The band and full-sweep JSON examples identify their two recorded input
+sweeps with SHA-256 fingerprints. From the extracted folder, check the
+inputs of the band report with the following command.
+
+```powershell
+python -m circuforge response-verify --report .\examples\comparison-band-report.json --design-a .\examples\measured-e24.zip --design-b .\examples\measured-loaded-analytic.zip
+```
+
+The command returns 0 for the original order and 1 when the two inputs
+are swapped. It checks the recorded responses without running ngspice.
+
+Source `2a21e43aa5cb6bc016d42d061f747af4c2a007e7` passed 706 tests without
+skips and 27 installed CLI/HTTP simulator calls. Two wheel builds matched
+byte for byte. All 43 runtime files and 65 archive checksums were verified.
+Fresh installation and upgrade from 0.4.33 each reproduced both desktop
+reports and eight CLI verification scenarios. Nine quickstart exports, two
+quickstart verification commands, three withdrawn desktop tests and two
+window-free launcher checks passed. See `Releases/v0434/final-proof.json`.
+
 ## CircuForge 0.4.33 Windows handoff — 2026-12-03
 
 `Releases/CircuForge-0.4.33-local-6252170-py312.zip` contains the Python 3.12

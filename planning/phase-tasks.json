@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C45",
+          "owner": "Codex",
+          "title": "Package response verification for Windows",
+          "action": "Build and verify a local Windows handoff with fingerprinted reports and runnable verification examples.",
+          "deliverable": "Checksummed source, Python 3.12 wheel and comparison reports with a verified quickstart.",
+          "acceptance": "Reproduce the wheel and verify both reports, fresh installation, upgrade and matching and mismatching command outcomes.",
+          "effort": 5,
+          "dependsOn": ["P7-C44"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.34 at 2a21e43 passed 706 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each verified eight offline cases. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C44",
           "owner": "Codex",
           "title": "Check the responses cited in a saved comparison",

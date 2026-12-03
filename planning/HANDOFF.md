@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.34 Windows handoff — 2026-12-03
+
+P7-C45 packages `2a21e43` with SHA-256 fingerprints and `response-verify`.
+All 706 tests, 27 installed CLI/HTTP simulator calls and 65 checksums passed.
+Fresh installation and upgrade from 0.4.33 each reproduced both desktop
+reports and eight offline verification cases. The quickstart reproduced
+nine exports and both verification outcomes. Three withdrawn desktop tests
+and both launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0434-windows-handoff--2026-12-03).
+
 ## Check the responses cited in a saved comparison — 2026-12-03
 
 P7-C44 is complete at `5bda0ee`. The CLI `response-verify` command audits

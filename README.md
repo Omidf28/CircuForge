@@ -1,10 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.33 handoff** supports automated response comparison
-checks with `--require-within-limits`. Scripts receive an exit code and
-retain the report for completed comparisons.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0433-windows-handoff--2026-12-03) ·
-[CLI limit checks](docs/OPERATIONS.md#enforce-comparison-limits-in-scripts) ·
+The **local Windows 0.4.34 handoff** includes response fingerprints in
+comparison JSON and a CLI command to match a report to its two saved designs.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0434-windows-handoff--2026-12-03) ·
+[CLI response verification](docs/OPERATIONS.md#check-the-input-responses-of-a-saved-report) ·
 [Desktop reports](docs/DESKTOP.md#save-a-response-comparison-report-as-json).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
