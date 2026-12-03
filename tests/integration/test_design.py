@@ -245,6 +245,24 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
         assert report["difference_assessment"] == receipt["difference_assessment"]
         assert chart.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
+    summary = tmp_path / "band report.json"
+    summary_args = [*bounded, "--format", "json", "--output", str(summary)]
+    assert main(summary_args) == 0
+    captured = capsys.readouterr()
+    saved_summary = summary.read_bytes()
+    report = json.loads(saved_summary)
+    assert not captured.err and report == json.loads(captured.out)
+    assert report["comparison_band_hz"] == receipt["comparison_band_hz"]
+    assert report["difference_assessment"] == receipt["difference_assessment"]
+    for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
+        peak = max(rows, key=lambda row: abs(float(row[column])))
+        assert report["difference_peaks"][metric] == {
+            "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column]),
+        }
+    assert main(summary_args) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert summary.read_bytes() == saved_summary
+
     for low, high in (("0.5", "10"), ("2e6", "3e6")):
         rejected = tmp_path / "out of coverage.csv"
         assert main([*args, "--frequency-band-hz", low, high, "--format", "csv", "--output", str(rejected)]) == 2
@@ -289,6 +307,15 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     assert png_report["overlap_hz"] is None and png_report["difference_samples"] == 0
     assert png_report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
     assert difference.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    summary = tmp_path / "disjoint.json"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(summary), "--format", "json"]) == 0
+    report = json.loads(summary.read_bytes())
+    assert report == json.loads(capsys.readouterr().out)
+    assert report["overlap_hz"] is None and report["difference_samples"] == 0
+    assert report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    assert "difference_assessment" not in report and report["new_simulator_calls"] == 0
 
 
 @pytest.mark.integration

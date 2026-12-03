@@ -1,6 +1,7 @@
 """Compare the AC sweeps of two audited saved RC designs."""
 import csv
 from io import BytesIO, StringIO
+import json
 import math
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -64,14 +65,14 @@ def validate_frequency_band(frequency_band_hz: tuple[float, float]) -> None:
 
 
 def write_response_comparison(design_a: Path | DesignResult, design_b: Path, output: Path,
-                              *, output_format: Literal["png", "csv", "difference-png"] = "png",
+                              *, output_format: Literal["png", "csv", "difference-png", "json"] = "png",
                               max_gain_difference_db: float | None = None,
                               max_phase_difference_deg: float | None = None,
                               frequency_band_hz: tuple[float, float] | None = None) -> dict:
     """Compare an archived or already loaded result against a second audited design."""
     limits = validate_difference_limits(max_gain_difference_db, max_phase_difference_deg)
-    if output_format not in {"png", "csv", "difference-png"}:
-        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
+    if output_format not in {"png", "csv", "difference-png", "json"}:
+        raise ValueError("Choose PNG, CSV, difference PNG or JSON for the comparison")
     band_selected = frequency_band_hz is not None
     if frequency_band_hz is not None:
         validate_frequency_band(frequency_band_hz)
@@ -103,7 +104,7 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
                 else "union_of_recorded_frequencies_in_overlap")
         report.update(difference_samples=int(aligned.frequency.size), difference_grid=grid,
                       difference_interpolation="linear_in_log_frequency")
-        if output_format == "difference-png" or limits:
+        if output_format in {"difference-png", "json"} or limits:
             peaks = _difference_peaks(aligned)
         if limits:
             report["difference_assessment"] = _assess_differences(limits, peaks)
@@ -112,6 +113,10 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         elif output_format == "difference-png":
             _write_difference_png(aligned, output, peaks, frequency_band_hz=frequency_band_hz)
             report["difference_peaks"] = peaks
+        elif output_format == "json":
+            report["difference_peaks"] = peaks
+            write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
+                           temporary_prefix=".circuforge-response-compare-")
     if output_format == "png":
         _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None,
                               band_trace=aligned if band_selected else None)

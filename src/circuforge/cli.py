@@ -34,7 +34,7 @@ def main(argv=None) -> int:
     response_compare.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
     response_compare.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
     response_compare.add_argument("--output", type=Path, required=True, help="new output file")
-    response_compare.add_argument("--format", choices=("png", "csv", "difference-png"), default="png",
+    response_compare.add_argument("--format", choices=("png", "csv", "difference-png", "json"), default="png",
                                   help="output format (default: png overlay)")
     response_compare.add_argument("--max-gain-difference-db", type=float, metavar="DB",
                                   help="inclusive limit for absolute gain difference in the shared range")

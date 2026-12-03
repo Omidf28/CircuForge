@@ -145,6 +145,19 @@ Between successive grid points the interpolated difference is linear
 in log frequency, so its absolute maximum occurs at a grid point.
 Saved cutoff values still describe the full recorded measurements.
 
+### Save a comparison report as JSON
+
+Use `response-compare --format json` with a new output filename to save
+the comparison receipt directly. The file and standard output contain
+the same JSON, including the measured design summaries, overlap and
+signed gain and phase peaks with their frequencies. With no shared
+frequencies the peaks are null. Pass the same optional band and limit
+flags to record their scope and verdict in the report.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format json --output ".\band-assessment.json" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11
+```
+
 ## HTTP interface
 
 ```powershell
