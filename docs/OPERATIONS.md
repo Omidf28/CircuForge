@@ -175,6 +175,14 @@ flags to record their scope and verdict in the report.
 python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --format json --output ".\band-assessment.json" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11
 ```
 
+JSON reports include `response_fingerprints` with one SHA-256 digest per
+input and the encoding `frequency-gain-phase-f64le-v1`. To reproduce a
+digest, pack each recorded row as three little-endian 64-bit floats in
+frequency (Hz), gain (dB), phase (degrees) order. Hash the concatenated
+rows in sweep order. The digest covers the full recorded response before
+band selection or interpolation. It has the same value whether the input
+was loaded from a folder, a ZIP or the displayed desktop measurement.
+
 ## HTTP interface
 
 ```powershell

@@ -1,14 +1,17 @@
 """Align measured comparisons without extrapolating or requiring a simulator."""
 import csv
+from hashlib import sha256
 import json
 import math
+import struct
 
 import pytest
 
 from circuforge.contracts import Waveform
 from circuforge.cli import main
 from circuforge.evaluation.response_comparison import (
-    _align_differences, _assess_differences, _difference_peaks, _write_difference_csv, _write_difference_png,
+    _align_differences, _assess_differences, _difference_peaks, _response_sha256,
+    _write_difference_csv, _write_difference_png,
 )
 
 
@@ -23,6 +26,16 @@ def read_rows(path):
         header = next(reader)
         rows = [tuple(map(float, row)) for row in reader]
     return header, rows
+
+
+@pytest.mark.parametrize("changed_column", ["frequency_hz", "gain_db", "phase_deg"])
+def test_response_fingerprint_uses_little_endian_triplets_in_sweep_order(changed_column):
+    original = waveform((1., 10.), (-3., -10.), (0., -90.))
+    expected = sha256(struct.pack("<6d", 1., -3., 0., 10., -10., -90.)).hexdigest()
+    assert _response_sha256(original) == expected
+    first, second = getattr(original, changed_column)
+    changed = original.model_copy(update={changed_column: (first, math.nextafter(second, math.inf))})
+    assert _response_sha256(changed) != expected
 
 
 def test_difference_interpolates_each_trace_on_the_union_of_overlapping_frequencies(tmp_path):

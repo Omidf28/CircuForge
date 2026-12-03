@@ -1,5 +1,6 @@
 """Compare the AC sweeps of two audited saved RC designs."""
 import csv
+from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import math
@@ -115,12 +116,23 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
             report["difference_peaks"] = peaks
         elif output_format == "json":
             report["difference_peaks"] = peaks
+            report["response_fingerprints"] = {
+                "encoding": "frequency-gain-phase-f64le-v1",
+                "design_a_sha256": _response_sha256(wave_a),
+                "design_b_sha256": _response_sha256(wave_b),
+            }
             write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
                            temporary_prefix=".circuforge-response-compare-")
     if output_format == "png":
         _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None,
                               band_trace=aligned if band_selected else None)
     return report
+
+
+def _response_sha256(wave: Waveform) -> str:
+    """Hash recorded frequency, gain and phase triplets in sweep order."""
+    rows = np.column_stack((wave.frequency_hz, wave.gain_db, wave.phase_deg))
+    return sha256(rows.astype("<f8", copy=False).tobytes(order="C")).hexdigest()
 
 
 def _write_comparison_png(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, output: Path,

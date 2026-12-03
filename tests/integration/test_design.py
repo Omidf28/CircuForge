@@ -254,6 +254,9 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
     assert not captured.err and report == json.loads(captured.out)
     assert report["comparison_band_hz"] == receipt["comparison_band_hz"]
     assert report["difference_assessment"] == receipt["difference_assessment"]
+    fingerprints = report["response_fingerprints"]
+    assert fingerprints["encoding"] == "frequency-gain-phase-f64le-v1"
+    assert fingerprints["design_a_sha256"] != fingerprints["design_b_sha256"]
     for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
         peak = max(rows, key=lambda row: abs(float(row[column])))
         assert report["difference_peaks"][metric] == {
@@ -274,6 +277,11 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
     assert assessment["status"] == "outside_limits"
     assert assessment["metrics"]["gain_db"]["within_limit"] is False
     assert assessment["metrics"]["phase_deg"]["within_limit"] is True
+    assert report["response_fingerprints"] == fingerprints
+
+    full = tmp_path / "full fingerprint report.json"
+    assert main([*args, "--format", "json", "--output", str(full)]) == 0
+    assert json.loads(capsys.readouterr().out)["response_fingerprints"] == fingerprints
 
     for low, high in (("0.5", "10"), ("2e6", "3e6")):
         rejected = tmp_path / "out of coverage.csv"
