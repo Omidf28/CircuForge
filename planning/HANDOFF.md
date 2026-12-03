@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Identify the responses used in a comparison — 2026-12-03
+
+P7-C43 is complete at `740ad74`. JSON exports from the CLI and desktop
+include a SHA-256 digest for each input sweep. The digest uses the full
+recorded frequency, gain and phase samples in a specified binary encoding
+that is independent of the selected band and archive layout.
+
+All 699 tests, 27 installed CLI/HTTP simulator calls and one withdrawn
+desktop regression passed. Independent hashing matched five installed
+reports. The checks covered full and restricted ranges, reversed inputs,
+repacked ZIPs and identical responses read from a folder and ZIP.
+Evidence is in
+`Automatic_Acceptance/response-comparison-fingerprints-2026-12-03/final-proof.json`.
+See [report format](../docs/OPERATIONS.md#save-a-comparison-report-as-json).
+
 ## CircuForge 0.4.33 Windows handoff — 2026-12-03
 
 P7-C42 packages source `6252170` with automated comparison exit codes

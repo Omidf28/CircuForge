@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C43 · Codex · Identify the recorded responses in comparison reports
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Add reproducible SHA-256 fingerprints of the two input sweeps to JSON reports.
+
+**Deliverable:** One digest per input and a documented encoding for the recorded frequency, gain and phase triplets.
+
+**Acceptance:** Verify independent hashes, sensitivity to sample changes, stable folder and ZIP hashes, stable hashes across bands and desktop parity.
+
+**Depends on:** P7-C42
+
+**Evidence:** Accepted at 740ad74. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent hashes matched five installed reports. See planning/HANDOFF.md.
+
 #### P7-C42 · Codex · Package automated comparison checks for Windows
 
 Status: done · Estimate: 5 active hours

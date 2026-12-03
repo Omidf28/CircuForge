@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C43",
+          "owner": "Codex",
+          "title": "Identify the recorded responses in comparison reports",
+          "action": "Add reproducible SHA-256 fingerprints of the two input sweeps to JSON reports.",
+          "deliverable": "One digest per input and a documented encoding for the recorded frequency, gain and phase triplets.",
+          "acceptance": "Verify independent hashes, sensitivity to sample changes, stable folder and ZIP hashes, stable hashes across bands and desktop parity.",
+          "effort": 4,
+          "dependsOn": ["P7-C42"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 740ad74. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent hashes matched five installed reports. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C42",
           "owner": "Codex",
           "title": "Package automated comparison checks for Windows",

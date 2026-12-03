@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-03)
 
+The development desktop and CLI JSON reports include an independently
+reproducible SHA-256 digest for each full recorded response.
+See docs/OPERATIONS.md and planning/HANDOFF.md.
+
 The local 0.4.33 Windows handoff includes `--require-within-limits` and
 quickstart examples for both a passing and an exceeded phase limit.
 See docs/LOCAL_RELEASE.md and docs/OPERATIONS.md.

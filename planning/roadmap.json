@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
   "currentResponseComparisonExit": "P7-C41 at 8b90d80 adds opt-in CLI exit codes for saved-response difference limits. All 696 tests, 27 installed CLI/HTTP calls and ten installed offline cases passed. Reports are preserved for exceeded limits and disjoint sweeps.",
   "currentDesktopResponseComparisonJson": "P7-C39 at 69887b5 saves response comparison JSON from the desktop. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Two offline reports matched the audited CLI data.",
   "currentResponseComparisonJson": "P7-C38 at 47a773a saves an audited response comparison receipt as JSON. All 695 tests, 27 installed CLI/HTTP calls and four installed offline reports passed. The file matches the CLI receipt and includes signed peaks and optional limit verdicts.",
@@ -917,6 +918,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C43",
+          "owner": "Codex",
+          "title": "Identify the recorded responses in comparison reports",
+          "action": "Add reproducible SHA-256 fingerprints of the two input sweeps to JSON reports.",
+          "deliverable": "One digest per input and a documented encoding for the recorded frequency, gain and phase triplets.",
+          "acceptance": "Verify independent hashes, sensitivity to sample changes, stable folder and ZIP hashes, stable hashes across bands and desktop parity.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C42"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 740ad74. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent hashes matched five installed reports. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C42",
           "owner": "Codex",
