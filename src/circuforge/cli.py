@@ -44,6 +44,10 @@ def main(argv=None) -> int:
                                   help="compare only within this band, which both sweeps must cover")
     response_compare.add_argument("--require-within-limits", action="store_true",
                                   help="require at least one limit and exit 1 unless all requested limits are met")
+    response_verify = sub.add_parser("response-verify", help="check the input response fingerprints in a saved report")
+    response_verify.add_argument("--report", type=Path, required=True, help="JSON exported by response-compare")
+    response_verify.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
+    response_verify.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -112,6 +116,12 @@ def main(argv=None) -> int:
             if args.require_within_limits and report["difference_assessment"]["status"] != "within_limits":
                 return 1
             return 0
+        if args.command == "response-verify":
+            from circuforge.evaluation.response_comparison import verify_response_fingerprints
+
+            verification = verify_response_fingerprints(args.report, args.design_a, args.design_b)
+            print(json.dumps(verification, indent=2))
+            return 0 if verification["status"] == "responses_match" else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
             from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_budget, tolerance_report

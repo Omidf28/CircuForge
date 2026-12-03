@@ -5,6 +5,7 @@ from io import BytesIO, StringIO
 import json
 import math
 from pathlib import Path
+import re
 from typing import Literal, NamedTuple
 
 import numpy as np
@@ -12,6 +13,9 @@ import numpy as np
 from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
 from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
+
+_FINGERPRINT_ENCODING = "frequency-gain-phase-f64le-v1"
+_MAX_REPORT_BYTES = 64 * 1024
 
 
 class _AlignedDifferences(NamedTuple):
@@ -117,7 +121,7 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         elif output_format == "json":
             report["difference_peaks"] = peaks
             report["response_fingerprints"] = {
-                "encoding": "frequency-gain-phase-f64le-v1",
+                "encoding": _FINGERPRINT_ENCODING,
                 "design_a_sha256": _response_sha256(wave_a),
                 "design_b_sha256": _response_sha256(wave_b),
             }
@@ -127,6 +131,49 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
         _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None,
                               band_trace=aligned if band_selected else None)
     return report
+
+
+def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError("Comparison report contains duplicate JSON fields")
+        fields[name] = value
+    return fields
+
+
+def verify_response_fingerprints(report_path: Path, design_a: Path, design_b: Path) -> dict:
+    """Check the response fingerprints in an existing report against two audited sweeps."""
+    with report_path.open("rb") as stream:
+        data = stream.read(_MAX_REPORT_BYTES + 1)
+    if len(data) > _MAX_REPORT_BYTES:
+        raise ValueError("Comparison report exceeds 64 KiB")
+    try:
+        report = json.loads(data, object_pairs_hook=_unique_report_fields)
+    except (json.JSONDecodeError, UnicodeError, RecursionError) as exc:
+        raise ValueError("Comparison report is not valid JSON") from exc
+    if not isinstance(report, dict) or report.get("status") != "comparison_written":
+        raise ValueError("Expected a response comparison JSON report")
+    fingerprints = report.get("response_fingerprints")
+    if not isinstance(fingerprints, dict) or fingerprints.get("encoding") != _FINGERPRINT_ENCODING:
+        raise ValueError("Comparison report has no supported response fingerprints")
+
+    expected_a = fingerprints.get("design_a_sha256")
+    expected_b = fingerprints.get("design_b_sha256")
+    for digest in (expected_a, expected_b):
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("Comparison report requires a lowercase SHA-256 digest for each response")
+
+    checks = {}
+    for label, path, expected in (("A", design_a, expected_a), ("B", design_b, expected_b)):
+        wave, _ = _load_trace(path, label)
+        actual = _response_sha256(wave)
+        checks[f"design_{label.lower()}"] = {
+            "expected_sha256": expected, "actual_sha256": actual, "matches": actual == expected,
+        }
+    matches = all(check["matches"] for check in checks.values())
+    return {"status": "responses_match" if matches else "response_mismatch",
+            "encoding": _FINGERPRINT_ENCODING, **checks, "new_simulator_calls": 0}
 
 
 def _response_sha256(wave: Waveform) -> str:

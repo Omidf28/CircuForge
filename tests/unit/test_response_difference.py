@@ -143,3 +143,22 @@ def test_required_response_limits_reject_missing_limits_before_loading_or_writin
     captured = capsys.readouterr()
     assert not captured.out and not output.exists()
     assert json.loads(captured.err)["error"] == "--require-within-limits requires a gain or phase difference limit"
+
+
+@pytest.mark.parametrize("data, error", [
+    (b"not JSON", "not valid JSON"),
+    (b"[]", "Expected a response comparison"),
+    (b'{"status":"comparison_written"}', "no supported response fingerprints"),
+    (b'{"status":"comparison_written","response_fingerprints":{"encoding":"other"}}',
+     "no supported response fingerprints"),
+    (b'{"status":"comparison_written","response_fingerprints":{"encoding":"frequency-gain-phase-f64le-v1"}}',
+     "requires a lowercase SHA-256 digest"),
+    (b'{"status":"other","status":"comparison_written"}', "duplicate JSON fields"),
+    (b" " * (64 * 1024 + 1), "exceeds 64 KiB"),
+])
+def test_response_verify_rejects_invalid_reports_before_loading_designs(tmp_path, capsys, data, error):
+    report = tmp_path / "comparison.json"
+    report.write_bytes(data)
+    assert main(["response-verify", "--report", str(report), "--design-a", "missing-a", "--design-b", "missing-b"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and error in json.loads(captured.err)["error"]

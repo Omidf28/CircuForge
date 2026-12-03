@@ -279,6 +279,20 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
     assert assessment["metrics"]["phase_deg"]["within_limit"] is True
     assert report["response_fingerprints"] == fingerprints
 
+    verify = ["--ngspice", str(tmp_path / "missing-ngspice"), "response-verify", "--report", str(summary)]
+    for left, right, code, matches in ((a, b, 0, (True, True)), (b, a, 1, (False, False)),
+                                       (a, a, 1, (True, False))):
+        assert main([*verify, "--design-a", str(left), "--design-b", str(right)]) == code
+        captured = capsys.readouterr()
+        result = json.loads(captured.out)
+        assert not captured.err and result["new_simulator_calls"] == 0
+        assert result["status"] == ("responses_match" if code == 0 else "response_mismatch")
+        for slot, match in zip(("design_a", "design_b"), matches, strict=True):
+            check = result[slot]
+            assert check["matches"] is match and check["expected_sha256"] == fingerprints[f"{slot}_sha256"]
+            assert (check["actual_sha256"] == check["expected_sha256"]) is match
+    assert summary.read_bytes() == saved_summary
+
     full = tmp_path / "full fingerprint report.json"
     assert main([*args, "--format", "json", "--output", str(full)]) == 0
     assert json.loads(capsys.readouterr().out)["response_fingerprints"] == fingerprints

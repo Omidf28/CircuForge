@@ -183,6 +183,21 @@ rows in sweep order. The digest covers the full recorded response before
 band selection or interpolation. It has the same value whether the input
 was loaded from a folder, a ZIP or the displayed desktop measurement.
 
+### Check the input responses of a saved report
+
+Use `response-verify` with a comparison report that includes response
+fingerprints and the two saved designs. Supply them in the report's
+original A/B order. Each design can be a folder or ZIP.
+
+```powershell
+python -m circuforge response-verify --report ".\band-assessment.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
+```
+
+The receipt gives each expected and computed hash. Exit `0` means both
+responses match, `1` means at least one differs, and `2` means the report
+or design could not be read or validated. The command checks the recorded
+responses. To recheck the peaks and verdict, run the original comparison.
+
 ## HTTP interface
 
 ```powershell
