@@ -247,7 +247,7 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
 
     summary = tmp_path / "band report.json"
     summary_args = [*bounded, "--format", "json", "--output", str(summary)]
-    assert main(summary_args) == 0
+    assert main([*summary_args, "--require-within-limits"]) == 0
     captured = capsys.readouterr()
     saved_summary = summary.read_bytes()
     report = json.loads(saved_summary)
@@ -259,9 +259,21 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
         assert report["difference_peaks"][metric] == {
             "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column]),
         }
-    assert main(summary_args) == 2
+    assert main([*summary_args, "--require-within-limits"]) == 2
     assert "already exists" in json.loads(capsys.readouterr().err)["error"]
     assert summary.read_bytes() == saved_summary
+
+    strict = tmp_path / "outside limit.json"
+    assert main([*args, "--format", "json", "--output", str(strict), "--frequency-band-hz", str(lower), str(upper),
+                 "--max-gain-difference-db", "0", "--max-phase-difference-deg", "180",
+                 "--require-within-limits"]) == 1
+    captured = capsys.readouterr()
+    report = json.loads(strict.read_bytes())
+    assert not captured.err and report == json.loads(captured.out)
+    assessment = report["difference_assessment"]
+    assert assessment["status"] == "outside_limits"
+    assert assessment["metrics"]["gain_db"]["within_limit"] is False
+    assert assessment["metrics"]["phase_deg"]["within_limit"] is True
 
     for low, high in (("0.5", "10"), ("2e6", "3e6")):
         rejected = tmp_path / "out of coverage.csv"
@@ -299,6 +311,14 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
         "status": "no_overlap", "metrics": {"gain_db": {"limit": 0., "peak": None, "within_limit": None}},
     }
     assert len(csv_output.read_text(encoding="utf-8").splitlines()) == 1
+
+    required = tmp_path / "required disjoint.csv"
+    assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),
+                 "--output", str(required), "--format", "csv", "--max-gain-difference-db", "0",
+                 "--require-within-limits"]) == 1
+    captured = capsys.readouterr()
+    assert not captured.err and json.loads(captured.out)["difference_assessment"] == csv_report["difference_assessment"]
+    assert required.read_bytes() == csv_output.read_bytes()
 
     difference = tmp_path / "disjoint difference.png"
     assert main(["response-compare", "--design-a", str(a), "--design-b", str(far_band),

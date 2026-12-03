@@ -123,8 +123,25 @@ is `within_limits` when every requested check passes, `outside_limits`
 when any fails, or `no_overlap` when there is no shared frequency range.
 With no overlap, each requested peak and verdict is null. The assessment
 covers the recorded and log-interpolated values in the shared range.
-Exit code 0 indicates the requested export was written. Scripts enforcing
-limits should read `difference_assessment.status` from standard output.
+By default, the command exits 0 after writing the export. Read
+`difference_assessment.status` for the verdict.
+
+### Enforce comparison limits in scripts
+
+Use `--require-within-limits` with at least one gain or phase limit. The
+command writes the requested export and prints its receipt before returning
+the exit code.
+
+- `0` means all requested limits were met.
+- `1` means at least one limit was exceeded or the sweeps had no shared
+  frequency range. The receipt distinguishes `outside_limits` and `no_overlap`.
+- `2` means the input or export failed. A missing limit or uncovered
+  explicitly requested band returns this code.
+
+```powershell
+python -m circuforge response-compare --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --frequency-band-hz 1000 2000 --max-phase-difference-deg 11 --require-within-limits --format json --output ".\band-check.json"
+exit $LASTEXITCODE
+```
 
 ### Compare a frequency band
 

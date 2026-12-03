@@ -121,3 +121,12 @@ def test_invalid_comparison_limits_are_rejected_before_loading_or_writing(tmp_pa
     captured = capsys.readouterr()
     assert not captured.out and not output.exists()
     assert json.loads(captured.err)["error"] == f"{metric} difference limit must be finite and nonnegative"
+
+
+def test_required_response_limits_reject_missing_limits_before_loading_or_writing(tmp_path, capsys):
+    output = tmp_path / "ignored.json"
+    assert main(["response-compare", "--design-a", "missing-a", "--design-b", "missing-b", "--format", "json",
+                 "--output", str(output), "--require-within-limits"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and not output.exists()
+    assert json.loads(captured.err)["error"] == "--require-within-limits requires a gain or phase difference limit"

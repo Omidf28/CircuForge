@@ -42,6 +42,8 @@ def main(argv=None) -> int:
                                   help="inclusive limit for absolute phase difference in the shared range")
     response_compare.add_argument("--frequency-band-hz", type=float, nargs=2, metavar=("MIN", "MAX"),
                                   help="compare only within this band, which both sweeps must cover")
+    response_compare.add_argument("--require-within-limits", action="store_true",
+                                  help="require at least one limit and exit 1 unless all requested limits are met")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -98,6 +100,8 @@ def main(argv=None) -> int:
         if args.command == "response-compare":
             from circuforge.evaluation.response_comparison import write_response_comparison
 
+            if args.require_within_limits and args.max_gain_difference_db is None and args.max_phase_difference_deg is None:
+                raise ValueError("--require-within-limits requires a gain or phase difference limit")
             report = write_response_comparison(
                 args.design_a, args.design_b, args.output, output_format=args.format,
                 max_gain_difference_db=args.max_gain_difference_db,
@@ -105,6 +109,8 @@ def main(argv=None) -> int:
                 frequency_band_hz=tuple(args.frequency_band_hz) if args.frequency_band_hz is not None else None,
             )
             print(json.dumps(report, indent=2, allow_nan=False))
+            if args.require_within_limits and report["difference_assessment"]["status"] != "within_limits":
+                return 1
             return 0
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
