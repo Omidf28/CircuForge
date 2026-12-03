@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-03)
+
+The development CLI saves a comparison receipt with `response-compare
+--format json`. It includes both signed peaks and any selected band and
+limit verdict. See docs/OPERATIONS.md and planning/HANDOFF.md.
+
 ## Current continuation (2026-12-02)
 
 The local 0.4.31 Windows handoff includes desktop and CLI frequency-band

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C38 · Codex · Save a response comparison report as JSON
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Write the audited comparison receipt and both signed peaks to a new JSON file.
+
+**Deliverable:** CLI JSON export with optional band metadata and limit verdict.
+
+**Acceptance:** Verify matching file and standard output, band and full-sweep verdicts, disjoint sweeps, unavailable plotting dependencies and preserved existing files.
+
+**Depends on:** P7-C37
+
+**Evidence:** Accepted at 47a773a. All 695 tests, 27 installed CLI/HTTP calls, four offline reports and two rejection checks passed. See planning/HANDOFF.md.
+
 #### P7-C37 · Codex · Package frequency-band comparisons for Windows
 
 Status: done · Estimate: 5 active hours

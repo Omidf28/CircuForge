@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## Save a response comparison report — 2026-12-03
+
+P7-C38 is complete at `47a773a`. The CLI saves the comparison receipt
+with `--format json`, including the signed gain and phase peaks, optional
+band and limit assessment. Standard output contains the same JSON.
+
+All 695 tests and 27 installed CLI/HTTP simulator calls passed. The
+fresh installation produced four offline reports with Matplotlib imports
+blocked. The 62-row band report matched the packaged 0.4.31 assessment.
+Full-sweep and disjoint reports were verified. Uncovered bands and
+existing destinations were rejected. Evidence is in
+`Automatic_Acceptance/response-comparison-json-2026-12-03/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#save-a-comparison-report-as-json).
+
 ## CircuForge 0.4.31 Windows handoff — 2026-12-02
 
 P7-C37 packages source `283ec37` with desktop and CLI band selection.

@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonJson": "P7-C38 at 47a773a saves an audited response comparison receipt as JSON. All 695 tests, 27 installed CLI/HTTP calls and four installed offline reports passed. The file matches the CLI receipt and includes signed peaks and optional limit verdicts.",
   "currentDesktopResponseBand": "P7-C36 at 52665af selects a frequency band in the desktop Compare response menu. All 695 tests, 27 installed CLI/HTTP calls and three withdrawn desktop tests passed. Five offline exports matched the installed CLI and prior verified outputs byte for byte.",
   "currentResponseComparisonBand": "P7-C35 at 4a3b6f3 limits saved-response comparisons to a selected frequency band in the CLI. All 695 tests, 27 installed CLI/HTTP calls, eight offline exports and one withdrawn desktop regression passed. The 62-row mixed-grid result matched independent interpolation.",
   "currentDesktopDifferenceLimits": "P7-C33 at b8c9377 applies optional gain and phase difference limits from the desktop Compare response menu. All 688 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Four desktop exports matched the installed CLI byte for byte.",
@@ -914,6 +915,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C38",
+          "owner": "Codex",
+          "title": "Save a response comparison report as JSON",
+          "action": "Write the audited comparison receipt and both signed peaks to a new JSON file.",
+          "deliverable": "CLI JSON export with optional band metadata and limit verdict.",
+          "acceptance": "Verify matching file and standard output, band and full-sweep verdicts, disjoint sweeps, unavailable plotting dependencies and preserved existing files.",
+          "effort": 4,
+          "dependsOn": [
+            "P7-C37"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 47a773a. All 695 tests, 27 installed CLI/HTTP calls, four offline reports and two rejection checks passed. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C37",
           "owner": "Codex",
