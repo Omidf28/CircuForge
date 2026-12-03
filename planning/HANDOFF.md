@@ -1,5 +1,14 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.33 Windows handoff — 2026-12-03
+
+P7-C42 packages source `6252170` with automated comparison exit codes
+and quickstart examples. All 696 tests, 27 installed CLI/HTTP calls
+and 65 checksums passed. Fresh installation and upgrade from 0.4.32
+each reproduced both desktop reports and ten offline exit-code scenarios.
+Nine quickstart exports, three withdrawn desktop tests and both launcher
+checks passed. See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0433-windows-handoff--2026-12-03).
+
 ## Enforce response comparison limits in scripts — 2026-12-03
 
 P7-C41 is complete at `8b90d80`. The CLI supports

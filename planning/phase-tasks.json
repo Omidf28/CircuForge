@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C42",
+          "owner": "Codex",
+          "title": "Package automated comparison checks for Windows",
+          "action": "Build and verify a local Windows handoff with the strict comparison switch and runnable quickstart examples.",
+          "deliverable": "Checksummed source, Python 3.12 wheel and example reports with verified exit codes.",
+          "acceptance": "Reproduce the wheel and verify exit codes, saved reports, fresh install, upgrade and quickstart commands.",
+          "effort": 5,
+          "dependsOn": ["P7-C41"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.33 at 6252170 passed 696 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each verified ten offline exit-code scenarios. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C41",
           "owner": "Codex",
           "title": "Enforce response comparison limits in scripts",

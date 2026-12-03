@@ -128,7 +128,7 @@ By default, the command exits 0 after writing the export. Read
 
 ### Enforce comparison limits in scripts
 
-Use `--require-within-limits` with at least one gain or phase limit. A
+In 0.4.33, use `--require-within-limits` with at least one gain or phase limit. A
 completed comparison writes its export and prints its receipt before
 returning the exit code.
 

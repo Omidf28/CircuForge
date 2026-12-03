@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.32 handoff** saves response comparisons as JSON
-from the desktop and CLI. Reports include signed gain and phase peaks
-and any selected frequency band and limit verdict.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0432-windows-handoff--2026-12-03) ·
-[CLI reports](docs/OPERATIONS.md#save-a-comparison-report-as-json) ·
+The **local Windows 0.4.33 handoff** supports automated response comparison
+checks with `--require-within-limits`. Scripts receive an exit code and
+retain the report for completed comparisons.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0433-windows-handoff--2026-12-03) ·
+[CLI limit checks](docs/OPERATIONS.md#enforce-comparison-limits-in-scripts) ·
 [Desktop reports](docs/DESKTOP.md#save-a-response-comparison-report-as-json).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

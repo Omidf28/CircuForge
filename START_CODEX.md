@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-03)
 
+The local 0.4.33 Windows handoff includes `--require-within-limits` and
+quickstart examples for both a passing and an exceeded phase limit.
+See docs/LOCAL_RELEASE.md and docs/OPERATIONS.md.
+
 The development CLI supports `--require-within-limits` for automated
 comparison checks. Completed exports retain the receipt even when a limit
 is exceeded or the sweeps have no shared range. See docs/OPERATIONS.md.

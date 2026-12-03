@@ -1,5 +1,27 @@
 # Local handoff bundles
 
+## CircuForge 0.4.33 Windows handoff — 2026-12-03
+
+`Releases/CircuForge-0.4.33-local-6252170-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and verified examples. The 1,983,151-byte
+archive has SHA-256 `dacb71d26075fe57ffa48edb47ddbc356286da906c021ac4ef7431f2cd3ad1ff`.
+Start the checked local installation with `Releases/v0433/Open CircuForge 0.4.33.cmd`.
+
+The quickstart runs `response-compare --require-within-limits` against
+the same two saved designs with an 11° phase limit. The 1–2 kHz band
+returns exit 0 and the full shared sweep returns exit 1. Both write
+their comparison reports. The two example JSON files remain byte
+identical to their 0.4.32 counterparts. `VERIFICATION.json` records
+the observed exit codes.
+
+Source `6252170c96b6734cb1b42d8ca591922b9aa6fe5a` passed 696 tests without
+skips and 27 installed CLI/HTTP simulator calls. Two wheel builds matched
+byte for byte. All 43 runtime files and 65 archive checksums were verified.
+Fresh installation and upgrade from 0.4.32 each reproduced both desktop
+reports and ten CLI scenarios covering exit 0, 1 and 2. The quickstart
+reproduced nine artifacts. Three withdrawn desktop tests and two
+window-free launcher checks passed. See `Releases/v0433/final-proof.json`.
+
 ## CircuForge 0.4.32 Windows handoff — 2026-12-03
 
 `Releases/CircuForge-0.4.32-local-c7898de-py312.zip` contains the Python 3.12

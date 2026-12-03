@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C42 · Codex · Package automated comparison checks for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with the strict comparison switch and runnable quickstart examples.
+
+**Deliverable:** Checksummed source, Python 3.12 wheel and example reports with verified exit codes.
+
+**Acceptance:** Reproduce the wheel and verify exit codes, saved reports, fresh install, upgrade and quickstart commands.
+
+**Depends on:** P7-C41
+
+**Evidence:** Version 0.4.33 at 6252170 passed 696 tests, 27 installed CLI/HTTP calls, 65 checksums and two independent wheel builds. Fresh installation and upgrade each verified ten offline exit-code scenarios. See docs/LOCAL_RELEASE.md.
+
 #### P7-C41 · Codex · Enforce response comparison limits in scripts
 
 Status: done · Estimate: 4 active hours
