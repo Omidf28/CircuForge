@@ -215,7 +215,7 @@ class RunController:
         self._launch(path, lambda: RunEvent(path, result=reader(path), kind=kind), kind)
 
     def start_response_comparison(self, displayed: DesignResult, comparison: Path, output: Path,
-                                  *, output_format: Literal["png", "csv", "difference-png"] = "png",
+                                  *, output_format: Literal["png", "csv", "difference-png", "json"] = "png",
                                   max_gain_difference_db: float | None = None,
                                   max_phase_difference_deg: float | None = None,
                                   frequency_band_hz: tuple[float, float] | None = None) -> None:

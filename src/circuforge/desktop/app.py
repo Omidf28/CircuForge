@@ -900,7 +900,7 @@ class DesktopApp:
             parent=self.root, title="Save response differences" if difference_plot else "Save response comparison",
             initialfile="response-differences.png" if difference_plot else "response-comparison.png",
             defaultextension=".png", confirmoverwrite=False,
-            filetypes=(png,) if difference_plot else (png, ("CSV differences", "*.csv")),
+            filetypes=(png,) if difference_plot else (png, ("CSV differences", "*.csv"), ("JSON report", "*.json")),
         )
         if not chosen:
             return
@@ -912,9 +912,9 @@ class DesktopApp:
                     raise ValueError("Use a .png filename for the difference chart.")
                 output_format = "difference-png"
             else:
-                if suffix not in {".png", ".csv"}:
-                    raise ValueError("Use a .png or .csv filename.")
-                output_format = "csv" if suffix == ".csv" else "png"
+                if suffix not in {".png", ".csv", ".json"}:
+                    raise ValueError("Use a .png, .csv or .json filename.")
+                output_format = suffix[1:]
             self.controller.start_response_comparison(
                 displayed, Path(source), output, output_format=output_format,
                 max_gain_difference_db=gain_limit, max_phase_difference_deg=phase_limit,

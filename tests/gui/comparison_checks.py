@@ -142,7 +142,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unsupported))
         menu.invoke(1)
         assert not app.controller.busy and not unsupported.exists()
-        assert "Use a .png or .csv filename" in app.response_save_label.cget("text")
+        assert "Use a .png, .csv or .json filename" in app.response_save_label.cget("text")
         assert app.response_comparison_output == difference
 
         difference_chart = tmp_path / "desktop differences.PNG"
@@ -222,7 +222,7 @@ def test_desktop_difference_limits_match_cli_and_preserve_the_display(tmp_path, 
                 assert "finite, nonnegative" in app.response_save_label.cget("text")
 
         def compare_limits(name, source, index, fmt, gain, phase, expected_status):
-            suffix = ".csv" if fmt == "csv" else ".png"
+            suffix = ".png" if fmt == "difference-png" else f".{fmt}"
             expected = tmp_path / f"cli-{name}{suffix}"
             output = tmp_path / f"desktop-{name}{suffix}"
             args = ["--ngspice", str(tmp_path / "absent-ngspice"), "response-compare",
@@ -243,7 +243,12 @@ def test_desktop_difference_limits_match_cli_and_preserve_the_display(tmp_path, 
                 app.phase_difference_limit.set(phase)
                 menu.invoke(index)
                 wait_until_idle(root, app)
-            assert app.response_comparison_output == output and output.read_bytes() == expected.read_bytes()
+            assert app.response_comparison_output == output
+            if fmt == "json":
+                assert json.loads(output.read_bytes()) == {**receipt, "output": str(output)}
+                assert json.loads(expected.read_bytes()) == receipt
+            else:
+                assert output.read_bytes() == expected.read_bytes()
             return app.response_save_label.cget("text")
 
         text = compare_limits("same", a, 0, "csv", "0", "0", "within_limits")
@@ -254,6 +259,10 @@ def test_desktop_difference_limits_match_cli_and_preserve_the_display(tmp_path, 
         assert "Within limits" in text and "Gain +0 dB" in text and "Phase" not in text
         text = compare_limits("disjoint", far, 0, "csv", "", "90", "no_overlap")
         assert "No shared frequency range" in text and "Within limits" not in text
+        text = compare_limits("disjoint-report", far, 0, "json", "", "90", "no_overlap")
+        assert "No shared frequency range" in text
+        report = json.loads(app.response_comparison_output.read_bytes())
+        assert report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
 
         last_output = app.response_comparison_output
         monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
@@ -330,25 +339,45 @@ def test_desktop_frequency_band_matches_cli_and_recovers_from_uncovered_bounds(t
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive))
         cli = ["--ngspice", str(tmp_path / "absent-ngspice"), "response-compare", "--design-a", str(a),
                "--max-phase-difference-deg", "180"]
-        for index, fmt, source in ((0, "csv", b), (1, "png", archive), (3, "difference-png", archive)):
-            suffix = ".csv" if fmt == "csv" else ".png"
+        formats = ((0, "csv", b), (1, "png", archive), (3, "difference-png", archive), (1, "json", archive))
+        for index, fmt, source in formats:
+            suffix = ".png" if fmt == "difference-png" else f".{fmt}"
             expected = tmp_path / f"cli-{fmt}{suffix}"
-            output = tmp_path / f"desktop-{fmt}{suffix}"
+            output = tmp_path / f"desktop-{fmt}{suffix.upper()}"
             assert main([*cli, "--design-b", str(source), "--format", fmt, "--output", str(expected),
                          "--frequency-band-hz", "1000.1", "1000.2"]) == 0
             captured = capsys.readouterr()
             receipt = json.loads(captured.out)
             assert not captured.err and receipt["new_simulator_calls"] == 0 and receipt["difference_samples"] == 2
-            monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(output))
+            def choose_output(**options):
+                assert (("JSON report", "*.json") in options["filetypes"]) == (fmt != "difference-png")
+                return str(output)
+
+            monkeypatch.setattr(filedialog, "asksaveasfilename", choose_output)
             menu.invoke(index)
             wait_until_idle(root, app)
-            assert app.response_comparison_output == output and output.read_bytes() == expected.read_bytes()
+            assert app.response_comparison_output == output
+            if fmt == "json":
+                assert json.loads(output.read_bytes()) == {**receipt, "output": str(output)}
+                assert all(1000.1 <= peak["frequency_hz"] <= 1000.2 for peak in receipt["difference_peaks"].values())
+            else:
+                assert output.read_bytes() == expected.read_bytes()
             text = app.response_save_label.cget("text")
             assert "Frequency band 1000.1–1000.2 Hz" in text
             assert "Within limits in the selected frequency band" in text
 
         last_output = app.response_comparison_output
-        rejected = tmp_path / "uncovered.csv"
+        original = last_output.read_bytes()
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == last_output and last_output.read_bytes() == original
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("end")
+        assert opened == [last_output]
+
+        rejected = tmp_path / "uncovered.json"
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(rejected))
         app.band_min_hz.set("1")
         menu.invoke(0)
