@@ -383,6 +383,16 @@ Use **Open last response comparison** to open the saved report. The export
 uses the saved sweeps and makes no new simulator calls.
 See the [CLI equivalent](OPERATIONS.md#save-a-comparison-report-as-json).
 
+### Check a report against its saved responses
+
+Open the measured response that served as design A. In **Compare response**,
+choose **Verify report with design folder…** or **Verify report with design ZIP…**.
+Select the comparison JSON report and then choose design B. The app shows
+whether each response matches the fingerprint recorded in the report.
+The check uses the full recorded sweeps and runs without ngspice. It keeps
+the chart, zoom and last successful comparison export available.
+See the [CLI equivalent](OPERATIONS.md#check-the-input-responses-of-a-saved-report).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

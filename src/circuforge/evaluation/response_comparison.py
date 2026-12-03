@@ -142,7 +142,7 @@ def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
     return fields
 
 
-def verify_response_fingerprints(report_path: Path, design_a: Path, design_b: Path) -> dict:
+def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path) -> dict:
     """Check the response fingerprints in an existing report against two audited sweeps."""
     with report_path.open("rb") as stream:
         data = stream.read(_MAX_REPORT_BYTES + 1)

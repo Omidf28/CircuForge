@@ -155,7 +155,7 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
     return run_design(request, simulator, output)
 
 
-RunKind = Literal["design", "comparison", "response_comparison", "saved_design", "saved_zip"]
+RunKind = Literal["design", "comparison", "response_comparison", "response_verification", "saved_design", "saved_zip"]
 
 
 @dataclass(frozen=True)
@@ -166,6 +166,7 @@ class RunEvent:
     kind: RunKind = "design"
     difference_assessment: dict | None = None
     frequency_band_hz: tuple[float, float] | None = None
+    response_verification: dict | None = None
 
 
 class RunController:
@@ -236,6 +237,20 @@ class RunController:
                             frequency_band_hz=frequency_band_hz)
 
         self._launch(output, render, "response_comparison")
+
+    def start_response_verification(self, displayed: DesignResult, report: Path, comparison: Path) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        report = report.expanduser().resolve()
+        comparison = comparison.expanduser().resolve()
+
+        def verify():
+            from circuforge.evaluation.response_comparison import verify_response_fingerprints
+
+            result = verify_response_fingerprints(report, displayed, comparison)
+            return RunEvent(report, kind="response_verification", response_verification=result)
+
+        self._launch(report, verify, "response_verification")
 
     def _launch(self, output: Path, run: Callable[[], RunEvent], kind: RunKind) -> None:
         self.busy = True

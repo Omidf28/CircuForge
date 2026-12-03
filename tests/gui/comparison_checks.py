@@ -92,7 +92,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
                 menu.invoke(0)
                 assert entered.wait(5) and app.controller.busy
                 assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (0, 1, 2, 3, 4, 5, "end"))
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
                 assert all(entry.instate(["disabled"]) for entry in app.difference_limit_entries)
                 assert all(entry.instate(["disabled"]) for entry in app.frequency_band_entries)
             finally:
@@ -400,6 +400,105 @@ def test_desktop_frequency_band_matches_cli_and_recovers_from_uncovered_bounds(t
         assert "Within limits in the shared frequency range" in app.response_save_label.cget("text")
         assert (app.result, app.output, app.status.get(), app.saved.get()) == state
         assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    saved = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a = a / "bundle.zip"
+    source_b = b / "bundle.zip"
+    report = tmp_path / "comparison report.json"
+    legacy = tmp_path / "legacy report.json"
+    legacy.write_text('{"status":"comparison_written"}', encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        assert all(menu.entrycget(index, "state") == "disabled" for index in (6, 7))
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == saved
+        assert all(menu.entrycget(index, "state") == "normal" for index in (6, 7))
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(report))
+        menu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == report
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+        originals = {path: path.read_bytes() for path in (source_a, source_b, report, legacy)}
+
+        def choose_files(report_path, zip_b):
+            def select(**options):
+                if options["title"] == "Choose the comparison report":
+                    return str(report_path)
+                assert options["title"] == "Choose design B ZIP"
+                return str(zip_b)
+            return select
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        monkeypatch.setattr(filedialog, "askdirectory", forbidden)
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files("", source_b))
+        menu.invoke(6)
+        assert not app.controller.busy
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, ""))
+        menu.invoke(7)
+        assert not app.controller.busy
+
+        entered, release = Event(), Event()
+        verifier = response_comparison.verify_response_fingerprints
+
+        def hold_verify(path, displayed, other):
+            assert displayed is state[0]
+            entered.set()
+            assert release.wait(8)
+            return verifier(path, displayed, other)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, source_b))
+        with monkeypatch.context() as fixture:
+            fixture.setattr(response_comparison, "verify_response_fingerprints", hold_verify)
+            try:
+                menu.invoke(7)
+                assert entered.wait(5) and app.controller.busy
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
+                assert app.run_button.instate(["disabled"])
+            finally:
+                release.set()
+            wait_until_idle(root, app)
+        assert "Design A (displayed) matches · Design B matches" in app.response_save_label.cget("text")
+
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        menu.invoke(6)
+        wait_until_idle(root, app)
+        assert "Design A (displayed) matches · Design B differs" in app.response_save_label.cget("text")
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(legacy, source_b))
+        menu.invoke(7)
+        wait_until_idle(root, app)
+        assert "no supported response fingerprints" in app.response_save_label.cget("text")
+
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("end")
+        assert opened == [report] and app.response_comparison_output == report
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert originals == {path: path.read_bytes() for path in originals}
         assert not (tmp_path / "unused").exists()
     finally:
         root.update_idletasks()

@@ -205,6 +205,10 @@ class DesktopApp:
                                                     command=lambda: self._toggle_response_option(
                                                         self.limit_to_frequency_band, self.frequency_band_panel,
                                                         self.frequency_band_entries[0]))
+        self.response_compare_menu.add_command(label="Verify report with design folder…", state="disabled",
+                                               command=self.verify_response)
+        self.response_compare_menu.add_command(label="Verify report with design ZIP…", state="disabled",
+                                               command=lambda: self.verify_response(archive=True))
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
@@ -816,7 +820,7 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in range(6):
+        for index in range(8):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
@@ -888,11 +892,7 @@ class DesktopApp:
             except ValueError:
                 self._response_message("Enter a finite, nonnegative number for each difference limit you want to check.")
                 return
-        if archive:
-            source = filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
-                                                 filetypes=(("Design ZIP", "*.zip"),))
-        else:
-            source = filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+        source = self._choose_comparison_design(archive)
         if not source:
             return
         png = ("PNG chart", "*.png")
@@ -924,6 +924,32 @@ class DesktopApp:
             self._response_message(f"Could not start comparison. {exc}")
             return
         self._response_message("Checking design B and preparing the comparison…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def _choose_comparison_design(self, archive):
+        if archive:
+            return filedialog.askopenfilename(parent=self.root, title="Choose design B ZIP",
+                                              filetypes=(("Design ZIP", "*.zip"),))
+        return filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
+
+    def verify_response(self, *, archive=False):
+        displayed = self.result
+        if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
+            return
+        report = filedialog.askopenfilename(parent=self.root, title="Choose the comparison report",
+                                            filetypes=(("JSON comparison report", "*.json"),))
+        if not report:
+            return
+        source = self._choose_comparison_design(archive)
+        if not source:
+            return
+        try:
+            self.controller.start_response_verification(displayed, Path(report), Path(source))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start verification. {exc}")
+            return
+        self._response_message("Checking the report’s response fingerprints…")
         self._enable(False)
         self.progress.start(12)
 
@@ -1012,6 +1038,15 @@ class DesktopApp:
                             event.difference_assessment, band_selected=event.frequency_band_hz is not None,
                         )
                     self._response_message(message)
+            elif event.kind == "response_verification":
+                if event.error:
+                    message = " ".join(event.error.split())[:320]
+                    self._response_message(f"Could not verify report inputs. {message}")
+                else:
+                    result = event.response_verification
+                    a = "matches" if result["design_a"]["matches"] else "differs"
+                    b = "matches" if result["design_b"]["matches"] else "differs"
+                    self._response_message(f"{event.output.name}\nDesign A (displayed) {a} · Design B {b}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]
