@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonReplay": "P7-C48 at 70aa3f8 adds response-verify --recompute. All 713 tests, 27 installed CLI/HTTP simulator calls, three withdrawn Tk checks and ten offline cases passed. Independent interpolation reproduced the 62-row band and 801-row full-sweep reports.",
   "currentDesktopResponseVerification": "P7-C46 at 7c3a22a verifies comparison inputs in the desktop. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three offline desktop outcomes matched the CLI.",
   "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
   "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
@@ -920,6 +921,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C48",
+          "owner": "Codex",
+          "title": "Recompute results in a saved response comparison",
+          "action": "Replay the recorded band and difference limits from the audited measurements after the response fingerprints match.",
+          "deliverable": "An opt-in CLI verification mode with the recalculated result and the names of mismatched report fields.",
+          "acceptance": "Verify archival reports, altered results, swapped designs, invalid settings, disjoint sweeps and preserved exports. Recalculate band and full-sweep peaks independently.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C47"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 70aa3f8. All 713 tests, 27 installed CLI/HTTP simulator calls, three withdrawn Tk checks and ten installed offline verification cases passed. Four existing exports matched 0.4.35 and both sets of peaks matched independent interpolation. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C47",
           "owner": "Codex",

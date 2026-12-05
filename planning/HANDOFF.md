@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Recompute saved response comparison results — 2026-12-05
+
+P7-C48 is complete at `70aa3f8`. The CLI `response-verify --recompute`
+uses the report's band and limits to check the saved comparison results.
+An altered report with matching fingerprints returns exit 1 and names
+the differing fields. The check makes zero simulator calls.
+
+All 713 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+Tk checks passed. Ten installed offline cases and four existing export
+comparisons passed. Independent interpolation reproduced the 62-row
+band and 801-row full report, including the 11° limit outcomes. All
+43 runtime files matched the source, wheel and installed package. The
+earlier timed-out test run is retained alongside the successful gate.
+Evidence is in
+`Automatic_Acceptance/recompute-response-report-2026-12-05/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#recompute-a-saved-comparison).
+
 ## CircuForge 0.4.35 Windows handoff — 2026-12-05
 
 P7-C47 packages source `21486df` with desktop response verification.

@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseComparisonReplay": "P7-C48 at 70aa3f8 adds response-verify --recompute. All 713 tests, 27 installed CLI/HTTP simulator calls, three withdrawn Tk checks and ten offline cases passed. Independent interpolation reproduced the 62-row band and 801-row full-sweep reports.",
   "currentDesktopResponseVerification": "P7-C46 at 7c3a22a verifies comparison inputs in the desktop. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three offline desktop outcomes matched the CLI.",
   "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
   "currentResponseComparisonFingerprints": "P7-C43 at 740ad74 records SHA-256 response fingerprints in CLI and desktop JSON reports. All 699 tests, 27 installed CLI/HTTP calls and one withdrawn desktop regression passed. Independent calculations matched five installed reports.",
