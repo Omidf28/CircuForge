@@ -78,18 +78,40 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
     limits = validate_difference_limits(max_gain_difference_db, max_phase_difference_deg)
     if output_format not in {"png", "csv", "difference-png", "json"}:
         raise ValueError("Choose PNG, CSV, difference PNG or JSON for the comparison")
-    band_selected = frequency_band_hz is not None
     if frequency_band_hz is not None:
         validate_frequency_band(frequency_band_hz)
     require_new_path(output)
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
+    details, aligned = _comparison_details(wave_a, a, wave_b, b, output_format, limits, frequency_band_hz)
+    report = {"status": "comparison_written", "output": str(output), **details}
+    if output_format == "png":
+        _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=details["overlap_hz"] is not None,
+                              band_trace=aligned if frequency_band_hz is not None else None)
+    elif output_format == "json":
+        report["response_fingerprints"] = {
+            "encoding": _FINGERPRINT_ENCODING,
+            "design_a_sha256": _response_sha256(wave_a),
+            "design_b_sha256": _response_sha256(wave_b),
+        }
+        write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
+                       temporary_prefix=".circuforge-response-compare-")
+    else:
+        assert aligned is not None
+        if output_format == "csv":
+            _write_difference_csv(aligned, output)
+        else:
+            _write_difference_png(aligned, output, details["difference_peaks"], frequency_band_hz=frequency_band_hz)
+    return report
+
+
+def _comparison_details(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, output_format: str,
+                        limits: dict[str, float], frequency_band_hz: tuple[float, float] | None,
+                        ) -> tuple[dict, _AlignedDifferences | None]:
     start = max(wave_a.frequency_hz[0], wave_b.frequency_hz[0])
     stop = min(wave_a.frequency_hz[-1], wave_b.frequency_hz[-1])
     overlap = {"minimum": start, "maximum": stop} if start <= stop else None
     report = {
-        "status": "comparison_written",
-        "output": str(output),
         "design_a": a,
         "design_b": b,
         "overlap_hz": overlap,
@@ -102,35 +124,22 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
             raise ValueError("Both recorded sweeps must cover the entire requested frequency band")
         start, stop = lower, upper
         report["comparison_band_hz"] = {"minimum": start, "maximum": stop}
-    aligned = None
-    if output_format != "png" or limits or band_selected:
-        aligned = _align_differences(wave_a, wave_b, start, stop, include_endpoints=band_selected)
-        grid = ("union_of_recorded_frequencies_and_band_endpoints" if band_selected
-                else "union_of_recorded_frequencies_in_overlap")
-        report.update(difference_samples=int(aligned.frequency.size), difference_grid=grid,
-                      difference_interpolation="linear_in_log_frequency")
-        if output_format in {"difference-png", "json"} or limits:
-            peaks = _difference_peaks(aligned)
+    band_selected = frequency_band_hz is not None
+    if output_format == "png" and not (limits or band_selected):
+        return report, None
+    aligned = _align_differences(wave_a, wave_b, start, stop, include_endpoints=band_selected)
+    grid = ("union_of_recorded_frequencies_and_band_endpoints" if band_selected
+            else "union_of_recorded_frequencies_in_overlap")
+    report.update(difference_samples=int(aligned.frequency.size), difference_grid=grid,
+                  difference_interpolation="linear_in_log_frequency")
+    include_peaks = output_format in {"difference-png", "json"}
+    if include_peaks or limits:
+        peaks = _difference_peaks(aligned)
         if limits:
             report["difference_assessment"] = _assess_differences(limits, peaks)
-        if output_format == "csv":
-            _write_difference_csv(aligned, output)
-        elif output_format == "difference-png":
-            _write_difference_png(aligned, output, peaks, frequency_band_hz=frequency_band_hz)
+        if include_peaks:
             report["difference_peaks"] = peaks
-        elif output_format == "json":
-            report["difference_peaks"] = peaks
-            report["response_fingerprints"] = {
-                "encoding": _FINGERPRINT_ENCODING,
-                "design_a_sha256": _response_sha256(wave_a),
-                "design_b_sha256": _response_sha256(wave_b),
-            }
-            write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
-                           temporary_prefix=".circuforge-response-compare-")
-    if output_format == "png":
-        _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=overlap is not None,
-                              band_trace=aligned if band_selected else None)
-    return report
+    return report, aligned
 
 
 def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
@@ -142,8 +151,9 @@ def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
     return fields
 
 
-def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path) -> dict:
-    """Check the response fingerprints in an existing report against two audited sweeps."""
+def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path,
+                                 *, recompute: bool = False) -> dict:
+    """Check the recorded fingerprints and optionally recalculate the report's results."""
     with report_path.open("rb") as stream:
         data = stream.read(_MAX_REPORT_BYTES + 1)
     if len(data) > _MAX_REPORT_BYTES:
@@ -164,16 +174,72 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
             raise ValueError("Comparison report requires a lowercase SHA-256 digest for each response")
 
+    if recompute:
+        band, limits = _reported_comparison_settings(report)
     checks = {}
+    traces = []
     for label, path, expected in (("A", design_a, expected_a), ("B", design_b, expected_b)):
-        wave, _ = _load_trace(path, label)
+        wave, summary = _load_trace(path, label)
+        traces.append((wave, summary))
         actual = _response_sha256(wave)
         checks[f"design_{label.lower()}"] = {
             "expected_sha256": expected, "actual_sha256": actual, "matches": actual == expected,
         }
     matches = all(check["matches"] for check in checks.values())
-    return {"status": "responses_match" if matches else "response_mismatch",
-            "encoding": _FINGERPRINT_ENCODING, **checks, "new_simulator_calls": 0}
+    receipt = {"status": "responses_match" if matches else "response_mismatch",
+               "encoding": _FINGERPRINT_ENCODING, **checks, "new_simulator_calls": 0}
+    if recompute and matches:
+        (wave_a, a), (wave_b, b) = traces
+        details, _ = _comparison_details(wave_a, a, wave_b, b, "json", limits, band)
+        mismatches = [key for key, value in details.items()
+                      if key not in report or not _same_report_value(report[key], value)]
+        receipt.update(status="comparison_mismatch" if mismatches else "comparison_matches",
+                       mismatched_fields=mismatches)
+    return receipt
+
+
+def _report_number(value: object, label: str) -> float:
+    if type(value) not in (int, float):
+        raise ValueError(f"Comparison report requires a numeric {label}")
+    try:
+        return float(value)
+    except OverflowError as exc:
+        raise ValueError(f"Comparison report requires a finite {label}") from exc
+
+
+def _reported_comparison_settings(report: dict) -> tuple[tuple[float, float] | None, dict[str, float]]:
+    band = None
+    if "comparison_band_hz" in report:
+        bounds = report["comparison_band_hz"]
+        if not isinstance(bounds, dict) or bounds.keys() != {"minimum", "maximum"}:
+            raise ValueError("Comparison report requires minimum and maximum frequency band bounds")
+        band = (_report_number(bounds["minimum"], "minimum frequency"),
+                _report_number(bounds["maximum"], "maximum frequency"))
+        validate_frequency_band(band)
+
+    if "difference_assessment" not in report:
+        return band, {}
+    assessment = report["difference_assessment"]
+    metrics = assessment.get("metrics") if isinstance(assessment, dict) else None
+    if not isinstance(metrics, dict) or not metrics or metrics.keys() - {"gain_db", "phase_deg"}:
+        raise ValueError("Comparison report requires a gain or phase difference limit")
+    limits = {}
+    for metric, entry in metrics.items():
+        if not isinstance(entry, dict) or "limit" not in entry:
+            raise ValueError(f"Comparison report is missing the {metric} difference limit")
+        limits[metric] = _report_number(entry["limit"], f"{metric} difference limit")
+    return band, validate_difference_limits(limits.get("gain_db"), limits.get("phase_deg"))
+
+
+def _same_report_value(recorded: object, computed: object) -> bool:
+    if isinstance(computed, dict):
+        return (isinstance(recorded, dict) and recorded.keys() == computed.keys()
+                and all(_same_report_value(recorded[key], value) for key, value in computed.items()))
+    if type(computed) in (int, float):
+        return type(recorded) in (int, float) and recorded == computed
+    if isinstance(computed, bool):
+        return recorded is computed
+    return recorded == computed
 
 
 def _response_sha256(wave: Waveform) -> str:

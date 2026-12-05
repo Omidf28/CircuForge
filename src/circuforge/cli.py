@@ -48,6 +48,8 @@ def main(argv=None) -> int:
     response_verify.add_argument("--report", type=Path, required=True, help="JSON exported by response-compare")
     response_verify.add_argument("--design-a", type=Path, required=True, help="design A directory or ZIP")
     response_verify.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
+    response_verify.add_argument("--recompute", action="store_true",
+                                 help="also recalculate and verify the saved report results")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -119,9 +121,10 @@ def main(argv=None) -> int:
         if args.command == "response-verify":
             from circuforge.evaluation.response_comparison import verify_response_fingerprints
 
-            verification = verify_response_fingerprints(args.report, args.design_a, args.design_b)
+            verification = verify_response_fingerprints(args.report, args.design_a, args.design_b,
+                                                        recompute=args.recompute)
             print(json.dumps(verification, indent=2))
-            return 0 if verification["status"] == "responses_match" else 1
+            return 0 if verification["status"] in {"responses_match", "comparison_matches"} else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
             from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_budget, tolerance_report

@@ -195,8 +195,29 @@ python -m circuforge response-verify --report ".\band-assessment.json" --design-
 
 The receipt gives each expected and computed hash. Exit `0` means both
 responses match, `1` means at least one differs, and `2` means the report
-or design could not be read or validated. The command checks the recorded
-responses. To recheck the peaks and verdict, run the original comparison.
+or design could not be read or validated.
+
+#### Recompute a saved comparison
+
+Add `--recompute` to check the saved design summaries, cutoff difference,
+overlap, comparison grid, signed peaks and any limit assessment from the
+audited measurements.
+
+```powershell
+python -m circuforge response-verify --recompute --report ".\band-assessment.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
+```
+
+The check uses the frequency band and limits recorded in the report. It
+compares the recalculated values at full precision and leaves the inputs
+and report untouched. The saved output path is historical metadata. The
+verification uses the three paths supplied explicitly on the command line
+and makes zero simulator calls.
+
+| Exit | Result |
+| --- | --- |
+| `0` | `comparison_matches`. The recorded results agree, including a correctly reported exceeded limit or disjoint sweep. |
+| `1` | `response_mismatch` if either input fingerprint differs. `comparison_mismatch` if both match but the recalculated results differ. The receipt lists the affected top-level fields in `mismatched_fields`. |
+| `2` | The report, recorded settings or a saved design could not be read or validated. |
 
 ## HTTP interface
 

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-05)
 
+The development CLI uses `response-verify --recompute` to check saved
+comparison results against two audited measurements. See docs/OPERATIONS.md.
+
 The local 0.4.35 Windows handoff includes desktop response verification
 and a quickstart that uses the bundled comparison report and measured ZIPs.
 See docs/LOCAL_RELEASE.md.

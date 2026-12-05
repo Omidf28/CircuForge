@@ -293,6 +293,37 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
             assert (check["actual_sha256"] == check["expected_sha256"]) is match
     assert summary.read_bytes() == saved_summary
 
+    replay = ["response-verify", "--recompute", "--design-a", str(a), "--design-b", str(b)]
+    for saved in (summary, strict):
+        assert main([*replay, "--report", str(saved)]) == 0
+        receipt = json.loads(capsys.readouterr().out)
+        assert receipt["status"] == "comparison_matches"
+        assert receipt["mismatched_fields"] == [] and receipt["new_simulator_calls"] == 0
+    assert main([*verify, "--recompute", "--design-a", str(b), "--design-b", str(a)]) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "response_mismatch"
+
+    changed = json.loads(saved_summary)
+    changed["output"] = str(tmp_path / "must not be opened.json")
+    changed["difference_peaks"]["gain_db"]["delta"] += 0.001
+    changed["difference_assessment"]["status"] = "outside_limits"
+    changed["difference_assessment"]["metrics"]["phase_deg"]["within_limit"] = 1
+    changed["difference_samples"] += 1
+    changed["new_simulator_calls"] = False
+    del changed["cutoff_delta_hz_b_minus_a"]
+    edited = tmp_path / "edited comparison.json"
+    edited.write_text(json.dumps(changed), encoding="utf-8")
+    assert main([*replay, "--report", str(edited)]) == 1
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "comparison_mismatch"
+    assert receipt["design_a"]["matches"] and receipt["design_b"]["matches"]
+    assert set(receipt["mismatched_fields"]) == {
+        "cutoff_delta_hz_b_minus_a", "new_simulator_calls", "difference_samples",
+        "difference_assessment", "difference_peaks",
+    }
+    assert json.loads(edited.read_text(encoding="utf-8")) == changed
+    assert summary.read_bytes() == saved_summary
+    assert not (tmp_path / "must not be opened.json").exists()
+
     full = tmp_path / "full fingerprint report.json"
     assert main([*args, "--format", "json", "--output", str(full)]) == 0
     assert json.loads(capsys.readouterr().out)["response_fingerprints"] == fingerprints
@@ -358,6 +389,10 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     assert report["overlap_hz"] is None and report["difference_samples"] == 0
     assert report["difference_peaks"] == {"gain_db": None, "phase_deg": None}
     assert "difference_assessment" not in report and report["new_simulator_calls"] == 0
+    assert main(["response-verify", "--recompute", "--report", str(summary),
+                 "--design-a", str(a), "--design-b", str(far_band)]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "comparison_matches" and receipt["mismatched_fields"] == []
 
 
 @pytest.mark.integration

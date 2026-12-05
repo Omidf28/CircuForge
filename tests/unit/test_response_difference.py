@@ -162,3 +162,29 @@ def test_response_verify_rejects_invalid_reports_before_loading_designs(tmp_path
     assert main(["response-verify", "--report", str(report), "--design-a", "missing-a", "--design-b", "missing-b"]) == 2
     captured = capsys.readouterr()
     assert not captured.out and error in json.loads(captured.err)["error"]
+
+
+@pytest.mark.parametrize("settings, error", [
+    ({"comparison_band_hz": {"minimum": 1}}, "minimum and maximum"),
+    ({"comparison_band_hz": {"minimum": True, "maximum": 10}}, "numeric minimum frequency"),
+    ({"comparison_band_hz": {"minimum": 10, "maximum": 1}}, "finite bounds"),
+    ({"difference_assessment": {"metrics": {}}}, "gain or phase difference limit"),
+    ({"difference_assessment": {"metrics": {"gain_db": {}}}}, "missing the gain_db difference limit"),
+    ({"difference_assessment": {"metrics": {"gain_db": {"limit": -1}}}}, "finite and nonnegative"),
+    ({"difference_assessment": {"metrics": {"phase_deg": {"limit": 10**400}}}}, "finite phase_deg"),
+])
+def test_recomputed_report_rejects_invalid_settings_before_loading_designs(tmp_path, capsys, settings, error):
+    path = tmp_path / "comparison.json"
+    path.write_text(json.dumps({
+        "status": "comparison_written",
+        "response_fingerprints": {
+            "encoding": "frequency-gain-phase-f64le-v1",
+            "design_a_sha256": "a" * 64,
+            "design_b_sha256": "b" * 64,
+        },
+        **settings,
+    }), encoding="utf-8")
+    assert main(["response-verify", "--recompute", "--report", str(path),
+                 "--design-a", "missing-a", "--design-b", "missing-b"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and error in json.loads(captured.err)["error"]
