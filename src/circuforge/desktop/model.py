@@ -238,7 +238,8 @@ class RunController:
 
         self._launch(output, render, "response_comparison")
 
-    def start_response_verification(self, displayed: DesignResult, report: Path, comparison: Path) -> None:
+    def start_response_verification(self, displayed: DesignResult, report: Path, comparison: Path,
+                                    *, recompute: bool = False) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         report = report.expanduser().resolve()
@@ -247,7 +248,7 @@ class RunController:
         def verify():
             from circuforge.evaluation.response_comparison import verify_response_fingerprints
 
-            result = verify_response_fingerprints(report, displayed, comparison)
+            result = verify_response_fingerprints(report, displayed, comparison, recompute=recompute)
             return RunEvent(report, kind="response_verification", response_verification=result)
 
         self._launch(report, verify, "response_verification")

@@ -393,6 +393,20 @@ The check uses the full recorded sweeps and runs without ngspice. It keeps
 the chart, zoom and last successful comparison export available.
 See the [CLI equivalent](OPERATIONS.md#check-the-input-responses-of-a-saved-report).
 
+#### Recompute report results
+
+With design A displayed, choose **Compare response → Recompute report
+results**, then **With design folder…** or **With design ZIP…**. Select
+the saved comparison JSON and then choose design B.
+
+When both response fingerprints match, the app recalculates the results
+using the band and limits recorded in the report. It shows whether the
+results agree and identifies any differences under the chart. A report
+can agree with the recalculated results and record an exceeded limit.
+The check runs offline and keeps the displayed design, zoom and last
+successful comparison export available.
+[CLI equivalent](OPERATIONS.md#recompute-a-saved-comparison).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

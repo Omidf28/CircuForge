@@ -62,6 +62,31 @@ def _difference_assessment_message(assessment: dict, *, band_selected: bool = Fa
     return "\n".join(lines)
 
 
+def _response_verification_message(result: dict) -> str:
+    a = "matches" if result["design_a"]["matches"] else "differs"
+    b = "matches" if result["design_b"]["matches"] else "differs"
+    message = f"Design A (displayed) {a} · Design B {b}"
+    if result["status"] == "comparison_matches":
+        return message + "\nThe recalculated results match the report."
+    if result["status"] == "comparison_mismatch":
+        labels = {
+            "design_a": "design A summary",
+            "design_b": "design B summary",
+            "overlap_hz": "shared frequency range",
+            "cutoff_delta_hz_b_minus_a": "cutoff difference",
+            "new_simulator_calls": "simulator call count",
+            "comparison_band_hz": "frequency band",
+            "difference_samples": "sample count",
+            "difference_grid": "frequency grid",
+            "difference_interpolation": "interpolation method",
+            "difference_assessment": "limit assessment",
+            "difference_peaks": "gain and phase peaks",
+        }
+        fields = ", ".join(labels.get(field, field.replace("_", " ")) for field in result["mismatched_fields"])
+        return message + f"\nDifferences in {fields}."
+    return message
+
+
 class DesktopApp:
     def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -209,6 +234,13 @@ class DesktopApp:
                                                command=self.verify_response)
         self.response_compare_menu.add_command(label="Verify report with design ZIP…", state="disabled",
                                                command=lambda: self.verify_response(archive=True))
+        self.response_recompute_menu = tk.Menu(self.response_compare_menu, tearoff=False)
+        self.response_recompute_menu.add_command(label="With design folder…",
+                                                  command=lambda: self.verify_response(recompute=True))
+        self.response_recompute_menu.add_command(label="With design ZIP…",
+                                                  command=lambda: self.verify_response(archive=True, recompute=True))
+        self.response_compare_menu.add_cascade(label="Recompute report results", state="disabled",
+                                               menu=self.response_recompute_menu)
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
@@ -820,7 +852,7 @@ class DesktopApp:
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
         self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
-        for index in range(8):
+        for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
@@ -933,7 +965,7 @@ class DesktopApp:
                                               filetypes=(("Design ZIP", "*.zip"),))
         return filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
 
-    def verify_response(self, *, archive=False):
+    def verify_response(self, *, archive=False, recompute=False):
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
@@ -945,11 +977,12 @@ class DesktopApp:
         if not source:
             return
         try:
-            self.controller.start_response_verification(displayed, Path(report), Path(source))
+            self.controller.start_response_verification(displayed, Path(report), Path(source), recompute=recompute)
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start verification. {exc}")
             return
-        self._response_message("Checking the report’s response fingerprints…")
+        self._response_message("Recalculating the saved comparison…" if recompute
+                               else "Checking the report’s response fingerprints…")
         self._enable(False)
         self.progress.start(12)
 
@@ -1041,12 +1074,10 @@ class DesktopApp:
             elif event.kind == "response_verification":
                 if event.error:
                     message = " ".join(event.error.split())[:320]
-                    self._response_message(f"Could not verify report inputs. {message}")
+                    self._response_message(f"Could not verify the report. {message}")
                 else:
-                    result = event.response_verification
-                    a = "matches" if result["design_a"]["matches"] else "differs"
-                    b = "matches" if result["design_b"]["matches"] else "differs"
-                    self._response_message(f"{event.output.name}\nDesign A (displayed) {a} · Design B {b}")
+                    message = _response_verification_message(event.response_verification)
+                    self._response_message(f"{event.output.name}\n{message}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]

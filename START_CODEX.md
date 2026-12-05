@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-05)
 
+The development desktop uses **Compare response → Recompute report results**
+to verify the saved comparison against two measurements. See docs/DESKTOP.md.
+
 The development CLI uses `response-verify --recompute` to check saved
 comparison results against two audited measurements. See docs/OPERATIONS.md.
 

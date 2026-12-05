@@ -1,7 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The development CLI can recompute a saved report's results with
-`response-verify --recompute`. [Replay a comparison](docs/OPERATIONS.md#recompute-a-saved-comparison).
+The development desktop can recompute a saved report from **Compare
+response → Recompute report results**. The development CLI offers
+`response-verify --recompute`.
+[Desktop instructions](docs/DESKTOP.md#recompute-report-results) ·
+[CLI instructions](docs/OPERATIONS.md#recompute-a-saved-comparison).
 
 The **local Windows 0.4.35 handoff** checks the two responses in a saved
 comparison report from the desktop or CLI.

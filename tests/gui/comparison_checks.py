@@ -92,7 +92,7 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
                 menu.invoke(0)
                 assert entered.wait(5) and app.controller.busy
                 assert app.response_compare_button.instate(["disabled"]) and app.run_button.instate(["disabled"])
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(9), "end"))
                 assert all(entry.instate(["disabled"]) for entry in app.difference_limit_entries)
                 assert all(entry.instate(["disabled"]) for entry in app.frequency_band_entries)
             finally:
@@ -427,12 +427,14 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
     try:
         app = DesktopApp(root, output_root=tmp_path / "unused")
         menu = app.response_compare_menu
-        assert all(menu.entrycget(index, "state") == "disabled" for index in (6, 7))
+        recompute_index = menu.index("Recompute report results")
+        recompute_menu = app.response_recompute_menu
+        assert all(menu.entrycget(index, "state") == "disabled" for index in (6, 7, recompute_index))
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
         assert app.result == saved
-        assert all(menu.entrycget(index, "state") == "normal" for index in (6, 7))
+        assert all(menu.entrycget(index, "state") == "normal" for index in (6, 7, recompute_index))
 
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(report))
@@ -442,7 +444,12 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
         state = (app.result, app.output, app.status.get(), app.saved.get())
         traces = [axis.lines[0] for axis in app.axes]
         app.axes[0].set_xlim(45, 6000)
-        originals = {path: path.read_bytes() for path in (source_a, source_b, report, legacy)}
+        edited = tmp_path / "edited comparison.json"
+        changed = json.loads(report.read_bytes())
+        changed["difference_samples"] += 1
+        changed["difference_peaks"]["gain_db"]["delta"] += 1
+        edited.write_text(json.dumps(changed), encoding="utf-8")
+        originals = {path: path.read_bytes() for path in (source_a, source_b, report, legacy, edited)}
 
         def choose_files(report_path, zip_b):
             def select(**options):
@@ -455,40 +462,62 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
         monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
         monkeypatch.setattr(filedialog, "askdirectory", forbidden)
         monkeypatch.setattr(filedialog, "askopenfilename", choose_files("", source_b))
-        menu.invoke(6)
+        recompute_menu.invoke(0)
         assert not app.controller.busy
         monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, ""))
-        menu.invoke(7)
+        recompute_menu.invoke(1)
         assert not app.controller.busy
 
         entered, release = Event(), Event()
         verifier = response_comparison.verify_response_fingerprints
 
-        def hold_verify(path, displayed, other):
+        def hold_verify(path, displayed, other, *, recompute):
             assert displayed is state[0]
+            assert recompute is True
             entered.set()
             assert release.wait(8)
-            return verifier(path, displayed, other)
+            return verifier(path, displayed, other, recompute=recompute)
 
         monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, source_b))
+        app.limit_to_frequency_band.set(True)
+        app.band_min_hz.set("not a frequency")
         with monkeypatch.context() as fixture:
             fixture.setattr(response_comparison, "verify_response_fingerprints", hold_verify)
             try:
-                menu.invoke(7)
+                recompute_menu.invoke(1)
                 assert entered.wait(5) and app.controller.busy
-                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(8), "end"))
+                assert "Recalculating" in app.response_save_label.cget("text")
+                assert all(menu.entrycget(index, "state") == "disabled" for index in (*range(9), "end"))
                 assert app.run_button.instate(["disabled"])
+                fixture.setattr(filedialog, "askopenfilename", forbidden)
+                recompute_menu.invoke(0)
             finally:
                 release.set()
             wait_until_idle(root, app)
-        assert "Design A (displayed) matches · Design B matches" in app.response_save_label.cget("text")
+        assert app.response_save_label.cget("text") == (
+            f"{report.name}\nDesign A (displayed) matches · Design B matches\n"
+            "The recalculated results match the report."
+        )
+
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(edited, source_b))
+        menu.invoke(7)
+        wait_until_idle(root, app)
+        assert app.response_save_label.cget("text") == f"{edited.name}\nDesign A (displayed) matches · Design B matches"
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(b))
+        recompute_menu.invoke(0)
+        wait_until_idle(root, app)
+        assert app.response_save_label.cget("text") == (
+            f"{edited.name}\nDesign A (displayed) matches · Design B matches\n"
+            "Differences in sample count, gain and phase peaks."
+        )
 
         monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_files(report, source_b))
         menu.invoke(6)
         wait_until_idle(root, app)
         assert "Design A (displayed) matches · Design B differs" in app.response_save_label.cget("text")
         monkeypatch.setattr(filedialog, "askopenfilename", choose_files(legacy, source_b))
-        menu.invoke(7)
+        recompute_menu.invoke(1)
         wait_until_idle(root, app)
         assert "no supported response fingerprints" in app.response_save_label.cget("text")
 
