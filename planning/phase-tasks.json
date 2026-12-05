@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C49",
+          "owner": "Codex",
+          "title": "Recompute saved comparison results from the desktop",
+          "action": "Use the displayed measurement, a selected report and design B with the existing background verifier.",
+          "deliverable": "A Recompute report results menu for folders and ZIPs, with matching results or affected fields shown below the chart.",
+          "acceptance": "Check agreement with the installed CLI for archival and altered reports, swapped inputs and invalid settings. Verify cancellation, the shared worker, the unchanged display and last export, and zero simulation calls during replay.",
+          "effort": 5,
+          "dependsOn": ["P7-C48"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 87bb37b. All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn Tk checks passed. Nine offline desktop outcomes matched the installed CLI. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C48",
           "owner": "Codex",
           "title": "Recompute results in a saved response comparison",

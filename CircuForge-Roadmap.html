@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopResponseComparisonReplay": "P7-C49 at 87bb37b adds Recompute report results to the desktop. All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn Tk checks passed. Nine offline desktop outcomes matched the installed CLI and preserved the chart and last export.",
   "currentResponseComparisonReplay": "P7-C48 at 70aa3f8 adds response-verify --recompute. All 713 tests, 27 installed CLI/HTTP simulator calls, three withdrawn Tk checks and ten offline cases passed. Independent interpolation reproduced the 62-row band and 801-row full-sweep reports.",
   "currentDesktopResponseVerification": "P7-C46 at 7c3a22a verifies comparison inputs in the desktop. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three offline desktop outcomes matched the CLI.",
   "currentResponseVerification": "P7-C44 at 5bda0ee checks the fingerprints cited by a comparison report against two audited saved designs. All 706 tests, 27 installed CLI/HTTP calls and eight installed offline cases passed.",
@@ -922,6 +923,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C49",
+          "owner": "Codex",
+          "title": "Recompute saved comparison results from the desktop",
+          "action": "Use the displayed measurement, a selected report and design B with the existing background verifier.",
+          "deliverable": "A Recompute report results menu for folders and ZIPs, with matching results or affected fields shown below the chart.",
+          "acceptance": "Check agreement with the installed CLI for archival and altered reports, swapped inputs and invalid settings. Verify cancellation, the shared worker, the unchanged display and last export, and zero simulation calls during replay.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C48"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 87bb37b. All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn Tk checks passed. Nine offline desktop outcomes matched the installed CLI. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C48",
           "owner": "Codex",

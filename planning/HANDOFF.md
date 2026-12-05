@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Recompute comparison results from the desktop — 2026-12-05
+
+P7-C49 is complete at `87bb37b`. **Compare response → Recompute report
+results** checks a saved comparison using the displayed design and a
+selected design folder or ZIP. The result names the affected fields
+when the fingerprints match and the reported results differ.
+
+All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn
+Tk checks passed. Nine installed desktop outcomes matched the CLI,
+including archival reports with both within-limit and outside-limit
+verdicts, an altered report and invalid settings. The desktop replay
+made zero simulator calls and preserved the displayed design, zoom and
+last successful export. All 43 runtime files matched the checkout,
+wheel and installed package. Evidence is in
+`Automatic_Acceptance/desktop-recompute-response-report-2026-12-05/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#recompute-report-results).
+
 ## Recompute saved response comparison results — 2026-12-05
 
 P7-C48 is complete at `70aa3f8`. The CLI `response-verify --recompute`
