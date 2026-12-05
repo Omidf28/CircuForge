@@ -385,7 +385,7 @@ See the [CLI equivalent](OPERATIONS.md#save-a-comparison-report-as-json).
 
 ### Check a report against its saved responses
 
-Open the measured response that served as design A. In **Compare response**,
+In 0.4.35, open the measured response that served as design A. In **Compare response**,
 choose **Verify report with design folder…** or **Verify report with design ZIP…**.
 Select the comparison JSON report and then choose design B. The app shows
 whether each response matches the fingerprint recorded in the report.

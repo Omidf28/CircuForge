@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C47",
+          "owner": "Codex",
+          "title": "Package desktop response verification for Windows",
+          "action": "Build and verify a local Windows handoff with desktop report input verification.",
+          "deliverable": "Checksummed source, Python 3.12 wheel and a quickstart with two measured design ZIPs and their report.",
+          "acceptance": "Reproduce the wheel and verify fresh installation, upgrade, desktop agreement with CLI and quickstart commands.",
+          "effort": 5,
+          "dependsOn": ["P7-C46"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.35 at 21486df passed 706 tests, 27 installed CLI/HTTP calls and 65 checksums. Fresh installation and upgrade each reproduced three desktop verification outcomes and eight CLI verification cases. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C46",
           "owner": "Codex",
           "title": "Verify comparison inputs from the desktop",

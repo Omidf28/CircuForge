@@ -1,5 +1,13 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.35 Windows handoff — 2026-12-05
+
+P7-C47 packages source `21486df` with desktop response verification.
+All 706 tests, 27 installed CLI/HTTP calls and 65 checksums passed. Fresh
+installation and upgrade from 0.4.34 each reproduced three desktop
+verification outcomes and eight offline CLI verification cases. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0435-windows-handoff--2026-12-05).
+
 ## Verify comparison inputs from the desktop — 2026-12-03
 
 P7-C46 is complete at `7c3a22a`. The desktop uses its displayed measurement

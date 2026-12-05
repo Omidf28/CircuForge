@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C47 · Codex · Package desktop response verification for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with desktop report input verification.
+
+**Deliverable:** Checksummed source, Python 3.12 wheel and a quickstart with two measured design ZIPs and their report.
+
+**Acceptance:** Reproduce the wheel and verify fresh installation, upgrade, desktop agreement with CLI and quickstart commands.
+
+**Depends on:** P7-C46
+
+**Evidence:** Version 0.4.35 at 21486df passed 706 tests, 27 installed CLI/HTTP calls and 65 checksums. Fresh installation and upgrade each reproduced three desktop verification outcomes and eight CLI verification cases. See docs/LOCAL_RELEASE.md.
+
 #### P7-C46 · Codex · Verify comparison inputs from the desktop
 
 Status: done · Estimate: 5 active hours

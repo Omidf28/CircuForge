@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.34 handoff** includes response fingerprints in
-comparison JSON and a CLI command to match a report to its two saved designs.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0434-windows-handoff--2026-12-03) ·
+The **local Windows 0.4.35 handoff** checks the two responses in a saved
+comparison report from the desktop or CLI.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0435-windows-handoff--2026-12-05) ·
 [CLI response verification](docs/OPERATIONS.md#check-the-input-responses-of-a-saved-report) ·
-[Desktop reports](docs/DESKTOP.md#save-a-response-comparison-report-as-json).
+[Desktop response verification](docs/DESKTOP.md#check-a-report-against-its-saved-responses).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-05)
+
+The local 0.4.35 Windows handoff includes desktop response verification
+and a quickstart that uses the bundled comparison report and measured ZIPs.
+See docs/LOCAL_RELEASE.md.
+
 ## Current continuation (2026-12-03)
 
 The development desktop verifies the two recorded responses in a saved
