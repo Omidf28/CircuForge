@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C57",
+          "owner": "Codex",
+          "title": "Create a comparison ZIP from the desktop",
+          "action": "Package a selected report and two measured design ZIPs through the existing offline writer.",
+          "deliverable": "A desktop action for creating a portable comparison and opening the last successful export.",
+          "acceptance": "Match CLI archives byte for byte, verify the saved bundles, guard cancellation and occupied output paths, and preserve the chart and inputs.",
+          "effort": 5,
+          "dependsOn": ["P7-C56"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 79532a3. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Three byte-identical bundles verified again. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C56",
           "owner": "Codex",
           "title": "Verify a received comparison ZIP from the desktop",

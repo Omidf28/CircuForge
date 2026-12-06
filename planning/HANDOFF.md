@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Create a portable comparison in the desktop — 2026-12-07
+
+P7-C57 is complete at `79532a3`. **Compare response → Create comparison
+bundle…** selects a report, the original A/B design ZIPs and a new
+destination. A successful ZIP becomes the last response comparison export.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls and four withdrawn
+Tk checks passed. Seven installed desktop outcomes matched the CLI. All
+three written bundles matched the CLI byte for byte and verified again.
+The offline checks used zero simulator calls and preserved the inputs,
+displayed design and zoom. All 44 runtime files matched the checkout,
+wheel and installed package. Evidence is in
+`Automatic_Acceptance/desktop-package-response-bundle-2026-12-07/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#create-a-comparison-bundle).
+
 ## Verify a portable comparison in the desktop — 2026-12-07
 
 P7-C56 is complete at `dc7efe3`. **Compare response → Verify comparison
