@@ -83,7 +83,21 @@ def _response_verification_message(result: dict) -> str:
             "difference_peaks": "gain and phase peaks",
         }
         fields = ", ".join(labels.get(field, field.replace("_", " ")) for field in result["mismatched_fields"])
-        return message + f"\nDifferences in {fields}."
+        lines = [message, f"Differences in {fields}."]
+        for difference in result["differences"][:2]:
+            path = ".".join(difference["path"])
+            if difference["reason"] == "missing":
+                detail = "Missing from report"
+            elif difference["reason"] == "unexpected_fields":
+                detail = "Contains extra fields"
+            else:
+                recorded = (json.dumps(difference["recorded"], ensure_ascii=False) if "recorded" in difference
+                            else f"({difference['recorded_type']})")
+                recomputed = difference["recomputed"]
+                expected = "an object" if isinstance(recomputed, dict) else json.dumps(recomputed, ensure_ascii=False)
+                detail = f"Recorded {recorded} · Recomputed {expected}"
+            lines.append(f"{path} · {detail}")
+        return "\n".join(lines)
     return message
 
 

@@ -1,4 +1,5 @@
 """Compare the AC sweeps of two audited saved RC designs."""
+from collections.abc import Iterator
 import csv
 from hashlib import sha256
 from io import BytesIO, StringIO
@@ -16,6 +17,7 @@ from circuforge.evaluation.design_acceptance import read_measured_design
 
 _FINGERPRINT_ENCODING = "frequency-gain-phase-f64le-v1"
 _MAX_REPORT_BYTES = 64 * 1024
+_MISSING = object()
 
 
 class _AlignedDifferences(NamedTuple):
@@ -191,10 +193,15 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
     if recompute and matches:
         (wave_a, a), (wave_b, b) = traces
         details, _ = _comparison_details(wave_a, a, wave_b, b, "json", limits, band)
-        mismatches = [key for key, value in details.items()
-                      if key not in report or not _same_report_value(report[key], value)]
-        receipt.update(status="comparison_mismatch" if mismatches else "comparison_matches",
-                       mismatched_fields=mismatches)
+        differences = [
+            difference
+            for key, value in details.items()
+            for difference in _report_differences(report.get(key, _MISSING), value, [key])
+        ]
+        receipt.update(status="comparison_mismatch" if differences else "comparison_matches",
+                       mismatched_fields=list(dict.fromkeys(item["path"][0] for item in differences)))
+        if differences:
+            receipt["differences"] = differences
     return receipt
 
 
@@ -231,15 +238,28 @@ def _reported_comparison_settings(report: dict) -> tuple[tuple[float, float] | N
     return band, validate_difference_limits(limits.get("gain_db"), limits.get("phase_deg"))
 
 
-def _same_report_value(recorded: object, computed: object) -> bool:
-    if isinstance(computed, dict):
-        return (isinstance(recorded, dict) and recorded.keys() == computed.keys()
-                and all(_same_report_value(recorded[key], value) for key, value in computed.items()))
-    if type(computed) in (int, float):
-        return type(recorded) in (int, float) and recorded == computed
-    if isinstance(computed, bool):
-        return recorded is computed
-    return recorded == computed
+def _report_differences(recorded: object, recomputed: object, path: list[str]) -> Iterator[dict]:
+    if recorded is _MISSING:
+        yield {"path": path, "reason": "missing", "recomputed": recomputed}
+        return
+    if isinstance(recorded, dict) and isinstance(recomputed, dict):
+        for key, value in recomputed.items():
+            yield from _report_differences(recorded.get(key, _MISSING), value, [*path, key])
+        if recorded.keys() - recomputed.keys():
+            yield {"path": path, "reason": "unexpected_fields"}
+        return
+    same_type = type(recorded) is type(recomputed)
+    both_numbers = type(recorded) in (int, float) and type(recomputed) in (int, float)
+    if (same_type or both_numbers) and recorded == recomputed:
+        return
+    difference = {"path": path, "reason": "changed", "recomputed": recomputed}
+    if (recorded is None or type(recorded) in (bool, int)
+            or isinstance(recorded, float) and math.isfinite(recorded)
+            or isinstance(recorded, str) and len(recorded) <= 160):
+        difference["recorded"] = recorded
+    else:
+        difference["recorded_type"] = type(recorded).__name__
+    yield difference
 
 
 def _response_sha256(wave: Waveform) -> str:

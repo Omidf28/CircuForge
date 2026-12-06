@@ -506,9 +506,14 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
         monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(b))
         recompute_menu.invoke(0)
         wait_until_idle(root, app)
+        original = json.loads(report.read_bytes())
+        recorded_peak = changed["difference_peaks"]["gain_db"]["delta"]
+        recomputed_peak = original["difference_peaks"]["gain_db"]["delta"]
         assert app.response_save_label.cget("text") == (
             f"{edited.name}\nDesign A (displayed) matches · Design B matches\n"
-            "Differences in sample count, gain and phase peaks."
+            "Differences in sample count, gain and phase peaks.\n"
+            f"difference_samples · Recorded {changed['difference_samples']} · Recomputed {original['difference_samples']}\n"
+            f"difference_peaks.gain_db.delta · Recorded {recorded_peak} · Recomputed {recomputed_peak}"
         )
 
         monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(a))

@@ -10,7 +10,7 @@ import pytest
 from circuforge.contracts import Waveform
 from circuforge.cli import main
 from circuforge.evaluation.response_comparison import (
-    _align_differences, _assess_differences, _difference_peaks, _response_sha256,
+    _align_differences, _assess_differences, _difference_peaks, _report_differences, _response_sha256,
     _write_difference_csv, _write_difference_png,
 )
 
@@ -188,3 +188,21 @@ def test_recomputed_report_rejects_invalid_settings_before_loading_designs(tmp_p
                  "--design-a", "missing-a", "--design-b", "missing-b"]) == 2
     captured = capsys.readouterr()
     assert not captured.out and error in json.loads(captured.err)["error"]
+
+
+@pytest.mark.parametrize("recorded, recomputed, expected", [
+    ({"delta": 1.0}, {"delta": 1}, []),
+    ({"delta": None}, {"delta": None}, []),
+    ({}, {"delta": None}, [{"path": ["peak", "delta"], "reason": "missing", "recomputed": None}]),
+    ({"delta": 1, "extra": "irrelevant"}, {"delta": 1}, [{"path": ["peak"], "reason": "unexpected_fields"}]),
+    ({"delta": float("inf")}, {"delta": 0},
+     [{"path": ["peak", "delta"], "reason": "changed", "recorded_type": "float", "recomputed": 0}]),
+    ({"delta": {"unexpected": "nested value"}}, {"delta": 0},
+     [{"path": ["peak", "delta"], "reason": "changed", "recorded_type": "dict", "recomputed": 0}]),
+    ({"delta": "x" * 161}, {"delta": 0},
+     [{"path": ["peak", "delta"], "reason": "changed", "recorded_type": "str", "recomputed": 0}]),
+])
+def test_report_differences_use_precise_paths_and_bounded_values(recorded, recomputed, expected):
+    differences = list(_report_differences(recorded, recomputed, ["peak"]))
+    assert differences == expected
+    json.dumps(differences, allow_nan=False)

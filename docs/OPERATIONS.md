@@ -219,6 +219,16 @@ and makes zero simulator calls.
 | `1` | `response_mismatch` if either input fingerprint differs. `comparison_mismatch` if both match but the recalculated results differ. The receipt lists the affected top-level fields in `mismatched_fields`. |
 | `2` | The report, recorded settings or a saved design could not be read or validated. |
 
+A `comparison_mismatch` receipt also includes `differences`. Each entry
+identifies a field with an ordered list of JSON keys in `path`.
+`changed` entries carry the `recorded` and `recomputed` values. For
+example, a changed phase peak has path
+`["difference_peaks", "phase_deg", "delta"]`. Objects, arrays, non-finite
+numbers and strings over 160 characters in damaged fields appear by
+`recorded_type`. A `missing` entry gives the recomputed value for the
+absent field. An `unexpected_fields` entry identifies the object that
+contains extra fields.
+
 ## HTTP interface
 
 ```powershell

@@ -299,6 +299,7 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
         receipt = json.loads(capsys.readouterr().out)
         assert receipt["status"] == "comparison_matches"
         assert receipt["mismatched_fields"] == [] and receipt["new_simulator_calls"] == 0
+        assert "differences" not in receipt
     assert main([*verify, "--recompute", "--design-a", str(b), "--design-b", str(a)]) == 1
     assert json.loads(capsys.readouterr().out)["status"] == "response_mismatch"
 
@@ -320,6 +321,21 @@ def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_p
         "cutoff_delta_hz_b_minus_a", "new_simulator_calls", "difference_samples",
         "difference_assessment", "difference_peaks",
     }
+    original = json.loads(saved_summary)
+    assert receipt["differences"] == [
+        {"path": ["cutoff_delta_hz_b_minus_a"], "reason": "missing",
+         "recomputed": original["cutoff_delta_hz_b_minus_a"]},
+        {"path": ["new_simulator_calls"], "reason": "changed", "recorded": False, "recomputed": 0},
+        {"path": ["difference_samples"], "reason": "changed",
+         "recorded": changed["difference_samples"], "recomputed": original["difference_samples"]},
+        {"path": ["difference_assessment", "status"], "reason": "changed",
+         "recorded": "outside_limits", "recomputed": "within_limits"},
+        {"path": ["difference_assessment", "metrics", "phase_deg", "within_limit"], "reason": "changed",
+         "recorded": 1, "recomputed": True},
+        {"path": ["difference_peaks", "gain_db", "delta"], "reason": "changed",
+         "recorded": changed["difference_peaks"]["gain_db"]["delta"],
+         "recomputed": original["difference_peaks"]["gain_db"]["delta"]},
+    ]
     assert json.loads(edited.read_text(encoding="utf-8")) == changed
     assert summary.read_bytes() == saved_summary
     assert not (tmp_path / "must not be opened.json").exists()

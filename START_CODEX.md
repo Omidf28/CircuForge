@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-06)
 
+The development CLI lists nested fields and values for report differences.
+The desktop shows the first two specifics below the chart. See
+docs/OPERATIONS.md and docs/DESKTOP.md.
+
 The local 0.4.36 Windows handoff includes desktop and CLI report
 recomputation with two measured designs and their saved reports.
 See docs/LOCAL_RELEASE.md.
