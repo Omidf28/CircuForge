@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.36 Windows handoff — 2026-12-06
+
+P7-C50 packages source `b1022df` with offline desktop and CLI report
+recomputation. All 713 tests, 27 installed CLI/HTTP calls and 65 archive
+checksums passed. Fresh installation and upgrade from 0.4.35 each reproduced
+two desktop JSON exports and nine verification scenarios. The quickstart
+reproduced nine exports and five verification commands. Four withdrawn Tk
+checks and two launcher checks passed.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0436-windows-handoff--2026-12-06).
+
 ## Recompute comparison results from the desktop — 2026-12-05
 
 P7-C49 is complete at `87bb37b`. **Compare response → Recompute report

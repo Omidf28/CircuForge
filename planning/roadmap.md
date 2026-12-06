@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C50 · Codex · Package comparison replay for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with desktop and CLI report recomputation.
+
+**Deliverable:** Checksummed source, Python 3.12 wheel, measured examples and quickstart comparison replay commands.
+
+**Acceptance:** Reproduce the wheel and verify archive checksums, install and upgrade, desktop agreement with CLI, quickstart verification and window-free launcher checks.
+
+**Depends on:** P7-C49
+
+**Evidence:** Version 0.4.36 at b1022df passed 713 tests, 27 installed CLI/HTTP simulator calls and 65 checksums. Fresh installation and upgrade each reproduced two JSON exports and nine desktop/CLI verification cases. See docs/LOCAL_RELEASE.md.
+
 #### P7-C49 · Codex · Recompute saved comparison results from the desktop
 
 Status: done · Estimate: 5 active hours

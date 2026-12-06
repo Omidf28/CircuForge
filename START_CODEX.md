@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-06)
+
+The local 0.4.36 Windows handoff includes desktop and CLI report
+recomputation with two measured designs and their saved reports.
+See docs/LOCAL_RELEASE.md.
+
 ## Current continuation (2026-12-05)
 
 The development desktop uses **Compare response → Recompute report results**

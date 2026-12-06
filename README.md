@@ -1,16 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The development desktop can recompute a saved report from **Compare
-response → Recompute report results**. The development CLI offers
+The **local Windows 0.4.36 handoff** recomputes saved comparison reports from
+**Compare response → Recompute report results** or
 `response-verify --recompute`.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0436-windows-handoff--2026-12-06) ·
 [Desktop instructions](docs/DESKTOP.md#recompute-report-results) ·
 [CLI instructions](docs/OPERATIONS.md#recompute-a-saved-comparison).
-
-The **local Windows 0.4.35 handoff** checks the two responses in a saved
-comparison report from the desktop or CLI.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0435-windows-handoff--2026-12-05) ·
-[CLI response verification](docs/OPERATIONS.md#check-the-input-responses-of-a-saved-report) ·
-[Desktop response verification](docs/DESKTOP.md#check-a-report-against-its-saved-responses).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

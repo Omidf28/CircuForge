@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C50",
+          "owner": "Codex",
+          "title": "Package comparison replay for Windows",
+          "action": "Build and verify a local Windows handoff with desktop and CLI report recomputation.",
+          "deliverable": "Checksummed source, Python 3.12 wheel, measured examples and quickstart comparison replay commands.",
+          "acceptance": "Reproduce the wheel and verify archive checksums, install and upgrade, desktop agreement with CLI, quickstart verification and window-free launcher checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C49"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.36 at b1022df passed 713 tests, 27 installed CLI/HTTP simulator calls and 65 checksums. Fresh installation and upgrade each reproduced two JSON exports and nine desktop/CLI verification cases. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C49",
           "owner": "Codex",
           "title": "Recompute saved comparison results from the desktop",
