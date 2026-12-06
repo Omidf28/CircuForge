@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Diagnose differences in a replayed report — 2026-12-06
+
+P7-C51 is complete at `0980da4`. The CLI names each differing field
+and includes the recorded and recomputed values. The desktop shows
+the first two differences below the chart.
+
+All 720 tests and 27 installed CLI/HTTP simulator calls passed. A
+withdrawn Tk regression and nine installed desktop/CLI scenarios also
+passed. Independent checks reproduced the true sample count and gain
+peak from the bundled CSV and verified four structural differences.
+The offline checks used zero simulator calls. All 43 runtime files
+matched the wheel and installed package. Evidence is in
+`Automatic_Acceptance/response-replay-diagnostics-2026-12-06/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#recompute-a-saved-comparison).
+
 ## CircuForge 0.4.36 Windows handoff — 2026-12-06
 
 P7-C50 packages source `b1022df` with offline desktop and CLI report

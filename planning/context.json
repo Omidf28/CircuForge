@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentResponseReplayDiagnostics": "P7-C51 at 0980da4 identifies the fields and values that differ when replaying saved reports. All 720 tests, 27 installed CLI/HTTP simulator calls, nine installed desktop/CLI scenarios and a withdrawn Tk check passed.",
   "currentDesktopResponseComparisonReplay": "P7-C49 at 87bb37b adds Recompute report results to the desktop. All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn Tk checks passed. Nine offline desktop outcomes matched the installed CLI and preserved the chart and last export.",
   "currentResponseComparisonReplay": "P7-C48 at 70aa3f8 adds response-verify --recompute. All 713 tests, 27 installed CLI/HTTP simulator calls, three withdrawn Tk checks and ten offline cases passed. Independent interpolation reproduced the 62-row band and 801-row full-sweep reports.",
   "currentDesktopResponseVerification": "P7-C46 at 7c3a22a verifies comparison inputs in the desktop. All 706 tests, 27 installed CLI/HTTP calls and three withdrawn desktop checks passed. Three offline desktop outcomes matched the CLI.",

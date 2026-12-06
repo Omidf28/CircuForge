@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C51",
+          "owner": "Codex",
+          "title": "Show precise differences when replaying comparison reports",
+          "action": "Identify the nested fields that differ from the recalculated result.",
+          "deliverable": "Structured CLI diagnostics with field paths and values, and a compact desktop preview.",
+          "acceptance": "Check exact values, missing and unexpected fields, damaged values, archival reports, desktop and CLI agreement and zero simulator calls during replay.",
+          "effort": 5,
+          "dependsOn": ["P7-C50"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 0980da4. All 720 tests, 27 installed CLI/HTTP simulator calls, nine installed desktop/CLI scenarios and a withdrawn Tk regression passed. Independent checks verified three changed values and four structural differences. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C50",
           "owner": "Codex",
           "title": "Package comparison replay for Windows",

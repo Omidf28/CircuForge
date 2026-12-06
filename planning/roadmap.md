@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C51 · Codex · Show precise differences when replaying comparison reports
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Identify the nested fields that differ from the recalculated result.
+
+**Deliverable:** Structured CLI diagnostics with field paths and values, and a compact desktop preview.
+
+**Acceptance:** Check exact values, missing and unexpected fields, damaged values, archival reports, desktop and CLI agreement and zero simulator calls during replay.
+
+**Depends on:** P7-C50
+
+**Evidence:** Accepted at 0980da4. All 720 tests, 27 installed CLI/HTTP simulator calls, nine installed desktop/CLI scenarios and a withdrawn Tk regression passed. Independent checks verified three changed values and four structural differences. See planning/HANDOFF.md.
+
 #### P7-C50 · Codex · Package comparison replay for Windows
 
 Status: done · Estimate: 5 active hours
