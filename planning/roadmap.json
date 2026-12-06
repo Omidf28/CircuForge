@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentPortableResponseBundle": "P7-C55 at e6f5395 packages a verified comparison and both measured ZIPs for offline transfer. All 730 tests, 27 installed CLI/HTTP simulator calls and 12 installed offline scenarios passed. A standalone moved ZIP verified successfully.",
   "currentDesktopRecomputedReportExport": "P7-C53 at 56c44cb saves recomputed comparisons from the desktop for a design folder or ZIP. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios and three withdrawn Tk checks passed. Three exports were reverified.",
   "currentRecomputedReportExport": "P7-C52 at 9294dc7 saves a recomputed JSON comparison from two matching measured designs. All 721 tests, 27 installed CLI/HTTP simulator calls, 12 installed CLI scenarios and two withdrawn Tk checks passed.",
   "currentResponseReplayDiagnostics": "P7-C51 at 0980da4 identifies the fields and values that differ when replaying saved reports. All 720 tests, 27 installed CLI/HTTP simulator calls, nine installed desktop/CLI scenarios and a withdrawn Tk check passed.",
@@ -925,6 +926,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C55",
+          "owner": "Codex",
+          "title": "Share a verified response comparison as a portable ZIP",
+          "action": "Bundle the report and both measured design archives after replaying the recorded comparison.",
+          "deliverable": "Offline CLI commands for creating and verifying a portable comparison archive.",
+          "acceptance": "Verify a moved archive by itself, reproduce the package bytes, preserve originals and reject malformed archives, swapped inputs and changed results.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C54"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at e6f5395. All 730 tests, 27 installed CLI/HTTP simulator calls and 12 installed offline scenarios passed. The archive verified from another directory with no accompanying files. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C54",
           "owner": "Codex",

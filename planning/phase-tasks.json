@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C55",
+          "owner": "Codex",
+          "title": "Share a verified response comparison as a portable ZIP",
+          "action": "Bundle the report and both measured design archives after replaying the recorded comparison.",
+          "deliverable": "Offline CLI commands for creating and verifying a portable comparison archive.",
+          "acceptance": "Verify a moved archive by itself, reproduce the package bytes, preserve originals and reject malformed archives, swapped inputs and changed results.",
+          "effort": 5,
+          "dependsOn": ["P7-C54"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at e6f5395. All 730 tests, 27 installed CLI/HTTP simulator calls and 12 installed offline scenarios passed. The archive verified from another directory with no accompanying files. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C54",
           "owner": "Codex",
           "title": "Package recomputed report export for Windows",

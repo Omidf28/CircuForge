@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Share a verified comparison as one archive — 2026-12-06
+
+P7-C55 is complete at `e6f5395`. `response-bundle` packages the
+verified comparison and its two original design ZIPs.
+`response-verify-bundle` audits the archived measurements and recomputes
+the recorded settings directly from the received ZIP.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls and 12 installed
+offline scenarios passed. The relocated ZIP verified by itself and a
+second packaging run reproduced it byte for byte. The original reports
+and archives were preserved. All 44 runtime files matched the checkout,
+wheel and installed package. Evidence is in
+`Automatic_Acceptance/portable-response-bundle-2026-12-06/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#share-a-comparison-with-its-measurements).
+
 ## CircuForge 0.4.37 Windows handoff — 2026-12-06
 
 P7-C54 packages source `906e03c` with desktop and CLI export of recomputed
