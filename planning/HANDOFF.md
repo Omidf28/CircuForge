@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Save a recomputed report from the desktop — 2026-12-06
+
+P7-C53 is complete at `56c44cb`. **Compare response → Recompute report
+results** offers **Save copy** for design folders and ZIPs. A successful
+copy becomes the last response comparison export.
+
+All 721 tests, 27 installed CLI/HTTP simulator calls and three withdrawn
+Tk checks passed. Seven installed desktop cases matched the CLI and all
+three exported reports passed a second verification. The offline checks
+preserved the source files, chart and zoom and made zero simulator calls.
+All 43 runtime files matched the checkout, wheel and installed package.
+Evidence is in
+`Automatic_Acceptance/desktop-export-recomputed-report-2026-12-06/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#save-a-copy-of-the-recomputed-report).
+
 ## Save a recomputed comparison report — 2026-12-06
 
 P7-C52 is complete at `9294dc7`. The CLI

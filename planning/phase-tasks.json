@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C53",
+          "owner": "Codex",
+          "title": "Save recomputed reports from the desktop",
+          "action": "Use the existing offline verifier and report writer to save a comparison from the displayed design and a selected design folder or ZIP.",
+          "deliverable": "Desktop Save copy actions and access to the last successful comparison export.",
+          "acceptance": "Match installed CLI output, verify copies again, preserve input files and chart state, and test cancellation, wrong inputs and an occupied destination.",
+          "effort": 5,
+          "dependsOn": ["P7-C52"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 56c44cb. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios, three reverified exports and three withdrawn Tk checks passed. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C52",
           "owner": "Codex",
           "title": "Save a recomputed comparison report",

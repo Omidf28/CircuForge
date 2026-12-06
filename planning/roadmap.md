@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C53 · Codex · Save recomputed reports from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use the existing offline verifier and report writer to save a comparison from the displayed design and a selected design folder or ZIP.
+
+**Deliverable:** Desktop Save copy actions and access to the last successful comparison export.
+
+**Acceptance:** Match installed CLI output, verify copies again, preserve input files and chart state, and test cancellation, wrong inputs and an occupied destination.
+
+**Depends on:** P7-C52
+
+**Evidence:** Accepted at 56c44cb. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios, three reverified exports and three withdrawn Tk checks passed. See planning/HANDOFF.md.
+
 #### P7-C52 · Codex · Save a recomputed comparison report
 
 Status: done · Estimate: 5 active hours

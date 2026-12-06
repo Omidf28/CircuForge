@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopRecomputedReportExport": "P7-C53 at 56c44cb saves recomputed comparisons from the desktop for a design folder or ZIP. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios and three withdrawn Tk checks passed. Three exports were reverified.",
   "currentRecomputedReportExport": "P7-C52 at 9294dc7 saves a recomputed JSON comparison from two matching measured designs. All 721 tests, 27 installed CLI/HTTP simulator calls, 12 installed CLI scenarios and two withdrawn Tk checks passed.",
   "currentResponseReplayDiagnostics": "P7-C51 at 0980da4 identifies the fields and values that differ when replaying saved reports. All 720 tests, 27 installed CLI/HTTP simulator calls, nine installed desktop/CLI scenarios and a withdrawn Tk check passed.",
   "currentDesktopResponseComparisonReplay": "P7-C49 at 87bb37b adds Recompute report results to the desktop. All 713 tests, 27 installed CLI/HTTP simulator calls and four withdrawn Tk checks passed. Nine offline desktop outcomes matched the installed CLI and preserved the chart and last export.",
@@ -924,6 +925,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C53",
+          "owner": "Codex",
+          "title": "Save recomputed reports from the desktop",
+          "action": "Use the existing offline verifier and report writer to save a comparison from the displayed design and a selected design folder or ZIP.",
+          "deliverable": "Desktop Save copy actions and access to the last successful comparison export.",
+          "acceptance": "Match installed CLI output, verify copies again, preserve input files and chart state, and test cancellation, wrong inputs and an occupied destination.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C52"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 56c44cb. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios, three reverified exports and three withdrawn Tk checks passed. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C52",
           "owner": "Codex",
