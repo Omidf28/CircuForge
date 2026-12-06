@@ -1,5 +1,20 @@
 # CircuForge — portable handoff
 
+## Verify a portable comparison in the desktop — 2026-12-07
+
+P7-C56 is complete at `dc7efe3`. **Compare response → Verify comparison
+bundle…** checks a received ZIP as soon as the desktop opens. Results
+describe the archived inputs and report beneath the chart.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls and four withdrawn
+Tk checks passed. Six installed desktop outcomes matched the CLI. Two
+of those ran with no displayed design. Verification made zero simulator
+calls and preserved the archived inputs, displayed design, zoom and last
+export. All 44 runtime files matched the checkout, wheel and installed
+package. Evidence is in
+`Automatic_Acceptance/desktop-verify-response-bundle-2026-12-07/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#verify-a-comparison-bundle).
+
 ## Share a verified comparison as one archive — 2026-12-06
 
 P7-C55 is complete at `e6f5395`. `response-bundle` packages the

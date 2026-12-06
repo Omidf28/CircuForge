@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopPortableBundleVerification": "P7-C56 at dc7efe3 verifies received comparison ZIPs directly from the desktop. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and six installed desktop/CLI scenarios passed.",
   "currentPortableResponseBundle": "P7-C55 at e6f5395 packages a verified comparison and both measured ZIPs for offline transfer. All 730 tests, 27 installed CLI/HTTP simulator calls and 12 installed offline scenarios passed. A standalone moved ZIP verified successfully.",
   "currentDesktopRecomputedReportExport": "P7-C53 at 56c44cb saves recomputed comparisons from the desktop for a design folder or ZIP. All 721 tests, 27 installed CLI/HTTP simulator calls, seven desktop/CLI scenarios and three withdrawn Tk checks passed. Three exports were reverified.",
   "currentRecomputedReportExport": "P7-C52 at 9294dc7 saves a recomputed JSON comparison from two matching measured designs. All 721 tests, 27 installed CLI/HTTP simulator calls, 12 installed CLI scenarios and two withdrawn Tk checks passed.",
@@ -927,6 +928,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C56",
+          "owner": "Codex",
+          "title": "Verify a received comparison ZIP from the desktop",
+          "action": "Expose the existing offline bundle verifier through the desktop's background worker.",
+          "deliverable": "A desktop action that audits a standalone ZIP and reports whether the archived responses and results agree.",
+          "acceptance": "Match the installed CLI at startup and with a displayed design. Check cancellation, busy state, inconsistent and damaged archives, and preserve the chart and last export.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C55"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at dc7efe3. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and six installed desktop/CLI scenarios passed. Two scenarios ran with no displayed design. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C55",
           "owner": "Codex",
