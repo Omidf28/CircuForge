@@ -1,5 +1,14 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.37 Windows handoff — 2026-12-06
+
+P7-C54 packages source `906e03c` with desktop and CLI export of recomputed
+reports. All 721 tests, 27 installed CLI/HTTP calls and 66 archive checksums
+passed. Fresh installation and upgrade from 0.4.36 each passed seven save
+scenarios and verified three copies. The quickstart reproduced the
+62-sample report from the deliberately edited teaching example.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0437-windows-handoff--2026-12-06).
+
 ## Save a recomputed report from the desktop — 2026-12-06
 
 P7-C53 is complete at `56c44cb`. **Compare response → Recompute report

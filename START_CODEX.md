@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-06)
 
+The local 0.4.37 Windows handoff includes desktop and CLI report export.
+Its quickstart corrects an edited comparison report and verifies the new
+copy with recorded measurements. See docs/LOCAL_RELEASE.md.
+
 The development desktop can save a fresh comparison JSON from
 **Compare response → Recompute report results → Save copy**.
 See docs/DESKTOP.md.

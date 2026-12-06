@@ -37,7 +37,7 @@
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceExport": "P7-C13 at 19ff862 exports the displayed component-tolerance report from the desktop as CLI-compatible JSON. The 604-test suite and 27 installed CLI/HTTP calls passed. Three withdrawn installed exports matched the CLI without new simulations. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopTolerance": "P7-C12 at ec71f1b shows the predicted cutoff interval and saved target coverage for the current desktop measurement. 604 core tests, 27 installed CLI/HTTP calls and withdrawn source and fresh-installed widget checks passed. Reopening saved evidence and changing tolerances made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.",
-  "currentStableHandoff": "Local 0.4.36 Windows ZIP builds from b1022df with CLI and desktop comparison replay. 713 tests, 27 installed CLI/HTTP calls and 65 checksums passed. Fresh installation and upgrade from 0.4.35 each reproduced two JSON exports and nine desktop/CLI verification cases. Archive SHA-256 73ba94563a1ea055569532a3e66d8dd76f5afb057be592c6148c04d43c90ac9c. See docs/LOCAL_RELEASE.md.",
+  "currentStableHandoff": "Local 0.4.37 Windows ZIP builds from 906e03c with desktop and CLI export of recomputed reports. 721 tests, 27 installed CLI/HTTP calls and 66 checksums passed. Fresh installation and upgrade from 0.4.36 each passed seven save scenarios and verified three copies. Archive SHA-256 cd927bc71566f4259be6f6fc8527c62f58b66298009e46e03b9b11d119cfcc22. See docs/LOCAL_RELEASE.md.",
   "currentNominalE24": "P7-C8 passed phase7-rc-e24-v1 at 56326f8 on codex/rc-e24. Nominal E24 selection and explicit simulation use the existing typed RC pipeline. Accepted evidence includes 573 core tests, 27 standard interface calls, six E24 interface calls and three additional raw-audited manual and withdrawn widget calls. The independent Cartesian check matched in 256 cases. See docs/ANALYTIC_RC.md and planning/HANDOFF.md.",
   "currentLoadedRc": "P7-C9 passed phase7-loaded-rc-v1 at e4785c1 on codex/rc-source-and-load. Explicit simulation measures both RC topologies with series source resistance and shunt load, with cutoff relative to the modeled passband. 595 core tests, 27 standard installed calls, six loaded interface calls, one direct CLI call, two withdrawn GUI calls and three boundary calls passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentLoadedDesign": "P7-C10 passed phase7-loaded-design-v1 at 5db131d. The analytic workflow selects continuous or E24 R/C values for the specified source and load, then measures one pair. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call and four withdrawn GUI calls passed. An independent check covered 256 numeric cases. See docs/LOADED_RC.md and planning/HANDOFF.md.",
@@ -925,6 +925,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C54",
+          "owner": "Codex",
+          "title": "Package recomputed report export for Windows",
+          "action": "Build the Windows handoff with desktop and CLI report export and a labeled edited teaching example.",
+          "deliverable": "Checksummed Python 3.12 wheel, tracked source, measured examples and a tested quickstart.",
+          "acceptance": "Reproduce the wheel and verify the archive, clean installation, upgrade, saved report agreement, quickstart and window-free launcher checks.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C53"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.37 at 906e03c passed 721 tests, 27 installed CLI/HTTP simulator calls and 66 checksums. Fresh installation and upgrade each passed seven save scenarios and verified three copies. See docs/LOCAL_RELEASE.md."
+        },
         {
           "id": "P7-C53",
           "owner": "Codex",
