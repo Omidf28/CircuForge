@@ -187,10 +187,11 @@ was loaded from a folder, a ZIP or the displayed desktop measurement.
 
 Use `response-verify` with a comparison report that includes response
 fingerprints and the two saved designs. Supply them in the report's
-original A/B order. Each design can be a folder or ZIP.
+original A/B order. Each design can be a folder or ZIP. The commands below
+use the measured examples from the extracted Windows handoff.
 
 ```powershell
-python -m circuforge response-verify --report ".\band-assessment.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
+python -m circuforge response-verify --report ".\examples\comparison-band-report.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
 ```
 
 The receipt gives each expected and computed hash. Exit `0` means both
@@ -204,7 +205,7 @@ overlap, comparison grid, signed peaks and any limit assessment from the
 audited measurements.
 
 ```powershell
-python -m circuforge response-verify --recompute --report ".\band-assessment.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
+python -m circuforge response-verify --recompute --report ".\examples\comparison-band-report.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip"
 ```
 
 The check uses the frequency band and limits recorded in the report. It
@@ -228,6 +229,23 @@ numbers and strings over 160 characters in damaged fields appear by
 `recorded_type`. A `missing` entry gives the recomputed value for the
 absent field. An `unexpected_fields` entry identifies the object that
 contains extra fields.
+
+#### Save the recomputed report
+
+Use `--recompute --write-recomputed-report` to save the recalculated
+comparison as a fresh JSON file. Both saved responses must match the
+fingerprints in the input report.
+
+```powershell
+python -m circuforge response-verify --recompute --report ".\examples\comparison-band-report.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --write-recomputed-report ".\recomputed-band.json"
+```
+
+The new report uses the recorded band and limits and can be checked with
+`response-verify --recompute`. The command preserves the input report.
+Its exit code still describes that input. A `comparison_mismatch` returns
+`1` and names the newly saved file in `recomputed_report`. If a response
+fingerprint differs, the command returns `1` and skips the write. An
+existing destination or invalid settings returns `2`.
 
 ## HTTP interface
 

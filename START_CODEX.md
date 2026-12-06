@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-06)
 
+The development CLI can write a fresh comparison JSON with
+`response-verify --recompute --write-recomputed-report PATH`.
+See docs/OPERATIONS.md.
+
 The development CLI lists nested fields and values for report differences.
 The desktop shows the first two specifics below the chart. See
 docs/OPERATIONS.md and docs/DESKTOP.md.

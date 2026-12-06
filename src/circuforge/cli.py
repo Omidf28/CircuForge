@@ -50,6 +50,8 @@ def main(argv=None) -> int:
     response_verify.add_argument("--design-b", type=Path, required=True, help="design B directory or ZIP")
     response_verify.add_argument("--recompute", action="store_true",
                                  help="also recalculate and verify the saved report results")
+    response_verify.add_argument("--write-recomputed-report", type=Path, metavar="PATH",
+                                 help="save a new comparison JSON when both fingerprints match (requires --recompute)")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -122,7 +124,8 @@ def main(argv=None) -> int:
             from circuforge.evaluation.response_comparison import verify_response_fingerprints
 
             verification = verify_response_fingerprints(args.report, args.design_a, args.design_b,
-                                                        recompute=args.recompute)
+                                                        recompute=args.recompute,
+                                                        recomputed_output=args.write_recomputed_report)
             print(json.dumps(verification, indent=2))
             return 0 if verification["status"] in {"responses_match", "comparison_matches"} else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:

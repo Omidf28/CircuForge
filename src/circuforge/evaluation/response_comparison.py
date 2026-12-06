@@ -86,24 +86,34 @@ def write_response_comparison(design_a: Path | DesignResult, design_b: Path, out
     wave_a, a = _load_trace(design_a, "A")
     wave_b, b = _load_trace(design_b, "B")
     details, aligned = _comparison_details(wave_a, a, wave_b, b, output_format, limits, frequency_band_hz)
+    if output_format == "json":
+        return _write_comparison_json(output, details, _response_sha256(wave_a), _response_sha256(wave_b))
     report = {"status": "comparison_written", "output": str(output), **details}
     if output_format == "png":
         _write_comparison_png(wave_a, a, wave_b, b, output, has_overlap=details["overlap_hz"] is not None,
                               band_trace=aligned if frequency_band_hz is not None else None)
-    elif output_format == "json":
-        report["response_fingerprints"] = {
-            "encoding": _FINGERPRINT_ENCODING,
-            "design_a_sha256": _response_sha256(wave_a),
-            "design_b_sha256": _response_sha256(wave_b),
-        }
-        write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
-                       temporary_prefix=".circuforge-response-compare-")
     else:
         assert aligned is not None
         if output_format == "csv":
             _write_difference_csv(aligned, output)
         else:
             _write_difference_png(aligned, output, details["difference_peaks"], frequency_band_hz=frequency_band_hz)
+    return report
+
+
+def _write_comparison_json(output: Path, details: dict, digest_a: str, digest_b: str) -> dict:
+    report = {
+        "status": "comparison_written",
+        "output": str(output),
+        **details,
+        "response_fingerprints": {
+            "encoding": _FINGERPRINT_ENCODING,
+            "design_a_sha256": digest_a,
+            "design_b_sha256": digest_b,
+        },
+    }
+    write_new_text(output, json.dumps(report, indent=2, allow_nan=False) + "\n",
+                   temporary_prefix=".circuforge-response-compare-")
     return report
 
 
@@ -154,8 +164,12 @@ def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
 
 
 def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path,
-                                 *, recompute: bool = False) -> dict:
-    """Check the recorded fingerprints and optionally recalculate the report's results."""
+                                 *, recompute: bool = False, recomputed_output: Path | None = None) -> dict:
+    """Check the fingerprints and optionally recompute and save the comparison results."""
+    if recomputed_output is not None:
+        if not recompute:
+            raise ValueError("--write-recomputed-report requires --recompute")
+        require_new_path(recomputed_output)
     with report_path.open("rb") as stream:
         data = stream.read(_MAX_REPORT_BYTES + 1)
     if len(data) > _MAX_REPORT_BYTES:
@@ -202,6 +216,10 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
                        mismatched_fields=list(dict.fromkeys(item["path"][0] for item in differences)))
         if differences:
             receipt["differences"] = differences
+        if recomputed_output is not None:
+            _write_comparison_json(recomputed_output, details,
+                                   checks["design_a"]["actual_sha256"], checks["design_b"]["actual_sha256"])
+            receipt["recomputed_report"] = str(recomputed_output)
     return receipt
 
 

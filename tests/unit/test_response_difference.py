@@ -206,3 +206,12 @@ def test_report_differences_use_precise_paths_and_bounded_values(recorded, recom
     differences = list(_report_differences(recorded, recomputed, ["peak"]))
     assert differences == expected
     json.dumps(differences, allow_nan=False)
+
+
+def test_writing_recomputed_report_requires_explicit_recompute(tmp_path, capsys):
+    output = tmp_path / "new report.json"
+    assert main(["response-verify", "--report", "missing-report", "--design-a", "missing-a",
+                 "--design-b", "missing-b", "--write-recomputed-report", str(output)]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and not output.exists()
+    assert json.loads(captured.err)["error"] == "--write-recomputed-report requires --recompute"
