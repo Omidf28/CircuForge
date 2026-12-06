@@ -208,6 +208,52 @@ def test_response_comparison_preserves_samples_and_measured_status(real_designs,
 
 
 @pytest.mark.integration
+def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys):
+    from hashlib import sha256
+
+    left = real_designs / "design-lowpass/cli/bundle.zip"
+    right = real_designs / "design-target-miss/cli/bundle.zip"
+    report, bundle, other = (tmp_path / name for name in ("comparison.json", "portable.zip", "repeat.zip"))
+    no_simulator = ["--ngspice", str(tmp_path / "absent-ngspice")]
+    pair = ["--design-a", str(left), "--design-b", str(right)]
+    assert main([*no_simulator, "response-compare", *pair, "--format", "json", "--output", str(report)]) == 0
+    capsys.readouterr()
+    pack = [*no_simulator, "response-bundle", *pair, "--report", str(report), "--output"]
+    assert main([*pack, str(bundle)]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "comparison_matches" and receipt["new_simulator_calls"] == 0
+    assert receipt["bundle_sha256"] == sha256(bundle.read_bytes()).hexdigest()
+    with zipfile.ZipFile(bundle) as archive:
+        assert archive.namelist() == ["comparison.json", "design-a.zip", "design-b.zip"]
+        members = {name: archive.read(name) for name in archive.namelist()}
+    assert members == {"comparison.json": report.read_bytes(), "design-a.zip": left.read_bytes(),
+                       "design-b.zip": right.read_bytes()}
+    assert main([*pack, str(other)]) == 0 and other.read_bytes() == bundle.read_bytes()
+    capsys.readouterr()
+    assert main([*pack, str(bundle)]) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert bundle.read_bytes() == other.read_bytes()
+
+    verify = [*no_simulator, "response-verify-bundle", "--bundle", str(bundle)]
+    assert main(verify) == 0 and json.loads(capsys.readouterr().out) == receipt
+    edited = json.loads(members["comparison.json"])
+    edited["difference_samples"] += 1
+    report.write_text(json.dumps(edited), encoding="utf-8")
+    failed = tmp_path / "must not be written.zip"
+    assert main([*pack, str(failed)]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "comparison_mismatch" and not failed.exists()
+    assert result["mismatched_fields"] == ["difference_samples"]
+
+    altered = tmp_path / "altered bundle.zip"
+    with zipfile.ZipFile(altered, "w") as archive:
+        for name, data in {**members, "comparison.json": report.read_bytes()}.items():
+            archive.writestr(name, data)
+    assert main([*no_simulator, "response-verify-bundle", "--bundle", str(altered)]) == 1
+    assert json.loads(capsys.readouterr().out)["mismatched_fields"] == ["difference_samples"]
+
+
+@pytest.mark.integration
 def test_response_comparison_band_limits_csv_and_both_charts(real_designs, tmp_path, capsys, monkeypatch):
     from matplotlib.figure import Figure
 

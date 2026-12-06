@@ -52,6 +52,13 @@ def main(argv=None) -> int:
                                  help="also recalculate and verify the saved report results")
     response_verify.add_argument("--write-recomputed-report", type=Path, metavar="PATH",
                                  help="save a new comparison JSON when both fingerprints match (requires --recompute)")
+    response_bundle = sub.add_parser("response-bundle", help="package a verified comparison and both design ZIPs")
+    response_bundle.add_argument("--report", type=Path, required=True, help="saved comparison JSON")
+    response_bundle.add_argument("--design-a", type=Path, required=True, help="design A ZIP")
+    response_bundle.add_argument("--design-b", type=Path, required=True, help="design B ZIP")
+    response_bundle.add_argument("--output", type=Path, required=True, help="new comparison bundle ZIP")
+    verify_bundle = sub.add_parser("response-verify-bundle", help="verify a portable response comparison ZIP")
+    verify_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -128,6 +135,15 @@ def main(argv=None) -> int:
                                                         recomputed_output=args.write_recomputed_report)
             print(json.dumps(verification, indent=2))
             return 0 if verification["status"] in {"responses_match", "comparison_matches"} else 1
+        if args.command in {"response-bundle", "response-verify-bundle"}:
+            from circuforge.evaluation.response_bundle import verify_response_bundle, write_response_bundle
+
+            if args.command == "response-bundle":
+                receipt = write_response_bundle(args.report, args.design_a, args.design_b, args.output)
+            else:
+                receipt = verify_response_bundle(args.bundle)
+            print(json.dumps(receipt, indent=2, allow_nan=False))
+            return 0 if receipt["status"] == "comparison_matches" else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:
             from circuforge.domain.tolerance import ComponentTolerances
             from circuforge.evaluation.tolerance_report import format_tradeoff_csv, tolerance_budget, tolerance_report

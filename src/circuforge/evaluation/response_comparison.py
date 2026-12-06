@@ -16,7 +16,7 @@ from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
 
 _FINGERPRINT_ENCODING = "frequency-gain-phase-f64le-v1"
-_MAX_REPORT_BYTES = 64 * 1024
+MAX_RESPONSE_REPORT_BYTES = 64 * 1024
 _MISSING = object()
 
 
@@ -171,8 +171,8 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
             raise ValueError("--write-recomputed-report requires --recompute")
         require_new_path(recomputed_output)
     with report_path.open("rb") as stream:
-        data = stream.read(_MAX_REPORT_BYTES + 1)
-    if len(data) > _MAX_REPORT_BYTES:
+        data = stream.read(MAX_RESPONSE_REPORT_BYTES + 1)
+    if len(data) > MAX_RESPONSE_REPORT_BYTES:
         raise ValueError("Comparison report exceeds 64 KiB")
     try:
         report = json.loads(data, object_pairs_hook=_unique_report_fields)

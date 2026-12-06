@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 import stat
 from tempfile import TemporaryDirectory
 import zipfile
+from zlib import error as DecompressionError
 
 from circuforge.application import MAX_BUNDLE_BYTES, SELECTED_FILES
 from circuforge.contracts import LOADED_CUTOFF_METHOD, MAX_REQUEST_BYTES, DesignRequest, DesignResult, Waveform
@@ -190,7 +191,7 @@ def read_measured_design(path: Path) -> DesignResult:
     reader = read_saved_design if path.is_dir() else read_saved_design_zip
     try:
         return reader(path)
-    except (zipfile.BadZipFile, KeyError, TypeError) as exc:
+    except (zipfile.BadZipFile, DecompressionError, KeyError, NotImplementedError, TypeError) as exc:
         raise ValueError("invalid saved design evidence") from exc
 
 

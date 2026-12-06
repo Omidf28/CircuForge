@@ -247,6 +247,25 @@ Its exit code still describes that input. A `comparison_mismatch` returns
 fingerprint differs, the command returns `1` and skips the write. An
 existing destination or invalid settings returns `2`.
 
+#### Share a comparison with its measurements
+
+Use `response-bundle` with a saved report and both measured design ZIPs in
+the original A/B order. The new bundle includes the original JSON and both
+complete design archives. A recipient can verify it directly from the ZIP.
+
+```powershell
+python -m circuforge response-bundle --report ".\examples\comparison-band-report.json" --design-a ".\examples\measured-e24.zip" --design-b ".\examples\measured-loaded-analytic.zip" --output ".\portable-comparison.zip"
+python -m circuforge response-verify-bundle --bundle ".\portable-comparison.zip"
+```
+
+Both commands audit the saved measurements and recompute the comparison
+offline. Exit `0` means the results agree and the receipt includes the ZIP
+SHA-256. A correctly reported exceeded limit still agrees. Exit `1`
+identifies an input fingerprint or result mismatch. The packaging command
+creates a ZIP only on exit `0`. Invalid inputs, an invalid archive or an
+occupied destination return `2`. The two design ZIPs can each be up to
+8 MiB and the comparison JSON up to 64 KiB.
+
 ## HTTP interface
 
 ```powershell

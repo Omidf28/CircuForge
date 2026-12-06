@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-06)
 
+The development CLI packages a saved comparison with both measured ZIPs
+using `response-bundle`. The recipient can recheck one archive with
+`response-verify-bundle`. See docs/OPERATIONS.md.
+
 The local 0.4.37 Windows handoff includes desktop and CLI report export.
 Its quickstart corrects an edited comparison report and verifies the new
 copy with recorded measurements. See docs/LOCAL_RELEASE.md.
