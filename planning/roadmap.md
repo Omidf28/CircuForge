@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C52 · Codex · Save a recomputed comparison report
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Write a fresh comparison JSON after verifying both response fingerprints and recomputing the recorded settings.
+
+**Deliverable:** A CLI export option with the output path in the verification receipt.
+
+**Acceptance:** Check re-verification, original exit codes, archived export equality, invalid inputs, preserved files and a single successful concurrent write.
+
+**Depends on:** P7-C51
+
+**Evidence:** Accepted at 9294dc7. All 721 tests, 27 installed CLI/HTTP simulator calls, 12 installed offline CLI scenarios and two withdrawn Tk checks passed. See planning/HANDOFF.md.
+
 #### P7-C51 · Codex · Show precise differences when replaying comparison reports
 
 Status: done · Estimate: 5 active hours

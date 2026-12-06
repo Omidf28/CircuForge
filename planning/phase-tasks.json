@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C52",
+          "owner": "Codex",
+          "title": "Save a recomputed comparison report",
+          "action": "Write a fresh comparison JSON after verifying both response fingerprints and recomputing the recorded settings.",
+          "deliverable": "A CLI export option with the output path in the verification receipt.",
+          "acceptance": "Check re-verification, original exit codes, archived export equality, invalid inputs, preserved files and a single successful concurrent write.",
+          "effort": 5,
+          "dependsOn": ["P7-C51"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9294dc7. All 721 tests, 27 installed CLI/HTTP simulator calls, 12 installed offline CLI scenarios and two withdrawn Tk checks passed. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C51",
           "owner": "Codex",
           "title": "Show precise differences when replaying comparison reports",

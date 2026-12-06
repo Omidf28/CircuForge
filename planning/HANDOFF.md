@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Save a recomputed comparison report — 2026-12-06
+
+P7-C52 is complete at `9294dc7`. The CLI
+`response-verify --recompute --write-recomputed-report PATH` creates a
+fresh comparison JSON from both matching recorded responses. Its exit
+code describes the input report. The receipt names the new file.
+
+All 721 tests, 27 installed CLI/HTTP simulator calls and two withdrawn
+Tk regressions passed. Twelve installed offline scenarios covered
+regenerating and verifying a 62-sample report, preserving an exceeded
+limit, rejecting invalid inputs and keeping one complete file during
+concurrent writes. All 43 runtime files matched the checkout, wheel and
+installed package. Evidence is in
+`Automatic_Acceptance/export-recomputed-report-2026-12-06/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#save-the-recomputed-report).
+
 ## Diagnose differences in a replayed report — 2026-12-06
 
 P7-C51 is complete at `0980da4`. The CLI names each differing field
