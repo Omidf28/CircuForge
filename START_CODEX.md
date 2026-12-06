@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-07)
 
+The development desktop creates a portable ZIP from a comparison JSON
+and its two measured design archives. See docs/DESKTOP.md.
+
 The development desktop checks a received comparison ZIP from
 **Compare response → Verify comparison bundle…**. See docs/DESKTOP.md.
 

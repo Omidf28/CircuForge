@@ -32,6 +32,7 @@ from circuforge.evaluation.tolerance_report import format_tradeoff_csv, toleranc
 from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
+CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
 TARGET_COVERAGE = {
     "fully_within_target": "Fully within target",
@@ -263,6 +264,7 @@ class DesktopApp:
         self.response_compare_menu.add_cascade(label="Recompute report results", state="disabled",
                                                menu=self.response_recompute_menu)
         self.response_compare_menu.add_separator()
+        self.response_compare_menu.add_command(label=CREATE_RESPONSE_BUNDLE, command=self.create_response_bundle)
         self.response_compare_menu.add_command(label=VERIFY_RESPONSE_BUNDLE, command=self.verify_response_bundle)
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
@@ -876,7 +878,8 @@ class DesktopApp:
         self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        self.response_compare_menu.entryconfigure(VERIFY_RESPONSE_BUNDLE, state="normal" if enabled else "disabled")
+        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE):
+            self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
             entry.configure(state="normal" if can_compare else "disabled")
@@ -988,12 +991,15 @@ class DesktopApp:
                                               filetypes=(("Design ZIP", "*.zip"),))
         return filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
 
+    def _choose_comparison_report(self):
+        return filedialog.askopenfilename(parent=self.root, title="Choose the comparison report",
+                                          filetypes=(("JSON comparison report", "*.json"),))
+
     def verify_response(self, *, archive=False, recompute=False, save_copy=False):
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
-        report = filedialog.askopenfilename(parent=self.root, title="Choose the comparison report",
-                                            filetypes=(("JSON comparison report", "*.json"),))
+        report = self._choose_comparison_report()
         if not report:
             return
         source = self._choose_comparison_design(archive)
@@ -1021,6 +1027,40 @@ class DesktopApp:
             return
         self._response_message("Recalculating the saved comparison…" if recompute
                                else "Checking the report’s response fingerprints…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def create_response_bundle(self):
+        if self.controller.busy:
+            return
+        report = self._choose_comparison_report()
+        if not report:
+            return
+        designs = []
+        for label in ("A", "B"):
+            design = filedialog.askopenfilename(parent=self.root, title=f"Choose design {label} ZIP",
+                                                filetypes=(("Design ZIP", "*.zip"),))
+            if not design:
+                return
+            designs.append(Path(design))
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save comparison bundle", initialdir=str(Path(report).parent),
+            initialfile="comparison-bundle.zip", defaultextension=".zip", confirmoverwrite=False,
+            filetypes=(("Comparison ZIP", "*.zip"),),
+        )
+        if not chosen:
+            return
+        output = Path(chosen)
+        if output.suffix.lower() != ".zip":
+            self._response_message("Choose a .zip filename for the comparison bundle.")
+            return
+        try:
+            design_a, design_b = designs
+            self.controller.start_response_bundle_export(Path(report), design_a, design_b, output)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start bundle creation. {exc}")
+            return
+        self._response_message("Checking both designs and the report…")
         self._enable(False)
         self.progress.start(12)
 
@@ -1125,16 +1165,25 @@ class DesktopApp:
                             event.difference_assessment, band_selected=event.frequency_band_hz is not None,
                         )
                     self._response_message(message)
-            elif event.kind in {"response_verification", "response_bundle_verification"}:
-                is_bundle = event.kind == "response_bundle_verification"
+            elif event.kind in {"response_verification", "response_bundle_verification", "response_bundle_export"}:
+                is_bundle = event.kind != "response_verification"
+                is_export = event.kind == "response_bundle_export"
                 if event.error:
                     message = " ".join(event.error.split())[:320]
-                    source = "comparison bundle" if is_bundle else "report"
-                    self._response_message(f"Could not verify the {source}. {message}")
+                    action = "create the comparison bundle" if is_export else (
+                        "verify the comparison bundle" if is_bundle else "verify the report"
+                    )
+                    self._response_message(f"Could not {action}. {message}")
                 else:
                     verification = event.response_verification
                     heading = event.output.name
-                    if saved_report := verification.get("recomputed_report"):
+                    if is_export:
+                        if verification["status"] == "comparison_matches":
+                            self.response_comparison_output = event.output
+                            heading = f"Saved comparison bundle to {event.output.name}"
+                        else:
+                            heading = "A bundle requires matching designs and report results."
+                    elif saved_report := verification.get("recomputed_report"):
                         self.response_comparison_output = Path(saved_report)
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"
                     message = _response_verification_message(verification, displayed_a=not is_bundle)

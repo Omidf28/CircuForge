@@ -756,6 +756,110 @@ def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
         root.destroy()
 
 
+def test_desktop_creates_a_portable_comparison_bundle(tmp_path, monkeypatch, capsys):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, edited = tmp_path / "comparison.json", tmp_path / "edited comparison.json"
+    recorded = response_comparison.write_response_comparison(source_a, source_b, report, output_format="json")
+    edited.write_text(json.dumps({**recorded, "difference_samples": recorded["difference_samples"] + 1}),
+                      encoding="utf-8")
+    originals = {path: path.read_bytes() for path in (source_a, source_b, report, edited)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        create = "Create comparison bundle…"
+        verify = "Verify comparison bundle…"
+        assert app.result is None and menu.entrycget(create, "state") == "normal"
+        assert menu.entrycget("end", "state") == "disabled"
+
+        def select(report_path=report, left=source_a, right=source_b):
+            paths = {"Choose the comparison report": report_path, "Choose design A ZIP": left,
+                     "Choose design B ZIP": right}
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(paths[options["title"]]))
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        select(right="")
+        menu.invoke(create)
+        assert not app.controller.busy and app.response_comparison_output is None
+        select()
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        menu.invoke(create)
+        assert not app.controller.busy and app.response_comparison_output is None
+
+        unsupported = tmp_path / "bundle.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unsupported))
+        menu.invoke(create)
+        assert not app.controller.busy and not unsupported.exists()
+        assert "Choose a .zip filename" in app.response_save_label.cget("text")
+
+        bundle = tmp_path / "portable comparison.ZIP"
+
+        def save(**options):
+            assert options["title"] == "Save comparison bundle"
+            assert options["defaultextension"] == ".zip" and options["confirmoverwrite"] is False
+            return str(bundle)
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", save)
+        menu.invoke(create)
+        assert app.controller.busy
+        assert menu.entrycget(create, "state") == menu.entrycget(verify, "state") == "disabled"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", forbidden)
+            app.create_response_bundle()
+        wait_until_idle(root, app)
+        assert app.result is None and app.response_comparison_output == bundle
+        assert f"Saved comparison bundle to {bundle.name}" in app.response_save_label.cget("text")
+
+        reference = tmp_path / "CLI reference.zip"
+        assert main(["--ngspice", str(tmp_path / "missing-ngspice"), "response-bundle", "--report", str(report),
+                     "--design-a", str(source_a), "--design-b", str(source_b), "--output", str(reference)]) == 0
+        assert json.loads(capsys.readouterr().out)["new_simulator_calls"] == 0
+        saved = bundle.read_bytes()
+        assert saved == reference.read_bytes()
+        for report_path, left, right, message in (
+            (report, source_b, source_a, "Design A differs · Design B differs"),
+            (edited, source_a, source_b, "Differences in sample count."),
+        ):
+            refused = tmp_path / "must not exist.zip"
+            select(report_path, left, right)
+            monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(refused))
+            menu.invoke(create)
+            wait_until_idle(root, app)
+            assert message in app.response_save_label.cget("text")
+            assert not refused.exists() and app.response_comparison_output == bundle
+
+        select()
+        monkeypatch.setattr(filedialog, "asksaveasfilename", save)
+        menu.invoke(create)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text") and bundle.read_bytes() == saved
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(bundle))
+        menu.invoke(verify)
+        wait_until_idle(root, app)
+        assert "The recalculated results match the report." in app.response_save_label.cget("text")
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("end")
+        assert opened == [bundle] and app.result is None
+        assert {path: path.read_bytes() for path in originals} == originals
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
 def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path, monkeypatch):
     simulator = Ngspice()
     repo = Path(__file__).resolve().parents[2]

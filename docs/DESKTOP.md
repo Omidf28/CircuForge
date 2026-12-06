@@ -424,6 +424,18 @@ an error preserves the last successful export. The original files and
 the displayed chart stay in place.
 [CLI equivalent](OPERATIONS.md#save-the-recomputed-report).
 
+#### Create a comparison bundle
+
+Choose **Compare response → Create comparison bundle…**. Select the saved
+comparison JSON, the two measured design ZIPs in A/B order, and a new
+destination ZIP. The action is available before opening a design.
+
+The desktop saves the archive after both responses and the recalculated
+results match the report. An inconsistent report shows the differences.
+The successful archive is available through **Open last response
+comparison**. The report and design ZIPs are preserved.
+[CLI equivalent](OPERATIONS.md#share-a-comparison-with-its-measurements).
+
 #### Verify a comparison bundle
 
 Choose **Compare response → Verify comparison bundle…** and select a ZIP
