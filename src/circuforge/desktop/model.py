@@ -155,7 +155,8 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
     return run_design(request, simulator, output)
 
 
-RunKind = Literal["design", "comparison", "response_comparison", "response_verification", "saved_design", "saved_zip"]
+RunKind = Literal["design", "comparison", "response_comparison", "response_verification",
+                  "response_bundle_verification", "saved_design", "saved_zip"]
 
 
 @dataclass(frozen=True)
@@ -256,6 +257,19 @@ class RunController:
             return RunEvent(report, kind="response_verification", response_verification=result)
 
         self._launch(report, verify, "response_verification")
+
+    def start_response_bundle_verification(self, bundle: Path) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        bundle = bundle.expanduser().resolve()
+
+        def verify():
+            from circuforge.evaluation.response_bundle import verify_response_bundle
+
+            result = verify_response_bundle(bundle)
+            return RunEvent(bundle, kind="response_bundle_verification", response_verification=result)
+
+        self._launch(bundle, verify, "response_bundle_verification")
 
     def _launch(self, output: Path, run: Callable[[], RunEvent], kind: RunKind) -> None:
         self.busy = True

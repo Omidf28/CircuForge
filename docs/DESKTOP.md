@@ -424,6 +424,19 @@ an error preserves the last successful export. The original files and
 the displayed chart stay in place.
 [CLI equivalent](OPERATIONS.md#save-the-recomputed-report).
 
+#### Verify a comparison bundle
+
+Choose **Compare response → Verify comparison bundle…** and select a ZIP
+created by `response-bundle`. This action is available as soon as the
+desktop opens. It checks both archived responses and recalculates the
+report from the data in the ZIP.
+
+The result below the chart shows which archived responses match and
+whether the recalculated results agree. An invalid archive shows the
+validation error. The check works offline and preserves any displayed
+design, chart zoom and last comparison export.
+[CLI equivalent](OPERATIONS.md#share-a-comparison-with-its-measurements).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

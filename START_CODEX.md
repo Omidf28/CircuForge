@@ -1,5 +1,10 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-07)
+
+The development desktop checks a received comparison ZIP from
+**Compare response → Verify comparison bundle…**. See docs/DESKTOP.md.
+
 ## Current continuation (2026-12-06)
 
 The development CLI packages a saved comparison with both measured ZIPs

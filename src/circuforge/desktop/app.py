@@ -32,6 +32,7 @@ from circuforge.evaluation.tolerance_report import format_tradeoff_csv, toleranc
 from circuforge.simulation.metrics import passband_gain
 
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
+VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
 TARGET_COVERAGE = {
     "fully_within_target": "Fully within target",
     "partially_within_target": "Partly within target",
@@ -62,10 +63,11 @@ def _difference_assessment_message(assessment: dict, *, band_selected: bool = Fa
     return "\n".join(lines)
 
 
-def _response_verification_message(result: dict) -> str:
+def _response_verification_message(result: dict, *, displayed_a: bool = True) -> str:
     a = "matches" if result["design_a"]["matches"] else "differs"
     b = "matches" if result["design_b"]["matches"] else "differs"
-    message = f"Design A (displayed) {a} · Design B {b}"
+    design_a = "Design A (displayed)" if displayed_a else "Design A"
+    message = f"{design_a} {a} · Design B {b}"
     if result["status"] == "comparison_matches":
         return message + "\nThe recalculated results match the report."
     if result["status"] == "comparison_mismatch":
@@ -221,7 +223,7 @@ class DesktopApp:
                                             wraplength=420, font=("Segoe UI", 9))
         self.response_save_label.grid(row=4, column=0, sticky="ew", pady=(4, 0))
         self.response_save_label.grid_remove()
-        self.response_compare_button = ttk.Menubutton(foot, text="Compare response", state="disabled")
+        self.response_compare_button = ttk.Menubutton(foot, text="Compare response")
         self.response_compare_button.grid(row=4, column=1, sticky="e", pady=(4, 0))
         self.response_compare_menu = tk.Menu(self.response_compare_button, tearoff=False)
         self.response_compare_menu.add_command(label="Compare with design folder…",
@@ -261,6 +263,7 @@ class DesktopApp:
         self.response_compare_menu.add_cascade(label="Recompute report results", state="disabled",
                                                menu=self.response_recompute_menu)
         self.response_compare_menu.add_separator()
+        self.response_compare_menu.add_command(label=VERIFY_RESPONSE_BUNDLE, command=self.verify_response_bundle)
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
@@ -870,9 +873,10 @@ class DesktopApp:
         self.response_save_button.configure(state="normal" if enabled and complete else "disabled")
         can_compare = enabled and complete
         can_open = enabled and self.response_comparison_output is not None
-        self.response_compare_button.configure(state="normal" if can_compare or can_open else "disabled")
+        self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
+        self.response_compare_menu.entryconfigure(VERIFY_RESPONSE_BUNDLE, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
             entry.configure(state="normal" if can_compare else "disabled")
@@ -1020,6 +1024,22 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def verify_response_bundle(self):
+        if self.controller.busy:
+            return
+        bundle = filedialog.askopenfilename(parent=self.root, title="Choose a comparison bundle",
+                                             filetypes=(("Comparison ZIP", "*.zip"),))
+        if not bundle:
+            return
+        try:
+            self.controller.start_response_bundle_verification(Path(bundle))
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start bundle verification. {exc}")
+            return
+        self._response_message("Checking the archived comparison…")
+        self._enable(False)
+        self.progress.start(12)
+
     def run(self):
         if self.controller.busy:
             return
@@ -1105,17 +1125,20 @@ class DesktopApp:
                             event.difference_assessment, band_selected=event.frequency_band_hz is not None,
                         )
                     self._response_message(message)
-            elif event.kind == "response_verification":
+            elif event.kind in {"response_verification", "response_bundle_verification"}:
+                is_bundle = event.kind == "response_bundle_verification"
                 if event.error:
                     message = " ".join(event.error.split())[:320]
-                    self._response_message(f"Could not verify the report. {message}")
+                    source = "comparison bundle" if is_bundle else "report"
+                    self._response_message(f"Could not verify the {source}. {message}")
                 else:
                     verification = event.response_verification
                     heading = event.output.name
                     if saved_report := verification.get("recomputed_report"):
                         self.response_comparison_output = Path(saved_report)
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"
-                    self._response_message(f"{heading}\n{_response_verification_message(verification)}")
+                    message = _response_verification_message(verification, displayed_a=not is_bundle)
+                    self._response_message(f"{heading}\n{message}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]

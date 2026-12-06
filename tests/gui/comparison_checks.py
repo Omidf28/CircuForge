@@ -6,6 +6,7 @@ from shutil import copytree
 from threading import Event
 import time
 import tkinter as tk
+from zipfile import ZipFile
 
 from circuforge import artifacts
 from circuforge.cli import main
@@ -13,7 +14,7 @@ from circuforge.desktop import app as desktop, model
 from circuforge.desktop.app import DesktopApp, filedialog
 from circuforge.desktop.model import FormValues, build_request, execute_run
 from circuforge.domain.specs import DesignSpec
-from circuforge.evaluation import comparison_report, response_comparison
+from circuforge.evaluation import comparison_report, response_bundle, response_comparison
 from circuforge.optimization.baselines import compare
 from circuforge.simulation.ngspice import Ngspice
 
@@ -51,7 +52,9 @@ def test_compare_response_menu_keeps_displayed_design_and_last_good_export(tmp_p
     root.withdraw()
     try:
         app = DesktopApp(root, output_root=tmp_path / "unused")
-        assert app.response_compare_button.instate(["disabled"])
+        assert app.response_compare_button.instate(["!disabled"])
+        assert app.response_compare_menu.entrycget("Verify comparison bundle…", "state") == "normal"
+        assert app.response_compare_menu.entrycget(0, "state") == "disabled"
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(archive_a))
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
@@ -641,6 +644,107 @@ def test_desktop_saves_recomputed_report_and_keeps_the_last_successful_copy(tmp_
         monkeypatch.setattr(desktop, "_open_path", opened.append)
         app.response_compare_menu.invoke("end")
         assert opened == [approved]
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert {path: path.read_bytes() for path in originals} == originals
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "portable comparison.zip"
+    response_comparison.write_response_comparison(source_a, source_b, report, output_format="json")
+    receipt = response_bundle.write_response_bundle(report, source_a, source_b, bundle)
+    assert receipt["status"] == "comparison_matches"
+    edited = tmp_path / "edited comparison.zip"
+    changed = json.loads(report.read_bytes())
+    changed["difference_samples"] += 1
+    with ZipFile(bundle) as original, ZipFile(edited, "w") as archive:
+        for name in original.namelist():
+            archive.writestr(name, json.dumps(changed) if name == "comparison.json" else original.read(name))
+    invalid = tmp_path / "invalid comparison.zip"
+    invalid.write_bytes(b"not a bundle")
+    originals = {path: path.read_bytes() for path in (source_a, source_b, report, bundle, edited, invalid)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        label = "Verify comparison bundle…"
+        assert app.result is None and menu.entrycget(label, "state") == "normal"
+        assert menu.entrycget(0, "state") == menu.entrycget("end", "state") == "disabled"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: "")
+        menu.invoke(label)
+        assert not app.controller.busy and not app.response_save_label.winfo_manager()
+
+        entered, release = Event(), Event()
+        verify = response_bundle.verify_response_bundle
+
+        def hold(path):
+            assert path == bundle
+            entered.set()
+            assert release.wait(8)
+            return verify(path)
+
+        def select_bundle(**options):
+            assert options["title"] == "Choose a comparison bundle"
+            return str(bundle)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", select_bundle)
+        with monkeypatch.context() as fixture:
+            fixture.setattr(response_bundle, "verify_response_bundle", hold)
+            try:
+                menu.invoke(label)
+                assert entered.wait(5) and app.controller.busy
+                assert app.run_button.instate(["disabled"])
+                assert app.response_compare_button.instate(["disabled"])
+                assert menu.entrycget(label, "state") == "disabled"
+                fixture.setattr(filedialog, "askopenfilename", forbidden)
+                app.verify_response_bundle()
+            finally:
+                release.set()
+            wait_until_idle(root, app)
+        assert app.response_save_label.cget("text") == (
+            f"{bundle.name}\nDesign A matches · Design B matches\nThe recalculated results match the report."
+        )
+        assert app.result is None and app.response_comparison_output is None
+        assert menu.entrycget(label, "state") == "normal" and menu.entrycget("end", "state") == "disabled"
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+        saved = tmp_path / "last export.json"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
+            fixture.setattr(filedialog, "asksaveasfilename", lambda **options: str(saved))
+            menu.invoke(1)
+            wait_until_idle(root, app)
+        assert app.response_comparison_output == saved
+        saved_bytes = saved.read_bytes()
+
+        for path, message in ((edited, "Differences in sample count."), (invalid, "Invalid response comparison ZIP")):
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(path))
+            menu.invoke(label)
+            wait_until_idle(root, app)
+            assert message in app.response_save_label.cget("text")
+            assert app.response_comparison_output == saved and saved.read_bytes() == saved_bytes
         assert (app.result, app.output, app.status.get(), app.saved.get()) == state
         assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
         assert {path: path.read_bytes() for path in originals} == originals
