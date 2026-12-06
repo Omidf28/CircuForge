@@ -471,9 +471,10 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
         entered, release = Event(), Event()
         verifier = response_comparison.verify_response_fingerprints
 
-        def hold_verify(path, displayed, other, *, recompute):
+        def hold_verify(path, displayed, other, *, recompute, recomputed_output):
             assert displayed is state[0]
             assert recompute is True
+            assert recomputed_output is None
             entered.set()
             assert release.wait(8)
             return verifier(path, displayed, other, recompute=recompute)
@@ -533,6 +534,116 @@ def test_desktop_verifies_report_inputs_without_replacing_the_display_or_export(
         assert (app.result, app.output, app.status.get(), app.saved.get()) == state
         assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
         assert originals == {path: path.read_bytes() for path in originals}
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
+def test_desktop_saves_recomputed_report_and_keeps_the_last_successful_copy(tmp_path, monkeypatch, capsys):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report = tmp_path / "saved comparison.json"
+    expected = response_comparison.write_response_comparison(source_a, b, report, output_format="json")
+    edited = tmp_path / "edited comparison.json"
+    edited.write_text(json.dumps({**expected, "difference_samples": expected["difference_samples"] + 1}),
+                      encoding="utf-8")
+    originals = {path: path.read_bytes() for path in (source_a, source_b, report, edited)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+        menu = app.response_recompute_menu
+        from_folder = "Save copy with design folder…"
+        from_zip = "Save copy with design ZIP…"
+
+        def select(report_path, zip_b=source_b):
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(
+                report_path if options["title"] == "Choose the comparison report" else zip_b))
+
+        select(edited)
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **options: str(b))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        menu.invoke(from_folder)
+        assert not app.controller.busy and app.response_comparison_output is None
+        unsupported = tmp_path / "recomputed.csv"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(unsupported))
+        menu.invoke(from_folder)
+        assert not app.controller.busy and not unsupported.exists()
+        assert "Choose a .json filename" in app.response_save_label.cget("text")
+
+        copied = tmp_path / "recomputed copy.JSON"
+
+        def choose_output(**options):
+            assert options["title"] == "Save recomputed comparison"
+            assert options["defaultextension"] == ".json" and options["confirmoverwrite"] is False
+            return str(copied)
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", choose_output)
+        menu.invoke(from_folder)
+        assert app.controller.busy
+        assert app.response_compare_menu.entrycget("Recompute report results", "state") == "disabled"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", forbidden)
+            menu.invoke(from_zip)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == copied
+        assert "Saved recomputed report to recomputed copy.JSON" in app.response_save_label.cget("text")
+        assert "Differences in sample count." in app.response_save_label.cget("text")
+        assert json.loads(copied.read_bytes()) == {**expected, "output": str(copied)}
+
+        cli_copy = tmp_path / "CLI reference.json"
+        assert main(["--ngspice", str(tmp_path / "absent"), "response-verify", "--recompute", "--report", str(edited),
+                     "--design-a", str(source_a), "--design-b", str(b), "--write-recomputed-report", str(cli_copy)]) == 1
+        receipt = json.loads(capsys.readouterr().out)
+        assert receipt["status"] == "comparison_mismatch" and receipt["new_simulator_calls"] == 0
+        assert json.loads(copied.read_bytes()) == {**json.loads(cli_copy.read_bytes()), "output": str(copied)}
+
+        approved = tmp_path / "matching copy.json"
+        select(report)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(approved))
+        menu.invoke(from_zip)
+        wait_until_idle(root, app)
+        assert app.response_comparison_output == approved
+        assert "The recalculated results match the report." in app.response_save_label.cget("text")
+        assert json.loads(approved.read_bytes()) == {**expected, "output": str(approved)}
+
+        failed = tmp_path / "wrong input.json"
+        select(report, source_a)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(failed))
+        menu.invoke(from_zip)
+        wait_until_idle(root, app)
+        assert "Design B differs" in app.response_save_label.cget("text")
+        assert not failed.exists() and app.response_comparison_output == approved
+
+        select(edited)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(edited))
+        menu.invoke(from_zip)
+        wait_until_idle(root, app)
+        assert "already exists" in app.response_save_label.cget("text")
+        assert app.response_comparison_output == approved
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        app.response_compare_menu.invoke("end")
+        assert opened == [approved]
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert {path: path.read_bytes() for path in originals} == originals
         assert not (tmp_path / "unused").exists()
     finally:
         root.update_idletasks()

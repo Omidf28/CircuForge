@@ -253,6 +253,11 @@ class DesktopApp:
                                                   command=lambda: self.verify_response(recompute=True))
         self.response_recompute_menu.add_command(label="With design ZIP…",
                                                   command=lambda: self.verify_response(archive=True, recompute=True))
+        self.response_recompute_menu.add_separator()
+        self.response_recompute_menu.add_command(label="Save copy with design folder…",
+                                                 command=lambda: self.verify_response(save_copy=True))
+        self.response_recompute_menu.add_command(label="Save copy with design ZIP…",
+                                                 command=lambda: self.verify_response(archive=True, save_copy=True))
         self.response_compare_menu.add_cascade(label="Recompute report results", state="disabled",
                                                menu=self.response_recompute_menu)
         self.response_compare_menu.add_separator()
@@ -979,7 +984,7 @@ class DesktopApp:
                                               filetypes=(("Design ZIP", "*.zip"),))
         return filedialog.askdirectory(parent=self.root, title="Choose design B folder", mustexist=True)
 
-    def verify_response(self, *, archive=False, recompute=False):
+    def verify_response(self, *, archive=False, recompute=False, save_copy=False):
         displayed = self.result
         if self.controller.busy or displayed is None or displayed.status == "simulation_failed" or displayed.waveform is None:
             return
@@ -990,8 +995,23 @@ class DesktopApp:
         source = self._choose_comparison_design(archive)
         if not source:
             return
+        output = None
+        if save_copy:
+            chosen = filedialog.asksaveasfilename(
+                parent=self.root, title="Save recomputed comparison", initialdir=str(Path(report).parent),
+                initialfile="recomputed-comparison.json", defaultextension=".json", confirmoverwrite=False,
+                filetypes=(("JSON report", "*.json"),),
+            )
+            if not chosen:
+                return
+            output = Path(chosen)
+            if output.suffix.lower() != ".json":
+                self._response_message("Choose a .json filename for the recomputed report.")
+                return
+        recompute = recompute or save_copy
         try:
-            self.controller.start_response_verification(displayed, Path(report), Path(source), recompute=recompute)
+            self.controller.start_response_verification(displayed, Path(report), Path(source), recompute=recompute,
+                                                        recomputed_output=output)
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start verification. {exc}")
             return
@@ -1090,8 +1110,12 @@ class DesktopApp:
                     message = " ".join(event.error.split())[:320]
                     self._response_message(f"Could not verify the report. {message}")
                 else:
-                    message = _response_verification_message(event.response_verification)
-                    self._response_message(f"{event.output.name}\n{message}")
+                    verification = event.response_verification
+                    heading = event.output.name
+                    if saved_report := verification.get("recomputed_report"):
+                        self.response_comparison_output = Path(saved_report)
+                        heading = f"Saved recomputed report to {self.response_comparison_output.name}"
+                    self._response_message(f"{heading}\n{_response_verification_message(verification)}")
             elif event.kind in {"saved_design", "saved_zip"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]

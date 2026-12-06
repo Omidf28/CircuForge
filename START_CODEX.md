@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-06)
 
+The development desktop can save a fresh comparison JSON from
+**Compare response → Recompute report results → Save copy**.
+See docs/DESKTOP.md.
+
 The development CLI can write a fresh comparison JSON with
 `response-verify --recompute --write-recomputed-report PATH`.
 See docs/OPERATIONS.md.

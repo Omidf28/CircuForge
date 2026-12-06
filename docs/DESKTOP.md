@@ -410,6 +410,20 @@ The check runs offline and keeps the displayed design, zoom and last
 successful comparison export available.
 [CLI equivalent](OPERATIONS.md#recompute-a-saved-comparison).
 
+#### Save a copy of the recomputed report
+
+Choose **Compare response → Recompute report results → Save copy with
+design folder…** or **Save copy with design ZIP…**. Select the comparison
+JSON, choose design B, then give the copy a new `.json` filename.
+
+The copy uses the band and limits from the report. After both response
+fingerprints match, the app saves the recalculated results and displays
+any differences it found in the original. The copy becomes available
+through **Open last response comparison**. Cancelling or encountering
+an error preserves the last successful export. The original files and
+the displayed chart stay in place.
+[CLI equivalent](OPERATIONS.md#save-the-recomputed-report).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes
