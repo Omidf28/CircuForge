@@ -1,5 +1,27 @@
 # Local handoff bundles
 
+## CircuForge 0.4.38 Windows handoff — 2026-12-07
+
+`Releases/CircuForge-0.4.38-local-f817711-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and measured examples. The 2,313,702-byte
+archive has SHA-256 `1cd3c87c3c8ad3ac1c38a7eb24fa9195cc6dd64935993c9538fcd152e3f9f66a`.
+Start the checked local installation with `Releases/v0438/Open CircuForge 0.4.38.cmd`.
+
+To try receiving a bundle, choose **Compare response → Verify comparison
+bundle…** and select `examples/portable-comparison.zip`. To create the same
+ZIP, choose **Create comparison bundle…** and select the band report and
+the E24 and loaded analytic design ZIPs in A/B order. The quickstart's CLI
+commands produce the same archive and verify it directly.
+
+Source `f817711ad5d954787fd80c7d251fa2a092a769a8` passed 730 tests and 27
+installed CLI/HTTP simulator calls. Both wheel builds matched and all 67
+archive checksums passed. Fresh installation and upgrade from 0.4.37 each
+passed seven ZIP creation scenarios and six receiver checks. Each
+installation produced three archives that matched the CLI and verified
+again. The quickstart reproduced the sample archive byte for byte. Seven
+withdrawn Tk checks and two launcher checks passed. See
+`Releases/v0438/final-proof.json`.
+
 ## CircuForge 0.4.37 Windows handoff — 2026-12-06
 
 `Releases/CircuForge-0.4.37-local-906e03c-py312.zip` contains the Python 3.12

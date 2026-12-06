@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-07)
 
+The local 0.4.38 Windows handoff includes desktop and CLI ZIP creation
+and verification, with a portable comparison sample and a tested
+quickstart. See docs/LOCAL_RELEASE.md.
+
 The development desktop creates a portable ZIP from a comparison JSON
 and its two measured design archives. See docs/DESKTOP.md.
 

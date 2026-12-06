@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.38 Windows handoff — 2026-12-07
+
+P7-C58 packages source `f817711` with desktop and CLI creation and
+verification of portable comparison ZIPs. All 730 tests, 27 installed
+CLI/HTTP calls and 67 archive checksums passed. Fresh installation and
+upgrade from 0.4.37 each passed seven creation and six receiver scenarios.
+Both environments verified the bundled example and the quickstart
+recreated it byte for byte.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0438-windows-handoff--2026-12-07).
+
 ## Create a portable comparison in the desktop — 2026-12-07
 
 P7-C57 is complete at `79532a3`. **Compare response → Create comparison

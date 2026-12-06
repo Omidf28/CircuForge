@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C58 · Codex · Package portable comparisons for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build the Windows handoff with desktop and CLI creation and verification of portable comparison bundles.
+
+**Deliverable:** Checksummed Python 3.12 wheel, tracked source, a portable comparison sample and tested quickstart commands.
+
+**Acceptance:** Reproduce the wheel and sample ZIP. Verify the archive, clean installation, upgrade, sender and recipient flows and window-free launcher checks.
+
+**Depends on:** P7-C57
+
+**Evidence:** Version 0.4.38 at f817711 passed 730 tests, 27 installed CLI/HTTP simulator calls and 67 checksums. Fresh installation and upgrade each passed seven creation and six receiver scenarios. See docs/LOCAL_RELEASE.md.
+
 #### P7-C57 · Codex · Create a comparison ZIP from the desktop
 
 Status: done · Estimate: 5 active hours

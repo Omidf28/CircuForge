@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C58",
+          "owner": "Codex",
+          "title": "Package portable comparisons for Windows",
+          "action": "Build the Windows handoff with desktop and CLI creation and verification of portable comparison bundles.",
+          "deliverable": "Checksummed Python 3.12 wheel, tracked source, a portable comparison sample and tested quickstart commands.",
+          "acceptance": "Reproduce the wheel and sample ZIP. Verify the archive, clean installation, upgrade, sender and recipient flows and window-free launcher checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C57"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Version 0.4.38 at f817711 passed 730 tests, 27 installed CLI/HTTP simulator calls and 67 checksums. Fresh installation and upgrade each passed seven creation and six receiver scenarios. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C57",
           "owner": "Codex",
           "title": "Create a comparison ZIP from the desktop",
