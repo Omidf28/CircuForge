@@ -449,6 +449,18 @@ validation error. The check works offline and preserves any displayed
 design, chart zoom and last comparison export.
 [CLI equivalent](OPERATIONS.md#share-a-comparison-with-its-measurements).
 
+#### Open a design from a comparison bundle
+
+Choose **Compare response → Open design from comparison bundle → Design
+A…** or **Design B…**, then select the received ZIP. The app verifies the
+complete comparison before displaying the selected archived design. Its
+chart, component values and cutoff come from the original measurement.
+**Open ZIP folder** locates the received file.
+
+The check is offline and requires only the comparison ZIP. A damaged or
+inconsistent bundle leaves the current design and last comparison export
+available.
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-07)
 
+The development desktop opens design A or B from a verified comparison ZIP.
+See docs/DESKTOP.md.
+
 The local 0.4.38 Windows handoff includes desktop and CLI ZIP creation
 and verification, with a portable comparison sample and a tested
 quickstart. See docs/LOCAL_RELEASE.md.

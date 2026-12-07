@@ -1,13 +1,18 @@
-"""Package and recheck a saved response comparison with its measured designs."""
+"""Package, verify and reopen the measurements in a response comparison."""
+from collections.abc import Iterator
+from contextlib import contextmanager
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import stat
 from tempfile import TemporaryDirectory
+from typing import Literal
 from zipfile import BadZipFile, ZIP_STORED, ZipFile, ZipInfo
 
 from circuforge.application import MAX_BUNDLE_BYTES
 from circuforge.artifacts import require_new_path, write_new_bytes
+from circuforge.contracts import DesignResult
+from circuforge.evaluation.design_acceptance import read_measured_design
 from circuforge.evaluation.response_comparison import MAX_RESPONSE_REPORT_BYTES, verify_response_fingerprints
 
 _MEMBERS = {
@@ -29,15 +34,18 @@ def _read_bounded(path: Path, limit: int, label: str) -> bytes:
     return data
 
 
+@contextmanager
+def _snapshot_members(files: dict[str, bytes]) -> Iterator[tuple[Path, Path, Path]]:
+    with TemporaryDirectory(prefix="circuforge-response-bundle-") as directory:
+        root = Path(directory)
+        for name in _MEMBERS:
+            (root / name).write_bytes(files[name])
+        yield root / "comparison.json", root / "design-a.zip", root / "design-b.zip"
+
+
 def _verify_members(files: dict[str, bytes]) -> dict:
     # Verify the exact bytes that will be written or those that arrived in the archive.
-    with TemporaryDirectory(prefix="circuforge-response-bundle-") as directory:
-        paths = []
-        for name in _MEMBERS:
-            path = Path(directory) / name
-            path.write_bytes(files[name])
-            paths.append(path)
-        report, design_a, design_b = paths
+    with _snapshot_members(files) as (report, design_a, design_b):
         return verify_response_fingerprints(report, design_a, design_b, recompute=True)
 
 
@@ -61,8 +69,7 @@ def write_response_bundle(report: Path, design_a: Path, design_b: Path, output: 
     return receipt
 
 
-def verify_response_bundle(bundle: Path) -> dict:
-    """Recheck a portable comparison without extracting paths from its entries."""
+def _read_bundle(bundle: Path) -> tuple[dict[str, bytes], str]:
     data = _read_bounded(bundle, _MAX_ARCHIVE_BYTES, "Response comparison bundle")
     try:
         with ZipFile(BytesIO(data)) as archive:
@@ -77,6 +84,28 @@ def verify_response_bundle(bundle: Path) -> dict:
             files = {member.filename: archive.read(member) for member in members}
     except (BadZipFile, NotImplementedError) as exc:
         raise ValueError("Invalid response comparison ZIP") from exc
+    return files, sha256(data).hexdigest()
+
+
+def verify_response_bundle(bundle: Path) -> dict:
+    """Recheck a portable comparison without extracting paths from its entries."""
+    files, digest = _read_bundle(bundle)
     receipt = _verify_members(files)
-    receipt.update(bundle=str(bundle), bundle_sha256=sha256(data).hexdigest())
+    receipt.update(bundle=str(bundle), bundle_sha256=digest)
     return receipt
+
+
+def read_response_bundle_design(bundle: Path, design: Literal["A", "B"]) -> DesignResult:
+    """Return one audited design after verifying the complete comparison."""
+    if design not in {"A", "B"}:
+        raise ValueError("Choose design A or B from the comparison bundle")
+    files, _ = _read_bundle(bundle)
+    with _snapshot_members(files) as (report, design_a, design_b):
+        selected = read_measured_design(design_a if design == "A" else design_b)
+        left, right = (selected, design_b) if design == "A" else (design_a, selected)
+        receipt = verify_response_fingerprints(report, left, right, recompute=True)
+    if receipt["status"] == "response_mismatch":
+        raise ValueError("The archived designs differ from the report fingerprints")
+    if receipt["status"] != "comparison_matches":
+        raise ValueError("The recalculated results differ from the archived report")
+    return selected

@@ -34,6 +34,7 @@ from circuforge.simulation.metrics import passband_gain
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
+OPEN_RESPONSE_BUNDLE_DESIGN = "Open design from comparison bundle"
 TARGET_COVERAGE = {
     "fully_within_target": "Fully within target",
     "partially_within_target": "Partly within target",
@@ -266,6 +267,12 @@ class DesktopApp:
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label=CREATE_RESPONSE_BUNDLE, command=self.create_response_bundle)
         self.response_compare_menu.add_command(label=VERIFY_RESPONSE_BUNDLE, command=self.verify_response_bundle)
+        self.response_bundle_design_menu = tk.Menu(self.response_compare_menu, tearoff=False)
+        self.response_bundle_design_menu.add_command(label="Design A…",
+                                                     command=lambda: self.open_response_bundle_design("A"))
+        self.response_bundle_design_menu.add_command(label="Design B…",
+                                                     command=lambda: self.open_response_bundle_design("B"))
+        self.response_compare_menu.add_cascade(label=OPEN_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_design_menu)
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
@@ -878,7 +885,7 @@ class DesktopApp:
         self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE):
+        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN):
             self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
@@ -1064,11 +1071,14 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def _choose_response_bundle(self):
+        return filedialog.askopenfilename(parent=self.root, title="Choose a comparison bundle",
+                                          filetypes=(("Comparison ZIP", "*.zip"),))
+
     def verify_response_bundle(self):
         if self.controller.busy:
             return
-        bundle = filedialog.askopenfilename(parent=self.root, title="Choose a comparison bundle",
-                                             filetypes=(("Comparison ZIP", "*.zip"),))
+        bundle = self._choose_response_bundle()
         if not bundle:
             return
         try:
@@ -1077,6 +1087,21 @@ class DesktopApp:
             self._response_message(f"Could not start bundle verification. {exc}")
             return
         self._response_message("Checking the archived comparison…")
+        self._enable(False)
+        self.progress.start(12)
+
+    def open_response_bundle_design(self, design):
+        if self.controller.busy:
+            return
+        bundle = self._choose_response_bundle()
+        if not bundle:
+            return
+        try:
+            self.controller.start_response_bundle_design(Path(bundle), design)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self.details.set(f"Could not open design {design} from the comparison bundle. {exc}")
+            return
+        self.details.set(f"Checking the comparison bundle before opening design {design}…")
         self._enable(False)
         self.progress.start(12)
 
@@ -1188,7 +1213,7 @@ class DesktopApp:
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"
                     message = _response_verification_message(verification, displayed_a=not is_bundle)
                     self._response_message(f"{heading}\n{message}")
-            elif event.kind in {"saved_design", "saved_zip"}:
+            elif event.kind in {"saved_design", "saved_zip", "saved_bundle_design"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]
                     if self.result is not None:
@@ -1197,8 +1222,10 @@ class DesktopApp:
                 else:
                     self._finish_design(event)
                     self.details.set(self.details.get() + "\nShowing saved measurements. No new simulator calls.")
-                    if event.kind == "saved_zip":
-                        self.saved.set(f"Opened design ZIP\n{event.output}")
+                    if event.kind in {"saved_zip", "saved_bundle_design"}:
+                        label = (f"Opened design {event.bundle_design} from comparison ZIP"
+                                 if event.kind == "saved_bundle_design" else "Opened design ZIP")
+                        self.saved.set(f"{label}\n{event.output}")
                         self.open_button.configure(text="Open ZIP folder", state="normal" if event.output.is_file() else "disabled")
                     else:
                         self.saved.set(f"Opened saved design\n{event.output}")

@@ -163,7 +163,7 @@ def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
     return fields
 
 
-def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path,
+def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path | DesignResult,
                                  *, recompute: bool = False, recomputed_output: Path | None = None) -> dict:
     """Check the fingerprints and optionally recompute and save the comparison results."""
     if recomputed_output is not None:

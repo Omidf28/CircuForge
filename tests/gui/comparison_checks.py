@@ -860,6 +860,88 @@ def test_desktop_creates_a_portable_comparison_bundle(tmp_path, monkeypatch, cap
         root.destroy()
 
 
+def test_desktop_opens_a_design_from_a_verified_comparison_bundle(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    first = execute_run(build_request(FormValues()), a, None)
+    second = execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "portable comparison.zip"
+    response_comparison.write_response_comparison(source_a, source_b, report, output_format="json")
+    assert response_bundle.write_response_bundle(report, source_a, source_b, bundle)["status"] == "comparison_matches"
+    altered = tmp_path / "swapped bundle.zip"
+    with ZipFile(bundle) as original, ZipFile(altered, "w") as archive:
+        archive.writestr("comparison.json", original.read("comparison.json"))
+        archive.writestr("design-a.zip", original.read("design-b.zip"))
+        archive.writestr("design-b.zip", original.read("design-a.zip"))
+    originals = {path: path.read_bytes() for path in (source_a, source_b, report, bundle, altered)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        submenu = app.response_bundle_design_menu
+        label = "Open design from comparison bundle"
+        assert app.result is None and app.response_compare_menu.entrycget(label, "state") == "normal"
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: "")
+        submenu.invoke(0)
+        assert not app.controller.busy and app.result is None
+
+        def choose_bundle(**options):
+            assert options["title"] == "Choose a comparison bundle"
+            return str(bundle)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", choose_bundle)
+        submenu.invoke(0)
+        assert app.controller.busy and app.response_compare_menu.entrycget(label, "state") == "disabled"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", forbidden)
+            app.open_response_bundle_design("B")
+        wait_until_idle(root, app)
+        assert app.result == first and app.output == bundle
+        assert app.saved.get() == f"Opened design A from comparison ZIP\n{bundle}"
+
+        export = tmp_path / "last export.json"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
+            fixture.setattr(filedialog, "asksaveasfilename", lambda **options: str(export))
+            app.response_compare_menu.invoke(1)
+            wait_until_idle(root, app)
+        saved = export.read_bytes()
+        submenu.invoke(1)
+        wait_until_idle(root, app)
+        assert app.result == second and app.output == bundle
+        assert app.saved.get() == f"Opened design B from comparison ZIP\n{bundle}"
+        assert "No new simulator calls." in app.details.get()
+        assert tuple(app.axes[0].lines[0].get_ydata()) == second.waveform.gain_db
+        assert tuple(app.axes[1].lines[0].get_ydata()) == second.waveform.phase_deg
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(altered))
+        submenu.invoke(0)
+        wait_until_idle(root, app)
+        assert "differ from the report fingerprints" in app.details.get()
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert app.response_comparison_output == export and export.read_bytes() == saved
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        app.open_button.invoke()
+        assert opened == [bundle.parent]
+        assert {path: path.read_bytes() for path in originals} == originals
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
 def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path, monkeypatch):
     simulator = Ngspice()
     repo = Path(__file__).resolve().parents[2]

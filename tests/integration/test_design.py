@@ -17,6 +17,7 @@ from circuforge.contracts import DesignResult
 from circuforge.contracts import DesignRequest
 from circuforge.evaluation.acceptance import AcceptanceError
 from circuforge.evaluation.design_acceptance import audit_design, compare_interfaces, extract_bundle
+from circuforge.evaluation.response_bundle import read_response_bundle_design
 from circuforge.simulation.ngspice import SimulationError, executable_path
 from circuforge.simulation.ngspice import Ngspice
 
@@ -236,6 +237,9 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
 
     verify = [*no_simulator, "response-verify-bundle", "--bundle", str(bundle)]
     assert main(verify) == 0 and json.loads(capsys.readouterr().out) == receipt
+    for role, source in (("A", left), ("B", right)):
+        saved = DesignResult.model_validate_json((source.parent / "report.json").read_bytes())
+        assert read_response_bundle_design(bundle, role) == saved
     edited = json.loads(members["comparison.json"])
     edited["difference_samples"] += 1
     report.write_text(json.dumps(edited), encoding="utf-8")
@@ -251,6 +255,8 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
             archive.writestr(name, data)
     assert main([*no_simulator, "response-verify-bundle", "--bundle", str(altered)]) == 1
     assert json.loads(capsys.readouterr().out)["mismatched_fields"] == ["difference_samples"]
+    with pytest.raises(ValueError, match="results differ from the archived report"):
+        read_response_bundle_design(altered, "A")
 
 
 @pytest.mark.integration

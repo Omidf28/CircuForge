@@ -156,7 +156,8 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
 
 
 RunKind = Literal["design", "comparison", "response_comparison", "response_verification",
-                  "response_bundle_verification", "response_bundle_export", "saved_design", "saved_zip"]
+                  "response_bundle_verification", "response_bundle_export", "saved_design", "saved_zip",
+                  "saved_bundle_design"]
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,7 @@ class RunEvent:
     difference_assessment: dict | None = None
     frequency_band_hz: tuple[float, float] | None = None
     response_verification: dict | None = None
+    bundle_design: Literal["A", "B"] | None = None
 
 
 class RunController:
@@ -285,6 +287,19 @@ class RunController:
             return RunEvent(output, kind="response_bundle_export", response_verification=result)
 
         self._launch(output, pack, "response_bundle_export")
+
+    def start_response_bundle_design(self, bundle: Path, design: Literal["A", "B"]) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        bundle = bundle.expanduser().resolve()
+
+        def reopen():
+            from circuforge.evaluation.response_bundle import read_response_bundle_design
+
+            result = read_response_bundle_design(bundle, design)
+            return RunEvent(bundle, result=result, kind="saved_bundle_design", bundle_design=design)
+
+        self._launch(bundle, reopen, "saved_bundle_design")
 
     def _launch(self, output: Path, run: Callable[[], RunEvent], kind: RunKind) -> None:
         self.busy = True
