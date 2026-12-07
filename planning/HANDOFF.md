@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Open a measured design from a comparison ZIP — 2026-12-07
+
+P7-C59 is complete at `b94b9d1`. **Compare response → Open design from
+comparison bundle** verifies both archived designs and the report before
+showing the selected design A or B.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls and four withdrawn
+Tk checks passed. Seven installed desktop checks included three opened
+designs with matching cutoff and complete AC traces. Four refused loads
+preserved the displayed measurements, zoom and last export. The checks
+made zero simulator calls while reopening the archived designs. All 44
+runtime files matched the checkout, wheel and installed package.
+Evidence is in
+`Automatic_Acceptance/open-bundled-response-design-2026-12-07/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#open-a-design-from-a-comparison-bundle).
+
 ## CircuForge 0.4.38 Windows handoff — 2026-12-07
 
 P7-C58 packages source `f817711` with desktop and CLI creation and

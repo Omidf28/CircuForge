@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C59",
+          "owner": "Codex",
+          "title": "Open a measured design from a comparison bundle",
+          "action": "Verify a received comparison ZIP and load the selected original measured design into the desktop.",
+          "deliverable": "Desktop actions for design A and B, with the original chart, component values and cutoff.",
+          "acceptance": "Match every displayed AC sample to the archived measurement, handle invalid and inconsistent bundles, and preserve the current view and last export when the check fails.",
+          "effort": 5,
+          "dependsOn": ["P7-C58"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at b94b9d1. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop scenarios passed. Three opened designs matched the archived measurements. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C58",
           "owner": "Codex",
           "title": "Package portable comparisons for Windows",
