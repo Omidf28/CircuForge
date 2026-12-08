@@ -87,11 +87,29 @@ def _read_bundle(bundle: Path) -> tuple[dict[str, bytes], str]:
     return files, sha256(data).hexdigest()
 
 
-def verify_response_bundle(bundle: Path) -> dict:
-    """Recheck a portable comparison without extracting paths from its entries."""
+def _audit_bundle(bundle: Path) -> tuple[dict[str, bytes], dict]:
     files, digest = _read_bundle(bundle)
     receipt = _verify_members(files)
     receipt.update(bundle=str(bundle), bundle_sha256=digest)
+    return files, receipt
+
+
+def verify_response_bundle(bundle: Path) -> dict:
+    """Recheck a portable comparison without extracting paths from its entries."""
+    _, receipt = _audit_bundle(bundle)
+    return receipt
+
+
+def extract_response_bundle_design(bundle: Path, design: Literal["A", "B"], output: Path) -> dict:
+    """Write the selected design archive after the whole comparison has been verified."""
+    if design not in {"A", "B"}:
+        raise ValueError("Choose design A or B from the comparison bundle")
+    require_new_path(output)
+    files, receipt = _audit_bundle(bundle)
+    if receipt["status"] == "comparison_matches":
+        data = files[f"design-{design.lower()}.zip"]
+        write_new_bytes(output, data, temporary_prefix=".circuforge-bundled-design-")
+        receipt.update(design=design, output=str(output), design_sha256=sha256(data).hexdigest())
     return receipt
 
 

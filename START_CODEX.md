@@ -1,5 +1,10 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-08)
+
+The development CLI saves design A or B from a verified comparison ZIP
+with `response-bundle-extract`. See docs/OPERATIONS.md.
+
 ## Current continuation (2026-12-07)
 
 The development desktop opens design A or B from a verified comparison ZIP.

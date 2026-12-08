@@ -266,6 +266,23 @@ creates a ZIP only on exit `0`. Invalid inputs, an invalid archive or an
 occupied destination return `2`. The two design ZIPs can each be up to
 8 MiB and the comparison JSON up to 64 KiB.
 
+#### Extract a measured design from the comparison ZIP
+
+Use `response-bundle-extract` to save the archived design A or B to a
+new path. The command verifies the whole comparison first, then copies
+the selected design ZIP byte for byte. The resulting ZIP works with
+`response-export`, `tolerance-report` and the desktop's **Open design ZIP**.
+
+```powershell
+python -m circuforge response-bundle-extract --bundle ".\examples\portable-comparison.zip" --design B --output ".\design-b.zip"
+python -m circuforge response-export --design ".\design-b.zip" --output ".\design-b-response.csv"
+```
+
+On exit `0`, the receipt includes the A/B role, output path and
+`design_sha256`. Exit `1` identifies a comparison or fingerprint
+mismatch. Exit `2` covers invalid evidence and occupied destinations.
+The source bundle stays in place and the check runs offline.
+
 ## HTTP interface
 
 ```powershell

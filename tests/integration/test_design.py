@@ -240,6 +240,17 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
     for role, source in (("A", left), ("B", right)):
         saved = DesignResult.model_validate_json((source.parent / "report.json").read_bytes())
         assert read_response_bundle_design(bundle, role) == saved
+        output = tmp_path / f"extracted-{role}.zip"
+        extract = [*no_simulator, "response-bundle-extract", "--bundle", str(bundle), "--design", role,
+                   "--output", str(output)]
+        assert main(extract) == 0
+        extracted = json.loads(capsys.readouterr().out)
+        assert output.read_bytes() == source.read_bytes()
+        assert extracted == {**receipt, "design": role, "output": str(output),
+                             "design_sha256": sha256(source.read_bytes()).hexdigest()}
+        assert main(extract) == 2
+        assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+        assert output.read_bytes() == source.read_bytes()
     edited = json.loads(members["comparison.json"])
     edited["difference_samples"] += 1
     report.write_text(json.dumps(edited), encoding="utf-8")
@@ -255,6 +266,10 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
             archive.writestr(name, data)
     assert main([*no_simulator, "response-verify-bundle", "--bundle", str(altered)]) == 1
     assert json.loads(capsys.readouterr().out)["mismatched_fields"] == ["difference_samples"]
+    assert main([*no_simulator, "response-bundle-extract", "--bundle", str(altered), "--design", "B",
+                 "--output", str(failed)]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "comparison_mismatch" and "output" not in result and not failed.exists()
     with pytest.raises(ValueError, match="results differ from the archived report"):
         read_response_bundle_design(altered, "A")
 

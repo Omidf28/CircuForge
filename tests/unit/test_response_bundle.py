@@ -48,7 +48,11 @@ def test_verify_rejects_malformed_portable_bundles(tmp_path, capsys, damage, err
                         archive.writestr(entry, data)
                 else:
                     archive.writestr(entry, data, compress_type=ZIP_DEFLATED if damage == "compressed" else None)
-    assert main(["response-verify-bundle", "--bundle", str(bundle)]) == 2
-    result = capsys.readouterr()
-    assert not result.out and error in json.loads(result.err)["error"]
+    for args in (
+        ["response-verify-bundle", "--bundle", str(bundle)],
+        ["response-bundle-extract", "--bundle", str(bundle), "--design", "A", "--output", str(tmp_path / "design.zip")],
+    ):
+        assert main(args) == 2
+        result = capsys.readouterr()
+        assert not result.out and error in json.loads(result.err)["error"]
     assert list(tmp_path.iterdir()) == [bundle]
