@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C63",
+          "owner": "Codex",
+          "title": "Export response comparisons directly from a portable ZIP",
+          "action": "Verify the archived comparison and render its response overlay, difference table or difference plot using the saved frequency band and limits.",
+          "deliverable": "Offline CLI export from one comparison ZIP, with verification and export details in the receipt.",
+          "acceptance": "Match all three formats from the original design pair, independently check both CSV grids, preserve source files and retain one output under concurrent writers.",
+          "effort": 5,
+          "dependsOn": ["P7-C62"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 6dc87c4 from byte-identical runtime and tests at 0d07e3d. All 731 tests, 27 installed CLI/HTTP simulator calls and 13 installed offline CLI cases passed. Five exports matched the original-design outputs and all 863 CSV rows were independently checked. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C62",
           "owner": "Codex",
           "title": "Package archived measurement opening and extraction for Windows",

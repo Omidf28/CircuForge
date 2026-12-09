@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Export comparison plots and tables directly from a ZIP — 2026-12-09
+
+P7-C63 is complete at `6dc87c4`. `response-bundle-export` verifies the
+whole portable comparison and produces a response overlay PNG,
+difference table CSV or difference plot PNG using the archived band
+and difference limits. The offline command retains the measured
+limit verdict, even when the limit was exceeded.
+
+All 731 tests, 27 installed CLI/HTTP simulator calls and 13 installed
+offline CLI cases passed. Five exports matched the explicit A/B
+comparison byte for byte. Independent log-frequency interpolation
+matched all 62 band rows and 801 full-sweep rows. Existing files and
+the input ZIP were preserved. Two concurrent exporters left one
+complete file. All 44 runtime files and the tests match the frozen
+tested source `0d07e3d`. Evidence is in
+`Automatic_Acceptance/export-response-bundle-comparison-2026-12-09/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip).
+
 ## CircuForge 0.4.39 Windows handoff — 2026-12-09
 
 P7-C62 packages source `3ddf615` with desktop and CLI workflows for
