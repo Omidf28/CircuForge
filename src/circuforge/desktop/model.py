@@ -157,7 +157,7 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
 
 RunKind = Literal["design", "comparison", "response_comparison", "response_verification",
                   "response_bundle_verification", "response_bundle_export", "response_bundle_design_export",
-                  "saved_design", "saved_zip", "saved_bundle_design"]
+                  "response_bundle_comparison_export", "saved_design", "saved_zip", "saved_bundle_design"]
 
 
 @dataclass(frozen=True)
@@ -316,6 +316,22 @@ class RunController:
                             bundle_design=design)
 
         self._launch(output, export, "response_bundle_design_export")
+
+    def start_response_bundle_comparison_export(self, bundle: Path, output: Path,
+                                                output_format: Literal["png", "csv", "difference-png"]) -> None:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        bundle = bundle.expanduser().resolve()
+        output = output.expanduser()
+        output = output.parent.resolve() / output.name
+
+        def export():
+            from circuforge.evaluation.response_bundle import export_response_bundle_comparison
+
+            receipt = export_response_bundle_comparison(bundle, output, output_format=output_format)
+            return RunEvent(output, kind="response_bundle_comparison_export", response_verification=receipt)
+
+        self._launch(output, export, "response_bundle_comparison_export")
 
     def _launch(self, output: Path, run: Callable[[], RunEvent], kind: RunKind) -> None:
         self.busy = True

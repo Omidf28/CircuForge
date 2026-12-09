@@ -475,6 +475,20 @@ chart and last comparison export available. Use a new filename if a file
 already exists at the selected destination.
 [CLI equivalent](OPERATIONS.md#extract-a-measured-design-from-the-comparison-zip).
 
+#### Export the comparison from a bundle
+
+Choose **Compare response → Export comparison from bundle** and select the
+response overlay, difference table or difference chart. Choose the received
+ZIP and a new output filename. The audit checks the complete ZIP, then
+uses the archived frequency band and any recorded difference limits.
+The result and its limit verdict appear below the chart.
+
+**Open last response comparison** opens the saved CSV or PNG. The action is
+available before opening a design and leaves the current measurement and
+chart intact. A comparison with a recorded exceeded limit can be exported
+when the audit reproduces that result.
+[CLI equivalent](OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

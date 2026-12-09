@@ -36,6 +36,7 @@ CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
 OPEN_RESPONSE_BUNDLE_DESIGN = "Open design from comparison bundle"
 SAVE_RESPONSE_BUNDLE_DESIGN = "Save design from comparison bundle"
+EXPORT_RESPONSE_BUNDLE_COMPARISON = "Export comparison from bundle"
 TARGET_COVERAGE = {
     "fully_within_target": "Fully within target",
     "partially_within_target": "Partly within target",
@@ -64,6 +65,17 @@ def _difference_assessment_message(assessment: dict, *, band_selected: bool = Fa
             lines.append(f"{label} {peak['delta']:+.6g} {unit} at {peak['frequency_hz']:.6g} Hz"
                          f" · {relation} {check['limit']:.6g} {unit} limit")
     return "\n".join(lines)
+
+
+def _response_comparison_export_message(output: Path, band: tuple[float, float] | None,
+                                        assessment: dict | None) -> str:
+    message = f"Saved comparison to {output.name}"
+    if band is not None:
+        lower, upper = band
+        message += f"\nFrequency band {lower:.12g}–{upper:.12g} Hz"
+    if assessment is not None:
+        message += "\n" + _difference_assessment_message(assessment, band_selected=band is not None)
+    return message
 
 
 def _response_verification_message(result: dict, *, displayed_a: bool = True) -> str:
@@ -280,6 +292,14 @@ class DesktopApp:
         self.response_bundle_save_menu.add_command(label="Design B…",
                                                    command=lambda: self.save_response_bundle_design("B"))
         self.response_compare_menu.add_cascade(label=SAVE_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_save_menu)
+        self.response_bundle_comparison_menu = tk.Menu(self.response_compare_menu, tearoff=False)
+        for label, output_format in (("Response overlay (PNG)…", "png"), ("Difference table (CSV)…", "csv"),
+                                     ("Difference chart (PNG)…", "difference-png")):
+            self.response_bundle_comparison_menu.add_command(
+                label=label, command=lambda fmt=output_format: self.export_response_from_bundle(fmt),
+            )
+        self.response_compare_menu.add_cascade(label=EXPORT_RESPONSE_BUNDLE_COMPARISON,
+                                               menu=self.response_bundle_comparison_menu)
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
@@ -893,7 +913,7 @@ class DesktopApp:
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
         for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN,
-                       SAVE_RESPONSE_BUNDLE_DESIGN):
+                       SAVE_RESPONSE_BUNDLE_DESIGN, EXPORT_RESPONSE_BUNDLE_COMPARISON):
             self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
@@ -1139,6 +1159,36 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def export_response_from_bundle(self, output_format):
+        if self.controller.busy:
+            return
+        bundle = self._choose_response_bundle()
+        if not bundle:
+            return
+        is_table = output_format == "csv"
+        suffix = ".csv" if is_table else ".png"
+        filename = "response-comparison" if output_format == "png" else "response-differences"
+        filetype = "CSV differences" if is_table else "PNG chart"
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title="Save archived comparison", initialdir=str(Path(bundle).parent),
+            initialfile=filename + suffix, defaultextension=suffix, confirmoverwrite=False,
+            filetypes=((filetype, f"*{suffix}"),),
+        )
+        if not chosen:
+            return
+        output = Path(chosen)
+        if output.suffix.lower() != suffix:
+            self._response_message(f"Choose a {suffix} filename for the comparison export.")
+            return
+        try:
+            self.controller.start_response_bundle_comparison_export(Path(bundle), output, output_format)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start comparison export. {exc}")
+            return
+        self._response_message("Checking the comparison bundle before exporting…")
+        self._enable(False)
+        self.progress.start(12)
+
     def run(self):
         if self.controller.busy:
             return
@@ -1215,17 +1265,11 @@ class DesktopApp:
                     self._response_message(f"Could not save comparison. {message}")
                 else:
                     self.response_comparison_output = event.output
-                    message = f"Saved comparison to {event.output.name}"
-                    if event.frequency_band_hz is not None:
-                        lower, upper = event.frequency_band_hz
-                        message += f"\nFrequency band {lower:.12g}–{upper:.12g} Hz"
-                    if event.difference_assessment is not None:
-                        message += "\n" + _difference_assessment_message(
-                            event.difference_assessment, band_selected=event.frequency_band_hz is not None,
-                        )
-                    self._response_message(message)
+                    self._response_message(_response_comparison_export_message(
+                        event.output, event.frequency_band_hz, event.difference_assessment,
+                    ))
             elif event.kind in {"response_verification", "response_bundle_verification", "response_bundle_export",
-                                "response_bundle_design_export"}:
+                                "response_bundle_design_export", "response_bundle_comparison_export"}:
                 is_bundle = event.kind != "response_verification"
                 is_export = event.kind == "response_bundle_export"
                 is_design_export = event.kind == "response_bundle_design_export"
@@ -1236,6 +1280,7 @@ class DesktopApp:
                         "response_bundle_verification": "verify the comparison bundle",
                         "response_bundle_export": "create the comparison bundle",
                         "response_bundle_design_export": "save a design from the comparison bundle",
+                        "response_bundle_comparison_export": "export comparison results from the bundle",
                     }[event.kind]
                     self._response_message(f"Could not {action}. {message}")
                 else:
@@ -1252,6 +1297,16 @@ class DesktopApp:
                             heading = f"Saved design {event.bundle_design} to {event.output}"
                         else:
                             heading = f"Could not save design {event.bundle_design} from this comparison bundle."
+                    elif event.kind == "response_bundle_comparison_export":
+                        if exported := verification.get("export"):
+                            self.response_comparison_output = event.output
+                            bounds = exported.get("comparison_band_hz")
+                            band = (bounds["minimum"], bounds["maximum"]) if bounds else None
+                            heading = _response_comparison_export_message(
+                                event.output, band, exported.get("difference_assessment"),
+                            )
+                        else:
+                            heading = "Could not export results from this comparison bundle."
                     elif saved_report := verification.get("recomputed_report"):
                         self.response_comparison_output = Path(saved_report)
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"

@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The development desktop exports a response overlay, difference chart or
+CSV directly from **Compare response → Export comparison from bundle**.
+See docs/DESKTOP.md.
+
 The development CLI exports aligned comparison CSV and PNG plots directly
 from a verified ZIP via `response-bundle-export`. See docs/OPERATIONS.md.
 

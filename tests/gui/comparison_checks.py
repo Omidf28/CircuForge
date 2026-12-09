@@ -1051,6 +1051,112 @@ def test_desktop_saves_original_designs_from_a_verified_comparison_bundle(tmp_pa
         root.destroy()
 
 
+def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    first = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "portable comparison.zip"
+    settings = {"frequency_band_hz": (1000.1, 1000.2), "max_phase_difference_deg": 0}
+    recorded = response_comparison.write_response_comparison(source_a, source_b, report, output_format="json", **settings)
+    assert recorded["difference_assessment"]["status"] == "outside_limits"
+    assert response_bundle.write_response_bundle(report, source_a, source_b, bundle)["status"] == "comparison_matches"
+    edited = tmp_path / "edited.zip"
+    with ZipFile(bundle) as source, ZipFile(edited, "w") as damaged:
+        damaged.writestr("comparison.json",
+                         json.dumps({**recorded, "difference_samples": recorded["difference_samples"] + 1}))
+        for entry in ("design-a.zip", "design-b.zip"):
+            damaged.writestr(entry, source.read(entry))
+    before = {path: path.read_bytes() for path in (source_a, source_b, bundle, edited, report)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu, submenu = app.response_compare_menu, app.response_bundle_comparison_menu
+        label = "Export comparison from bundle"
+        assert app.result is None and menu.entrycget(label, "state") == "normal"
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: "")
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        submenu.invoke("Difference table (CSV)…")
+        assert not app.controller.busy
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(bundle))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        submenu.invoke("Response overlay (PNG)…")
+        assert not app.controller.busy
+        wrong = tmp_path / "wrong extension.txt"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(wrong))
+        submenu.invoke("Difference chart (PNG)…")
+        assert ".png filename" in app.response_save_label.cget("text") and not wrong.exists()
+
+        def export(option, source, output):
+            def choose(**options):
+                assert options["title"] == "Choose a comparison bundle"
+                return str(source)
+
+            def destination(**options):
+                suffix = output.suffix.lower()
+                assert options["defaultextension"] == suffix and options["confirmoverwrite"] is False
+                assert options["filetypes"][0][1] == f"*{suffix}"
+                return str(output)
+
+            with monkeypatch.context() as fixture:
+                fixture.setattr(filedialog, "askopenfilename", choose)
+                fixture.setattr(filedialog, "asksaveasfilename", destination)
+                submenu.invoke(option)
+                assert app.controller.busy and menu.entrycget(label, "state") == "disabled"
+                fixture.setattr(filedialog, "askopenfilename", forbidden)
+                app.export_response_from_bundle("csv")
+                wait_until_idle(root, app)
+            assert menu.entrycget(label, "state") == "normal"
+            return app.response_save_label.cget("text")
+
+        displays = ("Difference table (CSV)…", "Response overlay (PNG)…", "Difference chart (PNG)…")
+        for index, (option, output_format) in enumerate(zip(displays, ("csv", "png", "difference-png"), strict=True)):
+            if index == 1:
+                monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+                app.saved_zip_button.invoke()
+                wait_until_idle(root, app)
+                assert app.result == first
+                app.axes[0].set_xlim(45, 6000)
+            state = (app.result, app.output, app.status.get(), app.saved.get())
+            traces = [tuple(axis.lines) for axis in app.axes]
+            limits = [axis.get_xlim() for axis in app.axes]
+            suffix = ".csv" if output_format == "csv" else ".png"
+            expected = tmp_path / f"expected-{output_format}{suffix}"
+            saved = tmp_path / f"saved-{output_format}{suffix}"
+            response_comparison.write_response_comparison(source_a, source_b, expected, output_format=output_format,
+                                                          **settings)
+            message = export(option, bundle, saved)
+            assert f"Saved comparison to {saved.name}" in message and "Frequency band 1000.1–1000.2 Hz" in message
+            assert "Outside limits" in message and "The recalculated results match the report." in message
+            assert saved.read_bytes() == expected.read_bytes()
+            assert app.response_comparison_output == saved
+            assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+            assert [tuple(axis.lines) for axis in app.axes] == traces and [axis.get_xlim() for axis in app.axes] == limits
+        rejected = tmp_path / "rejected.csv"
+        assert "Differences in sample count." in export(displays[0], edited, rejected)
+        assert not rejected.exists() and app.response_comparison_output == saved
+        assert "already exists" in export(displays[2], bundle, saved)
+        assert saved.read_bytes() == expected.read_bytes()
+        assert [tuple(axis.lines) for axis in app.axes] == traces and [axis.get_xlim() for axis in app.axes] == limits
+        opened = []
+        monkeypatch.setattr(desktop, "_open_path", opened.append)
+        menu.invoke("Open last response comparison")
+        assert opened == [saved]
+        assert before == {path: path.read_bytes() for path in before}
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
 def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path, monkeypatch):
     simulator = Ngspice()
     repo = Path(__file__).resolve().parents[2]
