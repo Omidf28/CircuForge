@@ -35,6 +35,7 @@ BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
 OPEN_RESPONSE_BUNDLE_DESIGN = "Open design from comparison bundle"
+SAVE_RESPONSE_BUNDLE_DESIGN = "Save design from comparison bundle"
 TARGET_COVERAGE = {
     "fully_within_target": "Fully within target",
     "partially_within_target": "Partly within target",
@@ -273,6 +274,12 @@ class DesktopApp:
         self.response_bundle_design_menu.add_command(label="Design B…",
                                                      command=lambda: self.open_response_bundle_design("B"))
         self.response_compare_menu.add_cascade(label=OPEN_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_design_menu)
+        self.response_bundle_save_menu = tk.Menu(self.response_compare_menu, tearoff=False)
+        self.response_bundle_save_menu.add_command(label="Design A…",
+                                                   command=lambda: self.save_response_bundle_design("A"))
+        self.response_bundle_save_menu.add_command(label="Design B…",
+                                                   command=lambda: self.save_response_bundle_design("B"))
+        self.response_compare_menu.add_cascade(label=SAVE_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_save_menu)
         self.response_compare_menu.add_command(label="Open last response comparison", state="disabled",
                                                command=self.open_response_comparison)
         self.response_compare_button.configure(menu=self.response_compare_menu)
@@ -885,7 +892,8 @@ class DesktopApp:
         self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN):
+        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN,
+                       SAVE_RESPONSE_BUNDLE_DESIGN):
             self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
         for entry in (*self.difference_limit_entries, *self.frequency_band_entries):
@@ -1105,6 +1113,32 @@ class DesktopApp:
         self._enable(False)
         self.progress.start(12)
 
+    def save_response_bundle_design(self, design):
+        if self.controller.busy:
+            return
+        bundle = self._choose_response_bundle()
+        if not bundle:
+            return
+        chosen = filedialog.asksaveasfilename(
+            parent=self.root, title=f"Save measured design {design} ZIP", initialdir=str(Path(bundle).parent),
+            initialfile=f"design-{design.lower()}.zip", defaultextension=".zip", confirmoverwrite=False,
+            filetypes=(("Design ZIP", "*.zip"),),
+        )
+        if not chosen:
+            return
+        output = Path(chosen)
+        if output.suffix.lower() != ".zip":
+            self._response_message("Choose a .zip filename for the measured design.")
+            return
+        try:
+            self.controller.start_response_bundle_design_export(Path(bundle), design, output)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._response_message(f"Could not start design extraction. {exc}")
+            return
+        self._response_message(f"Checking the comparison bundle before saving design {design}…")
+        self._enable(False)
+        self.progress.start(12)
+
     def run(self):
         if self.controller.busy:
             return
@@ -1190,14 +1224,19 @@ class DesktopApp:
                             event.difference_assessment, band_selected=event.frequency_band_hz is not None,
                         )
                     self._response_message(message)
-            elif event.kind in {"response_verification", "response_bundle_verification", "response_bundle_export"}:
+            elif event.kind in {"response_verification", "response_bundle_verification", "response_bundle_export",
+                                "response_bundle_design_export"}:
                 is_bundle = event.kind != "response_verification"
                 is_export = event.kind == "response_bundle_export"
+                is_design_export = event.kind == "response_bundle_design_export"
                 if event.error:
                     message = " ".join(event.error.split())[:320]
-                    action = "create the comparison bundle" if is_export else (
-                        "verify the comparison bundle" if is_bundle else "verify the report"
-                    )
+                    action = {
+                        "response_verification": "verify the report",
+                        "response_bundle_verification": "verify the comparison bundle",
+                        "response_bundle_export": "create the comparison bundle",
+                        "response_bundle_design_export": "save a design from the comparison bundle",
+                    }[event.kind]
                     self._response_message(f"Could not {action}. {message}")
                 else:
                     verification = event.response_verification
@@ -1208,6 +1247,11 @@ class DesktopApp:
                             heading = f"Saved comparison bundle to {event.output.name}"
                         else:
                             heading = "A bundle requires matching designs and report results."
+                    elif is_design_export:
+                        if verification["status"] == "comparison_matches":
+                            heading = f"Saved design {event.bundle_design} to {event.output}"
+                        else:
+                            heading = f"Could not save design {event.bundle_design} from this comparison bundle."
                     elif saved_report := verification.get("recomputed_report"):
                         self.response_comparison_output = Path(saved_report)
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"

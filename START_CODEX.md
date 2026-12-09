@@ -1,5 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
+## Current continuation (2026-12-09)
+
+The development desktop saves design A or B as its original measured ZIP
+from **Compare response → Save design from comparison bundle**.
+See docs/DESKTOP.md.
+
 ## Current continuation (2026-12-08)
 
 The development CLI saves design A or B from a verified comparison ZIP

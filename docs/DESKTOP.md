@@ -461,6 +461,20 @@ The check is offline and requires only the comparison ZIP. A damaged or
 inconsistent bundle leaves the current design and last comparison export
 available.
 
+#### Save a design from a comparison bundle
+
+Choose **Compare response → Save design from comparison bundle → Design
+A…** or **Design B…**. Select the received comparison ZIP, then choose a
+new destination ending in `.zip`. The app checks both archived designs
+and the report before saving a byte-for-byte copy of the selected design.
+It reports the full destination below the chart. Open the saved file
+with **Open design ZIP…** or attach it on its own to share the measurement.
+
+The action works without ngspice or an open design. It keeps the current
+chart and last comparison export available. Use a new filename if a file
+already exists at the selected destination.
+[CLI equivalent](OPERATIONS.md#extract-a-measured-design-from-the-comparison-zip).
+
 ## Design and inspect
 
 In 0.4.10, **Simulate R/C** includes

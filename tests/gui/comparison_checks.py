@@ -942,6 +942,115 @@ def test_desktop_opens_a_design_from_a_verified_comparison_bundle(tmp_path, monk
         root.destroy()
 
 
+def test_desktop_saves_original_designs_from_a_verified_comparison_bundle(tmp_path, monkeypatch):
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    first = execute_run(build_request(FormValues()), a, None)
+    second = execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "portable comparison.zip"
+    response_comparison.write_response_comparison(source_a, source_b, report, output_format="json")
+    assert response_bundle.write_response_bundle(report, source_a, source_b, bundle)["status"] == "comparison_matches"
+    swapped, invalid = tmp_path / "swapped.zip", tmp_path / "invalid.zip"
+    with ZipFile(swapped, "w") as archive:
+        archive.writestr("comparison.json", report.read_bytes())
+        archive.writestr("design-a.zip", source_b.read_bytes())
+        archive.writestr("design-b.zip", source_a.read_bytes())
+    invalid.write_bytes(b"invalid ZIP")
+    originals = {path: path.read_bytes() for path in (source_a, source_b, report, bundle, swapped, invalid)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected simulator or native dialog")
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu, submenu = app.response_compare_menu, app.response_bundle_save_menu
+        label = "Save design from comparison bundle"
+        assert menu.entrycget(label, "state") == "normal" and app.result is None
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: "")
+        monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+        submenu.invoke("Design A…")
+        assert not app.controller.busy
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(bundle))
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: "")
+        submenu.invoke("Design B…")
+        assert not app.controller.busy
+
+        wrong = tmp_path / "wrong.txt"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **options: str(wrong))
+        submenu.invoke("Design A…")
+        assert "Choose a .zip filename" in app.response_save_label.cget("text")
+        assert not app.controller.busy and not wrong.exists()
+
+        def save(role, path, output):
+            def choose(**options):
+                assert options["title"] == "Choose a comparison bundle"
+                return str(path)
+
+            def destination(**options):
+                assert options["initialfile"] == f"design-{role.lower()}.zip"
+                assert options["initialdir"] == str(path.parent)
+                assert options["confirmoverwrite"] is False
+                return str(output)
+
+            with monkeypatch.context() as fixture:
+                fixture.setattr(filedialog, "askopenfilename", choose)
+                fixture.setattr(filedialog, "asksaveasfilename", destination)
+                submenu.invoke(f"Design {role}…")
+                assert app.controller.busy and menu.entrycget(label, "state") == "disabled"
+                fixture.setattr(filedialog, "askopenfilename", forbidden)
+                app.save_response_bundle_design(role)
+                wait_until_idle(root, app)
+            assert menu.entrycget(label, "state") == "normal"
+            return app.response_save_label.cget("text")
+
+        copied_a, copied_b = tmp_path / "copied A.zip", tmp_path / "copied B.ZIP"
+        assert f"Saved design A to {copied_a}" in save("A", bundle, copied_a)
+        assert app.result is None and app.response_comparison_output is None
+        assert copied_a.read_bytes() == originals[source_a]
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(copied_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == first
+
+        last = tmp_path / "last export.json"
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "askopenfilename", lambda **options: str(source_b))
+            fixture.setattr(filedialog, "asksaveasfilename", lambda **options: str(last))
+            menu.invoke("Compare with design ZIP…")
+            wait_until_idle(root, app)
+        state = (app.result, app.output, app.status.get(), app.saved.get())
+        last_bytes = last.read_bytes()
+        traces = [axis.lines[0] for axis in app.axes]
+        app.axes[0].set_xlim(45, 6000)
+
+        assert f"Saved design B to {copied_b}" in save("B", bundle, copied_b)
+        assert copied_b.read_bytes() == originals[source_b]
+        missing = tmp_path / "rejected.zip"
+        assert "Design A differs · Design B differs" in save("B", swapped, missing)
+        assert "Invalid response comparison ZIP" in save("B", invalid, missing)
+        assert "already exists" in save("B", bundle, copied_a)
+        assert not missing.exists() and copied_a.read_bytes() == originals[source_a]
+        assert (app.result, app.output, app.status.get(), app.saved.get()) == state
+        assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
+        assert app.response_comparison_output == last and last.read_bytes() == last_bytes
+        assert {path: path.read_bytes() for path in originals} == originals
+        assert not (tmp_path / "unused").exists()
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(copied_b))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == second
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
 def test_export_uses_the_same_worker_and_preserves_the_previous_design(tmp_path, monkeypatch):
     simulator = Ngspice()
     repo = Path(__file__).resolve().parents[2]
