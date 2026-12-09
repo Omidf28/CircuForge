@@ -1,8 +1,12 @@
 """Tk tabs and navigation controls for verified comparison plots."""
-from tkinter import ttk
+from bisect import bisect_left
+import math
+from tkinter import StringVar, ttk
 
+from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 
 from circuforge.evaluation.response_comparison import ResponseComparisonPlot, draw_verified_response_plot
 
@@ -12,11 +16,90 @@ class _ComparisonToolbar(NavigationToolbar2Tk):
                       if item[3] in {"home", "back", "forward", "pan", "zoom"})
 
 
+class _FrequencyInspector(ttk.Frame):
+    def __init__(self, window, plot: ResponseComparisonPlot, toolbars: list[_ComparisonToolbar]):
+        super().__init__(window)
+        aligned = plot.aligned
+        assert aligned is not None
+        self.aligned = aligned
+        self.toolbars = toolbars
+        self.markers = []
+        self.frequency = StringVar(self)
+        self.notice = StringVar(self)
+        self.values = [[StringVar(self) for _ in range(3)] for _ in range(2)]
+        ttk.Label(self, text="Frequency (Hz)").grid(row=0, column=0, sticky="w")
+        entry = ttk.Entry(self, textvariable=self.frequency, width=16)
+        entry.grid(row=0, column=1, sticky="w", padx=(6, 6))
+        entry.bind("<Return>", self._inspect_entry)
+        ttk.Button(self, text="Inspect", command=self._inspect_entry).grid(row=0, column=2, sticky="w")
+        ttk.Label(self, textvariable=self.notice).grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        for column, name in enumerate(("Design A", "Design B", "B − A"), start=1):
+            ttk.Label(self, text=name).grid(row=2, column=column, sticky="w", padx=6)
+            self.columnconfigure(column, weight=1)
+        for row, (name, values) in enumerate(zip(("Gain (dB)", "Phase (°)"), self.values, strict=True), start=3):
+            ttk.Label(self, text=name).grid(row=row, column=0, sticky="w")
+            for column, value in enumerate(values, start=1):
+                ttk.Label(self, textvariable=value).grid(row=row, column=column, sticky="w", padx=6)
+
+        initial = len(aligned.frequency) // 2
+        frequency = aligned.frequency[initial]
+        for toolbar in toolbars:
+            canvas = toolbar.canvas
+            for axis in canvas.figure.axes:
+                marker = Line2D((frequency, frequency), (0, 1), transform=axis.get_xaxis_transform(),
+                                color="#334155", linestyle="--", linewidth=1.1, gid="comparison-frequency-cursor")
+                axis.add_artist(marker)
+                self.markers.append(marker)
+            canvas.mpl_connect("button_press_event", self._inspect_click)
+        self._show_sample(initial)
+
+    def _inspect_entry(self, event=None):
+        try:
+            frequency = float(self.frequency.get())
+        except ValueError:
+            self.notice.set("Enter a frequency in Hz.")
+        else:
+            self._inspect_frequency(frequency)
+
+    def _inspect_click(self, event):
+        if (event.button == MouseButton.LEFT and event.inaxes is not None and event.xdata is not None
+                and not event.canvas.toolbar.mode):
+            self._inspect_frequency(event.xdata)
+
+    def _inspect_frequency(self, requested: float):
+        samples = self.aligned.frequency
+        if not math.isfinite(requested) or not samples[0] <= requested <= samples[-1]:
+            self.notice.set(f"Choose a frequency from {samples[0]:.12g} to {samples[-1]:.12g} Hz.")
+            return
+        index = bisect_left(samples, requested)
+        # The charts use a log axis, so the midpoint is the geometric mean.
+        if index and requested != samples[index] and requested <= math.sqrt(samples[index - 1] * samples[index]):
+            index -= 1
+        self._show_sample(index)
+
+    def _show_sample(self, index: int):
+        aligned = self.aligned
+        frequency = float(aligned.frequency[index])
+        self.frequency.set(str(frequency))
+        self.notice.set(f"Selected sample {frequency:.12g} Hz")
+        series = ((aligned.gain_a, aligned.gain_b, aligned.gain_delta),
+                  (aligned.phase_a, aligned.phase_b, aligned.phase_delta))
+        for values, traces in zip(self.values, series, strict=True):
+            a, b, delta = (float(trace[index]) for trace in traces)
+            for value, text in zip(values, (f"{a:.8g}", f"{b:.8g}", f"{delta:+.8g}"), strict=True):
+                value.set(text)
+        for marker in self.markers:
+            marker.set_xdata((frequency, frequency))
+        for toolbar in self.toolbars:
+            toolbar.canvas.draw_idle()
+
+
 def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
     tabs = ttk.Notebook(window)
     tabs.pack(fill="both", expand=True, padx=12, pady=(12, 6))
     tabs.enable_traversal()
     views = [("Responses", False)]
+    toolbars = []
     if plot.aligned is not None:
         views.append(("Differences (B − A)", True))
     for label, differences in views:
@@ -30,6 +113,9 @@ def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
         toolbar.pack(side="top", anchor="w")
         canvas.get_tk_widget().pack(fill="both", expand=True)
         canvas.draw()
+        toolbars.append(toolbar)
     if plot.aligned is None:
         ttk.Label(window, text="The recorded frequency ranges do not overlap.").pack(anchor="w", padx=12)
+    else:
+        _FrequencyInspector(window, plot, toolbars).pack(fill="x", padx=12, pady=(0, 8))
     ttk.Button(window, text="Close", command=window.destroy).pack(anchor="e", padx=12, pady=(0, 12))

@@ -475,6 +475,13 @@ sweeps show both measured responses with a no-overlap message.
 The plots are built offline after verification and leave the
 currently displayed design and its zoom in place.
 
+Click a plot, or enter **Frequency (Hz)** and choose **Inspect**, to
+select the nearest aligned sample on the logarithmic frequency axis.
+The readout shows the gain and phase for A, B and B minus A. The
+frequency marker follows the selection in both tabs and keeps the
+current zoom. Turn off Pan or Zoom before selecting by click.
+The readout is available over the shared frequency range.
+
 #### Open a design from a comparison bundle
 
 Choose **Compare response → Open design from comparison bundle → Design

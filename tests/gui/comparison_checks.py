@@ -788,7 +788,9 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
     import csv
     from tkinter import ttk
 
-    from circuforge.desktop.comparison_plot import _ComparisonToolbar
+    from matplotlib.backend_bases import MouseEvent
+
+    from circuforge.desktop.comparison_plot import _ComparisonToolbar, _FrequencyInspector
 
     a, b = tmp_path / "Design A", tmp_path / "Design B"
     first = execute_run(build_request(FormValues()), a, None)
@@ -856,7 +858,8 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         frequency = tuple(float(row["frequency_hz"]) for row in rows)
         for axis, columns in zip(overlay.canvas.figure.axes, (("gain_a_db", "gain_b_db"),
                                                              ("phase_a_deg", "phase_b_deg")), strict=True):
-            for line, column in zip(axis.lines, columns, strict=True):
+            traces = [line for line in axis.lines if line.get_gid() != "comparison-frequency-cursor"]
+            for line, column in zip(traces, columns, strict=True):
                 assert tuple(line.get_xdata()) == frequency
                 assert tuple(line.get_ydata()) == tuple(float(row[column]) for row in rows)
         for axis, column in zip(differences.canvas.figure.axes, ("gain_delta_db_b_minus_a",
@@ -878,6 +881,46 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         overlay.forward()
         assert axis.get_xlim() == zoom
         overlay.home()
+        assert axis.get_xlim() == initial
+
+        panel, = (child for child in window.winfo_children() if isinstance(child, _FrequencyInspector))
+        inspect, = (child for child in panel.winfo_children() if isinstance(child, ttk.Button))
+
+        def check_selection(index):
+            selected = frequency[index]
+            assert panel.notice.get() == f"Selected sample {selected:.12g} Hz"
+            gains = [float(rows[index][name]) for name in ("gain_a_db", "gain_b_db", "gain_delta_db_b_minus_a")]
+            phases = [float(rows[index][name]) for name in
+                      ("phase_a_deg", "phase_b_deg", "phase_delta_deg_b_minus_a")]
+            expected = [[f"{a:.8g}", f"{b:.8g}", f"{delta:+.8g}"] for a, b, delta in (gains, phases)]
+            assert [[value.get() for value in row] for row in panel.values] == expected
+            for toolbar in (overlay, differences):
+                for axes in toolbar.canvas.figure.axes:
+                    marker, = (line for line in axes.lines if line.get_gid() == "comparison-frequency-cursor")
+                    assert tuple(marker.get_xdata()) == (selected, selected)
+
+        panel.frequency.set("1000.12")
+        inspect.invoke()
+        check_selection(0)
+        assert axis.get_xlim() == initial
+        previous_values = [[value.get() for value in row] for row in panel.values]
+        for invalid in ("0", "nan", "no frequency"):
+            panel.frequency.set(invalid)
+            inspect.invoke()
+            assert not panel.notice.get().startswith("Selected sample")
+            assert [[value.get() for value in row] for row in panel.values] == previous_values
+
+        zoom_axis = differences.canvas.figure.axes[0]
+        differences.canvas.draw()
+        position = zoom_axis.transData.transform((1000.187, sum(zoom_axis.get_ylim()) / 2))
+        click = MouseEvent("button_press_event", differences.canvas, *position, button=1)
+        assert click.inaxes is zoom_axis
+        differences.zoom()
+        differences.canvas.callbacks.process("button_press_event", click)
+        differences.zoom()
+        assert [[value.get() for value in row] for row in panel.values] == previous_values
+        differences.canvas.callbacks.process("button_press_event", click)
+        check_selection(1)
         assert axis.get_xlim() == initial
 
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The development comparison plot has a synchronized frequency readout for
+design A, design B and B minus A. See docs/DESKTOP.md.
+
 The local 0.4.44 Windows handoff includes interactive archive comparison
 plots, with a checked portable sample for both tabs. See docs/LOCAL_RELEASE.md.
 
