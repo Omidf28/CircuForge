@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C62 · Codex · Package archived measurement opening and extraction for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build a Windows handoff that opens or saves either original measured design from a portable comparison.
+
+**Deliverable:** Reproducible wheel, local Windows ZIP, checked launcher and a quickstart that extracts both archived designs.
+
+**Acceptance:** Verify the source, wheel and 67 member hashes, reproduce both measured ZIPs and pass fresh installation, upgrade and withdrawn desktop checks.
+
+**Depends on:** P7-C61
+
+**Evidence:** Accepted v0.4.39 at 3ddf615. All 730 tests, 27 installed CLI/HTTP simulator calls, nine withdrawn Tk tests and 67 checksums passed. Fresh installation and upgrade from 0.4.38 each passed eight installed desktop/CLI extraction scenarios. See docs/LOCAL_RELEASE.md.
+
 #### P7-C61 · Codex · Save either bundled measurement from the desktop
 
 Status: done · Estimate: 5 active hours

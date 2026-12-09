@@ -6,6 +6,10 @@ The development desktop saves design A or B as its original measured ZIP
 from **Compare response → Save design from comparison bundle**.
 See docs/DESKTOP.md.
 
+The local 0.4.39 Windows handoff includes opening and saving either
+archived measurement from a comparison ZIP. The quickstart reproduces
+both original design archives. See docs/LOCAL_RELEASE.md.
+
 ## Current continuation (2026-12-08)
 
 The development CLI saves design A or B from a verified comparison ZIP

@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C62",
+          "owner": "Codex",
+          "title": "Package archived measurement opening and extraction for Windows",
+          "action": "Build a Windows handoff that opens or saves either original measured design from a portable comparison.",
+          "deliverable": "Reproducible wheel, local Windows ZIP, checked launcher and a quickstart that extracts both archived designs.",
+          "acceptance": "Verify the source, wheel and 67 member hashes, reproduce both measured ZIPs and pass fresh installation, upgrade and withdrawn desktop checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C61"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted v0.4.39 at 3ddf615. All 730 tests, 27 installed CLI/HTTP simulator calls, nine withdrawn Tk tests and 67 checksums passed. Fresh installation and upgrade from 0.4.38 each passed eight installed desktop/CLI extraction scenarios. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C61",
           "owner": "Codex",
           "title": "Save either bundled measurement from the desktop",

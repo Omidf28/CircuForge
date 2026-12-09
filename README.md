@@ -1,11 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.38 handoff** creates and verifies portable
-comparison ZIPs from the desktop and CLI. It includes a ready-to-verify
-archive with a report and its two recorded measurements.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0438-windows-handoff--2026-12-07) ·
-[Desktop instructions](docs/DESKTOP.md#create-a-comparison-bundle) ·
-[CLI instructions](docs/OPERATIONS.md#share-a-comparison-with-its-measurements).
+The **local Windows 0.4.39 handoff** opens or saves either measured design
+from a verified comparison ZIP. It includes a portable sample with the
+comparison report and both original measurements.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0439-windows-handoff--2026-12-09) ·
+[Desktop instructions](docs/DESKTOP.md#save-a-design-from-a-comparison-bundle) ·
+[CLI instructions](docs/OPERATIONS.md#extract-a-measured-design-from-the-comparison-zip).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.39 Windows handoff — 2026-12-09
+
+P7-C62 packages source `3ddf615` with desktop and CLI workflows for
+opening and saving original measured designs from a comparison ZIP.
+All 730 tests, 27 installed CLI/HTTP simulator calls, nine withdrawn Tk
+tests and 67 archive checksums passed. Fresh installation and upgrade
+from 0.4.38 each passed eight installed desktop/CLI extraction scenarios.
+The packaged quickstart recreated both measured ZIPs byte for byte.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0439-windows-handoff--2026-12-09).
+
 ## Save a measured design from the desktop — 2026-12-09
 
 P7-C61 is complete at `01ccc4b`. **Compare response → Save design from
