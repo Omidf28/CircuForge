@@ -1,11 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.40 handoff** exports a response overlay, difference
-chart or CSV directly from a verified comparison ZIP. It includes a
-portable sample with the comparison report and both measurements.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0440-windows-handoff--2026-12-09) ·
+The **local Windows 0.4.41 handoff** can save the original JSON report
+directly from a verified comparison ZIP. It includes a portable sample
+with the report and both original measurements.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0441-windows-handoff--2026-12-09) ·
 [Desktop instructions](docs/DESKTOP.md#export-the-comparison-from-a-bundle) ·
-[CLI instructions](docs/OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip).
+[CLI instructions](docs/OPERATIONS.md#save-the-original-comparison-report).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

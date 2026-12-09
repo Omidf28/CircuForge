@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.41 Windows handoff includes original comparison report
+saving in the desktop and CLI. The quickstart matches the original
+report in the sample ZIP byte for byte. See docs/LOCAL_RELEASE.md.
+
 The development CLI and desktop can save the original JSON report from a
 verified comparison ZIP. See docs/OPERATIONS.md and docs/DESKTOP.md.
 

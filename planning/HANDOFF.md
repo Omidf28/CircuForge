@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.41 Windows handoff — 2026-12-09
+
+P7-C67 packages source `44d7528` with original report saving in the
+desktop and CLI. All 732 tests, 27 installed CLI/HTTP simulator calls,
+ten withdrawn Tk tests and 67 archive checksums passed. Fresh installation
+and upgrade from 0.4.40 each passed eight paired report scenarios,
+three byte-identical repacks and a concurrent write. The quickstart
+recovered the original JSON from the bundled sample byte for byte.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0441-windows-handoff--2026-12-09).
+
 ## Save the original comparison report — 2026-12-09
 
 P7-C66 is complete at `fa2e10b`. **Compare response → Export comparison
