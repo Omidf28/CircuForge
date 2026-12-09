@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C65",
+          "owner": "Codex",
+          "title": "Package direct comparison exports for Windows",
+          "action": "Build the local Windows handoff for desktop and CLI exports from a received comparison ZIP.",
+          "deliverable": "Reproducible wheel, verified Windows ZIP, checked local launcher and a quickstart that exports the bundled sample.",
+          "acceptance": "Verify all archive hashes, reproduce both quickstart exports and pass fresh installation, upgrade and withdrawn Tk checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C64"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted v0.4.40 at 86577ff. All 731 tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests and 67 checksums passed. Fresh installation and upgrade from 0.4.39 each passed nine desktop/CLI export scenarios and four exact output matches. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C64",
           "owner": "Codex",
           "title": "Export a portable comparison directly from the desktop",

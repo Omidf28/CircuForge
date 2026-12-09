@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.40 Windows handoff includes direct comparison exports
+from a portable ZIP in the desktop and CLI. The quickstart reproduces
+the packaged difference table and chart. See docs/LOCAL_RELEASE.md.
+
 The development desktop exports a response overlay, difference chart or
 CSV directly from **Compare response → Export comparison from bundle**.
 See docs/DESKTOP.md.

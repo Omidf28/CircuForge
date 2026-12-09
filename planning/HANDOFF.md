@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.40 Windows handoff — 2026-12-09
+
+P7-C65 packages source `86577ff` with direct export of tables and
+plots from a verified comparison ZIP in the desktop and CLI. All 731
+tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests
+and 67 archive checksums passed. Fresh installation and upgrade from
+0.4.39 each passed nine desktop/CLI export scenarios. The quickstart
+reproduced the bundled difference CSV and PNG byte for byte.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0440-windows-handoff--2026-12-09).
+
 ## Export a portable comparison from the desktop — 2026-12-09
 
 P7-C64 is complete at `84d9c6b`. **Compare response → Export comparison

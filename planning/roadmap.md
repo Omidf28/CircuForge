@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C65 · Codex · Package direct comparison exports for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build the local Windows handoff for desktop and CLI exports from a received comparison ZIP.
+
+**Deliverable:** Reproducible wheel, verified Windows ZIP, checked local launcher and a quickstart that exports the bundled sample.
+
+**Acceptance:** Verify all archive hashes, reproduce both quickstart exports and pass fresh installation, upgrade and withdrawn Tk checks.
+
+**Depends on:** P7-C64
+
+**Evidence:** Accepted v0.4.40 at 86577ff. All 731 tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests and 67 checksums passed. Fresh installation and upgrade from 0.4.39 each passed nine desktop/CLI export scenarios and four exact output matches. See docs/LOCAL_RELEASE.md.
+
 #### P7-C64 · Codex · Export a portable comparison directly from the desktop
 
 Status: done · Estimate: 5 active hours
