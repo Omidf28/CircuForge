@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Inspect a verified comparison — 2026-12-09
+
+P7-C68 is complete at `97fba30`. **Compare response → Inspect comparison
+bundle…** shows both designs, their measured and target cutoffs, the
+signed cutoff difference, the aligned samples and the peak gain and
+phase differences. `response-verify-bundle --details` returns the same
+verified comparison values. The default receipt keeps its prior format.
+
+All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk
+checks and seven installed desktop/CLI scenarios passed. The three
+accepted summaries matched the 62-sample band, the 801-sample
+full sweep outside the phase limit and the disjoint sweeps with zero
+aligned samples. Four invalid or inconsistent inputs did not open a
+summary. The chart, zoom and last export were preserved. Offline
+inspection used zero simulator calls and all 44 runtime files matched
+the commit, wheel and installation. Evidence is in
+`Automatic_Acceptance/inspect-portable-comparison-2026-12-09/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#inspect-the-verified-comparison).
+
 ## CircuForge 0.4.41 Windows handoff — 2026-12-09
 
 P7-C67 packages source `44d7528` with original report saving in the
