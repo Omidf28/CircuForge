@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.43 Windows handoff includes HTML comparison export and a
+standalone HTML example. The quickstart reproduces the packaged report.
+See docs/LOCAL_RELEASE.md.
+
 The development desktop and CLI export a standalone HTML report from a
 verified comparison ZIP. See docs/DESKTOP.md and docs/OPERATIONS.md.
 

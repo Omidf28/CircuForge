@@ -1,11 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.42 handoff** shows the verified A/B comparison
-directly from a portable ZIP. It includes a sample with both measured
-designs, the comparison report and a recorded phase limit.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0442-windows-handoff--2026-12-09) ·
-[Desktop instructions](docs/DESKTOP.md#inspect-the-verified-comparison) ·
-[CLI instructions](docs/OPERATIONS.md#read-verified-comparison-details).
+The **local Windows 0.4.43 handoff** exports a verified comparison as
+one offline HTML report. It includes a portable comparison ZIP and a
+standalone sample with both response plots.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0443-windows-handoff--2026-12-09) ·
+[Desktop instructions](docs/DESKTOP.md#export-the-comparison-from-a-bundle) ·
+[CLI instructions](docs/OPERATIONS.md#export-a-shareable-html-report).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),

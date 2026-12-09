@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C71",
+          "owner": "Codex",
+          "title": "Package standalone HTML comparison reports for Windows",
+          "action": "Build the local Windows handoff with HTML comparison export and a checked sample.",
+          "deliverable": "Reproducible wheel, verified ZIP, launcher and a quickstart that reproduces the packaged HTML.",
+          "acceptance": "Match the HTML and its embedded plots in fresh installation, upgrade and quickstart checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C70"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted v0.4.43 at 0dcb074. All 732 tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests and 68 checksums passed. Fresh installation and upgrade from 0.4.42 each passed eight paired HTML scenarios and five exact chart comparisons. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C70",
           "owner": "Codex",
           "title": "Export a standalone HTML report from a verified comparison ZIP",

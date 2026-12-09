@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C71 · Codex · Package standalone HTML comparison reports for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build the local Windows handoff with HTML comparison export and a checked sample.
+
+**Deliverable:** Reproducible wheel, verified ZIP, launcher and a quickstart that reproduces the packaged HTML.
+
+**Acceptance:** Match the HTML and its embedded plots in fresh installation, upgrade and quickstart checks.
+
+**Depends on:** P7-C70
+
+**Evidence:** Accepted v0.4.43 at 0dcb074. All 732 tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests and 68 checksums passed. Fresh installation and upgrade from 0.4.42 each passed eight paired HTML scenarios and five exact chart comparisons. See docs/LOCAL_RELEASE.md.
+
 #### P7-C70 · Codex · Export a standalone HTML report from a verified comparison ZIP
 
 Status: done · Estimate: 5 active hours

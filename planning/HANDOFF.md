@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.43 Windows handoff — 2026-12-09
+
+P7-C71 packages source `0dcb074` with standalone HTML export and an
+offline example. All 732 tests, 27 installed CLI/HTTP simulator calls,
+ten withdrawn Tk tests and 68 archive checksums passed. Fresh
+installation and upgrade from 0.4.42 each passed eight report scenarios
+with five embedded charts matching separate PNG exports. The
+quickstart reproduced the bundled HTML byte for byte.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0443-windows-handoff--2026-12-09).
+
 ## Export a standalone HTML comparison report — 2026-12-09
 
 P7-C70 is complete at `4304a32`. **Compare response → Export comparison
