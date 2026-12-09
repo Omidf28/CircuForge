@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C60",
+          "owner": "Codex",
+          "title": "Extract a measured design ZIP from a comparison bundle",
+          "action": "Verify a received comparison and save the original archived design A or B to a new path.",
+          "deliverable": "A CLI command with design role, output path and SHA-256 in the success receipt.",
+          "acceptance": "Reproduce both original ZIPs, use them in the response exporter, reject invalid inputs and existing destinations, and verify that concurrent writers keep one complete file.",
+          "effort": 5,
+          "dependsOn": ["P7-C59"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9aa8555. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed. Both measured ZIPs and their exported response CSVs matched the originals. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C59",
           "owner": "Codex",
           "title": "Open a measured design from a comparison bundle",

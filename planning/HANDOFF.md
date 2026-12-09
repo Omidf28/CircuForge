@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## Extract a measured design from a comparison ZIP — 2026-12-08
+
+P7-C60 is complete at `9aa8555`. `response-bundle-extract` copies the
+original design A or B ZIP after checking the complete comparison. Its
+success receipt gives the design role, output path and SHA-256.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls and two withdrawn
+Tk checks passed. Thirteen installed offline CLI scenarios covered both
+designs, their byte-identical response CSV exports, rejected inputs and
+one complete output under concurrent writes. All 44 runtime files matched
+the checkout, wheel and installed package. Evidence is in
+`Automatic_Acceptance/extract-bundled-response-design-2026-12-08/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#extract-a-measured-design-from-the-comparison-zip).
+
 ## Open a measured design from a comparison ZIP — 2026-12-07
 
 P7-C59 is complete at `b94b9d1`. **Compare response → Open design from

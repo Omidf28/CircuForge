@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentBundledDesignExtraction": "P7-C60 at 9aa8555 extracts either original measured ZIP after verifying the complete comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed.",
   "currentDesktopBundledDesignOpen": "P7-C59 at b94b9d1 opens design A or B from a verified comparison ZIP. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop scenarios passed. Three opened designs matched the archived measurements.",
   "currentDesktopPortableBundleExport": "P7-C57 at 79532a3 creates comparison ZIPs directly from the desktop. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Three byte-identical bundles verified again.",
   "currentDesktopPortableBundleVerification": "P7-C56 at dc7efe3 verifies received comparison ZIPs directly from the desktop. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and six installed desktop/CLI scenarios passed.",
@@ -929,6 +930,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C60",
+          "owner": "Codex",
+          "title": "Extract a measured design ZIP from a comparison bundle",
+          "action": "Verify a received comparison and save the original archived design A or B to a new path.",
+          "deliverable": "A CLI command with design role, output path and SHA-256 in the success receipt.",
+          "acceptance": "Reproduce both original ZIPs, use them in the response exporter, reject invalid inputs and existing destinations, and verify that concurrent writers keep one complete file.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C59"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 9aa8555. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed. Both measured ZIPs and their exported response CSVs matched the originals. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C59",
           "owner": "Codex",

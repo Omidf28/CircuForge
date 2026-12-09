@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C60 · Codex · Extract a measured design ZIP from a comparison bundle
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Verify a received comparison and save the original archived design A or B to a new path.
+
+**Deliverable:** A CLI command with design role, output path and SHA-256 in the success receipt.
+
+**Acceptance:** Reproduce both original ZIPs, use them in the response exporter, reject invalid inputs and existing destinations, and verify that concurrent writers keep one complete file.
+
+**Depends on:** P7-C59
+
+**Evidence:** Accepted at 9aa8555. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed. Both measured ZIPs and their exported response CSVs matched the originals. See planning/HANDOFF.md.
+
 #### P7-C59 · Codex · Open a measured design from a comparison bundle
 
 Status: done · Estimate: 5 active hours
