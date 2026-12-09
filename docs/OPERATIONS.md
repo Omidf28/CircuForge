@@ -283,6 +283,26 @@ On exit `0`, the receipt includes the A/B role, output path and
 mismatch. Exit `2` covers invalid evidence and occupied destinations.
 The source bundle stays in place and the check runs offline.
 
+#### Export comparison tables and plots directly from the ZIP
+
+Use `response-bundle-export` to verify and render a received comparison
+without extracting its designs. It reuses the frequency band and
+difference limits from the archived report. Choose `csv` for the aligned
+response samples, `png` for the two overlaid responses, or
+`difference-png` for the plotted B-minus-A differences.
+
+```powershell
+python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format csv --output ".\band-differences.csv"
+python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format difference-png --output ".\band-differences.png"
+```
+
+On exit `0`, the receipt's `export` object gives the new path and
+comparison results, including any recorded difference-limit verdict.
+An exceeded limit can be exported when the report reproduces that verdict.
+Exit `1` identifies a comparison or fingerprint mismatch. Exit `2`
+indicates invalid evidence or an occupied destination. Only exit `0`
+produces a new file. The export requires zero simulator calls.
+
 ## HTTP interface
 
 ```powershell

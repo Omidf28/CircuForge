@@ -51,6 +51,7 @@ def test_verify_rejects_malformed_portable_bundles(tmp_path, capsys, damage, err
     for args in (
         ["response-verify-bundle", "--bundle", str(bundle)],
         ["response-bundle-extract", "--bundle", str(bundle), "--design", "A", "--output", str(tmp_path / "design.zip")],
+        ["response-bundle-export", "--bundle", str(bundle), "--format", "csv", "--output", str(tmp_path / "comparison.csv")],
     ):
         assert main(args) == 2
         result = capsys.readouterr()

@@ -1,8 +1,9 @@
-"""Package, verify and reopen the measurements in a response comparison."""
+"""Package, verify, reopen and export archived response comparisons."""
 from collections.abc import Iterator
 from contextlib import contextmanager
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 import stat
 from tempfile import TemporaryDirectory
@@ -13,7 +14,9 @@ from circuforge.application import MAX_BUNDLE_BYTES
 from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.contracts import DesignResult
 from circuforge.evaluation.design_acceptance import read_measured_design
-from circuforge.evaluation.response_comparison import MAX_RESPONSE_REPORT_BYTES, verify_response_fingerprints
+from circuforge.evaluation.response_comparison import (
+    MAX_RESPONSE_REPORT_BYTES, comparison_report_settings, verify_response_fingerprints, write_response_comparison,
+)
 
 _MEMBERS = {
     "comparison.json": MAX_RESPONSE_REPORT_BYTES,
@@ -110,6 +113,26 @@ def extract_response_bundle_design(bundle: Path, design: Literal["A", "B"], outp
         data = files[f"design-{design.lower()}.zip"]
         write_new_bytes(output, data, temporary_prefix=".circuforge-bundled-design-")
         receipt.update(design=design, output=str(output), design_sha256=sha256(data).hexdigest())
+    return receipt
+
+
+def export_response_bundle_comparison(bundle: Path, output: Path,
+                                      *, output_format: Literal["png", "csv", "difference-png"] = "png") -> dict:
+    """Render a verified comparison using its recorded band and difference limits."""
+    if output_format not in {"png", "csv", "difference-png"}:
+        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
+    require_new_path(output)
+    files, digest = _read_bundle(bundle)
+    with _snapshot_members(files) as (report, design_a, design_b):
+        receipt = verify_response_fingerprints(report, design_a, design_b, recompute=True)
+        if receipt["status"] == "comparison_matches":
+            band, limits = comparison_report_settings(json.loads(files["comparison.json"]))
+            rendered = write_response_comparison(
+                design_a, design_b, output, output_format=output_format, frequency_band_hz=band,
+                max_gain_difference_db=limits.get("gain_db"), max_phase_difference_deg=limits.get("phase_deg"),
+            )
+            receipt["export"] = {"format": output_format, **rendered}
+    receipt.update(bundle=str(bundle), bundle_sha256=digest)
     return receipt
 
 

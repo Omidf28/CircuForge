@@ -63,6 +63,11 @@ def main(argv=None) -> int:
     extract_design.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
     extract_design.add_argument("--design", choices=("A", "B"), required=True, help="design to extract")
     extract_design.add_argument("--output", type=Path, required=True, help="new measured design ZIP")
+    export_bundle = sub.add_parser("response-bundle-export", help="export a table or plot from a verified comparison ZIP")
+    export_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
+    export_bundle.add_argument("--format", choices=("png", "csv", "difference-png"), default="png",
+                               help="output format (default: png overlay)")
+    export_bundle.add_argument("--output", type=Path, required=True, help="new CSV or PNG file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),
@@ -139,15 +144,19 @@ def main(argv=None) -> int:
                                                         recomputed_output=args.write_recomputed_report)
             print(json.dumps(verification, indent=2))
             return 0 if verification["status"] in {"responses_match", "comparison_matches"} else 1
-        if args.command in {"response-bundle", "response-verify-bundle", "response-bundle-extract"}:
+        if args.command in {"response-bundle", "response-verify-bundle", "response-bundle-extract",
+                            "response-bundle-export"}:
             from circuforge.evaluation.response_bundle import (
-                extract_response_bundle_design, verify_response_bundle, write_response_bundle,
+                export_response_bundle_comparison, extract_response_bundle_design, verify_response_bundle,
+                write_response_bundle,
             )
 
             if args.command == "response-bundle":
                 receipt = write_response_bundle(args.report, args.design_a, args.design_b, args.output)
             elif args.command == "response-bundle-extract":
                 receipt = extract_response_bundle_design(args.bundle, args.design, args.output)
+            elif args.command == "response-bundle-export":
+                receipt = export_response_bundle_comparison(args.bundle, args.output, output_format=args.format)
             else:
                 receipt = verify_response_bundle(args.bundle)
             print(json.dumps(receipt, indent=2, allow_nan=False))

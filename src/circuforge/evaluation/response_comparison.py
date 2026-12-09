@@ -191,7 +191,7 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
             raise ValueError("Comparison report requires a lowercase SHA-256 digest for each response")
 
     if recompute:
-        band, limits = _reported_comparison_settings(report)
+        band, limits = comparison_report_settings(report)
     checks = {}
     traces = []
     for label, path, expected in (("A", design_a, expected_a), ("B", design_b, expected_b)):
@@ -232,7 +232,8 @@ def _report_number(value: object, label: str) -> float:
         raise ValueError(f"Comparison report requires a finite {label}") from exc
 
 
-def _reported_comparison_settings(report: dict) -> tuple[tuple[float, float] | None, dict[str, float]]:
+def comparison_report_settings(report: dict) -> tuple[tuple[float, float] | None, dict[str, float]]:
+    """Read and validate the frequency band and limits recorded in a comparison JSON object."""
     band = None
     if "comparison_band_hz" in report:
         bounds = report["comparison_band_hz"]

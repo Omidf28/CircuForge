@@ -270,8 +270,47 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
                  "--output", str(failed)]) == 1
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "comparison_mismatch" and "output" not in result and not failed.exists()
+    failed_export = tmp_path / "must not be exported.csv"
+    assert main([*no_simulator, "response-bundle-export", "--bundle", str(altered), "--format", "csv",
+                 "--output", str(failed_export)]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "comparison_mismatch" and "export" not in result and not failed_export.exists()
     with pytest.raises(ValueError, match="results differ from the archived report"):
         read_response_bundle_design(altered, "A")
+
+
+@pytest.mark.integration
+def test_export_directly_from_response_bundle_reuses_band_and_limits(real_designs, tmp_path, capsys):
+    left = real_designs / "design-lowpass/cli/bundle.zip"
+    right = real_designs / "design-target-miss/cli/bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "received.zip"
+    no_simulator = ["--ngspice", str(tmp_path / "absent-ngspice")]
+    pair = ["--design-a", str(left), "--design-b", str(right)]
+    settings = ["--frequency-band-hz", "1000.1", "1000.2", "--max-phase-difference-deg", "0"]
+    compare = [*no_simulator, "response-compare", *pair, *settings]
+    assert main([*compare, "--format", "json", "--output", str(report)]) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert saved["difference_samples"] == 2 and saved["difference_assessment"]["status"] == "outside_limits"
+    assert main([*no_simulator, "response-bundle", *pair, "--report", str(report), "--output", str(bundle)]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    bundle_bytes = bundle.read_bytes()
+
+    for output_format, suffix in (("csv", ".csv"), ("png", ".png"), ("difference-png", ".png")):
+        direct = tmp_path / f"direct-{output_format}{suffix}"
+        output = tmp_path / f"received-{output_format}{suffix}"
+        assert main([*compare, "--format", output_format, "--output", str(direct)]) == 0
+        expected = json.loads(capsys.readouterr().out)
+        format_args = [] if output_format == "png" else ["--format", output_format]
+        export = [*no_simulator, "response-bundle-export", "--bundle", str(bundle), "--output", str(output), *format_args]
+        assert main(export) == 0
+        receipts = json.loads(capsys.readouterr().out)
+        assert receipts == {**verified, "export": {**expected, "format": output_format, "output": str(output)}}
+        expected_bytes = direct.read_bytes()
+        assert output.read_bytes() == expected_bytes
+        assert main(export) == 2
+        assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+        assert output.read_bytes() == expected_bytes
+    assert bundle.read_bytes() == bundle_bytes
 
 
 @pytest.mark.integration

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The development CLI exports aligned comparison CSV and PNG plots directly
+from a verified ZIP via `response-bundle-export`. See docs/OPERATIONS.md.
+
 The development desktop saves design A or B as its original measured ZIP
 from **Compare response → Save design from comparison bundle**.
 See docs/DESKTOP.md.
