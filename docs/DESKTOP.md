@@ -482,6 +482,13 @@ frequency marker follows the selection in both tabs and keeps the
 current zoom. Turn off Pan or Zoom before selecting by click.
 The readout is available over the shared frequency range.
 
+Choose **Save visible band CSV…** to export the frequency interval in
+the active tab. The app clips the view to the verified comparison
+range and includes both endpoints in the CSV using the recorded
+responses. A view outside the shared range needs to be moved or reset
+before saving.
+[CLI option](OPERATIONS.md#export-a-csv-sub-band).
+
 #### Open a design from a comparison bundle
 
 Choose **Compare response → Open design from comparison bundle → Design

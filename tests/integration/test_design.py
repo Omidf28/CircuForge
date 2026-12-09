@@ -346,6 +346,54 @@ def test_export_directly_from_response_bundle_reuses_band_and_limits(real_design
 
 
 @pytest.mark.integration
+def test_bundle_csv_sub_band_reuses_measurements_and_recorded_limits(real_designs, tmp_path, capsys):
+    left = real_designs / "design-lowpass/cli/bundle.zip"
+    right = real_designs / "design-target-miss/cli/bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "received.zip"
+    offline = ["--ngspice", str(tmp_path / "absent-ngspice")]
+    pair = ["--design-a", str(left), "--design-b", str(right)]
+    limits = ["--max-phase-difference-deg", "0"]
+    compare = [*offline, "response-compare", *pair, *limits]
+    assert main([*compare, "--frequency-band-hz", "1000", "2000", "--format", "json", "--output", str(report)]) == 0
+    capsys.readouterr()
+    assert main([*offline, "response-bundle", *pair, "--report", str(report), "--output", str(bundle)]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    archive = bundle.read_bytes()
+
+    reference, output = tmp_path / "reference.csv", tmp_path / "sub-band.csv"
+    bounds = ["--frequency-band-hz", "1150.3", "1560.7"]
+    assert main([*compare, *bounds, "--format", "csv", "--output", str(reference)]) == 0
+    control = json.loads(capsys.readouterr().out)
+    export = [*offline, "response-bundle-export", "--bundle", str(bundle)]
+    selected = [*export, *bounds, "--format", "csv", "--output", str(output)]
+    assert main(selected) == 0
+    proof = json.loads(capsys.readouterr().out)
+    assert proof == {**verified, "export": {**control, "format": "csv", "output": str(output)}}
+    data = output.read_bytes()
+    assert data == reference.read_bytes()
+    rows = list(csv.DictReader(data.decode("utf-8").splitlines()))
+    assert len(rows) == control["difference_samples"] > 2
+    assert [float(rows[index]["frequency_hz"]) for index in (0, -1)] == [1150.3, 1560.7]
+    assert control["difference_assessment"]["status"] == "outside_limits"
+    assert control["difference_assessment"]["metrics"]["phase_deg"]["limit"] == 0
+    assert main(selected) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_bytes() == data
+
+    for options, message in (
+        (["--format", "csv", "--frequency-band-hz", "999", "1500"], "within the verified comparison range"),
+        (["--format", "csv", "--frequency-band-hz", "1600", "1500"], "finite bounds"),
+        (["--format", "csv", "--frequency-band-hz", "nan", "1500"], "finite bounds"),
+        (["--format", "json", *bounds], "requires CSV output"),
+    ):
+        refused = tmp_path / "must not exist.csv"
+        assert main([*export, *options, "--output", str(refused)]) == 2
+        assert message in json.loads(capsys.readouterr().err)["error"]
+        assert not refused.exists()
+    assert bundle.read_bytes() == archive
+
+
+@pytest.mark.integration
 def test_bundled_json_export_keeps_original_bytes_for_reverification(real_designs, tmp_path, capsys):
     from hashlib import sha256
 

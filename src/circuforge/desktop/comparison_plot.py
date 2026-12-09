@@ -1,14 +1,17 @@
 """Tk tabs and navigation controls for verified comparison plots."""
 from bisect import bisect_left
 import math
-from tkinter import StringVar, ttk
+from pathlib import Path
+from tkinter import StringVar, filedialog, ttk
 
 from matplotlib.backend_bases import MouseButton
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
-from circuforge.evaluation.response_comparison import ResponseComparisonPlot, draw_verified_response_plot
+from circuforge.evaluation.response_comparison import (
+    ResponseComparisonPlot, draw_verified_response_plot, write_comparison_band_csv,
+)
 
 
 class _ComparisonToolbar(NavigationToolbar2Tk):
@@ -94,6 +97,34 @@ class _FrequencyInspector(ttk.Frame):
             toolbar.canvas.draw_idle()
 
 
+def _save_visible_band(window, plot: ResponseComparisonPlot, visible, notice: StringVar) -> None:
+    available = plot.frequency_range
+    if available is None:
+        notice.set("The comparison has no shared frequency range.")
+        return
+    minimum, maximum = sorted(visible)
+    band = max(minimum, available[0]), min(maximum, available[1])
+    if band[0] >= band[1]:
+        notice.set("The visible view must cover a frequency interval in the verified comparison.")
+        return
+    chosen = filedialog.asksaveasfilename(
+        parent=window, title="Save visible comparison band", initialfile="comparison-band.csv",
+        defaultextension=".csv", confirmoverwrite=False, filetypes=(("CSV differences", "*.csv"),),
+    )
+    if not chosen:
+        return
+    path = Path(chosen)
+    if path.suffix.lower() != ".csv":
+        notice.set("Choose a .csv filename for the visible band.")
+        return
+    try:
+        result = write_comparison_band_csv(plot, path, frequency_band_hz=band)
+    except (ValueError, OSError) as exc:
+        notice.set(f"Could not save visible band. {exc}")
+        return
+    notice.set(f"Saved {result['difference_samples']} samples to {path.name} · {band[0]:.12g}–{band[1]:.12g} Hz")
+
+
 def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
     tabs = ttk.Notebook(window)
     tabs.pack(fill="both", expand=True, padx=12, pady=(12, 6))
@@ -118,4 +149,14 @@ def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
         ttk.Label(window, text="The recorded frequency ranges do not overlap.").pack(anchor="w", padx=12)
     else:
         _FrequencyInspector(window, plot, toolbars).pack(fill="x", padx=12, pady=(0, 8))
+        band_notice = StringVar(window)
+
+        def save_active_view():
+            axis = toolbars[tabs.index("current")].canvas.figure.axes[0]
+            _save_visible_band(window, plot, axis.get_xlim(), band_notice)
+
+        ttk.Button(window, text="Save visible band CSV…", command=save_active_view).pack(anchor="w", padx=12)
+        status = ttk.Label(window, textvariable=band_notice)
+        status.pack(fill="x", padx=12)
+        status.bind("<Configure>", lambda event: status.configure(wraplength=event.width))
     ttk.Button(window, text="Close", command=window.destroy).pack(anchor="e", padx=12, pady=(0, 12))

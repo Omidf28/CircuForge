@@ -69,6 +69,8 @@ def main(argv=None) -> int:
     export_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
     export_bundle.add_argument("--format", choices=("png", "csv", "difference-png", "json", "html"), default="png",
                                help="output format (default: png overlay)")
+    export_bundle.add_argument("--frequency-band-hz", type=float, nargs=2, metavar=("MIN", "MAX"),
+                               help="export a CSV sub-band within the verified comparison range")
     export_bundle.add_argument("--output", type=Path, required=True, help="new CSV, PNG, JSON or HTML file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
@@ -158,7 +160,10 @@ def main(argv=None) -> int:
             elif args.command == "response-bundle-extract":
                 receipt = extract_response_bundle_design(args.bundle, args.design, args.output)
             elif args.command == "response-bundle-export":
-                receipt = export_response_bundle_comparison(args.bundle, args.output, output_format=args.format)
+                band = tuple(args.frequency_band_hz) if args.frequency_band_hz is not None else None
+                receipt = export_response_bundle_comparison(
+                    args.bundle, args.output, output_format=args.format, frequency_band_hz=band,
+                )
             else:
                 receipt = verify_response_bundle(args.bundle, include_comparison=args.details)
             print(json.dumps(receipt, indent=2, allow_nan=False))

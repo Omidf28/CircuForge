@@ -40,6 +40,14 @@ class ResponseComparisonPlot(NamedTuple):
     aligned: _AlignedDifferences | None
     band: tuple[float, float] | None
 
+    @property
+    def frequency_range(self) -> tuple[float, float] | None:
+        """Return the range covered by this verified comparison."""
+        if self.band is not None:
+            return self.band
+        overlap = self.comparison["overlap_hz"]
+        return (overlap["minimum"], overlap["maximum"]) if overlap is not None else None
+
 
 def _comparison_design(design: Path | DesignResult, label: str) -> DesignResult:
     try:
@@ -259,6 +267,24 @@ def read_verified_response_plot(report: Path, design_a: Path, design_b: Path) ->
         bounds = band if band is not None else (overlap["minimum"], overlap["maximum"])
         aligned = _align_differences(wave_a, wave_b, *bounds, include_endpoints=band is not None)
     return receipt, ResponseComparisonPlot(wave_a, wave_b, comparison, aligned, band)
+
+
+def write_comparison_band_csv(plot: ResponseComparisonPlot, output: Path,
+                              *, frequency_band_hz: tuple[float, float]) -> dict:
+    """Export a sub-band of the verified comparison, aligned from the original measured responses."""
+    validate_frequency_band(frequency_band_hz)
+    available = plot.frequency_range
+    if available is None or not available[0] <= frequency_band_hz[0] < frequency_band_hz[1] <= available[1]:
+        raise ValueError("The requested band must lie entirely within the verified comparison range")
+    require_new_path(output)
+    comparison = plot.comparison
+    _, limits = comparison_report_settings(comparison)
+    details, aligned = _comparison_details(
+        plot.wave_a, comparison["design_a"], plot.wave_b, comparison["design_b"], "csv", limits, frequency_band_hz,
+    )
+    assert aligned is not None
+    _write_difference_csv(aligned, output)
+    return {"status": "comparison_written", "output": str(output), **details}
 
 
 def _report_number(value: object, label: str) -> float:

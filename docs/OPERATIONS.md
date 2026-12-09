@@ -318,6 +318,22 @@ Exit `1` identifies a comparison or fingerprint mismatch. Exit `2`
 indicates invalid evidence or an occupied destination. Only exit `0`
 produces a new file. The export requires zero simulator calls.
 
+#### Export a CSV sub-band
+
+Add `--frequency-band-hz MIN MAX` with `--format csv` to export a
+specific interval from the verified comparison. Both bounds must lie
+inside the archived band, or inside the shared sweep range when the
+report has no selected band.
+
+~~~powershell
+python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format csv --frequency-band-hz 1200 1600 --output ".\comparison-sub-band.csv"
+~~~
+
+The grid includes both bounds, with interpolation in log frequency
+from the original AC sweeps. The receipt describes the new interval
+and applies the archived difference limits to its recalculated peaks.
+The input ZIP stays available for the original comparison.
+
 #### Save the original comparison report
 
 Use `--format json` to copy the report from a verified comparison ZIP.

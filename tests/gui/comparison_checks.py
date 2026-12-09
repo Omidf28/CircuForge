@@ -923,6 +923,36 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         check_selection(1)
         assert axis.get_xlim() == initial
 
+        save, = (child for child in window.winfo_children()
+                 if isinstance(child, ttk.Button) and child.cget("text") == "Save visible band CSV…")
+        book.select(1)
+        zoom_axis.set_xlim(1000, 1000.18)
+        saved = tmp_path / "visible coordinates.csv"
+        reference = tmp_path / "visible reference.csv"
+        comparison = response_comparison.write_response_comparison(
+            source_a, source_b, reference, output_format="csv", frequency_band_hz=(1000.1, 1000.18),
+            max_phase_difference_deg=0,
+        )
+
+        def choose_output(**options):
+            assert options["title"] == "Save visible comparison band"
+            assert options["parent"] == window and options["confirmoverwrite"] is False
+            return str(saved)
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "asksaveasfilename", choose_output)
+            save.invoke()
+            assert saved.read_bytes() == reference.read_bytes()
+            notice, = (child for child in window.winfo_children() if isinstance(child, ttk.Label))
+            assert f"Saved {comparison['difference_samples']} samples to {saved.name} · 1000.1–1000.18 Hz" in notice.cget("text")
+            save.invoke()
+            assert "already exists" in notice.cget("text") and saved.read_bytes() == reference.read_bytes()
+        assert zoom_axis.get_xlim() == (1000, 1000.18) and axis.get_xlim() == initial
+        check_selection(1)
+        zoom_axis.set_xlim(800, 900)
+        save.invoke()
+        assert "verified comparison" in notice.cget("text")
+
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
