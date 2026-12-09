@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C66",
+          "owner": "Codex",
+          "title": "Save the original report from a verified comparison bundle",
+          "action": "Copy the report JSON only after auditing the complete portable comparison without running ngspice.",
+          "deliverable": "A JSON format for response-bundle-export and an Original report action in the desktop.",
+          "acceptance": "Preserve the original report bytes, verify the copy against the measurements, reproduce the input bundle and retain one complete file during concurrent writes.",
+          "effort": 5,
+          "dependsOn": ["P7-C65"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at fa2e10b. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight paired desktop/CLI scenarios passed. Three original reports and repacked bundles matched byte for byte and concurrent work left one complete file. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C65",
           "owner": "Codex",
           "title": "Package direct comparison exports for Windows",

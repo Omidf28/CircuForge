@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentOriginalBundleReport": "P7-C66 at fa2e10b saves the original verified JSON report from the desktop and CLI. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight paired installed scenarios passed. Three reports and repacked comparison ZIPs matched byte for byte.",
   "currentDesktopDirectBundleComparisonExport": "P7-C64 at 84d9c6b exports an overlay, difference CSV or difference PNG from a verified comparison in the desktop. All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and nine installed desktop/CLI scenarios passed. Four exports matched the CLI byte for byte.",
   "currentDirectBundleComparisonExport": "P7-C63 at 6dc87c4 exports CSV and two PNG formats directly from a verified comparison ZIP. All 731 tests, 27 installed CLI/HTTP simulator calls and 13 installed offline CLI cases passed. Five exports matched bytes and 863 CSV rows were checked independently.",
   "currentDesktopBundledDesignSave": "P7-C61 at 01ccc4b saves the original measured ZIP from a verified comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three saved ZIPs matched the originals.",

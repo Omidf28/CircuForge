@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Save the original comparison report — 2026-12-09
+
+P7-C66 is complete at `fa2e10b`. **Compare response → Export comparison
+from bundle → Original report (JSON)…** and
+`response-bundle-export --format json` both save the archived report's
+exact bytes after verifying the complete ZIP. The CLI receipt gives
+the new destination and the report hash.
+
+All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk
+checks and eight paired installed desktop/CLI scenarios passed. Three
+reports matched the original bytes, including a UTF-8 BOM, CRLF line
+endings and a non-ASCII recorded filename. All three reports could
+be verified and produce their original ZIPs again. Concurrent saving
+left one complete file. The offline operations used zero simulator calls
+and all 44 runtime files matched the commit, wheel and installation.
+Evidence is in
+`Automatic_Acceptance/save-bundled-comparison-report-2026-12-09/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#save-the-original-comparison-report).
+
 ## CircuForge 0.4.40 Windows handoff — 2026-12-09
 
 P7-C65 packages source `86577ff` with direct export of tables and
