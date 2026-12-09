@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.45 Windows handoff includes synchronized sample selection
+and readouts across both comparison tabs. See docs/LOCAL_RELEASE.md.
+
 The development comparison plot has a synchronized frequency readout for
 design A, design B and B minus A. See docs/DESKTOP.md.
 

@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C75",
+          "owner": "Codex",
+          "title": "Package the synchronized frequency readout for Windows",
+          "action": "Build the Windows handoff for sample selection and synchronized comparison markers.",
+          "deliverable": "Reproducible wheel, verified ZIP, launcher and quickstart instructions for the included comparison sample.",
+          "acceptance": "Confirm both input paths, matching values and retained zoom on fresh and upgraded installations.",
+          "effort": 5,
+          "dependsOn": ["P7-C74"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted v0.4.45 at 036dc3c. All 732 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 68 checksums passed. Fresh installation and upgrade from 0.4.44 each passed seven plotting scenarios and six checked readouts. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C74",
           "owner": "Codex",
           "title": "Inspect an aligned frequency in comparison plots",

@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.45 Windows handoff — 2026-12-09
+
+P7-C75 packages source `036dc3c` with the synchronized comparison
+frequency readout. All 732 tests, 27 installed CLI/HTTP simulator calls,
+eleven withdrawn Tk tests and 68 archive checksums passed. Fresh
+installation and upgrade from 0.4.44 each passed seven plotting scenarios
+and six checked frequency selections. The portable sample and
+offline HTML report retained their verified bytes.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0445-windows-handoff--2026-12-09).
+
 ## Inspect one frequency in a comparison — 2026-12-09
 
 P7-C74 is complete at `396b27f`. Click a verified comparison plot

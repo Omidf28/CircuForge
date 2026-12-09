@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.44 handoff** opens interactive response and
-difference plots from a verified comparison ZIP. It includes the
-portable sample and its offline HTML report.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0444-windows-handoff--2026-12-09) ·
+The **local Windows 0.4.45 handoff** adds a synchronized frequency
+readout to interactive bundle comparison plots. It includes the
+portable example and its offline HTML report.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0445-windows-handoff--2026-12-09) ·
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
