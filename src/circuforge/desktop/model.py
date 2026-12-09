@@ -1,4 +1,6 @@
 """Typed desktop input and a single background job, independent of Tk widgets."""
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -6,7 +8,7 @@ import math
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from typing import Callable, Literal
+from typing import TYPE_CHECKING, Callable, Literal
 from uuid import uuid4
 
 from pydantic import TypeAdapter
@@ -17,6 +19,9 @@ from circuforge.contracts import DesignRequest, DesignResult
 from circuforge.domain.rc import rc_shape
 from circuforge.domain.specs import CircuitCandidate, DesignSpec, Termination, validate_source_resistance
 from circuforge.simulation.ngspice import Ngspice
+
+if TYPE_CHECKING:
+    from circuforge.evaluation.response_comparison import ResponseComparisonPlot
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
 MODES = ("Analytic design", "Simulate R/C")
@@ -170,6 +175,7 @@ class RunEvent:
     frequency_band_hz: tuple[float, float] | None = None
     response_verification: dict | None = None
     bundle_design: Literal["A", "B"] | None = None
+    response_plot: ResponseComparisonPlot | None = None
 
 
 class RunController:
@@ -260,16 +266,21 @@ class RunController:
 
         self._launch(report, verify, "response_verification")
 
-    def start_response_bundle_verification(self, bundle: Path, *, inspect: bool = False) -> None:
+    def start_response_bundle_verification(self, bundle: Path, *,
+                                           mode: Literal["verify", "inspect", "plot"] = "verify") -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         bundle = bundle.expanduser().resolve()
 
         def verify():
-            from circuforge.evaluation.response_bundle import verify_response_bundle
+            from circuforge.evaluation.response_bundle import load_response_bundle_plot, verify_response_bundle
 
-            result = verify_response_bundle(bundle, include_comparison=inspect)
-            return RunEvent(bundle, kind="response_bundle_verification", response_verification=result)
+            if mode == "plot":
+                result, plot = load_response_bundle_plot(bundle)
+            else:
+                result = verify_response_bundle(bundle, include_comparison=mode == "inspect")
+                plot = None
+            return RunEvent(bundle, kind="response_bundle_verification", response_verification=result, response_plot=plot)
 
         self._launch(bundle, verify, "response_bundle_verification")
 

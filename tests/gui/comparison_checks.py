@@ -784,6 +784,125 @@ def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
         root.destroy()
 
 
+def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
+    import csv
+    from tkinter import ttk
+
+    from circuforge.desktop.comparison_plot import _ComparisonToolbar
+
+    a, b = tmp_path / "Design A", tmp_path / "Design B"
+    first = execute_run(build_request(FormValues()), a, None)
+    execute_run(build_request(FormValues(topology="High-pass", mode="Simulate R/C")), b, None)
+    source_a, source_b = a / "bundle.zip", b / "bundle.zip"
+    report, bundle = tmp_path / "comparison.json", tmp_path / "received comparison.zip"
+    settings = {"frequency_band_hz": (1000.1, 1000.2), "max_phase_difference_deg": 0}
+    summary = response_comparison.write_response_comparison(source_a, source_b, report, output_format="json", **settings)
+    assert response_bundle.write_response_bundle(report, source_a, source_b, bundle)["status"] == "comparison_matches"
+    table = tmp_path / "reference.csv"
+    response_comparison.write_response_comparison(source_a, source_b, table, output_format="csv", **settings)
+    rows = list(csv.DictReader(table.read_text(encoding="utf-8").splitlines()))
+    damaged = tmp_path / "edited comparison.zip"
+    with ZipFile(bundle) as original, ZipFile(damaged, "w") as archive:
+        archive.writestr("comparison.json", json.dumps({**summary, "difference_samples": 3}))
+        for name in ("design-a.zip", "design-b.zip"):
+            archive.writestr(name, original.read(name))
+    originals = {path: path.read_bytes() for path in (source_a, source_b, bundle, damaged)}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unexpected native action or simulator")
+
+    shown = []
+    toplevel = tk.Toplevel
+
+    def withdrawn_window(parent):
+        window = toplevel(parent)
+        window.withdraw()
+        window.deiconify = lambda: shown.append(window)
+        return window
+
+    monkeypatch.setattr(model, "Ngspice", forbidden)
+    monkeypatch.setattr(tk, "Toplevel", withdrawn_window)
+    monkeypatch.setattr(filedialog, "asksaveasfilename", forbidden)
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path / "unused")
+        menu = app.response_compare_menu
+        label = "Plot comparison bundle…"
+        assert app.result is None and menu.entrycget(label, "state") == "normal"
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: "")
+        menu.invoke(label)
+        assert not app.controller.busy and not shown
+
+        def plot(source):
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source))
+            menu.invoke(label)
+            assert app.controller.busy and menu.entrycget(label, "state") == "disabled"
+            wait_until_idle(root, app)
+            assert menu.entrycget(label, "state") == "normal"
+
+        plot(bundle)
+        window, = shown
+        assert window.state() == "withdrawn" and not window.winfo_ismapped()
+        assert window.title() == f"Comparison plots · {bundle.name}"
+        book, = (child for child in window.winfo_children() if isinstance(child, ttk.Notebook))
+        assert [book.tab(tab, "text") for tab in book.tabs()] == ["Responses", "Differences (B − A)"]
+        overlay, differences = [
+            next(child for child in book.nametowidget(tab).winfo_children() if isinstance(child, _ComparisonToolbar))
+            for tab in book.tabs()
+        ]
+        for toolbar in (overlay, differences):
+            assert {item[3] for item in toolbar.toolitems} == {"home", "back", "forward", "pan", "zoom"}
+        frequency = tuple(float(row["frequency_hz"]) for row in rows)
+        for axis, columns in zip(overlay.canvas.figure.axes, (("gain_a_db", "gain_b_db"),
+                                                             ("phase_a_deg", "phase_b_deg")), strict=True):
+            for line, column in zip(axis.lines, columns, strict=True):
+                assert tuple(line.get_xdata()) == frequency
+                assert tuple(line.get_ydata()) == tuple(float(row[column]) for row in rows)
+        for axis, column in zip(differences.canvas.figure.axes, ("gain_delta_db_b_minus_a",
+                                                                 "phase_delta_deg_b_minus_a"), strict=True):
+            trace = axis.lines[1]
+            assert tuple(trace.get_xdata()) == frequency
+            assert tuple(trace.get_ydata()) == tuple(float(row[column]) for row in rows)
+
+        axis = overlay.canvas.figure.axes[0]
+        initial = axis.get_xlim()
+        zoom = (1000.12, 1000.18)
+        overlay.push_current()
+        axis.set_xlim(*zoom)
+        overlay.push_current()
+        book.select(1)
+        assert axis.get_xlim() == zoom
+        overlay.back()
+        assert axis.get_xlim() == initial
+        overlay.forward()
+        assert axis.get_xlim() == zoom
+        overlay.home()
+        assert axis.get_xlim() == initial
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
+        app.saved_zip_button.invoke()
+        wait_until_idle(root, app)
+        assert app.result == first
+        app.axes[0].set_xlim(45, 6000)
+        state = (app.result, app.output, app.status.get(), app.saved.get(), app.response_comparison_output)
+        plot(damaged)
+        assert "Differences in sample count." in app.response_save_label.cget("text")
+        assert shown == [window] and window.winfo_exists()
+        plot(bundle)
+        assert len(shown) == 2 and not window.winfo_exists()
+        assert shown[-1].state() == "withdrawn" and not shown[-1].winfo_ismapped()
+        assert app.axes[0].get_xlim() == (45, 6000)
+        assert state == (app.result, app.output, app.status.get(), app.saved.get(), app.response_comparison_output)
+        assert originals == {path: path.read_bytes() for path in originals}
+        assert not (tmp_path / "unused").exists()
+    finally:
+        root.update_idletasks()
+        for callback in root.tk.splitlist(root.tk.call("after", "info")):
+            root.after_cancel(callback)
+        root.destroy()
+
+
 def test_desktop_creates_a_portable_comparison_bundle(tmp_path, monkeypatch, capsys):
     a, b = tmp_path / "Design A", tmp_path / "Design B"
     execute_run(build_request(FormValues()), a, None)

@@ -628,6 +628,13 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     comparison = json.loads(capsys.readouterr().out)["comparison"]
     assert comparison["overlap_hz"] is None and comparison["difference_samples"] == 0
     assert comparison["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    from circuforge.evaluation.response_bundle import load_response_bundle_plot
+
+    checked, plot = load_response_bundle_plot(bundle)
+    assert checked["status"] == "comparison_matches" and checked["comparison"] == comparison
+    assert plot is not None and plot.band is None and plot.aligned is None
+    assert len(plot.wave_a.frequency_hz) == comparison["design_a"]["samples"]
+    assert len(plot.wave_b.frequency_hz) == comparison["design_b"]["samples"]
     output = tmp_path / "disjoint report.html"
     assert main(["response-bundle-export", "--bundle", str(bundle), "--format", "html", "--output", str(output)]) == 0
     assert json.loads(capsys.readouterr().out)["export"]["difference_samples"] == 0

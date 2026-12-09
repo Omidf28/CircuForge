@@ -7,13 +7,16 @@ import json
 import math
 from pathlib import Path
 import re
-from typing import Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import numpy as np
 
 from circuforge.artifacts import require_new_path, write_new_bytes, write_new_text
 from circuforge.contracts import DesignResult, Waveform
 from circuforge.evaluation.design_acceptance import read_measured_design
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 _FINGERPRINT_ENCODING = "frequency-gain-phase-f64le-v1"
 MAX_RESPONSE_REPORT_BYTES = 64 * 1024
@@ -30,12 +33,23 @@ class _AlignedDifferences(NamedTuple):
     phase_delta: np.ndarray
 
 
-def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict]:
+class ResponseComparisonPlot(NamedTuple):
+    wave_a: Waveform
+    wave_b: Waveform
+    comparison: dict
+    aligned: _AlignedDifferences | None
+    band: tuple[float, float] | None
+
+
+def _comparison_design(design: Path | DesignResult, label: str) -> DesignResult:
     try:
-        result = read_measured_design(design) if isinstance(design, Path) else design
+        return read_measured_design(design) if isinstance(design, Path) else design
     except (OSError, ValueError) as exc:
         raise ValueError(f"Design {label}: {exc}") from exc
 
+
+def _load_trace(design: Path | DesignResult, label: str) -> tuple[Waveform, dict]:
+    result = _comparison_design(design, label)
     wave, best = result.waveform, result.best
     if (result.status == "simulation_failed" or wave is None or best is None
             or not best.verified or best.measured_cutoff_hz is None):
@@ -228,6 +242,25 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
     return receipt
 
 
+def read_verified_response_plot(report: Path, design_a: Path, design_b: Path) -> tuple[dict, ResponseComparisonPlot | None]:
+    """Audit the archived comparison and prepare its plot data without creating figures."""
+    a = _comparison_design(design_a, "A")
+    b = _comparison_design(design_b, "B")
+    receipt = verify_response_fingerprints(report, a, b, recompute=True, include_comparison=True)
+    comparison = receipt.get("comparison")
+    if comparison is None:
+        return receipt, None
+    wave_a, wave_b = a.waveform, b.waveform
+    assert wave_a is not None and wave_b is not None
+    band, _ = comparison_report_settings(comparison)
+    overlap = comparison["overlap_hz"]
+    aligned = None
+    if overlap is not None:
+        bounds = band if band is not None else (overlap["minimum"], overlap["maximum"])
+        aligned = _align_differences(wave_a, wave_b, *bounds, include_endpoints=band is not None)
+    return receipt, ResponseComparisonPlot(wave_a, wave_b, comparison, aligned, band)
+
+
 def _report_number(value: object, label: str) -> float:
     if type(value) not in (int, float):
         raise ValueError(f"Comparison report requires a numeric {label}")
@@ -299,6 +332,12 @@ def _write_comparison_png(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, 
 
     fig = Figure(figsize=(10, 7), layout="constrained")
     FigureCanvasAgg(fig)
+    _draw_response_overlay(fig, wave_a, a, wave_b, b, has_overlap=has_overlap, band_trace=band_trace)
+    _save_response_png(fig, output)
+
+
+def _draw_response_overlay(fig: "Figure", wave_a: Waveform, a: dict, wave_b: Waveform, b: dict,
+                           *, has_overlap: bool, band_trace: _AlignedDifferences | None = None) -> None:
     gain, phase = fig.subplots(2, 1, sharex=True)
     series_a = ((wave_a.frequency_hz, wave_a.gain_db, wave_a.phase_deg) if band_trace is None
                 else (band_trace.frequency, band_trace.gain_a, band_trace.phase_a))
@@ -330,6 +369,9 @@ def _write_comparison_png(wave_a: Waveform, a: dict, wave_b: Waveform, b: dict, 
         phase.set_xlim(band_trace.frequency[0], band_trace.frequency[-1])
         subtitle = "Selected frequency band · dotted lines mark cutoffs within the band"
     fig.suptitle(f"Measured RC frequency responses\n{subtitle}")
+
+
+def _save_response_png(fig: "Figure", output: Path) -> None:
     image = BytesIO()
     fig.savefig(image, dpi=140, format="png")
     write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
@@ -393,6 +435,12 @@ def _write_difference_png(aligned: _AlignedDifferences, output: Path, peaks: dic
 
     fig = Figure(figsize=(10, 7), layout="constrained")
     FigureCanvasAgg(fig)
+    _draw_response_differences(fig, aligned, peaks, frequency_band_hz=frequency_band_hz)
+    _save_response_png(fig, output)
+
+
+def _draw_response_differences(fig: "Figure", aligned: _AlignedDifferences, peaks: dict,
+                               *, frequency_band_hz: tuple[float, float] | None = None) -> None:
     fig.suptitle("RC response differences · B minus A")
     if aligned.frequency.size:
         gain, phase = fig.subplots(2, 1, sharex=True)
@@ -415,6 +463,17 @@ def _write_difference_png(aligned: _AlignedDifferences, output: Path, peaks: dic
             phase.set_xlabel("Frequency (Hz) · shared sweep range")
     else:
         fig.text(.5, .5, "The recorded frequency ranges do not overlap", ha="center", va="center")
-    image = BytesIO()
-    fig.savefig(image, dpi=140, format="png")
-    write_new_bytes(output, image.getvalue(), temporary_prefix=".circuforge-response-compare-")
+
+
+def draw_verified_response_plot(figure: "Figure", plot: ResponseComparisonPlot, *, differences: bool = False) -> None:
+    """Draw the same traces as the PNG export on a caller-owned figure."""
+    comparison = plot.comparison
+    if differences:
+        if plot.aligned is None:
+            raise ValueError("The recorded frequency ranges do not overlap")
+        _draw_response_differences(figure, plot.aligned, comparison["difference_peaks"], frequency_band_hz=plot.band)
+    else:
+        _draw_response_overlay(
+            figure, plot.wave_a, comparison["design_a"], plot.wave_b, comparison["design_b"],
+            has_overlap=comparison["overlap_hz"] is not None, band_trace=plot.aligned if plot.band is not None else None,
+        )

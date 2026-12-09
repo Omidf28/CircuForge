@@ -462,6 +462,19 @@ ZIP shows the verification error below the chart. Inspection works offline
 and requires no displayed design.
 [CLI details](OPERATIONS.md#read-verified-comparison-details).
 
+#### Explore the comparison plots
+
+Choose **Compare response → Plot comparison bundle…** and select the
+portable ZIP. The **Responses** tab overlays both measured gain and
+phase traces. The **Differences (B − A)** tab shows the signed
+differences on the same frequency grid as the exported CSV.
+
+Each tab has pan, zoom, previous-view and reset controls. The
+comparison uses the archived band when one was selected. Disjoint
+sweeps show both measured responses with a no-overlap message.
+The plots are built offline after verification and leave the
+currently displayed design and its zoom in place.
+
 #### Open a design from a comparison bundle
 
 Choose **Compare response → Open design from comparison bundle → Design

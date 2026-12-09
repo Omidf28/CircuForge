@@ -15,7 +15,8 @@ from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.contracts import DesignResult
 from circuforge.evaluation.design_acceptance import read_measured_design
 from circuforge.evaluation.response_comparison import (
-    MAX_RESPONSE_REPORT_BYTES, comparison_report_settings, verify_response_fingerprints, write_response_comparison,
+    MAX_RESPONSE_REPORT_BYTES, ResponseComparisonPlot, comparison_report_settings, read_verified_response_plot,
+    verify_response_fingerprints, write_response_comparison,
 )
 
 _MEMBERS = {
@@ -102,6 +103,15 @@ def verify_response_bundle(bundle: Path, *, include_comparison: bool = False) ->
     """Recheck a portable comparison and optionally return its verified results."""
     _, receipt = _audit_bundle(bundle, include_comparison=include_comparison)
     return receipt
+
+
+def load_response_bundle_plot(bundle: Path) -> tuple[dict, ResponseComparisonPlot | None]:
+    """Prepare the interactive plots from a verified portable comparison."""
+    files, digest = _read_bundle(bundle)
+    with _snapshot_members(files) as (report, design_a, design_b):
+        receipt, plot = read_verified_response_plot(report, design_a, design_b)
+    receipt.update(bundle=str(bundle), bundle_sha256=digest)
+    return receipt, plot
 
 
 def extract_response_bundle_design(bundle: Path, design: Literal["A", "B"], output: Path) -> dict:

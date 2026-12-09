@@ -36,6 +36,7 @@ BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
 INSPECT_RESPONSE_BUNDLE = "Inspect comparison bundle…"
+PLOT_RESPONSE_BUNDLE = "Plot comparison bundle…"
 OPEN_RESPONSE_BUNDLE_DESIGN = "Open design from comparison bundle"
 SAVE_RESPONSE_BUNDLE_DESIGN = "Save design from comparison bundle"
 EXPORT_RESPONSE_BUNDLE_COMPARISON = "Export comparison from bundle"
@@ -171,6 +172,7 @@ class DesktopApp:
         self.comparison_output: Path | None = None
         self.response_comparison_output: Path | None = None
         self.bundle_summary_window: tk.Toplevel | None = None
+        self.bundle_plot_window: tk.Toplevel | None = None
         self.loaded_request: DesignRequest | None = None
         self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
@@ -325,7 +327,9 @@ class DesktopApp:
         self.response_compare_menu.add_command(label=CREATE_RESPONSE_BUNDLE, command=self.create_response_bundle)
         self.response_compare_menu.add_command(label=VERIFY_RESPONSE_BUNDLE, command=self.verify_response_bundle)
         self.response_compare_menu.add_command(label=INSPECT_RESPONSE_BUNDLE,
-                                               command=lambda: self.verify_response_bundle(inspect=True))
+                                               command=lambda: self.verify_response_bundle(mode="inspect"))
+        self.response_compare_menu.add_command(label=PLOT_RESPONSE_BUNDLE,
+                                               command=lambda: self.verify_response_bundle(mode="plot"))
         self.response_bundle_design_menu = tk.Menu(self.response_compare_menu, tearoff=False)
         self.response_bundle_design_menu.add_command(label="Design A…",
                                                      command=lambda: self.open_response_bundle_design("A"))
@@ -959,7 +963,8 @@ class DesktopApp:
         self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, INSPECT_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN,
+        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, INSPECT_RESPONSE_BUNDLE, PLOT_RESPONSE_BUNDLE,
+                       OPEN_RESPONSE_BUNDLE_DESIGN,
                        SAVE_RESPONSE_BUNDLE_DESIGN, EXPORT_RESPONSE_BUNDLE_COMPARISON):
             self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
@@ -1150,14 +1155,14 @@ class DesktopApp:
         return filedialog.askopenfilename(parent=self.root, title="Choose a comparison bundle",
                                           filetypes=(("Comparison ZIP", "*.zip"),))
 
-    def verify_response_bundle(self, *, inspect=False):
+    def verify_response_bundle(self, *, mode="verify"):
         if self.controller.busy:
             return
         bundle = self._choose_response_bundle()
         if not bundle:
             return
         try:
-            self.controller.start_response_bundle_verification(Path(bundle), inspect=inspect)
+            self.controller.start_response_bundle_verification(Path(bundle), mode=mode)
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start bundle verification. {exc}")
             return
@@ -1181,6 +1186,22 @@ class DesktopApp:
         summary.configure(state="disabled")
         summary.pack(fill="both", expand=True, padx=14, pady=(14, 8))
         ttk.Button(window, text="Close", command=window.destroy).pack(anchor="e", padx=14, pady=(0, 14))
+        window.bind("<Escape>", lambda event: window.destroy())
+        window.deiconify()
+
+    def _show_bundle_plot(self, bundle, plot):
+        from circuforge.desktop.comparison_plot import build_bundle_plot
+
+        if self.bundle_plot_window is not None and self.bundle_plot_window.winfo_exists():
+            self.bundle_plot_window.destroy()
+        window = tk.Toplevel(self.root)
+        window.withdraw()
+        self.bundle_plot_window = window
+        window.title(f"Comparison plots · {bundle.name}")
+        window.transient(self.root)
+        window.geometry("820x590")
+        window.minsize(500, 350)
+        build_bundle_plot(window, plot)
         window.bind("<Escape>", lambda event: window.destroy())
         window.deiconify()
 
@@ -1382,7 +1403,9 @@ class DesktopApp:
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"
                     message = _response_verification_message(verification, displayed_a=not is_bundle)
                     self._response_message(f"{heading}\n{message}")
-                    if comparison := verification.get("comparison"):
+                    if event.response_plot is not None:
+                        self._show_bundle_plot(event.output, event.response_plot)
+                    elif comparison := verification.get("comparison"):
                         self._show_bundle_summary(event.output, comparison)
             elif event.kind in {"saved_design", "saved_zip", "saved_bundle_design"}:
                 if event.error:

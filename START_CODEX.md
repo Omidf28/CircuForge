@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The development desktop opens interactive response and difference plots
+from **Compare response → Plot comparison bundle…**. See docs/DESKTOP.md.
+
 The local 0.4.43 Windows handoff includes HTML comparison export and a
 standalone HTML example. The quickstart reproduces the packaged report.
 See docs/LOCAL_RELEASE.md.
