@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.44 Windows handoff — 2026-12-09
+
+P7-C73 packages source `e55b24d` with interactive comparison plots.
+All 732 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn
+Tk tests and 68 archive checksums passed. Fresh installation and upgrade
+from 0.4.43 each passed seven plotting scenarios. Five chart views
+matched the archived data and the aligned CSV. The quickstart also
+reproduced the established offline reports.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0444-windows-handoff--2026-12-09).
+
 ## Plot a verified comparison interactively — 2026-12-09
 
 P7-C72 is complete at `4472b8d`. **Compare response → Plot comparison

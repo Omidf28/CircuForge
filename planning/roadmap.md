@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C73 · Codex · Package interactive comparison plots for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build the Windows handoff with archive comparison plots, navigation and the portable example.
+
+**Deliverable:** Reproducible wheel, verified ZIP, launcher and quickstart for both plot tabs.
+
+**Acceptance:** Match the chart data, retain navigation state and pass fresh installation, upgrade and withdrawn desktop checks.
+
+**Depends on:** P7-C72
+
+**Evidence:** Accepted v0.4.44 at e55b24d. All 732 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 68 checksums passed. Fresh installation and upgrade from 0.4.43 each passed seven plotting scenarios, with five exact chart views. See docs/LOCAL_RELEASE.md.
+
 #### P7-C72 · Codex · Plot verified comparison bundles interactively
 
 Status: done · Estimate: 8 active hours

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.44 Windows handoff includes interactive archive comparison
+plots, with a checked portable sample for both tabs. See docs/LOCAL_RELEASE.md.
+
 The development desktop opens interactive response and difference plots
 from **Compare response → Plot comparison bundle…**. See docs/DESKTOP.md.
 
