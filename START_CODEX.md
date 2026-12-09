@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The development desktop and CLI export a standalone HTML report from a
+verified comparison ZIP. See docs/DESKTOP.md and docs/OPERATIONS.md.
+
 The local 0.4.42 Windows handoff includes comparison inspection in the
 desktop and CLI. The quickstart validates the details in the sample ZIP.
 See docs/LOCAL_RELEASE.md.

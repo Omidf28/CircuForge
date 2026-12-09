@@ -340,7 +340,8 @@ class DesktopApp:
         self.response_compare_menu.add_cascade(label=SAVE_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_save_menu)
         self.response_bundle_comparison_menu = tk.Menu(self.response_compare_menu, tearoff=False)
         for label, output_format in (("Response overlay (PNG)…", "png"), ("Difference table (CSV)…", "csv"),
-                                     ("Difference chart (PNG)…", "difference-png"), ("Original report (JSON)…", "json")):
+                                     ("Difference chart (PNG)…", "difference-png"), ("Original report (JSON)…", "json"),
+                                     ("Shareable report (HTML)…", "html")):
             self.response_bundle_comparison_menu.add_command(
                 label=label, command=lambda fmt=output_format: self.export_response_from_bundle(fmt),
             )
@@ -1235,6 +1236,7 @@ class DesktopApp:
             "csv": ("response-differences.csv", "CSV differences"),
             "difference-png": ("response-differences.png", "PNG chart"),
             "json": ("comparison.json", "JSON report"),
+            "html": ("comparison.html", "HTML report"),
         }[output_format]
         suffix = Path(filename).suffix
         chosen = filedialog.asksaveasfilename(

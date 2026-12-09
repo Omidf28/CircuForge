@@ -333,6 +333,21 @@ The receipt's `export.output` gives the new path and
 `export.report_sha256` gives the written report's SHA-256.
 Use a new path. The same verification and exit codes apply.
 
+#### Export a shareable HTML report
+
+Use `response-bundle-export --format html` to save a standalone report
+from one verified comparison ZIP. It includes the measured and target
+cutoffs, selected frequency band, aligned sample count, peak differences,
+limit verdict, inline charts and input ZIP SHA-256. For disjoint sweeps it
+shows both response curves and explains that the ranges do not overlap.
+
+```powershell
+python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format html --output ".\response-report.html"
+```
+
+Open the file in any modern browser. The HTML contains its own charts and
+works offline. The same verification and new-destination rules apply.
+
 ## HTTP interface
 
 ```powershell

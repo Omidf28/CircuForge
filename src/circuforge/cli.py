@@ -67,9 +67,9 @@ def main(argv=None) -> int:
     export_bundle = sub.add_parser("response-bundle-export",
                                    help="export a table, plot or original report from a verified comparison ZIP")
     export_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
-    export_bundle.add_argument("--format", choices=("png", "csv", "difference-png", "json"), default="png",
+    export_bundle.add_argument("--format", choices=("png", "csv", "difference-png", "json", "html"), default="png",
                                help="output format (default: png overlay)")
-    export_bundle.add_argument("--output", type=Path, required=True, help="new CSV, PNG or JSON file")
+    export_bundle.add_argument("--output", type=Path, required=True, help="new CSV, PNG, JSON or HTML file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),

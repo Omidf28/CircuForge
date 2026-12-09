@@ -277,7 +277,7 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
                  "--output", str(failed)]) == 1
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "comparison_mismatch" and "output" not in result and not failed.exists()
-    for output_format in ("csv", "json"):
+    for output_format in ("csv", "json", "html"):
         failed_export = tmp_path / f"must not be exported.{output_format}"
         assert main([*no_simulator, "response-bundle-export", "--bundle", str(altered), "--format", output_format,
                      "--output", str(failed_export)]) == 1
@@ -318,6 +318,30 @@ def test_export_directly_from_response_bundle_reuses_band_and_limits(real_design
         assert main(export) == 2
         assert "already exists" in json.loads(capsys.readouterr().err)["error"]
         assert output.read_bytes() == expected_bytes
+
+    from base64 import b64decode
+    import re
+
+    output = tmp_path / "standalone report.html"
+    export = [*no_simulator, "response-bundle-export", "--bundle", str(bundle), "--format", "html", "--output", str(output)]
+    assert main(export) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result == {**verified, "export": {
+        **{key: value for key, value in saved.items() if key != "response_fingerprints"},
+        "format": "html", "output": str(output),
+    }}
+    html = output.read_text(encoding="utf-8")
+    assert "Outside difference limits" in html and "<dt>Aligned samples</dt><dd>2</dd>" in html
+    assert "1000.1–1000.2 Hz" in html and verified["bundle_sha256"] in html
+    assert str(report) not in html and str(left) not in html and str(right) not in html
+    images = re.findall(r'<img src="data:image/png;base64,([^"]+)"', html)
+    assert [b64decode(data, validate=True) for data in images] == [
+        (tmp_path / "direct-png.png").read_bytes(),
+        (tmp_path / "direct-difference-png.png").read_bytes(),
+    ]
+    assert main(export) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_text(encoding="utf-8") == html
     assert bundle.read_bytes() == bundle_bytes
 
 
@@ -604,6 +628,12 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     comparison = json.loads(capsys.readouterr().out)["comparison"]
     assert comparison["overlap_hz"] is None and comparison["difference_samples"] == 0
     assert comparison["difference_peaks"] == {"gain_db": None, "phase_deg": None}
+    output = tmp_path / "disjoint report.html"
+    assert main(["response-bundle-export", "--bundle", str(bundle), "--format", "html", "--output", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out)["export"]["difference_samples"] == 0
+    html = output.read_text(encoding="utf-8")
+    assert "No shared frequency range" in html and "<dt>Aligned samples</dt><dd>0</dd>" in html
+    assert html.count('<img src="data:image/png;base64,') == 1
 
 
 @pytest.mark.integration

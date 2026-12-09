@@ -1146,7 +1146,8 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
         formats = (("Difference table (CSV)…", "csv", ".csv"),
                    ("Response overlay (PNG)…", "png", ".png"),
                    ("Difference chart (PNG)…", "difference-png", ".png"),
-                   ("Original report (JSON)…", "json", ".json"))
+                   ("Original report (JSON)…", "json", ".json"),
+                   ("Shareable report (HTML)…", "html", ".html"))
         for index, (option, output_format, suffix) in enumerate(formats):
             if index == 1:
                 monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
@@ -1159,7 +1160,11 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
             limits = [axis.get_xlim() for axis in app.axes]
             saved = tmp_path / f"saved-{output_format}{suffix}"
             expected = report
-            if output_format != "json":
+            if output_format == "html":
+                expected = tmp_path / "expected.html"
+                command = ["response-bundle-export", "--bundle", str(bundle), "--format", "html", "--output", str(expected)]
+                assert main(command) == 0
+            elif output_format != "json":
                 expected = tmp_path / f"expected-{output_format}{suffix}"
                 response_comparison.write_response_comparison(source_a, source_b, expected, output_format=output_format,
                                                               **settings)
@@ -1170,7 +1175,7 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
             assert app.response_comparison_output == saved
             assert (app.result, app.output, app.status.get(), app.saved.get()) == state
             assert [tuple(axis.lines) for axis in app.axes] == traces and [axis.get_xlim() for axis in app.axes] == limits
-        rejected = tmp_path / "rejected.json"
+        rejected = tmp_path / "rejected.html"
         assert "Differences in sample count." in export(formats[-1][0], edited, rejected)
         assert not rejected.exists() and app.response_comparison_output == saved
         assert "already exists" in export(formats[-1][0], bundle, saved)

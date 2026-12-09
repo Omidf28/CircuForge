@@ -500,12 +500,16 @@ Choose **Original report (JSON)…** from the same menu to save the verified
 report exactly as it appears in the ZIP. Its recorded settings and output
 name are preserved.
 
-**Open last response comparison** opens the saved CSV, PNG or JSON. The action is
+Choose **Shareable report (HTML)…** to save both design summaries, the limit
+verdict and embedded charts in one offline HTML file.
+
+**Open last response comparison** opens the saved CSV, PNG, JSON or HTML. The action is
 available before opening a design and leaves the current measurement and
 chart intact. A comparison with a recorded exceeded limit can be exported
 when the audit reproduces that result.
 [CLI exports](OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip) ·
-[CLI report copy](OPERATIONS.md#save-the-original-comparison-report).
+[CLI report copy](OPERATIONS.md#save-the-original-comparison-report) ·
+[CLI HTML report](OPERATIONS.md#export-a-shareable-html-report).
 
 ## Design and inspect
 
