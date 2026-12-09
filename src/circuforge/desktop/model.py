@@ -318,7 +318,7 @@ class RunController:
         self._launch(output, export, "response_bundle_design_export")
 
     def start_response_bundle_comparison_export(self, bundle: Path, output: Path,
-                                                output_format: Literal["png", "csv", "difference-png"]) -> None:
+                                                output_format: Literal["png", "csv", "difference-png", "json"]) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         bundle = bundle.expanduser().resolve()

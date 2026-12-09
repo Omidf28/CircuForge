@@ -63,11 +63,12 @@ def main(argv=None) -> int:
     extract_design.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
     extract_design.add_argument("--design", choices=("A", "B"), required=True, help="design to extract")
     extract_design.add_argument("--output", type=Path, required=True, help="new measured design ZIP")
-    export_bundle = sub.add_parser("response-bundle-export", help="export a table or plot from a verified comparison ZIP")
+    export_bundle = sub.add_parser("response-bundle-export",
+                                   help="export a table, plot or original report from a verified comparison ZIP")
     export_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
-    export_bundle.add_argument("--format", choices=("png", "csv", "difference-png"), default="png",
+    export_bundle.add_argument("--format", choices=("png", "csv", "difference-png", "json"), default="png",
                                help="output format (default: png overlay)")
-    export_bundle.add_argument("--output", type=Path, required=True, help="new CSV or PNG file")
+    export_bundle.add_argument("--output", type=Path, required=True, help="new CSV, PNG or JSON file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),
         ("tolerance-budget", "compute component tolerance limits for a saved measured RC design"),

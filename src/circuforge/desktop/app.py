@@ -294,7 +294,7 @@ class DesktopApp:
         self.response_compare_menu.add_cascade(label=SAVE_RESPONSE_BUNDLE_DESIGN, menu=self.response_bundle_save_menu)
         self.response_bundle_comparison_menu = tk.Menu(self.response_compare_menu, tearoff=False)
         for label, output_format in (("Response overlay (PNG)…", "png"), ("Difference table (CSV)…", "csv"),
-                                     ("Difference chart (PNG)…", "difference-png")):
+                                     ("Difference chart (PNG)…", "difference-png"), ("Original report (JSON)…", "json")):
             self.response_bundle_comparison_menu.add_command(
                 label=label, command=lambda fmt=output_format: self.export_response_from_bundle(fmt),
             )
@@ -1165,13 +1165,16 @@ class DesktopApp:
         bundle = self._choose_response_bundle()
         if not bundle:
             return
-        is_table = output_format == "csv"
-        suffix = ".csv" if is_table else ".png"
-        filename = "response-comparison" if output_format == "png" else "response-differences"
-        filetype = "CSV differences" if is_table else "PNG chart"
+        filename, filetype = {
+            "png": ("response-comparison.png", "PNG chart"),
+            "csv": ("response-differences.csv", "CSV differences"),
+            "difference-png": ("response-differences.png", "PNG chart"),
+            "json": ("comparison.json", "JSON report"),
+        }[output_format]
+        suffix = Path(filename).suffix
         chosen = filedialog.asksaveasfilename(
             parent=self.root, title="Save archived comparison", initialdir=str(Path(bundle).parent),
-            initialfile=filename + suffix, defaultextension=suffix, confirmoverwrite=False,
+            initialfile=filename, defaultextension=suffix, confirmoverwrite=False,
             filetypes=((filetype, f"*{suffix}"),),
         )
         if not chosen:

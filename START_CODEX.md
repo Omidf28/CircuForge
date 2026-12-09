@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The development CLI and desktop can save the original JSON report from a
+verified comparison ZIP. See docs/OPERATIONS.md and docs/DESKTOP.md.
+
 The local 0.4.40 Windows handoff includes direct comparison exports
 from a portable ZIP in the desktop and CLI. The quickstart reproduces
 the packaged difference table and chart. See docs/LOCAL_RELEASE.md.

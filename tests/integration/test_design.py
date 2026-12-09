@@ -270,11 +270,12 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
                  "--output", str(failed)]) == 1
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "comparison_mismatch" and "output" not in result and not failed.exists()
-    failed_export = tmp_path / "must not be exported.csv"
-    assert main([*no_simulator, "response-bundle-export", "--bundle", str(altered), "--format", "csv",
-                 "--output", str(failed_export)]) == 1
-    result = json.loads(capsys.readouterr().out)
-    assert result["status"] == "comparison_mismatch" and "export" not in result and not failed_export.exists()
+    for output_format in ("csv", "json"):
+        failed_export = tmp_path / f"must not be exported.{output_format}"
+        assert main([*no_simulator, "response-bundle-export", "--bundle", str(altered), "--format", output_format,
+                     "--output", str(failed_export)]) == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["status"] == "comparison_mismatch" and "export" not in result and not failed_export.exists()
     with pytest.raises(ValueError, match="results differ from the archived report"):
         read_response_bundle_design(altered, "A")
 
@@ -311,6 +312,47 @@ def test_export_directly_from_response_bundle_reuses_band_and_limits(real_design
         assert "already exists" in json.loads(capsys.readouterr().err)["error"]
         assert output.read_bytes() == expected_bytes
     assert bundle.read_bytes() == bundle_bytes
+
+
+@pytest.mark.integration
+def test_bundled_json_export_keeps_original_bytes_for_reverification(real_designs, tmp_path, capsys):
+    from hashlib import sha256
+
+    left = real_designs / "design-lowpass/cli/bundle.zip"
+    right = real_designs / "design-target-miss/cli/bundle.zip"
+    report, bundle, output = (tmp_path / name for name in ("comparison.json", "received.zip", "original report.json"))
+    offline = ["--ngspice", str(tmp_path / "absent-ngspice")]
+    pair = ["--design-a", str(left), "--design-b", str(right)]
+    assert main([*offline, "response-compare", *pair, "--format", "json", "--output", str(report),
+                 "--frequency-band-hz", "1000.1", "1000.2", "--max-phase-difference-deg", "0"]) == 0
+    saved = json.loads(capsys.readouterr().out)
+    archived = "\ufeff" + json.dumps(saved, indent=4).replace("\n", "\r\n") + "\r\n"
+    original = archived.encode("utf-8")
+    report.write_bytes(original)
+    pack = [*offline, "response-bundle", *pair, "--report"]
+    assert main([*pack, str(report), "--output", str(bundle)]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    bundle_bytes = bundle.read_bytes()
+
+    export = [*offline, "response-bundle-export", "--bundle", str(bundle), "--format", "json", "--output", str(output)]
+    assert main(export) == 0
+    assert output.read_bytes() == original
+    assert json.loads(capsys.readouterr().out) == {
+        **verified,
+        "export": {
+            "format": "json", "status": "comparison_written", "output": str(output), "new_simulator_calls": 0,
+            "report_sha256": sha256(original).hexdigest(), "comparison_band_hz": saved["comparison_band_hz"],
+            "difference_assessment": saved["difference_assessment"], "difference_samples": saved["difference_samples"],
+        },
+    }
+    assert main(export) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_bytes() == original
+    assert main([*offline, "response-verify", *pair, "--report", str(output), "--recompute"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "comparison_matches"
+    repeat = tmp_path / "repacked.zip"
+    assert main([*pack, str(output), "--output", str(repeat)]) == 0
+    assert repeat.read_bytes() == bundle.read_bytes() == bundle_bytes
 
 
 @pytest.mark.integration

@@ -117,21 +117,33 @@ def extract_response_bundle_design(bundle: Path, design: Literal["A", "B"], outp
 
 
 def export_response_bundle_comparison(bundle: Path, output: Path,
-                                      *, output_format: Literal["png", "csv", "difference-png"] = "png") -> dict:
-    """Render a verified comparison using its recorded band and difference limits."""
-    if output_format not in {"png", "csv", "difference-png"}:
-        raise ValueError("Choose PNG, CSV or difference PNG for the comparison")
+                                      *, output_format: Literal["png", "csv", "difference-png", "json"] = "png") -> dict:
+    """Save the original report or render a verified comparison with its recorded settings."""
+    if output_format not in {"png", "csv", "difference-png", "json"}:
+        raise ValueError("Choose PNG, CSV, difference PNG or JSON for the comparison")
     require_new_path(output)
     files, digest = _read_bundle(bundle)
     with _snapshot_members(files) as (report, design_a, design_b):
         receipt = verify_response_fingerprints(report, design_a, design_b, recompute=True)
         if receipt["status"] == "comparison_matches":
-            band, limits = comparison_report_settings(json.loads(files["comparison.json"]))
-            rendered = write_response_comparison(
-                design_a, design_b, output, output_format=output_format, frequency_band_hz=band,
-                max_gain_difference_db=limits.get("gain_db"), max_phase_difference_deg=limits.get("phase_deg"),
-            )
-            receipt["export"] = {"format": output_format, **rendered}
+            report_bytes = files["comparison.json"]
+            archived = json.loads(report_bytes)
+            if output_format == "json":
+                export = {
+                    "status": "comparison_written", "output": str(output), "new_simulator_calls": 0,
+                    "report_sha256": sha256(report_bytes).hexdigest(),
+                }
+                for field in ("comparison_band_hz", "difference_assessment", "difference_samples"):
+                    if field in archived:
+                        export[field] = archived[field]
+                write_new_bytes(output, report_bytes, temporary_prefix=".circuforge-bundled-report-")
+            else:
+                band, limits = comparison_report_settings(archived)
+                export = write_response_comparison(
+                    design_a, design_b, output, output_format=output_format, frequency_band_hz=band,
+                    max_gain_difference_db=limits.get("gain_db"), max_phase_difference_deg=limits.get("phase_deg"),
+                )
+            receipt["export"] = {"format": output_format, **export}
     receipt.update(bundle=str(bundle), bundle_sha256=digest)
     return receipt
 

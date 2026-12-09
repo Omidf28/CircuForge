@@ -1115,8 +1115,11 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
             assert menu.entrycget(label, "state") == "normal"
             return app.response_save_label.cget("text")
 
-        displays = ("Difference table (CSV)…", "Response overlay (PNG)…", "Difference chart (PNG)…")
-        for index, (option, output_format) in enumerate(zip(displays, ("csv", "png", "difference-png"), strict=True)):
+        formats = (("Difference table (CSV)…", "csv", ".csv"),
+                   ("Response overlay (PNG)…", "png", ".png"),
+                   ("Difference chart (PNG)…", "difference-png", ".png"),
+                   ("Original report (JSON)…", "json", ".json"))
+        for index, (option, output_format, suffix) in enumerate(formats):
             if index == 1:
                 monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
                 app.saved_zip_button.invoke()
@@ -1126,11 +1129,12 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
             state = (app.result, app.output, app.status.get(), app.saved.get())
             traces = [tuple(axis.lines) for axis in app.axes]
             limits = [axis.get_xlim() for axis in app.axes]
-            suffix = ".csv" if output_format == "csv" else ".png"
-            expected = tmp_path / f"expected-{output_format}{suffix}"
             saved = tmp_path / f"saved-{output_format}{suffix}"
-            response_comparison.write_response_comparison(source_a, source_b, expected, output_format=output_format,
-                                                          **settings)
+            expected = report
+            if output_format != "json":
+                expected = tmp_path / f"expected-{output_format}{suffix}"
+                response_comparison.write_response_comparison(source_a, source_b, expected, output_format=output_format,
+                                                              **settings)
             message = export(option, bundle, saved)
             assert f"Saved comparison to {saved.name}" in message and "Frequency band 1000.1–1000.2 Hz" in message
             assert "Outside limits" in message and "The recalculated results match the report." in message
@@ -1138,10 +1142,10 @@ def test_desktop_exports_comparison_from_a_verified_bundle(tmp_path, monkeypatch
             assert app.response_comparison_output == saved
             assert (app.result, app.output, app.status.get(), app.saved.get()) == state
             assert [tuple(axis.lines) for axis in app.axes] == traces and [axis.get_xlim() for axis in app.axes] == limits
-        rejected = tmp_path / "rejected.csv"
-        assert "Differences in sample count." in export(displays[0], edited, rejected)
+        rejected = tmp_path / "rejected.json"
+        assert "Differences in sample count." in export(formats[-1][0], edited, rejected)
         assert not rejected.exists() and app.response_comparison_output == saved
-        assert "already exists" in export(displays[2], bundle, saved)
+        assert "already exists" in export(formats[-1][0], bundle, saved)
         assert saved.read_bytes() == expected.read_bytes()
         assert [tuple(axis.lines) for axis in app.axes] == traces and [axis.get_xlim() for axis in app.axes] == limits
         opened = []

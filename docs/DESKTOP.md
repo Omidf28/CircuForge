@@ -483,11 +483,16 @@ ZIP and a new output filename. The audit checks the complete ZIP, then
 uses the archived frequency band and any recorded difference limits.
 The result and its limit verdict appear below the chart.
 
-**Open last response comparison** opens the saved CSV or PNG. The action is
+Choose **Original report (JSON)…** from the same menu to save the verified
+report exactly as it appears in the ZIP. Its recorded settings and output
+name are preserved.
+
+**Open last response comparison** opens the saved CSV, PNG or JSON. The action is
 available before opening a design and leaves the current measurement and
 chart intact. A comparison with a recorded exceeded limit can be exported
 when the audit reproduces that result.
-[CLI equivalent](OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip).
+[CLI exports](OPERATIONS.md#export-comparison-tables-and-plots-directly-from-the-zip) ·
+[CLI report copy](OPERATIONS.md#save-the-original-comparison-report).
 
 ## Design and inspect
 

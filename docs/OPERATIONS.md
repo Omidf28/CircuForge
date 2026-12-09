@@ -303,6 +303,21 @@ Exit `1` identifies a comparison or fingerprint mismatch. Exit `2`
 indicates invalid evidence or an occupied destination. Only exit `0`
 produces a new file. The export requires zero simulator calls.
 
+#### Save the original comparison report
+
+Use `--format json` to copy the report from a verified comparison ZIP.
+The complete bundle is audited before saving. The new file has exactly
+the archived JSON bytes, including the report's recorded output name,
+comparison band and limit verdict.
+
+```powershell
+python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format json --output ".\original-report.json"
+```
+
+The receipt's `export.output` gives the new path and
+`export.report_sha256` gives the written report's SHA-256.
+Use a new path. The same verification and exit codes apply.
+
 ## HTTP interface
 
 ```powershell
