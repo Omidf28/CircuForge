@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C64 · Codex · Export a portable comparison directly from the desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Offer the three archived comparison formats from the desktop and reuse the verified offline exporter.
+
+**Deliverable:** A desktop menu for generating a response overlay, difference table or difference plot from one comparison ZIP.
+
+**Acceptance:** Match the CLI output in all three formats, preserve the archived band and limits, refuse invalid bundles and existing destinations, and retain the chart and last successful export on failure.
+
+**Depends on:** P7-C63
+
+**Evidence:** Accepted at 84d9c6b. All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and nine installed desktop/CLI scenarios passed. Four exports matched the CLI and archived references byte for byte. See planning/HANDOFF.md.
+
 #### P7-C63 · Codex · Export response comparisons directly from a portable ZIP
 
 Status: done · Estimate: 5 active hours

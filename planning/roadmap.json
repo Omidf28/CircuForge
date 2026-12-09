@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopDirectBundleComparisonExport": "P7-C64 at 84d9c6b exports an overlay, difference CSV or difference PNG from a verified comparison in the desktop. All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and nine installed desktop/CLI scenarios passed. Four exports matched the CLI byte for byte.",
   "currentDirectBundleComparisonExport": "P7-C63 at 6dc87c4 exports CSV and two PNG formats directly from a verified comparison ZIP. All 731 tests, 27 installed CLI/HTTP simulator calls and 13 installed offline CLI cases passed. Five exports matched bytes and 863 CSV rows were checked independently.",
   "currentDesktopBundledDesignSave": "P7-C61 at 01ccc4b saves the original measured ZIP from a verified comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three saved ZIPs matched the originals.",
   "currentBundledDesignExtraction": "P7-C60 at 9aa8555 extracts either original measured ZIP after verifying the complete comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed.",
@@ -932,6 +933,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C64",
+          "owner": "Codex",
+          "title": "Export a portable comparison directly from the desktop",
+          "action": "Offer the three archived comparison formats from the desktop and reuse the verified offline exporter.",
+          "deliverable": "A desktop menu for generating a response overlay, difference table or difference plot from one comparison ZIP.",
+          "acceptance": "Match the CLI output in all three formats, preserve the archived band and limits, refuse invalid bundles and existing destinations, and retain the chart and last successful export on failure.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C63"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 84d9c6b. All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and nine installed desktop/CLI scenarios passed. Four exports matched the CLI and archived references byte for byte. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C63",
           "owner": "Codex",

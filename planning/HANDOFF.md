@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Export a portable comparison from the desktop — 2026-12-09
+
+P7-C64 is complete at `84d9c6b`. **Compare response → Export comparison
+from bundle** opens a verified ZIP and saves a response overlay, an
+aligned CSV difference table or a difference chart. The summary below
+the chart shows the archived frequency band and limit verdict.
+
+All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk
+checks and nine installed desktop/CLI scenarios passed. Four desktop
+exports matched the CLI and archived references byte for byte, including
+a full-sweep export with a recorded exceeded limit. Offline exports used
+zero simulator calls. Rejected exports kept the chart, zoom, previous
+export and existing files. All 44 runtime files matched the commit, wheel
+and installed package. Evidence is in
+`Automatic_Acceptance/desktop-export-bundle-comparison-2026-12-09/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#export-the-comparison-from-a-bundle).
+
 ## Export comparison plots and tables directly from a ZIP — 2026-12-09
 
 P7-C63 is complete at `6dc87c4`. `response-bundle-export` verifies the
