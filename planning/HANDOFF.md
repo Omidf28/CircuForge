@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Plot a verified comparison interactively — 2026-12-09
+
+P7-C72 is complete at `4472b8d`. **Compare response → Plot comparison
+bundle…** opens response and signed B-minus-A charts with pan,
+zoom, view history and reset. The difference tab uses the same
+frequency grid as the CSV export. A recorded comparison band also
+limits the overlay.
+
+All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk
+checks and seven installed desktop/CLI scenarios passed. Five chart
+views matched every plotted sample against the archived traces or
+the comparison CSV. The checks covered the 62-sample band, the
+801-sample full sweep and two disjoint sweeps. Four invalid inputs
+kept the last chart and export. Offline viewing used zero simulator
+calls and all 46 runtime files matched the commit, wheel and install.
+Evidence is in
+`Automatic_Acceptance/plot-verified-comparison-bundle-2026-12-09/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#explore-the-comparison-plots).
+
 ## CircuForge 0.4.43 Windows handoff — 2026-12-09
 
 P7-C71 packages source `0dcb074` with standalone HTML export and an

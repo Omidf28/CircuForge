@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentInteractiveBundlePlot": "P7-C72 at 4472b8d opens interactive response and B-minus-A plots from a verified comparison ZIP. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Five chart views matched the raw traces or aligned CSV.",
   "currentPortableHtmlComparisonReport": "P7-C70 at 4304a32 exports verified A/B comparison summaries and embedded charts in one offline HTML file. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte.",
   "currentVerifiedBundleInspection": "P7-C68 at 97fba30 displays the verified A/B comparison and adds response-verify-bundle --details. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed, including the no-overlap result.",
   "currentOriginalBundleReport": "P7-C66 at fa2e10b saves the original verified JSON report from the desktop and CLI. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight paired installed scenarios passed. Three reports and repacked comparison ZIPs matched byte for byte.",
@@ -936,6 +937,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C72",
+          "owner": "Codex",
+          "title": "Plot verified comparison bundles interactively",
+          "action": "Open an offline comparison window with pan and zoom for saved response overlays and their aligned differences.",
+          "deliverable": "Desktop plotting from one validated bundle with separate response and difference views.",
+          "acceptance": "Match the plotted AC data to archived measurements or aligned CSV, preserve chart navigation and handle disjoint, inconsistent and invalid bundles.",
+          "effort": 8,
+          "dependsOn": [
+            "P7-C71"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 4472b8d. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Three plot windows and five exact chart views were verified. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C71",
           "owner": "Codex",
