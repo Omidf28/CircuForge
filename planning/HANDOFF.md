@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.46 Windows handoff — 2026-12-09
+
+P7-C77 packages source `12e278f` with visible-band CSV export in the
+desktop and explicit sub-bands in the CLI. All 733 tests, 27 installed
+CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 archive
+checksums passed. Fresh installation and upgrade from 0.4.45 each
+passed seven plotting scenarios and four exact interval exports.
+The quickstart reproduced the included 1200–1700 Hz table.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0446-windows-handoff--2026-12-09).
+
 ## Export a visible comparison interval — 2026-12-09
 
 P7-C76 is complete at `316a54d`. **Save visible band CSV…** exports

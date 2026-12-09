@@ -1,5 +1,28 @@
 # Local handoff bundles
 
+## CircuForge 0.4.46 Windows handoff — 2026-12-09
+
+`Releases/CircuForge-0.4.46-local-12e278f-py312.zip` contains the Python
+3.12 wheel, tracked source, quickstart and measured examples. The
+2,517,992-byte ZIP has SHA-256
+`53a828181828d7d750f3d67bcf84b587778ca1946173a27be0aa29be26472ffb`.
+Start the checked local installation with
+`Releases/v0446/Open CircuForge 0.4.46.cmd`.
+
+Open `examples/portable-comparison.zip` in **Plot comparison bundle…**.
+Set the displayed frequency interval and click **Save visible band
+CSV…**. The desktop clips the view to the archived comparison range.
+The quickstart reproduces `examples/portable-comparison-sub-band.csv`
+from 1200 to 1700 Hz with both endpoint rows and the recorded limits.
+
+Source `12e278f341d24acbbd02521c6b53a88dc8449c0e` passed 733 tests and 27
+installed CLI/HTTP simulator calls. Both wheel builds matched along
+with all 46 runtime files and all 69 archive checksums. Fresh installation
+and upgrade from 0.4.45 each passed seven plotting scenarios and four
+byte-identical interval exports, with eight independently checked
+endpoints. Eleven withdrawn Tk tests and two launcher checks passed.
+See `Releases/v0446/final-proof.json`.
+
 ## CircuForge 0.4.45 Windows handoff — 2026-12-09
 
 `Releases/CircuForge-0.4.45-local-036dc3c-py312.zip` contains the Python

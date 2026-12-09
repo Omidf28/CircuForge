@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.46 Windows handoff includes visible-band CSV export and a
+checked 1200–1700 Hz example. See docs/LOCAL_RELEASE.md.
+
 The development desktop saves the visible comparison interval as CSV.
 The CLI supports explicit CSV sub-bands of a verified comparison.
 See docs/DESKTOP.md and docs/OPERATIONS.md.

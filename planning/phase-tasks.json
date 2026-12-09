@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C77",
+          "owner": "Codex",
+          "title": "Package comparison sub-band export for Windows",
+          "action": "Build and verify a Windows handoff with visible-band and explicit sub-band CSV export.",
+          "deliverable": "Reproducible wheel, verified ZIP, checked launcher and a 1200–1700 Hz sample CSV.",
+          "acceptance": "Match the packaged sample and both endpoints, verify archive hashes and pass fresh and upgraded plotting and export checks.",
+          "effort": 5,
+          "dependsOn": ["P7-C76"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted v0.4.46 at 12e278f. All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 checksums passed. Fresh installation and upgrade from 0.4.45 each passed seven plotting scenarios and four exact interval exports. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C76",
           "owner": "Codex",
           "title": "Export an interval from a verified response comparison",

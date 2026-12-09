@@ -1,10 +1,11 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.45 handoff** adds a synchronized frequency
-readout to interactive bundle comparison plots. It includes the
-portable example and its offline HTML report.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0445-windows-handoff--2026-12-09) ·
-[Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots).
+The **local Windows 0.4.46 handoff** exports the visible comparison
+interval as CSV. It includes a portable comparison and a checked
+1200–1700 Hz sub-band example.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0446-windows-handoff--2026-12-09) ·
+[Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
+[CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
