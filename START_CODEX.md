@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The development desktop shows both designs and the audited comparison
+in **Compare response → Inspect comparison bundle…**. The CLI exposes
+the same results through `response-verify-bundle --details`.
+
 The local 0.4.41 Windows handoff includes original comparison report
 saving in the desktop and CLI. The quickstart matches the original
 report in the sample ZIP byte for byte. See docs/LOCAL_RELEASE.md.

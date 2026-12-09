@@ -694,8 +694,9 @@ def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
         entered, release = Event(), Event()
         verify = response_bundle.verify_response_bundle
 
-        def hold(path):
+        def hold(path, *, include_comparison=False):
             assert path == bundle
+            assert not include_comparison
             entered.set()
             assert release.wait(8)
             return verify(path)
@@ -724,6 +725,32 @@ def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
         assert app.result is None and app.response_comparison_output is None
         assert menu.entrycget(label, "state") == "normal" and menu.entrycget("end", "state") == "disabled"
 
+        shown = []
+        toplevel = tk.Toplevel
+
+        def withdrawn_window(parent):
+            window = toplevel(parent)
+            window.withdraw()
+            window.deiconify = lambda: shown.append(window)
+            return window
+
+        monkeypatch.setattr(tk, "Toplevel", withdrawn_window)
+        inspect = "Inspect comparison bundle…"
+        menu.invoke(inspect)
+        assert menu.entrycget(inspect, "state") == "disabled"
+        wait_until_idle(root, app)
+        window, = shown
+        assert window.state() == "withdrawn" and not window.winfo_ismapped()
+        assert window.title() == f"Verified comparison · {bundle.name}"
+        text, = (child for panel in window.winfo_children() for child in panel.winfo_children()
+                 if isinstance(child, tk.Text))
+        summary = text.get("1.0", "end-1c")
+        assert text.cget("state") == "disabled"
+        assert "Design A · Low-pass" in summary and "Design B · High-pass" in summary
+        assert "Cutoff difference (B − A)" in summary and "Aligned samples " in summary
+        assert "Gain peak (B − A)" in summary and "Phase peak (B − A)" in summary
+        assert app.result is None and app.response_comparison_output is None
+
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))
         app.saved_zip_button.invoke()
         wait_until_idle(root, app)
@@ -741,10 +768,11 @@ def test_desktop_verifies_a_standalone_comparison_bundle(tmp_path, monkeypatch):
 
         for path, message in ((edited, "Differences in sample count."), (invalid, "Invalid response comparison ZIP")):
             monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(path))
-            menu.invoke(label)
+            menu.invoke(inspect)
             wait_until_idle(root, app)
             assert message in app.response_save_label.cget("text")
             assert app.response_comparison_output == saved and saved.read_bytes() == saved_bytes
+            assert shown == [window] and text.get("1.0", "end-1c") == summary
         assert (app.result, app.output, app.status.get(), app.saved.get()) == state
         assert [axis.lines[0] for axis in app.axes] == traces and app.axes[0].get_xlim() == (45, 6000)
         assert {path: path.read_bytes() for path in originals} == originals

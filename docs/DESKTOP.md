@@ -449,6 +449,19 @@ validation error. The check works offline and preserves any displayed
 design, chart zoom and last comparison export.
 [CLI equivalent](OPERATIONS.md#share-a-comparison-with-its-measurements).
 
+#### Inspect the verified comparison
+
+Choose **Compare response → Inspect comparison bundle…** and select a ZIP.
+Once it verifies, a separate window shows both measured and target cutoffs,
+the signed B-minus-A cutoff difference, the comparison frequency range,
+aligned samples, and the peak gain and phase differences. If the report
+specified limits, the window shows their verdict.
+
+The summary refers to the ZIP named in its title. An inconsistent or invalid
+ZIP shows the verification error below the chart. Inspection works offline
+and requires no displayed design.
+[CLI details](OPERATIONS.md#read-verified-comparison-details).
+
 #### Open a design from a comparison bundle
 
 Choose **Compare response → Open design from comparison bundle → Design

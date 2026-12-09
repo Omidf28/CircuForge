@@ -260,7 +260,7 @@ class RunController:
 
         self._launch(report, verify, "response_verification")
 
-    def start_response_bundle_verification(self, bundle: Path) -> None:
+    def start_response_bundle_verification(self, bundle: Path, *, inspect: bool = False) -> None:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         bundle = bundle.expanduser().resolve()
@@ -268,7 +268,7 @@ class RunController:
         def verify():
             from circuforge.evaluation.response_bundle import verify_response_bundle
 
-            result = verify_response_bundle(bundle)
+            result = verify_response_bundle(bundle, include_comparison=inspect)
             return RunEvent(bundle, kind="response_bundle_verification", response_verification=result)
 
         self._launch(bundle, verify, "response_bundle_verification")

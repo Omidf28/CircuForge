@@ -237,6 +237,12 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
 
     verify = [*no_simulator, "response-verify-bundle", "--bundle", str(bundle)]
     assert main(verify) == 0 and json.loads(capsys.readouterr().out) == receipt
+    assert main([*verify, "--details"]) == 0
+    details = json.loads(capsys.readouterr().out)
+    original_report = json.loads(members["comparison.json"])
+    expected = {key: value for key, value in original_report.items()
+                if key not in {"status", "output", "response_fingerprints"}}
+    assert details == {**receipt, "comparison": expected}
     for role, source in (("A", left), ("B", right)):
         saved = DesignResult.model_validate_json((source.parent / "report.json").read_bytes())
         assert read_response_bundle_design(bundle, role) == saved
@@ -264,8 +270,9 @@ def test_portable_response_comparison_round_trip(real_designs, tmp_path, capsys)
     with zipfile.ZipFile(altered, "w") as archive:
         for name, data in {**members, "comparison.json": report.read_bytes()}.items():
             archive.writestr(name, data)
-    assert main([*no_simulator, "response-verify-bundle", "--bundle", str(altered)]) == 1
-    assert json.loads(capsys.readouterr().out)["mismatched_fields"] == ["difference_samples"]
+    assert main([*no_simulator, "response-verify-bundle", "--bundle", str(altered), "--details"]) == 1
+    mismatch = json.loads(capsys.readouterr().out)
+    assert mismatch["mismatched_fields"] == ["difference_samples"] and "comparison" not in mismatch
     assert main([*no_simulator, "response-bundle-extract", "--bundle", str(altered), "--design", "B",
                  "--output", str(failed)]) == 1
     result = json.loads(capsys.readouterr().out)
@@ -589,6 +596,14 @@ def test_response_comparison_reports_disjoint_sweeps(real_designs, tmp_path, cap
     receipt = json.loads(capsys.readouterr().out)
     assert receipt["status"] == "comparison_matches" and receipt["mismatched_fields"] == []
     assert json.loads(copied.read_bytes()) == {**report, "output": str(copied)}
+    bundle = tmp_path / "disjoint comparison.zip"
+    assert main(["response-bundle", "--report", str(summary), "--design-a", str(a / "bundle.zip"),
+                 "--design-b", str(far_band / "bundle.zip"), "--output", str(bundle)]) == 0
+    capsys.readouterr()
+    assert main(["response-verify-bundle", "--bundle", str(bundle), "--details"]) == 0
+    comparison = json.loads(capsys.readouterr().out)["comparison"]
+    assert comparison["overlap_hz"] is None and comparison["difference_samples"] == 0
+    assert comparison["difference_peaks"] == {"gain_db": None, "phase_deg": None}
 
 
 @pytest.mark.integration

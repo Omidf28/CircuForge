@@ -59,6 +59,7 @@ def main(argv=None) -> int:
     response_bundle.add_argument("--output", type=Path, required=True, help="new comparison bundle ZIP")
     verify_bundle = sub.add_parser("response-verify-bundle", help="verify a portable response comparison ZIP")
     verify_bundle.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
+    verify_bundle.add_argument("--details", action="store_true", help="include verified comparison results in the receipt")
     extract_design = sub.add_parser("response-bundle-extract", help="save design A or B from a verified comparison ZIP")
     extract_design.add_argument("--bundle", type=Path, required=True, help="ZIP created by response-bundle")
     extract_design.add_argument("--design", choices=("A", "B"), required=True, help="design to extract")
@@ -159,7 +160,7 @@ def main(argv=None) -> int:
             elif args.command == "response-bundle-export":
                 receipt = export_response_bundle_comparison(args.bundle, args.output, output_format=args.format)
             else:
-                receipt = verify_response_bundle(args.bundle)
+                receipt = verify_response_bundle(args.bundle, include_comparison=args.details)
             print(json.dumps(receipt, indent=2, allow_nan=False))
             return 0 if receipt["status"] == "comparison_matches" else 1
         if args.command in {"tolerance-report", "tolerance-budget"}:

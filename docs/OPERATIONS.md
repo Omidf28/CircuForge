@@ -266,6 +266,21 @@ creates a ZIP only on exit `0`. Invalid inputs, an invalid archive or an
 occupied destination return `2`. The two design ZIPs can each be up to
 8 MiB and the comparison JSON up to 64 KiB.
 
+#### Read verified comparison details
+
+Add `--details` to include the recalculated comparison in the receipt.
+The `comparison` object contains both design summaries, the shared
+range and selected band, the signed cutoff difference, the aligned
+sample count, both peak differences and any limit assessment.
+
+```powershell
+python -m circuforge response-verify-bundle --bundle ".\examples\portable-comparison.zip" --details
+```
+
+The object is returned only when the entire bundle verifies. A mismatch
+still returns exit `1` with its diagnostics. If the sweeps are disjoint,
+the comparison reports zero aligned samples and null peaks.
+
 #### Extract a measured design from the comparison ZIP
 
 Use `response-bundle-extract` to save the archived design A or B to a

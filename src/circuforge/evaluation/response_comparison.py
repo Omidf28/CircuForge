@@ -164,8 +164,11 @@ def _unique_report_fields(pairs: list[tuple[str, object]]) -> dict:
 
 
 def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResult, design_b: Path | DesignResult,
-                                 *, recompute: bool = False, recomputed_output: Path | None = None) -> dict:
-    """Check the fingerprints and optionally recompute and save the comparison results."""
+                                 *, recompute: bool = False, recomputed_output: Path | None = None,
+                                 include_comparison: bool = False) -> dict:
+    """Check the fingerprints and optionally return or save recalculated results."""
+    if include_comparison and not recompute:
+        raise ValueError("Comparison details require recomputing the report")
     if recomputed_output is not None:
         if not recompute:
             raise ValueError("--write-recomputed-report requires --recompute")
@@ -216,6 +219,8 @@ def verify_response_fingerprints(report_path: Path, design_a: Path | DesignResul
                        mismatched_fields=list(dict.fromkeys(item["path"][0] for item in differences)))
         if differences:
             receipt["differences"] = differences
+        elif include_comparison:
+            receipt["comparison"] = details
         if recomputed_output is not None:
             _write_comparison_json(recomputed_output, details,
                                    checks["design_a"]["actual_sha256"], checks["design_b"]["actual_sha256"])

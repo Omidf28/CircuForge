@@ -12,6 +12,7 @@ import sys
 try:
     import tkinter as tk
     from tkinter import filedialog, ttk
+    from tkinter.scrolledtext import ScrolledText
 except ImportError:
     tk = None
 
@@ -34,6 +35,7 @@ from circuforge.simulation.metrics import passband_gain
 BG, INK, MUTED, TEAL = "#f1f5f9", "#172b42", "#586b80", "#087f79"
 CREATE_RESPONSE_BUNDLE = "Create comparison bundle…"
 VERIFY_RESPONSE_BUNDLE = "Verify comparison bundle…"
+INSPECT_RESPONSE_BUNDLE = "Inspect comparison bundle…"
 OPEN_RESPONSE_BUNDLE_DESIGN = "Open design from comparison bundle"
 SAVE_RESPONSE_BUNDLE_DESIGN = "Save design from comparison bundle"
 EXPORT_RESPONSE_BUNDLE_COMPARISON = "Export comparison from bundle"
@@ -76,6 +78,47 @@ def _response_comparison_export_message(output: Path, band: tuple[float, float] 
     if assessment is not None:
         message += "\n" + _difference_assessment_message(assessment, band_selected=band is not None)
     return message
+
+
+def _verified_comparison_summary(comparison: dict) -> str:
+    lines = []
+    for role, design in (("A", comparison["design_a"]), ("B", comparison["design_b"])):
+        topology = "Low-pass" if design["topology"] == "rc_lowpass" else "High-pass"
+        target = "Target met" if design["measured_status"] == "passed" else "Target missed"
+        lines.extend((
+            f"Design {role} · {topology} · {target}",
+            f"Measured cutoff {design['measured_cutoff_hz']:.8g} Hz · Target {design['target_cutoff_hz']:.8g} Hz",
+            f"Recorded samples {design['samples']}",
+            "",
+        ))
+    lines.append(f"Cutoff difference (B − A) {comparison['cutoff_delta_hz_b_minus_a']:+.8g} Hz")
+    overlap = comparison["overlap_hz"]
+    if overlap is None:
+        lines.append("No shared frequency range")
+    else:
+        lines.append(f"Shared frequency range {overlap['minimum']:.8g}–{overlap['maximum']:.8g} Hz")
+    if band := comparison.get("comparison_band_hz"):
+        lines.append(f"Comparison band {band['minimum']:.8g}–{band['maximum']:.8g} Hz")
+    lines.append(f"Aligned samples {comparison['difference_samples']}")
+
+    assessment = comparison.get("difference_assessment")
+    if assessment is not None:
+        verdict = {
+            "within_limits": "Within limits",
+            "outside_limits": "Outside limits",
+            "no_overlap": "Difference limits could not be checked",
+        }[assessment["status"]]
+        lines.extend(("", verdict))
+    for metric, label, unit in (("gain_db", "Gain", "dB"), ("phase_deg", "Phase", "°")):
+        peak = comparison["difference_peaks"][metric]
+        if peak is None:
+            continue
+        line = f"{label} peak (B − A) {peak['delta']:+.8g} {unit} at {peak['frequency_hz']:.8g} Hz"
+        if assessment and (check := assessment["metrics"].get(metric)):
+            relation = "within" if check["within_limit"] else "exceeds"
+            line += f" · {relation} {check['limit']:.8g} {unit} limit"
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _response_verification_message(result: dict, *, displayed_a: bool = True) -> str:
@@ -127,6 +170,7 @@ class DesktopApp:
         self.closing, self.output, self.result = False, None, None
         self.comparison_output: Path | None = None
         self.response_comparison_output: Path | None = None
+        self.bundle_summary_window: tk.Toplevel | None = None
         self.loaded_request: DesignRequest | None = None
         self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
@@ -280,6 +324,8 @@ class DesktopApp:
         self.response_compare_menu.add_separator()
         self.response_compare_menu.add_command(label=CREATE_RESPONSE_BUNDLE, command=self.create_response_bundle)
         self.response_compare_menu.add_command(label=VERIFY_RESPONSE_BUNDLE, command=self.verify_response_bundle)
+        self.response_compare_menu.add_command(label=INSPECT_RESPONSE_BUNDLE,
+                                               command=lambda: self.verify_response_bundle(inspect=True))
         self.response_bundle_design_menu = tk.Menu(self.response_compare_menu, tearoff=False)
         self.response_bundle_design_menu.add_command(label="Design A…",
                                                      command=lambda: self.open_response_bundle_design("A"))
@@ -912,7 +958,7 @@ class DesktopApp:
         self.response_compare_button.configure(state="normal" if enabled else "disabled")
         for index in range(9):
             self.response_compare_menu.entryconfigure(index, state="normal" if can_compare else "disabled")
-        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN,
+        for action in (CREATE_RESPONSE_BUNDLE, VERIFY_RESPONSE_BUNDLE, INSPECT_RESPONSE_BUNDLE, OPEN_RESPONSE_BUNDLE_DESIGN,
                        SAVE_RESPONSE_BUNDLE_DESIGN, EXPORT_RESPONSE_BUNDLE_COMPARISON):
             self.response_compare_menu.entryconfigure(action, state="normal" if enabled else "disabled")
         self.response_compare_menu.entryconfigure("end", state="normal" if can_open else "disabled")
@@ -1103,20 +1149,39 @@ class DesktopApp:
         return filedialog.askopenfilename(parent=self.root, title="Choose a comparison bundle",
                                           filetypes=(("Comparison ZIP", "*.zip"),))
 
-    def verify_response_bundle(self):
+    def verify_response_bundle(self, *, inspect=False):
         if self.controller.busy:
             return
         bundle = self._choose_response_bundle()
         if not bundle:
             return
         try:
-            self.controller.start_response_bundle_verification(Path(bundle))
+            self.controller.start_response_bundle_verification(Path(bundle), inspect=inspect)
         except (ValueError, OSError, RuntimeError) as exc:
             self._response_message(f"Could not start bundle verification. {exc}")
             return
         self._response_message("Checking the archived comparison…")
         self._enable(False)
         self.progress.start(12)
+
+    def _show_bundle_summary(self, bundle: Path, comparison: dict):
+        if self.bundle_summary_window is not None and self.bundle_summary_window.winfo_exists():
+            self.bundle_summary_window.destroy()
+        window = tk.Toplevel(self.root)
+        window.withdraw()
+        self.bundle_summary_window = window
+        window.title(f"Verified comparison · {bundle.name}")
+        window.transient(self.root)
+        window.configure(bg=BG)
+        window.minsize(400, 250)
+        summary = ScrolledText(window, wrap="word", width=68, height=17, padx=12, pady=10,
+                               background="white", foreground=INK, font=("Segoe UI", 10))
+        summary.insert("1.0", _verified_comparison_summary(comparison))
+        summary.configure(state="disabled")
+        summary.pack(fill="both", expand=True, padx=14, pady=(14, 8))
+        ttk.Button(window, text="Close", command=window.destroy).pack(anchor="e", padx=14, pady=(0, 14))
+        window.bind("<Escape>", lambda event: window.destroy())
+        window.deiconify()
 
     def open_response_bundle_design(self, design):
         if self.controller.busy:
@@ -1315,6 +1380,8 @@ class DesktopApp:
                         heading = f"Saved recomputed report to {self.response_comparison_output.name}"
                     message = _response_verification_message(verification, displayed_a=not is_bundle)
                     self._response_message(f"{heading}\n{message}")
+                    if comparison := verification.get("comparison"):
+                        self._show_bundle_summary(event.output, comparison)
             elif event.kind in {"saved_design", "saved_zip", "saved_bundle_design"}:
                 if event.error:
                     message = " ".join(event.error.split())[:320]

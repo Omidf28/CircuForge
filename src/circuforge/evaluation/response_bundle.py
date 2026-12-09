@@ -46,10 +46,11 @@ def _snapshot_members(files: dict[str, bytes]) -> Iterator[tuple[Path, Path, Pat
         yield root / "comparison.json", root / "design-a.zip", root / "design-b.zip"
 
 
-def _verify_members(files: dict[str, bytes]) -> dict:
+def _verify_members(files: dict[str, bytes], *, include_comparison: bool = False) -> dict:
     # Verify the exact bytes that will be written or those that arrived in the archive.
     with _snapshot_members(files) as (report, design_a, design_b):
-        return verify_response_fingerprints(report, design_a, design_b, recompute=True)
+        return verify_response_fingerprints(report, design_a, design_b, recompute=True,
+                                            include_comparison=include_comparison)
 
 
 def write_response_bundle(report: Path, design_a: Path, design_b: Path, output: Path) -> dict:
@@ -90,16 +91,16 @@ def _read_bundle(bundle: Path) -> tuple[dict[str, bytes], str]:
     return files, sha256(data).hexdigest()
 
 
-def _audit_bundle(bundle: Path) -> tuple[dict[str, bytes], dict]:
+def _audit_bundle(bundle: Path, *, include_comparison: bool = False) -> tuple[dict[str, bytes], dict]:
     files, digest = _read_bundle(bundle)
-    receipt = _verify_members(files)
+    receipt = _verify_members(files, include_comparison=include_comparison)
     receipt.update(bundle=str(bundle), bundle_sha256=digest)
     return files, receipt
 
 
-def verify_response_bundle(bundle: Path) -> dict:
-    """Recheck a portable comparison without extracting paths from its entries."""
-    _, receipt = _audit_bundle(bundle)
+def verify_response_bundle(bundle: Path, *, include_comparison: bool = False) -> dict:
+    """Recheck a portable comparison and optionally return its verified results."""
+    _, receipt = _audit_bundle(bundle, include_comparison=include_comparison)
     return receipt
 
 
