@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C74",
+          "owner": "Codex",
+          "title": "Inspect an aligned frequency in comparison plots",
+          "action": "Snap click and keyboard selections to the established logarithmic comparison grid and update both plot markers.",
+          "deliverable": "Synchronized readout of gain and phase for A, B and B minus A.",
+          "acceptance": "Match the comparison CSV, preserve zoom and previous values on invalid input, and leave disjoint sweeps available without a shared sample.",
+          "effort": 5,
+          "dependsOn": ["P7-C73"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 396b27f. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk tests and seven installed desktop scenarios passed. Six frequency selections matched the CSV values, including synchronized markers. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C73",
           "owner": "Codex",
           "title": "Package interactive comparison plots for Windows",

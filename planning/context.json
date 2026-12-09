@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentComparisonFrequencyReadout": "P7-C74 at 396b27f reads aligned frequencies and synchronizes markers across both comparison tabs. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Six frequency selections matched independent CSV values.",
   "currentInteractiveBundlePlot": "P7-C72 at 4472b8d opens interactive response and B-minus-A plots from a verified comparison ZIP. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Five chart views matched the raw traces or aligned CSV.",
   "currentPortableHtmlComparisonReport": "P7-C70 at 4304a32 exports verified A/B comparison summaries and embedded charts in one offline HTML file. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte.",
   "currentVerifiedBundleInspection": "P7-C68 at 97fba30 displays the verified A/B comparison and adds response-verify-bundle --details. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed, including the no-overlap result.",

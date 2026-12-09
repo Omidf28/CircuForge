@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentComparisonFrequencyReadout": "P7-C74 at 396b27f reads aligned frequencies and synchronizes markers across both comparison tabs. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Six frequency selections matched independent CSV values.",
   "currentInteractiveBundlePlot": "P7-C72 at 4472b8d opens interactive response and B-minus-A plots from a verified comparison ZIP. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Five chart views matched the raw traces or aligned CSV.",
   "currentPortableHtmlComparisonReport": "P7-C70 at 4304a32 exports verified A/B comparison summaries and embedded charts in one offline HTML file. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte.",
   "currentVerifiedBundleInspection": "P7-C68 at 97fba30 displays the verified A/B comparison and adds response-verify-bundle --details. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed, including the no-overlap result.",
@@ -937,6 +938,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C74",
+          "owner": "Codex",
+          "title": "Inspect an aligned frequency in comparison plots",
+          "action": "Snap click and keyboard selections to the established logarithmic comparison grid and update both plot markers.",
+          "deliverable": "Synchronized readout of gain and phase for A, B and B minus A.",
+          "acceptance": "Match the comparison CSV, preserve zoom and previous values on invalid input, and leave disjoint sweeps available without a shared sample.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C73"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 396b27f. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk tests and seven installed desktop scenarios passed. Six frequency selections matched the CSV values, including synchronized markers. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C73",
           "owner": "Codex",

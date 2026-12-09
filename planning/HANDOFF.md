@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Inspect one frequency in a comparison — 2026-12-09
+
+P7-C74 is complete at `396b27f`. Click a verified comparison plot
+or enter a frequency in Hz to read the nearest aligned sample on
+the log axis. Both tabs mark the selected frequency and show the
+gain and phase for A, B and B minus A.
+
+All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn
+Tk checks and seven installed scenarios passed. Six selections
+matched the CSV values and the markers across both tabs. Invalid
+frequencies kept the prior readings, and active zoom preserved the
+sample selection. Disjoint sweeps remain viewable. Offline access
+used zero simulator calls and all 46 runtime files matched the commit,
+wheel and installation. The evidence is in
+`Automatic_Acceptance/inspect-comparison-frequency-2026-12-09/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#explore-the-comparison-plots).
+
 ## CircuForge 0.4.44 Windows handoff — 2026-12-09
 
 P7-C73 packages source `e55b24d` with interactive comparison plots.
