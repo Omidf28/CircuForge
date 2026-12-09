@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C69 · Codex · Package verified comparison inspection for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build a local Windows handoff for the desktop comparison inspector and detailed CLI verification.
+
+**Deliverable:** Reproducible wheel, verified Windows ZIP and quickstart using the packaged comparison.
+
+**Acceptance:** Verify archive hashes and compare the detailed results in fresh installation, upgrade and withdrawn desktop checks.
+
+**Depends on:** P7-C68
+
+**Evidence:** Accepted v0.4.42 at 588194a. All 732 tests, 27 installed CLI/HTTP simulator calls, ten withdrawn Tk tests and 67 checksums passed. Fresh installation and upgrade from 0.4.41 each passed seven paired inspection scenarios and three verified summaries. See docs/LOCAL_RELEASE.md.
+
 #### P7-C68 · Codex · Inspect verified response comparisons in the desktop and CLI
 
 Status: done · Estimate: 5 active hours

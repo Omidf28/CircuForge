@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.42 Windows handoff — 2026-12-09
+
+P7-C69 packages source `588194a` with detailed bundle inspection in
+the desktop and CLI. All 732 tests, 27 installed CLI/HTTP simulator
+calls, ten withdrawn Tk tests and 67 archive checksums passed. Fresh
+installation and upgrade from 0.4.41 each passed seven inspection
+scenarios, with three verified summaries. The quickstart matched the
+archived 62-sample comparison.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0442-windows-handoff--2026-12-09).
+
 ## Inspect a verified comparison — 2026-12-09
 
 P7-C68 is complete at `97fba30`. **Compare response → Inspect comparison

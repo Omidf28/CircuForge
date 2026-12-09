@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-09)
 
+The local 0.4.42 Windows handoff includes comparison inspection in the
+desktop and CLI. The quickstart validates the details in the sample ZIP.
+See docs/LOCAL_RELEASE.md.
+
 The development desktop shows both designs and the audited comparison
 in **Compare response → Inspect comparison bundle…**. The CLI exposes
 the same results through `response-verify-bundle --details`.
