@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C76",
+          "owner": "Codex",
+          "title": "Export an interval from a verified response comparison",
+          "action": "Export the visible plot interval in the desktop or an explicit CSV sub-band via CLI using the original responses.",
+          "deliverable": "Bounded CSV export with interpolated endpoints and the archived difference limits.",
+          "acceptance": "Match both original measured inputs, independently check the endpoints, clip the desktop viewport to the verified range and preserve zoom and existing files.",
+          "effort": 5,
+          "dependsOn": ["P7-C75"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 316a54d. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk tests and seven installed scenarios passed. Four desktop/CLI CSV intervals matched byte for byte and eight endpoints were independently checked. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C75",
           "owner": "Codex",
           "title": "Package the synchronized frequency readout for Windows",

@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C76 · Codex · Export an interval from a verified response comparison
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Export the visible plot interval in the desktop or an explicit CSV sub-band via CLI using the original responses.
+
+**Deliverable:** Bounded CSV export with interpolated endpoints and the archived difference limits.
+
+**Acceptance:** Match both original measured inputs, independently check the endpoints, clip the desktop viewport to the verified range and preserve zoom and existing files.
+
+**Depends on:** P7-C75
+
+**Evidence:** Accepted at 316a54d. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk tests and seven installed scenarios passed. Four desktop/CLI CSV intervals matched byte for byte and eight endpoints were independently checked. See planning/HANDOFF.md.
+
 #### P7-C75 · Codex · Package the synchronized frequency readout for Windows
 
 Status: done · Estimate: 5 active hours

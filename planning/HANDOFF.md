@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Export a visible comparison interval — 2026-12-09
+
+P7-C76 is complete at `316a54d`. **Save visible band CSV…** exports
+the active plot tab's range within the verified comparison. The CLI
+equivalent is `response-bundle-export --format csv --frequency-band-hz MIN MAX`.
+Both compute the endpoint rows from the original AC measurements and
+apply the archived difference limits to the selected interval.
+
+All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn
+Tk tests and seven installed scenarios passed. Four CSV intervals
+matched explicit A/B exports byte for byte and each of their eight
+endpoints was checked independently. Disjoint sweeps remained viewable.
+Exports preserved the chart zoom, selected frequency and existing files,
+and made zero new simulator calls. All 46 runtime files matched the
+commit, wheel and installation. The evidence is in
+`Automatic_Acceptance/export-comparison-sub-band-2026-12-09/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-a-csv-sub-band).
+
 ## CircuForge 0.4.45 Windows handoff — 2026-12-09
 
 P7-C75 packages source `036dc3c` with the synchronized comparison
