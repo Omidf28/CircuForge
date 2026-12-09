@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentDesktopBundledDesignSave": "P7-C61 at 01ccc4b saves the original measured ZIP from a verified comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three saved ZIPs matched the originals.",
   "currentBundledDesignExtraction": "P7-C60 at 9aa8555 extracts either original measured ZIP after verifying the complete comparison. All 730 tests, 27 installed CLI/HTTP simulator calls, 13 installed offline CLI cases and two withdrawn Tk checks passed.",
   "currentDesktopBundledDesignOpen": "P7-C59 at b94b9d1 opens design A or B from a verified comparison ZIP. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop scenarios passed. Three opened designs matched the archived measurements.",
   "currentDesktopPortableBundleExport": "P7-C57 at 79532a3 creates comparison ZIPs directly from the desktop. All 730 tests, 27 installed CLI/HTTP simulator calls, four withdrawn Tk checks and seven installed desktop/CLI scenarios passed. Three byte-identical bundles verified again.",

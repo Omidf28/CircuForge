@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Save a measured design from the desktop — 2026-12-09
+
+P7-C61 is complete at `01ccc4b`. **Compare response → Save design from
+comparison bundle** saves the original design A or B archive after
+verifying both measurements and the report.
+
+All 730 tests, 27 installed CLI/HTTP simulator calls, five withdrawn
+Tk checks and eight installed desktop/CLI scenarios passed. Three saved
+ZIPs matched the originals, and two reopened measurements matched all
+401 and 601 AC samples. Offline operations made zero simulator calls.
+The displayed chart, last comparison export and existing files were
+preserved. All 44 runtime files matched the commit, checkout, wheel and
+installed package. Evidence is in
+`Automatic_Acceptance/desktop-save-bundled-response-design-2026-12-09/final-proof.json`.
+See [desktop usage](../docs/DESKTOP.md#save-a-design-from-a-comparison-bundle).
+
 ## Extract a measured design from a comparison ZIP — 2026-12-08
 
 P7-C60 is complete at `9aa8555`. `response-bundle-extract` copies the

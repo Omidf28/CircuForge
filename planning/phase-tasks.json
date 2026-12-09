@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C61",
+          "owner": "Codex",
+          "title": "Save either bundled measurement from the desktop",
+          "action": "Use the existing offline comparison audit to save a selected design A or B ZIP from the desktop.",
+          "deliverable": "Desktop actions for saving each measured design ZIP with a reported destination.",
+          "acceptance": "Match the original archive bytes, reopen the saved ZIP, reject invalid inputs and existing files, and preserve the displayed response and last comparison export.",
+          "effort": 5,
+          "dependsOn": ["P7-C60"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 01ccc4b. All 730 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three saved archives matched the originals with zero new simulator calls. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C60",
           "owner": "Codex",
           "title": "Extract a measured design ZIP from a comparison bundle",
