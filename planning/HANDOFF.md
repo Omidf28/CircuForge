@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Export a standalone HTML comparison report — 2026-12-09
+
+P7-C70 is complete at `4304a32`. **Compare response → Export comparison
+from bundle → Shareable report (HTML)…** and
+`response-bundle-export --format html` save the measured design summaries,
+checked limits and embedded charts in one file. The report includes
+the input ZIP SHA-256.
+
+All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk
+checks and eight paired installed desktop/CLI scenarios passed. Three
+HTML reports matched the CLI, and all five embedded charts matched
+separate PNG exports byte for byte. A disjoint comparison includes
+the overlay and reports zero aligned samples. The file also passed
+structural checks after being moved by itself. Concurrent saving retained
+one complete report. Offline exports used zero simulator calls, and all
+45 runtime files matched the commit, wheel and installation. Evidence is in
+`Automatic_Acceptance/portable-comparison-html-2026-12-09/final-proof.json`.
+See [CLI usage](../docs/OPERATIONS.md#export-a-shareable-html-report).
+
 ## CircuForge 0.4.42 Windows handoff — 2026-12-09
 
 P7-C69 packages source `588194a` with detailed bundle inspection in

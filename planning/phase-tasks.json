@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C70",
+          "owner": "Codex",
+          "title": "Export a standalone HTML report from a verified comparison ZIP",
+          "action": "Package the measured design summaries, checked limit verdict and existing response plots in one offline report.",
+          "deliverable": "Standalone HTML export in the desktop and CLI with input ZIP fingerprint and inline plots.",
+          "acceptance": "Match independent PNGs and the verified results, preserve disjoint-sweep behavior, reject invalid evidence and existing destinations, and retain one complete file under concurrent export.",
+          "effort": 5,
+          "dependsOn": ["P7-C69"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted at 4304a32. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C69",
           "owner": "Codex",
           "title": "Package verified comparison inspection for Windows",

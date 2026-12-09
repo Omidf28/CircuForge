@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C70 · Codex · Export a standalone HTML report from a verified comparison ZIP
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Package the measured design summaries, checked limit verdict and existing response plots in one offline report.
+
+**Deliverable:** Standalone HTML export in the desktop and CLI with input ZIP fingerprint and inline plots.
+
+**Acceptance:** Match independent PNGs and the verified results, preserve disjoint-sweep behavior, reject invalid evidence and existing destinations, and retain one complete file under concurrent export.
+
+**Depends on:** P7-C69
+
+**Evidence:** Accepted at 4304a32. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte. See planning/HANDOFF.md.
+
 #### P7-C69 · Codex · Package verified comparison inspection for Windows
 
 Status: done · Estimate: 5 active hours

@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentPortableHtmlComparisonReport": "P7-C70 at 4304a32 exports verified A/B comparison summaries and embedded charts in one offline HTML file. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight installed desktop/CLI scenarios passed. Three HTML files and five embedded charts matched byte for byte.",
   "currentVerifiedBundleInspection": "P7-C68 at 97fba30 displays the verified A/B comparison and adds response-verify-bundle --details. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed desktop/CLI scenarios passed, including the no-overlap result.",
   "currentOriginalBundleReport": "P7-C66 at fa2e10b saves the original verified JSON report from the desktop and CLI. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and eight paired installed scenarios passed. Three reports and repacked comparison ZIPs matched byte for byte.",
   "currentDesktopDirectBundleComparisonExport": "P7-C64 at 84d9c6b exports an overlay, difference CSV or difference PNG from a verified comparison in the desktop. All 731 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and nine installed desktop/CLI scenarios passed. Four exports matched the CLI byte for byte.",
