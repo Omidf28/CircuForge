@@ -47,6 +47,12 @@ jobs:
           mkdir -p evidence
           .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/integration/test_kicad_board.py
           cmp examples/rc-lowpass.kicad_pcb evidence/rc-lowpass.kicad_pcb
+      - name: Run design rules on the unrouted reference board
+        run: |
+          mkdir -p "$RUNNER_TEMP/circuforge-kicad"
+          KICAD_CONFIG_HOME="$RUNNER_TEMP/circuforge-kicad" \
+            kicad-cli pcb drc --format json --units mm --severity-all \
+            --output evidence/rc-lowpass-native-drc.json evidence/rc-lowpass.kicad_pcb
       - name: Keep the schematic, board and observed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
