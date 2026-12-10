@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C78 · Codex · Set exact bounds in comparison plots
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Allow precise numeric zoom in the active chart tab and sync the inputs with pan, zoom and view history.
+
+**Deliverable:** Editable frequency limits for the comparison plot and reproducible visible-band CSV selection.
+
+**Acceptance:** Verify precise shared-axis limits, invalid input handling, tab independence, view history, disjoint plot navigation and byte-identical CLI exports.
+
+**Depends on:** P7-C77
+
+**Evidence:** Accepted f907c4b. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Exact bounds worked in five chart views, and four CSV intervals matched the CLI, including two selected numerically. See docs/DESKTOP.md and planning/HANDOFF.md.
+
 #### P7-C77 · Codex · Package comparison sub-band export for Windows
 
 Status: done · Estimate: 5 active hours

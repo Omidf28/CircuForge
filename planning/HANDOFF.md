@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Set exact comparison plot bounds — 2026-12-10
+
+P7-C78 adds **Minimum (Hz)**, **Maximum (Hz)** and **Set range** in
+interactive comparison plots. The fields follow the active tab and its
+view history. Applying a valid range updates the gain and phase axes
+of that tab. The same range can be saved using **Save visible band CSV…**.
+
+Source `f907c4b` passed 733 tests, 27 real installed CLI/HTTP simulator
+calls, five withdrawn Tk checks and seven installed comparison
+scenarios. Five chart views accepted exact bounds. Four CSV intervals
+matched the CLI byte for byte, including two set with the new controls.
+All eight endpoint rows matched independent calculations from the
+archived responses. Offline comparison checks made zero simulator
+calls and all 46 runtime files matched the commit, wheel and install.
+The isolated preview launcher passed two checks without opening a
+window. See [DESKTOP.md](../docs/DESKTOP.md#explore-the-comparison-plots)
+and `Automatic_Acceptance/precise-comparison-zoom-2026-12-10/final-proof.json`.
+
 ## CircuForge 0.4.46 Windows handoff — 2026-12-09
 
 P7-C77 packages source `12e278f` with visible-band CSV export in the

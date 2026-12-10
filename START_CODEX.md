@@ -1,6 +1,10 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-09)
+## Current continuation (2026-12-10)
+
+The development desktop accepts exact frequency bounds in interactive
+comparison plots. Set the range in the active tab and use its navigation
+history or export the resulting interval as CSV. See docs/DESKTOP.md.
 
 The local 0.4.46 Windows handoff includes visible-band CSV export and a
 checked 1200–1700 Hz example. See docs/LOCAL_RELEASE.md.

@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C78",
+          "owner": "Codex",
+          "title": "Set exact bounds in comparison plots",
+          "action": "Allow precise numeric zoom in the active chart tab and sync the inputs with pan, zoom and view history.",
+          "deliverable": "Editable frequency limits for the comparison plot and reproducible visible-band CSV selection.",
+          "acceptance": "Verify precise shared-axis limits, invalid input handling, tab independence, view history, disjoint plot navigation and byte-identical CLI exports.",
+          "effort": 5,
+          "dependsOn": ["P7-C77"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted f907c4b. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Exact bounds worked in five chart views, and four CSV intervals matched the CLI, including two selected numerically. See docs/DESKTOP.md and planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C77",
           "owner": "Codex",
           "title": "Package comparison sub-band export for Windows",
