@@ -1,6 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-10)
+## Current continuation (2026-12-11)
+
+Phase 8 can export a linked KiCad project ZIP for the reference RC
+schematic and current placement. KiCad 9.0.9 verified schematic
+parity before and after saving the board. The layout is unrouted.
+See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
 The local 0.4.49 Windows handoff packages manual placement and the
 linked 3D preview with a verified reference layout. See

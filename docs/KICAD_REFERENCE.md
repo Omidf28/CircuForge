@@ -35,6 +35,41 @@ The scope is schematic connectivity. The P8 feasibility decision
 governs the placement editor and 3D preview.
 [Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48576782854).
 
+## Linked schematic and board project
+
+The project exporter puts the editable schematic, unrouted two-layer PCB
+and KiCad project file in one ZIP. It assigns standard footprints to the
+schematic symbols and stores their IDs in the matching PCB footprints.
+The PCB uses KiCad's root-sheet net names `/VIN`, `/VOUT` and `/GND`.
+
+Run the exporter from an environment in which CircuForge is installed.
+Omit `--layout` for the default board or pass a saved placement JSON.
+
+```powershell
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --output rc-lowpass-project.zip
+Expand-Archive -LiteralPath rc-lowpass-project.zip -DestinationPath rc-lowpass-project
+```
+
+Keep the three extracted files together and open `rc-lowpass.kicad_pro`
+in KiCad. The project keeps the component placement and the schematic
+associations. Its four connections remain open until the board is routed.
+
+Run the native parity check with the board and schematic in the same folder.
+The JSON report lists the schematic parity findings and the open connections.
+
+```powershell
+kicad-cli pcb drc --schematic-parity --severity-all --format json --output parity.json rc-lowpass-project/rc-lowpass.kicad_pcb
+```
+
+KiCad 9.0.9 matched three footprints and seven pad memberships on the
+default and rotated placements. All symbol links survived a native
+board save and reopen. Both placements had zero schematic-parity
+findings and four expected open connections. A changed pad net and
+a changed resistor value each produced a parity finding. All six
+project tests and 778 Windows regression tests passed. An installed
+Windows wheel also exported the three-file ZIP from outside the checkout.
+[Tested project and reports](https://github.com/Omidf28/CircuForge/actions/runs/48648298294).
+
 References
 [KiCad schematic file format](https://dev-docs.kicad.org/en/file-formats/sexpr-schematic/) and
 [KiCad CLI reference](https://docs.kicad.org/9.0/en/cli/cli.html).

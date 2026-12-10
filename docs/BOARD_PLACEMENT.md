@@ -40,6 +40,9 @@ with a 1.6 mm thickness. The translucent component bodies are
 footprint-based placeholders with illustrative heights. The preview
 supports geometry review of the reference circuit.
 
+For a project containing both the schematic and the current layout, use
+the [linked KiCad project exporter](KICAD_REFERENCE.md#linked-schematic-and-board-project).
+
 ## Export the layout to KiCad
 
 Choose **Export PCB…** in the development desktop and save to a new

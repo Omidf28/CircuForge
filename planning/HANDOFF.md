@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## Linked reference RC project for KiCad — 2026-12-11
+
+P8-C8 makes the editable schematic, unrouted two-layer PCB and project
+descriptor available together in one ZIP. KiCad 9.0.9 matched all
+three footprints and seven pads on both the default and rotated
+layouts, with zero parity findings before and after native board save.
+It identified an altered pad assignment and a changed resistance value.
+Six project tests and 778 Windows regression tests passed. The project
+export worked from an installed wheel on Windows.
+[Usage](../docs/KICAD_REFERENCE.md#linked-schematic-and-board-project) ·
+[Verified project and reports](https://github.com/Omidf28/CircuForge/actions/runs/48648298294).
+
 ## KiCad design-rule check for reference placement — 2026-12-10
 
 P8-C7 adds `scripts/check_kicad_placement.py` and a JSON receipt

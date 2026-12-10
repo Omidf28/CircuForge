@@ -1944,6 +1944,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 3b3bf53. All 12 checker tests passed in GitHub Actions run 48634066523, including three native KiCad 9.0.9 controls. Four expected opens matched the seven pad IDs on both positive layouts. Three footprint-library availability warnings remained visible on each. A silkscreen edge violation and invalid open-pad pairs failed the checks. See docs/BOARD_PLACEMENT.md.
 
+#### P8-C8 · Codex · Export a linked KiCad schematic and unrouted PCB project
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Bundle the editable schematic, board and project settings with matching symbol IDs, footprint assignments and root-sheet net names.
+
+**Deliverable:** Reproducible project ZIP export and a verified default reference project.
+
+**Acceptance:** KiCad verifies both the default and an edited placement with zero parity findings, preserves all links after a native board save and detects net and value mismatches.
+
+**Depends on:** P8-C6, P8-C7
+
+**Evidence:** Accepted 8309ee7. All six project tests passed in GitHub Actions run 48648298294 using KiCad 9.0.9. The two positive layouts retained three symbol links and seven pad memberships with zero parity findings and four expected opens after native save. KiCad detected the deliberately changed pad net and resistor value. All 778 Windows tests and an installed project ZIP export passed. See docs/KICAD_REFERENCE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

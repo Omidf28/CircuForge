@@ -10,7 +10,8 @@ the desktop and load the bundled layout.
 
 The development desktop can export the current RC placement as an editable
 unrouted board for KiCad. [Sample PCB](examples/rc-lowpass.kicad_pcb) ·
-[Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad).
+[Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
+[Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
