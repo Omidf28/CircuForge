@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentVisibleComparisonBandJson": "P7-C82 at 17e1ca5 saves a re-verifiable comparison report for the visible viewport or explicit CLI bounds. All 733 tests, 27 real installed CLI/HTTP calls, three installed withdrawn Tk checks and eight scenarios passed. Six reports matched both CLI comparisons and reverified after repacking.",
   "currentVisibleComparisonBandInspection": "P7-C80 at 827f063 displays signed peak differences, frequencies, sample count and recorded limit checks for the active view. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries matched the CLI and twelve peaks matched independent interpolation.",
   "currentPreciseComparisonZoom": "P7-C78 at f907c4b sets exact plot bounds within the active tab. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Five chart views accepted exact bounds and four CSV intervals matched the CLI, including two selected numerically.",
   "currentComparisonSubBandExport": "P7-C76 at 316a54d exports a CSV from the visible plot interval or explicit CLI bounds. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Four exports matched independent design comparisons and eight endpoints were recomputed independently.",
@@ -941,6 +942,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C82",
+          "owner": "Codex",
+          "title": "Export a verified sub-band as JSON",
+          "action": "Save a visible or explicit comparison band with signed peaks, recorded limit checks and waveform fingerprints.",
+          "deliverable": "Re-verifiable JSON from desktop and CLI and a preserved original-report export.",
+          "acceptance": "Match visible-band results and direct comparisons, reject invalid bounds, preserve existing outputs and repack using the original measurements.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C81"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 17e1ca5. All 733 tests, 27 installed CLI/HTTP calls, three installed withdrawn Tk checks and eight installed scenarios passed. Six reports matched the CLI and reverified after repacking. See planning/HANDOFF.md."
+        },
         {
           "id": "P7-C81",
           "owner": "Codex",

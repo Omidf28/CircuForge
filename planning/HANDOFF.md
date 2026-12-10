@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Save visible-band JSON — 2026-12-10
+
+P7-C82 adds **Save band JSON…** to interactive comparison plots.
+It writes the current verified interval with signed peaks, recorded
+limit checks and both response fingerprints. The CLI equivalent is
+`response-bundle-export --format json --frequency-band-hz MIN MAX`.
+JSON export without explicit bounds preserves the original report bytes.
+
+Source `17e1ca5` passed 733 tests, 27 real installed CLI/HTTP calls,
+three installed withdrawn Tk tests and eight installed comparison
+scenarios. Six desktop reports matched the CLI and the explicit
+A/B comparison. All six repacked and reverified with the original
+measurements, and their original-report exports matched byte for byte.
+Offline verification made zero simulator calls. All 46 runtime files
+matched the commit, wheel and isolated installation. See
+`Automatic_Acceptance/export-visible-band-json-2026-12-10/final-proof.json`.
+
 ## CircuForge 0.4.48 Windows handoff — 2026-12-10
 
 P7-C81 packages visible-band inspection from source `a2f6a6b`.

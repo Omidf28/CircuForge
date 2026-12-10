@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C82",
+          "owner": "Codex",
+          "title": "Export a verified sub-band as JSON",
+          "action": "Save a visible or explicit comparison band with signed peaks, recorded limit checks and waveform fingerprints.",
+          "deliverable": "Re-verifiable JSON from desktop and CLI and a preserved original-report export.",
+          "acceptance": "Match visible-band results and direct comparisons, reject invalid bounds, preserve existing outputs and repack using the original measurements.",
+          "effort": 5,
+          "dependsOn": ["P7-C81"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 17e1ca5. All 733 tests, 27 installed CLI/HTTP calls, three installed withdrawn Tk checks and eight installed scenarios passed. Six reports matched the CLI and reverified after repacking. See planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C81",
           "owner": "Codex",
           "title": "Package visible-band inspection for Windows",

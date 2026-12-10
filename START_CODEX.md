@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-10)
 
+The development desktop exports the visible comparison band as a
+re-verifiable JSON report. The CLI accepts the same explicit bounds.
+See docs/DESKTOP.md and docs/OPERATIONS.md.
+
 The local 0.4.48 Windows handoff includes **Inspect visible band**.
 The quickstart reproduces both signed peaks, the phase limit verdict
 and the 33-row CSV for 1200–1700 Hz. See docs/LOCAL_RELEASE.md.
