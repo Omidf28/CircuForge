@@ -1,9 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.48 handoff** shows the signed gain and phase
-peaks and the recorded limit verdict for the visible comparison band.
-It includes a checked 1200–1700 Hz example.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0448-windows-handoff--2026-12-10) ·
+The **local Windows 0.4.49 handoff** includes manual placement and a
+linked 3D preview for the reference RC board. Open **RC board…** in
+the desktop and load the bundled layout.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0449-windows-handoff--2026-12-10) ·
+[Board placement](docs/BOARD_PLACEMENT.md) ·
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 

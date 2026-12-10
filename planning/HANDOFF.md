@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.49 Windows handoff — 2026-12-10
+
+P8-C5 packages manual placement and the linked 3D preview from
+`2c9b0b1`. All 763 Windows tests, 27 installed CLI/HTTP simulator
+calls and 70 archive checksums passed. Fresh installation and
+upgrade from 0.4.48 both passed the packaged-board walkthrough.
+They reproduced the same saved scene and seven pad positions while
+preserving the camera. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0449-windows-handoff--2026-12-10).
+
 ## Reference RC placement and 3D preview — 2026-12-10
 
 The owner approved P8-H1 for the reference RC circuit and its two-layer

@@ -1,5 +1,26 @@
 # Local handoff bundles
 
+## CircuForge 0.4.49 Windows handoff — 2026-12-10
+
+`Releases/CircuForge-0.4.49-local-2c9b0b1-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and measured examples. The
+2,570,516-byte ZIP has SHA-256 `f37cfda6183709fc01a9e70ba3069473db4a9e7eee7ffa10546852ee9d9386d0`.
+Start the checked local installation with
+`Releases/v0449/Open CircuForge 0.4.49.cmd`.
+
+Choose **RC board…** and open `examples/rc-board-layout.json`.
+Move or rotate the three components and open **3D preview…** to
+follow the same layout. The board is 40 × 25 mm and has two layers.
+Component bodies appear as labelled placeholders.
+
+Source `2c9b0b1add281462d662fdb9a51ae147fc42048f` passed 763 Windows tests and 27 installed CLI/HTTP
+simulator calls. The separate KiCad integration is documented under
+[P8-C2](KICAD_REFERENCE.md). Both wheels, all 51 runtime files and 70
+archive checksums matched. Fresh installation and upgrade from 0.4.48
+each opened the sample, matched seven pads, detected overlap and off-board
+placement, preserved the 3D camera and restored the saved scene. Both
+launcher checks passed. See `Releases/v0449/final-proof.json`.
+
 ## CircuForge 0.4.48 Windows handoff — 2026-12-10
 
 `Releases/CircuForge-0.4.48-local-a2f6a6b-py312.zip` contains the Python 3.12

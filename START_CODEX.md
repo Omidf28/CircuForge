@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-10)
 
+The local 0.4.49 Windows handoff packages manual placement and the
+linked 3D preview with a verified reference layout. See
+docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
+
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement and linked 3D preview.
 See docs/BOARD_PLACEMENT.md for the prototype scope and controls.

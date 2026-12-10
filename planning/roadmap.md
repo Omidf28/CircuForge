@@ -1902,6 +1902,20 @@ Status: done · Estimate: 12 active hours · Optional
 
 **Evidence:** Accepted a4426ad. Withdrawn widget tests checked 40 × 25 mm board extents, seven transformed pad positions, camera preservation, live updates and a reproducible reopened scene. Placeholder component bodies are labelled. The 763 local regression tests passed.
 
+#### P8-C5 · Codex · Package reference board placement and 3D for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build the Windows handoff with the verified placement editor, live 3D preview and a sample board layout.
+
+**Deliverable:** Verified wheel, Windows ZIP, launcher and example layout.
+
+**Acceptance:** Verify a fresh install and upgrade from 0.4.48, including both geometry warnings, seven pin positions, camera and saved-scene round-trip.
+
+**Depends on:** P8-C4
+
+**Evidence:** Accepted 0.4.49 at 2c9b0b1. All 763 Windows tests, 27 installed CLI/HTTP calls and 70 archive checksums passed. Fresh installation and upgrade from 0.4.48 reproduced the same board scene. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
