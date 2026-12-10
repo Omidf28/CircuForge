@@ -1,0 +1,198 @@
+"""Screen-local placement editor for the reference RC board."""
+
+from pathlib import Path
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from circuforge.domain.board_placement import (
+    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
+    courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
+)
+
+
+class BoardEditor(ttk.Frame):
+    def __init__(self, parent):
+        super().__init__(parent, padding=12)
+        self.layout = reference_layout()
+        self.selected = tk.StringVar(self, value="J1")
+        self.x = tk.StringVar(self)
+        self.y = tk.StringVar(self)
+        self.angle = tk.StringVar(self)
+        self.notice = tk.StringVar(self)
+        self.geometry_notice = tk.StringVar(self)
+        self.drag_offset: tuple[float, float] | None = None
+
+        self.file_actions = ttk.Frame(self)
+        self.file_actions.pack(fill="x")
+        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout)):
+            ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
+        ttk.Label(self.file_actions, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
+
+        controls = ttk.Frame(self)
+        controls.pack(fill="x", pady=6)
+        ttk.Label(controls, text="Part").pack(side="left")
+        selector = ttk.Combobox(controls, textvariable=self.selected, values=tuple(FOOTPRINTS), width=4, state="readonly")
+        selector.pack(side="left", padx=5)
+        selector.bind("<<ComboboxSelected>>", self._refresh)
+        for label, value in (("X (mm)", self.x), ("Y (mm)", self.y)):
+            ttk.Label(controls, text=label).pack(side="left", padx=(6, 2))
+            entry = ttk.Entry(controls, textvariable=value, width=8)
+            entry.pack(side="left")
+            entry.bind("<Return>", self.apply_position)
+        ttk.Button(controls, text="Move", command=self.apply_position).pack(side="left", padx=5)
+        ttk.Button(controls, text="Rotate 90°", command=self.rotate).pack(side="left")
+        ttk.Label(controls, textvariable=self.angle).pack(side="left", padx=5)
+
+        self.canvas = tk.Canvas(self, width=630, height=390, background="#eef1f4", highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Configure>", self._draw)
+        self.canvas.bind("<ButtonPress-1>", self._start_drag)
+        self.canvas.bind("<B1-Motion>", self._drag)
+        self.canvas.bind("<ButtonRelease-1>", self._end_drag)
+        ttk.Label(self, text="Dashed lines show net connections.").pack(anchor="w", pady=(6, 0))
+        ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
+        ttk.Label(self, textvariable=self.notice, wraplength=540).pack(anchor="w")
+        self._refresh()
+
+    @property
+    def active_part(self) -> Placement:
+        return next(part for part in self.layout.placements if part.ref == self.selected.get())
+
+    def _refresh(self, event=None):
+        part = self.active_part
+        self.x.set(f"{part.x_mm:g}")
+        self.y.set(f"{part.y_mm:g}")
+        self.angle.set(f"{part.rotation_deg}°")
+        self.geometry_notice.set(" · ".join(geometry_issues(self.layout)) or "Placement geometry fits the board.")
+        self._draw()
+
+    def _transform(self) -> tuple[float, float, float]:
+        width = max(self.canvas.winfo_width(), 60)
+        height = max(self.canvas.winfo_height(), 60)
+        scale = min((width - 40) / BOARD_WIDTH_MM, (height - 40) / BOARD_HEIGHT_MM)
+        return scale, (width - BOARD_WIDTH_MM * scale) / 2, (height - BOARD_HEIGHT_MM * scale) / 2
+
+    def _draw(self, event=None):
+        canvas = self.canvas
+        canvas.delete("all")
+        scale, left, top = self._transform()
+
+        def xy(x, y):
+            return left + x * scale, top + y * scale
+
+        canvas.create_rectangle(*xy(0, 0), *xy(BOARD_WIDTH_MM, BOARD_HEIGHT_MM),
+                                fill="#184b3d", outline="#10372c")
+        endpoints: dict[str, list[tuple[float, float]]] = {}
+        for part in self.layout.placements:
+            for pad in placed_pads(part):
+                endpoints.setdefault(pad.net, []).append(xy(pad.x_mm, pad.y_mm))
+        for points in endpoints.values():
+            for point in points[1:]:
+                canvas.create_line(*points[0], *point, fill="#94c2b9", dash=(4, 4))
+
+        for part in self.layout.placements:
+            x1, y1, x2, y2 = courtyard(part)
+            active = part.ref == self.selected.get()
+            canvas.create_rectangle(*xy(x1, y1), *xy(x2, y2), outline="#fde68a" if active else "#bac7c3",
+                                    fill="#2c5e50", width=2 if active else 1)
+            for index, pad in enumerate(placed_pads(part), 1):
+                pad_box = (*xy(pad.x_mm - pad.width_mm / 2, pad.y_mm - pad.height_mm / 2),
+                           *xy(pad.x_mm + pad.width_mm / 2, pad.y_mm + pad.height_mm / 2))
+                draw = canvas.create_oval if pad.drill_mm and index != 1 else canvas.create_rectangle
+                draw(*pad_box, outline="", fill="#f3c76e")
+                if pad.drill_mm:
+                    radius = pad.drill_mm / 2
+                    canvas.create_oval(*xy(pad.x_mm - radius, pad.y_mm - radius),
+                                       *xy(pad.x_mm + radius, pad.y_mm + radius), fill="#102823", outline="")
+            canvas.create_text(*xy((x1 + x2) / 2, y1 - 1), text=part.ref, fill="#ffffff")
+
+    def _board_point(self, event) -> tuple[float, float]:
+        scale, left, top = self._transform()
+        return (event.x - left) / scale, (event.y - top) / scale
+
+    def _start_drag(self, event):
+        x, y = self._board_point(event)
+        self.drag_offset = None
+        for part in reversed(self.layout.placements):
+            x1, y1, x2, y2 = courtyard(part)
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                self.selected.set(part.ref)
+                self.drag_offset = part.x_mm - x, part.y_mm - y
+                self._refresh()
+                break
+
+    def _drag(self, event):
+        if self.drag_offset is not None:
+            x, y = self._board_point(event)
+            dx, dy = self.drag_offset
+            self._move(round(x + dx, 2), round(y + dy, 2), self.active_part.rotation_deg)
+
+    def _end_drag(self, event):
+        self.drag_offset = None
+
+    def _move(self, x, y, angle):
+        try:
+            part = Placement(ref=self.active_part.ref, x_mm=x, y_mm=y, rotation_deg=angle)
+        except ValueError:
+            self.notice.set("Use finite coordinates from −1000 to 1000 mm.")
+            return
+        self.notice.set("")
+        self._set_layout(self.layout.place(part))
+
+    def _set_layout(self, layout: BoardLayout):
+        self.layout = layout
+        self._refresh()
+
+    def apply_position(self, event=None):
+        try:
+            x, y = float(self.x.get()), float(self.y.get())
+        except ValueError:
+            self.notice.set("Enter numeric coordinates in millimetres.")
+            return
+        self._move(x, y, self.active_part.rotation_deg)
+
+    def rotate(self):
+        part = self.active_part
+        self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
+
+    def open_layout(self):
+        path = filedialog.askopenfilename(parent=self, filetypes=(("CircuForge layout", "*.json"),))
+        if not path:
+            return
+        try:
+            self._set_layout(load_layout(Path(path)))
+        except (OSError, ValueError) as exc:
+            self.notice.set(f"Could not open layout. {exc}")
+        else:
+            self.notice.set(f"Opened {Path(path).name}")
+
+    def save_layout(self):
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=".json", confirmoverwrite=False,
+                                            filetypes=(("CircuForge layout", "*.json"),))
+        if not path:
+            return
+        try:
+            save_layout(self.layout, Path(path))
+        except OSError as exc:
+            self.notice.set(f"Could not save layout. {exc}")
+        else:
+            self.notice.set(f"Saved {Path(path).name}")
+
+
+def build_editor(window) -> BoardEditor:
+    window.title("CircuForge · Reference RC board")
+    window.geometry("760x570")
+    window.minsize(630, 460)
+    editor = BoardEditor(window)
+    editor.pack(fill="both", expand=True)
+    return editor
+
+
+def main():
+    window = tk.Tk()
+    build_editor(window)
+    window.mainloop()
+
+
+if __name__ == "__main__":
+    main()

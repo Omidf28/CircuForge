@@ -203,6 +203,7 @@ class DesktopApp:
         self.saved_zip_button = ttk.Button(header, text="Open design ZIP…",
                                            command=lambda: self.open_saved_design(archive=True))
         self.saved_zip_button.pack(side="right", padx=(0, 8))
+        ttk.Button(header, text="RC board…", command=self.open_reference_board).pack(side="right", padx=(0, 8))
         body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=20, pady=18)
         body.columnconfigure(1, weight=1)
@@ -1531,6 +1532,11 @@ class DesktopApp:
             self.status.set("Finishing the current job before closing…")
         else:
             self.root.destroy()
+
+    def open_reference_board(self):
+        from circuforge.desktop.board_editor import build_editor
+
+        build_editor(tk.Toplevel(self.root))
 
 
 def main(argv=None):
