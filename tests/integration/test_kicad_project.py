@@ -104,13 +104,26 @@ def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
     report = _parity(cli, work)
     assert len(report["unconnected_items"]) == 4 or scenario == "wrong-pad-net"
     issues = report["schematic_parity"]
+    saved_report = None
     if scenario in ("reference", "rotated"):
         assert not issues
         assert all(item["type"] == "lib_footprint_issues" for item in report["violations"])
+        assert pcbnew.SaveBoard(str(board_path), board)
+        reopened = pcbnew.LoadBoard(str(board_path))
+        after = {fp.GetReference(): fp.GetPath().AsString() for fp in reopened.GetFootprints()}
+        assert after == {ref: "/" + comp.findtext("tstamps") for ref, comp in components.items()}
+        saved_report = _parity(cli, work)
+        assert not saved_report["schematic_parity"]
+        assert len(saved_report["unconnected_items"]) == 4
+        assert not list(reopened.GetTracks()) and not list(reopened.Zones())
     else:
-        assert issues
+        expected = "net_conflict" if scenario == "wrong-pad-net" else "schematic_parity"
+        assert {issue["type"] for issue in issues} == {expected}
     if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
         destination = Path(evidence)
-        shutil.copyfile(work / "parity.json", destination / f"project-{scenario}-parity.json")
+        (destination / f"project-{scenario}-parity.json").write_text(json.dumps(report, indent=2) + "\n",
+                                                                    encoding="utf-8")
+        if saved_report is not None:
+            (destination / f"project-{scenario}-resaved-parity.json").write_bytes((work / "parity.json").read_bytes())
         if scenario == "reference":
             shutil.copyfile(archive, destination / "rc-lowpass-kicad-project.zip")
