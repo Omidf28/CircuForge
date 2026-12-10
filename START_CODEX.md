@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-10)
 
+The local 0.4.47 Windows handoff includes exact plot zoom. The quickstart
+reproduces the 1200–1700 Hz CSV with numeric plot bounds or the CLI.
+See docs/LOCAL_RELEASE.md.
+
 The development desktop accepts exact frequency bounds in interactive
 comparison plots. Set the range in the active tab and use its navigation
 history or export the resulting interval as CSV. See docs/DESKTOP.md.

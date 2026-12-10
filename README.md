@@ -1,9 +1,9 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.46 handoff** exports the visible comparison
-interval as CSV. It includes a portable comparison and a checked
-1200–1700 Hz sub-band example.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0446-windows-handoff--2026-12-09) ·
+The **local Windows 0.4.47 handoff** lets you set exact frequency
+bounds in an interactive comparison plot and save its visible
+interval as CSV. It includes a checked 1200–1700 Hz example.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0447-windows-handoff--2026-12-10) ·
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 

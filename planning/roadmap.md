@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C79 · Codex · Package exact comparison zoom for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with numeric plot bounds and a reproducible sub-band example.
+
+**Deliverable:** Reproducible wheel, verified ZIP, checked launcher and quickstart for a 1200–1700 Hz export.
+
+**Acceptance:** Verify fresh installation and upgrade, exact limits in five views, byte-identical exported data, archive integrity and offline replay.
+
+**Depends on:** P7-C78
+
+**Evidence:** Accepted 0.4.47 at b04a022. All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 checksums passed. Fresh installation and upgrade from 0.4.46 each passed seven scenarios and five exact zoom views. See docs/LOCAL_RELEASE.md.
+
 #### P7-C78 · Codex · Set exact bounds in comparison plots
 
 Status: done · Estimate: 5 active hours

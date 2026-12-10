@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C79",
+          "owner": "Codex",
+          "title": "Package exact comparison zoom for Windows",
+          "action": "Build and verify a local Windows handoff with numeric plot bounds and a reproducible sub-band example.",
+          "deliverable": "Reproducible wheel, verified ZIP, checked launcher and quickstart for a 1200–1700 Hz export.",
+          "acceptance": "Verify fresh installation and upgrade, exact limits in five views, byte-identical exported data, archive integrity and offline replay.",
+          "effort": 5,
+          "dependsOn": ["P7-C78"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 0.4.47 at b04a022. All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 checksums passed. Fresh installation and upgrade from 0.4.46 each passed seven scenarios and five exact zoom views. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C78",
           "owner": "Codex",
           "title": "Set exact bounds in comparison plots",

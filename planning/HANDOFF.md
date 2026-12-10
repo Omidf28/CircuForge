@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.47 Windows handoff — 2026-12-10
+
+P7-C79 packages exact plot zoom from source `b04a022`. All 733
+tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk
+tests and 69 archive checksums passed. Fresh installation and upgrade
+from 0.4.46 each passed seven plotting scenarios and five exact zoom
+views. The quickstart and both installations reproduced the included
+1200–1700 Hz table. See
+[LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0447-windows-handoff--2026-12-10).
+
 ## Set exact comparison plot bounds — 2026-12-10
 
 P7-C78 adds **Minimum (Hz)**, **Maximum (Hz)** and **Set range** in
