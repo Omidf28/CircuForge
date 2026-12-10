@@ -99,6 +99,19 @@ def test_kicad_board_placement_survives_native_save(pcbnew, tmp_path, name, layo
         (evidence / "rc-lowpass-kicad-resaved.kicad_pcb").write_bytes(reopened.read_bytes())
 
 
+def test_kicad_can_edit_a_footprint_and_keep_its_nets(pcbnew, tmp_path):
+    target = tmp_path / "reference.kicad_pcb"
+    export_reference_board(reference_layout(), target)
+    board = _read_board(pcbnew, target, reference_layout())
+    header = next(part for part in board.GetFootprints() if part.GetReference() == "J1")
+    header.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(11), pcbnew.FromMM(10)))
+    header.SetOrientation(pcbnew.EDA_ANGLE(-180, pcbnew.DEGREES_T))
+    changed = tmp_path / "edited in KiCad.kicad_pcb"
+    assert pcbnew.SaveBoard(str(changed), board)
+    edited = reference_layout().place(Placement(ref="J1", x_mm=11, y_mm=10, rotation_deg=180))
+    _read_board(pcbnew, changed, edited)
+
+
 @pytest.mark.parametrize(("before", "after", "message"), [
     ('(net 1 "VIN") (uuid', '(net 2 "VOUT") (uuid', "net membership"),
     ("(at 26 15 -90)", "(at 26 15 90)", "footprint angle"),

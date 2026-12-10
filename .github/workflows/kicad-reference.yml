@@ -1,4 +1,4 @@
-name: KiCad reference schematic
+name: KiCad reference schematic and board
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - scripts/kicad_reference_rc.py
       - scripts/kicad_reference_board.py
       - examples/passive-registry-v1.json
+      - examples/rc-lowpass.kicad_pcb
       - tests/**/test_kicad_reference.py
       - tests/**/test_kicad_board.py
 
@@ -45,6 +46,7 @@ jobs:
         run: |
           mkdir -p evidence
           .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/integration/test_kicad_board.py
+          cmp examples/rc-lowpass.kicad_pcb evidence/rc-lowpass.kicad_pcb
       - name: Keep the schematic, board and observed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
