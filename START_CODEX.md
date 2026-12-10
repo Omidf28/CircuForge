@@ -2,10 +2,9 @@
 
 ## Current continuation (2026-12-10)
 
-Phase 8 has an accepted ideal passive registry and a verified KiCad
-reference schematic. See docs/PASSIVE_REGISTRY.md and
-docs/KICAD_REFERENCE.md. The placement and 3D tasks depend on the
-P8 feasibility decision.
+Phase 8 includes the verified passive registry, KiCad reference
+schematic, manual board placement and linked 3D preview.
+See docs/BOARD_PLACEMENT.md for the prototype scope and controls.
 
 The development desktop exports the visible comparison band as a
 re-verifiable JSON report. The CLI accepts the same explicit bounds.

@@ -1699,6 +1699,8 @@
       "id": "P8",
       "number": 8,
       "title": "Decide constrained PCB research",
+      "gateStatus": "passed",
+      "gateEvidence": "Owner approved the constrained two-layer placement and linked 3D prototype on 2026-12-10 after P8-C2 verified the reference schematic. P8-C3 and P8-C4 passed automated geometry and round-trip checks. See docs/BOARD_PLACEMENT.md.",
       "window": "After validated core",
       "outcome": "KiCad export feasibility, with optional manual component placement and a 3D preview in CircuForge.",
       "gate": "Record an explicit feasibility decision based on a validated model and a tested KiCad export. A go decision is required before prototyping the placement editor or 3D preview.",
@@ -1748,7 +1750,9 @@
           "dependsOn": [
             "P8-C2"
           ],
-          "status": "todo"
+          "status": "done",
+          "acceptanceMode": "owner",
+          "evidence": "Owner explicitly approved P8-H1 on 2026-12-10 for the reference RC design. The prototype uses a 40 × 25 mm rectangular two-layer board, top placement, standard R/C 0805 footprints and a 1 × 3 vertical 2.54 mm header."
         },
         {
           "id": "P8-C3",
@@ -1759,7 +1763,9 @@
           "acceptance": "An automated round-trip preserves component identities, connectivity, positions and rotations. Detect out-of-board and overlapping footprints. Placement checks cover geometry only.",
           "effort": 12,
           "dependsOn": ["P8-H1"],
-          "status": "todo",
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted f643ee8. Three footprint courtyards and seven pad memberships matched the source library and verified KiCad netlist. Withdrawn widget and model tests passed move/rotate, save/reopen, overlap detection and out-of-board checks.",
           "optional": true
         },
         {
@@ -1771,7 +1777,9 @@
           "acceptance": "Check board scale and component positions and orientations against the 2D layout. Moving a component updates its 3D placement, and reopening the layout reproduces the scene. Missing geometry remains identifiable.",
           "effort": 12,
           "dependsOn": ["P8-C3"],
-          "status": "todo",
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted a4426ad. Withdrawn widget tests checked 40 × 25 mm board extents, seven transformed pad positions, camera preservation, live updates and a reproducible reopened scene. Placeholder component bodies are labelled. The 763 local regression tests passed.",
           "optional": true
         }
       ]

@@ -1828,9 +1828,9 @@ Status: deferred · Estimate: 4 active hours
 
 **Exit gate:** Record an explicit feasibility decision based on a validated model and a tested KiCad export. A go decision is required before prototyping the placement editor or 3D preview.
 
-**Gate status:** pending
+**Gate status:** passed
 
-**Gate evidence:** Not recorded
+**Gate evidence:** Owner approved the constrained two-layer placement and linked 3D prototype on 2026-12-10 after P8-C2 verified the reference schematic. P8-C3 and P8-C4 passed automated geometry and round-trip checks. See docs/BOARD_PLACEMENT.md.
 
 #### P8-C1 · Codex · Component registry and model compatibility
 
@@ -1862,7 +1862,7 @@ Status: done · Estimate: 10 active hours
 
 #### P8-H1 · Human · Decide constrained PCB research
 
-Status: todo · Estimate: 4 active hours
+Status: done · Estimate: 4 active hours
 
 **Action:** Review the export proof of concept and decide whether to prototype a CircuForge placement editor and 3D preview for a simple two-layer board.
 
@@ -1872,11 +1872,11 @@ Status: todo · Estimate: 4 active hours
 
 **Depends on:** P8-C2
 
-**Evidence:** Not recorded
+**Evidence:** Owner explicitly approved P8-H1 on 2026-12-10 for the reference RC design. The prototype uses a 40 × 25 mm rectangular two-layer board, top placement, standard R/C 0805 footprints and a 1 × 3 vertical 2.54 mm header.
 
 #### P8-C3 · Codex · Manual component placement in CircuForge
 
-Status: todo · Estimate: 12 active hours · Optional
+Status: done · Estimate: 12 active hours · Optional
 
 **Action:** Let the user drag and rotate components with verified footprints on the top side of a simple rectangular two-layer board. Save positions and orientations in board coordinates in millimetres.
 
@@ -1886,11 +1886,11 @@ Status: todo · Estimate: 12 active hours · Optional
 
 **Depends on:** P8-H1
 
-**Evidence:** Not recorded
+**Evidence:** Accepted f643ee8. Three footprint courtyards and seven pad memberships matched the source library and verified KiCad netlist. Withdrawn widget and model tests passed move/rotate, save/reopen, overlap detection and out-of-board checks.
 
 #### P8-C4 · Codex · 3D preview of the placed board
 
-Status: todo · Estimate: 12 active hours · Optional
+Status: done · Estimate: 12 active hours · Optional
 
 **Action:** Render the same board and placements in a CircuForge preview with orbit and zoom. Use verified component models where available and label placeholders for missing geometry.
 
@@ -1900,7 +1900,7 @@ Status: todo · Estimate: 12 active hours · Optional
 
 **Depends on:** P8-C3
 
-**Evidence:** Not recorded
+**Evidence:** Accepted a4426ad. Withdrawn widget tests checked 40 × 25 mm board extents, seven transformed pad positions, camera preservation, live updates and a reproducible reopened scene. Placeholder component bodies are labelled. The 763 local regression tests passed.
 
 ## Codex and Freebuff collaboration
 

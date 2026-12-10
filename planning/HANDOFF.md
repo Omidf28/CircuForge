@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Reference RC placement and 3D preview — 2026-12-10
+
+The owner approved P8-H1 for the reference RC circuit and its two-layer
+board. P8-C3 at `f643ee8` provides manual top-side placement on a
+40 × 25 mm board. The layout stores positions and quarter-turn
+rotations in millimetres. All three courtyard geometries and seven pin
+memberships matched the source footprints and P8-C2 KiCad XML.
+
+P8-C4 at `a4426ad` adds a 3D preview linked to the same placement.
+Withdrawn widget tests verified dragging, rotation, geometry
+feedback, save/reopen, the live preview and camera preservation.
+The component bodies are labelled placeholders. All 763 local
+regression tests passed. The previous KiCad integration remains
+recorded under P8-C2. See [BOARD_PLACEMENT.md](../docs/BOARD_PLACEMENT.md)
+and `Automatic_Acceptance/rc-placement-2026-12-10/final-proof.json`.
+
 ## KiCad reference schematic — 2026-12-10
 
 P8-C2 is complete at `8167595`. The exporter produces one editable
