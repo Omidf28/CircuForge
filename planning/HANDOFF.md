@@ -8,7 +8,8 @@ connections per network. KiCad 9.0.9 reported four expected opens
 and three footprint-library availability warnings for both the
 reference and rotated placements. A valid courtyard placement with
 silkscreen at the board edge failed the native rule check. All 12
-checker tests passed. The example remains unrouted.
+checker tests passed. The Windows suite with ngspice passed 776 tests,
+with native KiCad integrations run separately. The example remains unrouted.
 [Usage](../docs/BOARD_PLACEMENT.md#check-placement-before-routing) ·
 [Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48634066523).
 
