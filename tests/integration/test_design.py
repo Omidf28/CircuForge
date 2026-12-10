@@ -347,6 +347,9 @@ def test_export_directly_from_response_bundle_reuses_band_and_limits(real_design
 
 @pytest.mark.integration
 def test_bundle_csv_sub_band_reuses_measurements_and_recorded_limits(real_designs, tmp_path, capsys):
+    from circuforge.evaluation.response_bundle import load_response_bundle_plot
+    from circuforge.evaluation.response_comparison import summarize_comparison_band
+
     left = real_designs / "design-lowpass/cli/bundle.zip"
     right = real_designs / "design-target-miss/cli/bundle.zip"
     report, bundle = tmp_path / "comparison.json", tmp_path / "received.zip"
@@ -376,6 +379,20 @@ def test_bundle_csv_sub_band_reuses_measurements_and_recorded_limits(real_design
     assert [float(rows[index]["frequency_hz"]) for index in (0, -1)] == [1150.3, 1560.7]
     assert control["difference_assessment"]["status"] == "outside_limits"
     assert control["difference_assessment"]["metrics"]["phase_deg"]["limit"] == 0
+    receipt, plot = load_response_bundle_plot(bundle)
+    assert receipt["status"] == "comparison_matches" and plot is not None
+    assert main([*compare, *bounds, "--format", "json", "--output", str(tmp_path / "sub-band.json")]) == 0
+    direct = json.loads(capsys.readouterr().out)
+    summary = summarize_comparison_band(plot, frequency_band_hz=(1150.3, 1560.7))
+    assert summary == {key: value for key, value in direct.items()
+                       if key not in {"status", "output", "response_fingerprints"}}
+    for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
+        peak = max(rows, key=lambda row: abs(float(row[column])))
+        assert summary["difference_peaks"][metric] == {
+            "frequency_hz": float(peak["frequency_hz"]), "delta": float(peak[column]),
+        }
+    with pytest.raises(ValueError, match="within the verified comparison range"):
+        summarize_comparison_band(plot, frequency_band_hz=(999, 1300))
     assert main(selected) == 2
     assert "already exists" in json.loads(capsys.readouterr().err)["error"]
     assert output.read_bytes() == data

@@ -10,7 +10,8 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from circuforge.evaluation.response_comparison import (
-    ResponseComparisonPlot, draw_verified_response_plot, validate_frequency_band, write_comparison_band_csv,
+    ResponseComparisonPlot, draw_verified_response_plot, summarize_comparison_band, validate_frequency_band,
+    write_comparison_band_csv,
 )
 
 
@@ -163,15 +164,45 @@ class _FrequencyInspector(ttk.Frame):
             toolbar.canvas.draw_idle()
 
 
-def _save_visible_band(window, plot: ResponseComparisonPlot, visible, notice: StringVar) -> None:
+def _visible_band(plot: ResponseComparisonPlot, visible: tuple[float, float]) -> tuple[float, float]:
     available = plot.frequency_range
     if available is None:
-        notice.set("The comparison has no shared frequency range.")
-        return
+        raise ValueError("The comparison has no shared frequency range.")
     minimum, maximum = sorted(visible)
     band = max(minimum, available[0]), min(maximum, available[1])
     if band[0] >= band[1]:
-        notice.set("The visible view must cover a frequency interval in the verified comparison.")
+        raise ValueError("The visible view must cover a frequency interval in the verified comparison.")
+    return band
+
+
+def _inspect_visible_band(plot: ResponseComparisonPlot, visible: tuple[float, float], notice: StringVar) -> None:
+    try:
+        lower, upper = _visible_band(plot, visible)
+        summary = summarize_comparison_band(plot, frequency_band_hz=(lower, upper))
+    except ValueError as exc:
+        notice.set(str(exc))
+        return
+    lines = [f"Visible band {lower}–{upper} Hz · {summary['difference_samples']} aligned samples"]
+    assessment = summary.get("difference_assessment")
+    if assessment is None:
+        lines.append("No recorded difference limits")
+    else:
+        lines.append("Within recorded limits" if assessment["status"] == "within_limits" else "Outside recorded limits")
+    for metric, label, unit in (("gain_db", "Gain", "dB"), ("phase_deg", "Phase", "°")):
+        peak = summary["difference_peaks"][metric]
+        line = f"{label} peak (B − A) {peak['delta']:+.8g} {unit} at {peak['frequency_hz']:.8g} Hz"
+        if assessment and (check := assessment["metrics"].get(metric)):
+            relation = "within" if check["within_limit"] else "exceeds"
+            line += f" · {relation} {check['limit']:.8g} {unit} limit"
+        lines.append(line)
+    notice.set("\n".join(lines))
+
+
+def _save_visible_band(window, plot: ResponseComparisonPlot, visible: tuple[float, float], notice: StringVar) -> None:
+    try:
+        band = _visible_band(plot, visible)
+    except ValueError as exc:
+        notice.set(str(exc))
         return
     chosen = filedialog.asksaveasfilename(
         parent=window, title="Save visible comparison band", initialfile="comparison-band.csv",
@@ -189,6 +220,36 @@ def _save_visible_band(window, plot: ResponseComparisonPlot, visible, notice: St
         notice.set(f"Could not save visible band. {exc}")
         return
     notice.set(f"Saved {result['difference_samples']} samples to {path.name} · {band[0]:.12g}–{band[1]:.12g} Hz")
+
+
+def _add_visible_band_actions(window, tabs: ttk.Notebook, toolbars: list[_ComparisonToolbar],
+                              plot: ResponseComparisonPlot) -> None:
+    notice = StringVar(window)
+    axes = [toolbar.canvas.figure.axes[0] for toolbar in toolbars]
+
+    def active_axis():
+        return axes[tabs.index("current")]
+
+    def clear_for_tab(event):
+        notice.set("")
+
+    def clear_for_axis(axis):
+        if axis is active_axis():
+            notice.set("")
+
+    tabs.bind("<<NotebookTabChanged>>", clear_for_tab, add=True)
+    for axis in axes:
+        axis.callbacks.connect("xlim_changed", clear_for_axis)
+
+    actions = ttk.Frame(window)
+    actions.pack(fill="x", padx=12)
+    ttk.Button(actions, text="Inspect visible band",
+               command=lambda: _inspect_visible_band(plot, active_axis().get_xlim(), notice)).pack(side="left")
+    ttk.Button(actions, text="Save visible band CSV…",
+               command=lambda: _save_visible_band(window, plot, active_axis().get_xlim(), notice)).pack(side="left", padx=(6, 0))
+    status = ttk.Label(window, textvariable=notice, justify="left")
+    status.pack(fill="x", padx=12)
+    status.bind("<Configure>", lambda event: status.configure(wraplength=event.width))
 
 
 def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
@@ -217,14 +278,5 @@ def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
         ttk.Label(window, text="The recorded frequency ranges do not overlap.").pack(anchor="w", padx=12)
     else:
         _FrequencyInspector(window, plot, toolbars).pack(fill="x", padx=12, pady=(0, 8))
-        band_notice = StringVar(window)
-
-        def save_active_view():
-            axis = toolbars[tabs.index("current")].canvas.figure.axes[0]
-            _save_visible_band(window, plot, axis.get_xlim(), band_notice)
-
-        ttk.Button(window, text="Save visible band CSV…", command=save_active_view).pack(anchor="w", padx=12)
-        status = ttk.Label(window, textvariable=band_notice)
-        status.pack(fill="x", padx=12)
-        status.bind("<Configure>", lambda event: status.configure(wraplength=event.width))
+        _add_visible_band_actions(window, tabs, toolbars, plot)
     ttk.Button(window, text="Close", command=window.destroy).pack(anchor="e", padx=12, pady=(0, 12))

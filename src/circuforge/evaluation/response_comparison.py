@@ -269,20 +269,33 @@ def read_verified_response_plot(report: Path, design_a: Path, design_b: Path) ->
     return receipt, ResponseComparisonPlot(wave_a, wave_b, comparison, aligned, band)
 
 
-def write_comparison_band_csv(plot: ResponseComparisonPlot, output: Path,
-                              *, frequency_band_hz: tuple[float, float]) -> dict:
-    """Export a sub-band of the verified comparison, aligned from the original measured responses."""
+def _verified_band_details(plot: ResponseComparisonPlot, frequency_band_hz: tuple[float, float],
+                           output_format: Literal["csv", "json"]) -> tuple[dict, _AlignedDifferences]:
     validate_frequency_band(frequency_band_hz)
     available = plot.frequency_range
     if available is None or not available[0] <= frequency_band_hz[0] < frequency_band_hz[1] <= available[1]:
         raise ValueError("The requested band must lie entirely within the verified comparison range")
-    require_new_path(output)
     comparison = plot.comparison
     _, limits = comparison_report_settings(comparison)
     details, aligned = _comparison_details(
-        plot.wave_a, comparison["design_a"], plot.wave_b, comparison["design_b"], "csv", limits, frequency_band_hz,
+        plot.wave_a, comparison["design_a"], plot.wave_b, comparison["design_b"],
+        output_format, limits, frequency_band_hz,
     )
     assert aligned is not None
+    return details, aligned
+
+
+def summarize_comparison_band(plot: ResponseComparisonPlot, *, frequency_band_hz: tuple[float, float]) -> dict:
+    """Recompute both difference peaks and the recorded limit checks for a verified sub-band."""
+    details, _ = _verified_band_details(plot, frequency_band_hz, "json")
+    return details
+
+
+def write_comparison_band_csv(plot: ResponseComparisonPlot, output: Path,
+                              *, frequency_band_hz: tuple[float, float]) -> dict:
+    """Export a sub-band of the verified comparison, aligned from the original measured responses."""
+    details, aligned = _verified_band_details(plot, frequency_band_hz, "csv")
+    require_new_path(output)
     _write_difference_csv(aligned, output)
     return {"status": "comparison_written", "output": str(output), **details}
 

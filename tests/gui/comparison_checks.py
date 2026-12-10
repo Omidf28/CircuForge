@@ -970,9 +970,13 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         assert zoom_axis.get_xlim() == initial
         check_selection(1)
 
-        save, = (child for child in window.winfo_children()
-                 if isinstance(child, ttk.Button) and child.cget("text") == "Save visible band CSV…")
+        actions = {button.cget("text"): button
+                   for frame in window.winfo_children() if isinstance(frame, ttk.Frame)
+                   for button in frame.winfo_children() if isinstance(button, ttk.Button)}
+        inspect_band, save = actions["Inspect visible band"], actions["Save visible band CSV…"]
+        notice, = (child for child in window.winfo_children() if isinstance(child, ttk.Label))
         book.select(1)
+        root.update()
         zoom_axis.set_xlim(1000, 1000.18)
         saved = tmp_path / "visible coordinates.csv"
         reference = tmp_path / "visible reference.csv"
@@ -980,6 +984,25 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
             source_a, source_b, reference, output_format="csv", frequency_band_hz=(1000.1, 1000.18),
             max_phase_difference_deg=0,
         )
+        inspect_band.invoke()
+        text = notice.cget("text").splitlines()
+        assert text[:2] == [
+            f"Visible band 1000.1–1000.18 Hz · {comparison['difference_samples']} aligned samples",
+            "Outside recorded limits",
+        ]
+        peak = comparison["difference_assessment"]["metrics"]["phase_deg"]["peak"]
+        assert text[2].startswith("Gain peak (B − A) ")
+        assert text[3] == (f"Phase peak (B − A) {peak['delta']:+.8g} ° at {peak['frequency_hz']:.8g} Hz"
+                           " · exceeds 0 ° limit")
+        assert zoom_axis.get_xlim() == (1000, 1000.18) and axis.get_xlim() == initial
+        book.select(0)
+        root.update()
+        assert not notice.cget("text")
+        inspect_band.invoke()
+        assert "Visible band 1000.1–1000.2 Hz" in notice.cget("text")
+        book.select(1)
+        root.update()
+        assert not notice.cget("text")
 
         def choose_output(**options):
             assert options["title"] == "Save visible comparison band"
@@ -990,13 +1013,15 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
             fixture.setattr(filedialog, "asksaveasfilename", choose_output)
             save.invoke()
             assert saved.read_bytes() == reference.read_bytes()
-            notice, = (child for child in window.winfo_children() if isinstance(child, ttk.Label))
             assert f"Saved {comparison['difference_samples']} samples to {saved.name} · 1000.1–1000.18 Hz" in notice.cget("text")
             save.invoke()
             assert "already exists" in notice.cget("text") and saved.read_bytes() == reference.read_bytes()
         assert zoom_axis.get_xlim() == (1000, 1000.18) and axis.get_xlim() == initial
         check_selection(1)
         zoom_axis.set_xlim(800, 900)
+        assert not notice.cget("text")
+        inspect_band.invoke()
+        assert "verified comparison" in notice.cget("text")
         save.invoke()
         assert "verified comparison" in notice.cget("text")
 
