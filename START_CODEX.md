@@ -7,7 +7,8 @@ linked 3D preview with a verified reference layout. See
 docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
 
 Phase 8 includes the verified passive registry, KiCad reference
-schematic, manual board placement and linked 3D preview.
+schematic, manual board placement, linked 3D preview and editable
+unrouted KiCad PCB export for the reference design.
 See docs/BOARD_PLACEMENT.md for the prototype scope and controls.
 
 The development desktop exports the visible comparison band as a

@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## Editable KiCad reference PCB — 2026-12-10
+
+P8-C6 exports the current reference RC layout as a standalone
+`.kicad_pcb` from the desktop or `scripts/kicad_reference_board.py`.
+The unrouted example matches the 0.4.49 layout byte for byte after
+export. KiCad 9.0.9 verified all four angles across two layouts and
+preserved all seven pad memberships through native open, save and
+reopen. An edit moved and rotated J1 in KiCad while keeping its nets.
+The tests detected angle, pad-position and net mutations. The Windows
+suite passed 767 tests and both withdrawn Tk checks passed.
+[Sample PCB](../examples/rc-lowpass.kicad_pcb) ·
+[Export instructions](../docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48629430600).
+
 ## CircuForge 0.4.49 Windows handoff — 2026-12-10
 
 P8-C5 packages manual placement and the linked 3D preview from

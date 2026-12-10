@@ -8,6 +8,10 @@ the desktop and load the bundled layout.
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 
+The development desktop can export the current RC placement as an editable
+unrouted board for KiCad. [Sample PCB](examples/rc-lowpass.kicad_pcb) ·
+[Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).
@@ -55,7 +59,7 @@ The earlier fresh isolated install reproduced CLI/real loopback HTTP with
 See [operation/troubleshooting](docs/OPERATIONS.md) and the
 [checked research report](docs/RESEARCH_REPORT.md). P7 documentation/report tasks
 and demo tasks are complete within the validated local scope. Research target
-misses remain reported failures; optional PCB/advanced work is not started.
+misses remain reported failures.
 
 A local v0.2 source/wheel/example handoff is ready from accepted commit `60b1ff9`,
 with verified checksums, a Python 3.12 quickstart and the actual one-call CLI export.

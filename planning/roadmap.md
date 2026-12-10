@@ -1822,7 +1822,7 @@ Status: deferred · Estimate: 4 active hours
 
 **Window:** After validated core · Optional after launch
 
-**Outcome:** KiCad export feasibility, with optional manual component placement and a 3D preview in CircuForge.
+**Outcome:** KiCad export feasibility, with manual component placement, a linked 3D preview and editable unrouted PCB export for the reference design.
 
 **Phase dependencies:** P7
 
@@ -1915,6 +1915,20 @@ Status: done · Estimate: 5 active hours
 **Depends on:** P8-C4
 
 **Evidence:** Accepted 0.4.49 at 2c9b0b1. All 763 Windows tests, 27 installed CLI/HTTP calls and 70 archive checksums passed. Fresh installation and upgrade from 0.4.48 reproduced the same board scene. See docs/LOCAL_RELEASE.md.
+
+#### P8-C6 · Codex · Export editable KiCad PCB from the reference layout
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Write the two-layer board outline, all three footprint positions and orientations, and all seven pad net assignments from the current validated placement. Deliver an unrouted board.
+
+**Deliverable:** Desktop and CLI PCB exports and a verified editable KiCad sample.
+
+**Acceptance:** KiCad opens, saves and reopens the board with matching outline, placements, angles and pad geometry and nets. Verify a native footprint edit and detect incorrect angles, pad positions and net memberships.
+
+**Depends on:** P8-C2, P8-C3
+
+**Evidence:** Accepted 2e43f81. KiCad 9.0.9 passed six native PCB cases and four exporter unit tests in GitHub Actions run 48629430600. Two layouts covered all four angles, KiCad preserved the header pin mapping through a native move and rotation, and the sample matched the verified export byte for byte. Withdrawn Windows Tk checks passed. See docs/BOARD_PLACEMENT.md.
 
 ## Codex and Freebuff collaboration
 

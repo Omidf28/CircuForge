@@ -39,3 +39,44 @@ rotated courtyard extents as the placement editor. The board is drawn
 with a 1.6 mm thickness. The translucent component bodies are
 footprint-based placeholders with illustrative heights. The preview
 supports geometry review of the reference circuit.
+
+## Export the layout to KiCad
+
+Choose **Export PCB…** in the development desktop and save to a new
+`.kicad_pcb` file. Open the file directly in KiCad PCB Editor to move
+or rotate the footprints there. The export accepts layouts whose
+courtyards fit within the board and do not overlap.
+
+From an environment with CircuForge installed, run the following from
+the checkout. Omit `--layout` to export the default placement.
+
+```console
+python scripts/kicad_reference_board.py --layout "path/to/rc-board-layout.json" --output "rc-lowpass.kicad_pcb"
+```
+
+The [editable example](../examples/rc-lowpass.kicad_pcb) uses the layout
+from the 0.4.49 sample. It has a rectangular 40 × 25 mm outline, two
+copper layers, top-side footprints and seven pads assigned to VIN,
+VOUT and GND. CircuForge clockwise angles are converted to KiCad's
+counterclockwise convention. The file embeds pads, courtyards and labels
+using the standard library IDs. The board is unrouted. Edits made in
+KiCad are saved in the PCB file.
+
+### Automated verification
+
+KiCad 9.0.9 opened two exported layouts covering all four supported
+angles, saved each as a new board, and reopened both. The checks
+compared the board outline, layer count, three footprint positions and
+orientations, and seven pad positions, dimensions, drills, layers and
+net memberships. KiCad also moved and rotated J1 and preserved its
+pin mapping after save and reopen. A changed pad position, a reversed
+footprint angle and a swapped pad net each failed validation.
+
+The GitHub workflow passed six native PCB tests and four exporter unit
+tests. It matched the tracked example byte for byte with the exported
+board and checked the schematic nets separately. The CLI export of
+the 0.4.49 sample on Windows matched the same result. Withdrawn
+Tk checks exercised the export action, geometry errors and existing-file
+protection. The Windows suite with ngspice passed 767 tests, with the
+KiCad integrations run separately on GitHub Actions.
+[KiCad workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48629430600).
