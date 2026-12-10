@@ -27,10 +27,13 @@ KiCad version, file hashes and original XML. Use `--kicad-cli` to
 specify the executable if it is outside PATH. An unavailable CLI
 produces a blocked receipt.
 
-The integration test also disconnects C1.1 and checks that KiCad's
-exported netlist no longer places that pin on VOUT. The scope is
-schematic connectivity. The P8 feasibility decision governs the
-placement editor and 3D preview.
+KiCad 9.0.9 exported the expected three networks and seven pin
+memberships. The integration test detected an open wire at C1.1
+and swapped VOUT/GND connector pins. The workflow retains an
+editable schematic and the raw XML in its connectivity report.
+The scope is schematic connectivity. The P8 feasibility decision
+governs the placement editor and 3D preview.
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48576782854).
 
 References
 [KiCad schematic file format](https://dev-docs.kicad.org/en/file-formats/sexpr-schematic/) and

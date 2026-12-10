@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentKiCadReferenceSchematic": "P8-C2 at 8167595 exports one editable RC low-pass schematic. Actual KiCad 9.0.9 XML matched all three networks and seven pin memberships. Both open-wire and swapped-port mutations were detected. 751 local tests passed and the KiCad-only integration passed separately. See docs/KICAD_REFERENCE.md.",
   "currentIdealPassiveRegistry": "P8-C1 at 30cf2ac defines a versioned R/C/L registry. ngspice-47 passed 20 ideal component probes and 620 independently audited AC samples. All 747 tests and 27 installed CLI/HTTP calls passed. An isolated replay confirmed relative paths and a blocked receipt for missing ngspice.",
   "currentVisibleComparisonBandJson": "P7-C82 at 17e1ca5 saves a re-verifiable comparison report for the visible viewport or explicit CLI bounds. All 733 tests, 27 real installed CLI/HTTP calls, three installed withdrawn Tk checks and eight scenarios passed. Six reports matched both CLI comparisons and reverified after repacking.",
   "currentVisibleComparisonBandInspection": "P7-C80 at 827f063 displays signed peak differences, frequencies, sample count and recorded limit checks for the active view. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries matched the CLI and twelve peaks matched independent interpolation.",
@@ -2243,7 +2244,9 @@
           "dependsOn": [
             "P8-C1"
           ],
-          "status": "todo"
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 8167595. Actual KiCad 9.0.9 netlist matched seven pin memberships across VIN, VOUT and GND. An open capacitor pin and swapped connector ports were detected. The 751 local tests and separate KiCad integration passed. See docs/KICAD_REFERENCE.md."
         },
         {
           "id": "P8-H1",

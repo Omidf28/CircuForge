@@ -1733,7 +1733,9 @@
           "dependsOn": [
             "P8-C1"
           ],
-          "status": "todo"
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 8167595. Actual KiCad 9.0.9 netlist matched seven pin memberships across VIN, VOUT and GND. An open capacitor pin and swapped connector ports were detected. The 751 local tests and separate KiCad integration passed. See docs/KICAD_REFERENCE.md."
         },
         {
           "id": "P8-H1",

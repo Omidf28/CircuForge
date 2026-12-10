@@ -1,5 +1,19 @@
 # CircuForge — portable handoff
 
+## KiCad reference schematic — 2026-12-10
+
+P8-C2 is complete at `8167595`. The exporter produces one editable
+1 kΩ / 100 nF low-pass with a three-pin signal connector. KiCad 9.0.9
+exported the exact VIN, VOUT and GND pin memberships. The headless
+integration rejected a disconnected capacitor pin and a VOUT/GND
+connector swap. All 751 local regression tests passed, with the
+KiCad-only case run separately on GitHub Actions.
+
+The schematic and XML are archived with the
+[verification run](https://github.com/Omidf28/CircuForge/actions/runs/48576782854).
+See [KICAD_REFERENCE.md](../docs/KICAD_REFERENCE.md).
+The P8 feasibility decision is the next roadmap gate.
+
 ## Phase 8 ideal passive registry — 2026-12-10
 
 P8-C1 is complete at `30cf2ac`. The prototype defines a versioned

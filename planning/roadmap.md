@@ -1848,7 +1848,7 @@ Status: done · Estimate: 8 active hours
 
 #### P8-C2 · Codex · KiCad export proof of concept
 
-Status: todo · Estimate: 10 active hours
+Status: done · Estimate: 10 active hours
 
 **Action:** Export one permitted schematic/netlist and inspect resulting editable project; no promised PCB auto-layout.
 
@@ -1858,7 +1858,7 @@ Status: todo · Estimate: 10 active hours
 
 **Depends on:** P8-C1
 
-**Evidence:** Not recorded
+**Evidence:** Accepted 8167595. Actual KiCad 9.0.9 netlist matched seven pin memberships across VIN, VOUT and GND. An open capacitor pin and swapped connector ports were detected. The 751 local tests and separate KiCad integration passed. See docs/KICAD_REFERENCE.md.
 
 #### P8-H1 · Human · Decide constrained PCB research
 
