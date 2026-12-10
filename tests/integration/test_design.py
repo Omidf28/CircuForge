@@ -386,6 +386,19 @@ def test_bundle_csv_sub_band_reuses_measurements_and_recorded_limits(real_design
     summary = summarize_comparison_band(plot, frequency_band_hz=(1150.3, 1560.7))
     assert summary == {key: value for key, value in direct.items()
                        if key not in {"status", "output", "response_fingerprints"}}
+    report_output = tmp_path / "exported summary.json"
+    json_args = [*export, *bounds, "--format", "json", "--output", str(report_output)]
+    assert main(json_args) == 0
+    expected_report = {**direct, "output": str(report_output)}
+    assert json.loads(report_output.read_bytes()) == expected_report
+    assert json.loads(capsys.readouterr().out) == {**verified, "export": {"format": "json", **expected_report}}
+    data_json = report_output.read_bytes()
+    assert main(json_args) == 2
+    assert "already exists" in json.loads(capsys.readouterr().err)["error"]
+    assert report_output.read_bytes() == data_json
+    derived = tmp_path / "derived.zip"
+    assert main([*offline, "response-bundle", *pair, "--report", str(report_output), "--output", str(derived)]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "comparison_matches"
     for metric, column in (("gain_db", "gain_delta_db_b_minus_a"), ("phase_deg", "phase_delta_deg_b_minus_a")):
         peak = max(rows, key=lambda row: abs(float(row[column])))
         assert summary["difference_peaks"][metric] == {
@@ -401,7 +414,8 @@ def test_bundle_csv_sub_band_reuses_measurements_and_recorded_limits(real_design
         (["--format", "csv", "--frequency-band-hz", "999", "1500"], "within the verified comparison range"),
         (["--format", "csv", "--frequency-band-hz", "1600", "1500"], "finite bounds"),
         (["--format", "csv", "--frequency-band-hz", "nan", "1500"], "finite bounds"),
-        (["--format", "json", *bounds], "requires CSV output"),
+        (["--format", "json", "--frequency-band-hz", "999", "1500"], "within the verified comparison range"),
+        (["--format", "png", *bounds], "requires CSV or JSON output"),
     ):
         refused = tmp_path / "must not exist.csv"
         assert main([*export, *options, "--output", str(refused)]) == 2

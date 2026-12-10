@@ -491,8 +491,9 @@ The readout is available over the shared frequency range.
 Choose **Inspect visible band** to see the peak gain and phase
 differences with their signs and frequencies, the sample count and the
 verdict for any recorded limits. Changing the view or tab clears
-the summary. Choose **Save visible band CSV…** to export the same
-interval. Both actions clip the view to the verified comparison
+the summary. Use **Save visible band CSV…** for the difference table
+or **Save band JSON…** for the signed peaks, recorded limit checks
+and response fingerprints. Exports clip the view to the verified comparison
 range and include both endpoints using the recorded responses.
 A view outside the shared range needs to be moved or reset.
 [CLI option](OPERATIONS.md#export-a-csv-sub-band).

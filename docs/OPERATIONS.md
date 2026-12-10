@@ -329,6 +329,11 @@ report has no selected band.
 python -m circuforge response-bundle-export --bundle ".\examples\portable-comparison.zip" --format csv --frequency-band-hz 1200 1600 --output ".\comparison-sub-band.csv"
 ~~~
 
+Use the same bounds with `--format json` and a new `.json` output
+path to get a re-verifiable report with peaks, recorded limits and
+response fingerprints. JSON export with no explicit bounds saves the
+original report byte for byte.
+
 The grid includes both bounds, with interpolation in log frequency
 from the original AC sweeps. The receipt describes the new interval
 and applies the archived difference limits to its recalculated peaks.

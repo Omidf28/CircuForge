@@ -11,7 +11,7 @@ from matplotlib.lines import Line2D
 
 from circuforge.evaluation.response_comparison import (
     ResponseComparisonPlot, draw_verified_response_plot, summarize_comparison_band, validate_frequency_band,
-    write_comparison_band_csv,
+    write_comparison_band_csv, write_comparison_band_json,
 )
 
 
@@ -198,24 +198,28 @@ def _inspect_visible_band(plot: ResponseComparisonPlot, visible: tuple[float, fl
     notice.set("\n".join(lines))
 
 
-def _save_visible_band(window, plot: ResponseComparisonPlot, visible: tuple[float, float], notice: StringVar) -> None:
+def _save_visible_band(window, plot: ResponseComparisonPlot, visible: tuple[float, float],
+                       notice: StringVar, *, as_json: bool = False) -> None:
     try:
         band = _visible_band(plot, visible)
     except ValueError as exc:
         notice.set(str(exc))
         return
+    suffix, label, writer = (".json", "JSON comparison report", write_comparison_band_json) if as_json else (
+        ".csv", "CSV differences", write_comparison_band_csv,
+    )
     chosen = filedialog.asksaveasfilename(
-        parent=window, title="Save visible comparison band", initialfile="comparison-band.csv",
-        defaultextension=".csv", confirmoverwrite=False, filetypes=(("CSV differences", "*.csv"),),
+        parent=window, title="Save visible comparison band", initialfile=f"comparison-band{suffix}",
+        defaultextension=suffix, confirmoverwrite=False, filetypes=((label, f"*{suffix}"),),
     )
     if not chosen:
         return
     path = Path(chosen)
-    if path.suffix.lower() != ".csv":
-        notice.set("Choose a .csv filename for the visible band.")
+    if path.suffix.lower() != suffix:
+        notice.set(f"Choose a {suffix} filename for the visible band.")
         return
     try:
-        result = write_comparison_band_csv(plot, path, frequency_band_hz=band)
+        result = writer(plot, path, frequency_band_hz=band)
     except (ValueError, OSError) as exc:
         notice.set(f"Could not save visible band. {exc}")
         return
@@ -247,6 +251,9 @@ def _add_visible_band_actions(window, tabs: ttk.Notebook, toolbars: list[_Compar
                command=lambda: _inspect_visible_band(plot, active_axis().get_xlim(), notice)).pack(side="left")
     ttk.Button(actions, text="Save visible band CSV…",
                command=lambda: _save_visible_band(window, plot, active_axis().get_xlim(), notice)).pack(side="left", padx=(6, 0))
+    ttk.Button(actions, text="Save band JSON…",
+               command=lambda: _save_visible_band(window, plot, active_axis().get_xlim(), notice, as_json=True)
+               ).pack(side="left", padx=(6, 0))
     status = ttk.Label(window, textvariable=notice, justify="left")
     status.pack(fill="x", padx=12)
     status.bind("<Configure>", lambda event: status.configure(wraplength=event.width))

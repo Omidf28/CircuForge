@@ -1016,6 +1016,23 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
             assert f"Saved {comparison['difference_samples']} samples to {saved.name} · 1000.1–1000.18 Hz" in notice.cget("text")
             save.invoke()
             assert "already exists" in notice.cget("text") and saved.read_bytes() == reference.read_bytes()
+        json_output = tmp_path / "visible coordinates.json"
+        expected = response_comparison.write_response_comparison(
+            source_a, source_b, tmp_path / "visible reference.json", output_format="json",
+            frequency_band_hz=(1000.1, 1000.18), max_phase_difference_deg=0,
+        )
+        save_json = actions["Save band JSON…"]
+
+        def choose_json(**options):
+            assert options["defaultextension"] == ".json" and options["confirmoverwrite"] is False
+            return str(json_output)
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(filedialog, "asksaveasfilename", choose_json)
+            save_json.invoke()
+            assert json.loads(json_output.read_bytes()) == {**expected, "output": str(json_output)}
+            save_json.invoke()
+            assert "already exists" in notice.cget("text")
         assert zoom_axis.get_xlim() == (1000, 1000.18) and axis.get_xlim() == initial
         check_selection(1)
         zoom_axis.set_xlim(800, 900)
@@ -1023,6 +1040,8 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         inspect_band.invoke()
         assert "verified comparison" in notice.cget("text")
         save.invoke()
+        assert "verified comparison" in notice.cget("text")
+        save_json.invoke()
         assert "verified comparison" in notice.cget("text")
 
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **options: str(source_a))

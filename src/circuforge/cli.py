@@ -70,7 +70,7 @@ def main(argv=None) -> int:
     export_bundle.add_argument("--format", choices=("png", "csv", "difference-png", "json", "html"), default="png",
                                help="output format (default: png overlay)")
     export_bundle.add_argument("--frequency-band-hz", type=float, nargs=2, metavar=("MIN", "MAX"),
-                               help="export a CSV sub-band within the verified comparison range")
+                               help="export a CSV or JSON sub-band within the verified comparison range")
     export_bundle.add_argument("--output", type=Path, required=True, help="new CSV, PNG, JSON or HTML file")
     for command, help_text in (
         ("tolerance-report", "compute the cutoff interval for a saved measured RC design"),

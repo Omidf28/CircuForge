@@ -291,6 +291,13 @@ def summarize_comparison_band(plot: ResponseComparisonPlot, *, frequency_band_hz
     return details
 
 
+def write_comparison_band_json(plot: ResponseComparisonPlot, output: Path,
+                               *, frequency_band_hz: tuple[float, float]) -> dict:
+    """Write a re-verifiable report for a sub-band of the archived measurements."""
+    details = summarize_comparison_band(plot, frequency_band_hz=frequency_band_hz)
+    return _write_comparison_json(output, details, _response_sha256(plot.wave_a), _response_sha256(plot.wave_b))
+
+
 def write_comparison_band_csv(plot: ResponseComparisonPlot, output: Path,
                               *, frequency_band_hz: tuple[float, float]) -> dict:
     """Export a sub-band of the verified comparison, aligned from the original measured responses."""

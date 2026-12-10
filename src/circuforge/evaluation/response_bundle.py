@@ -16,7 +16,7 @@ from circuforge.contracts import DesignResult
 from circuforge.evaluation.design_acceptance import read_measured_design
 from circuforge.evaluation.response_comparison import (
     MAX_RESPONSE_REPORT_BYTES, ResponseComparisonPlot, comparison_report_settings, read_verified_response_plot,
-    verify_response_fingerprints, write_comparison_band_csv, write_response_comparison,
+    verify_response_fingerprints, write_comparison_band_csv, write_comparison_band_json, write_response_comparison,
 )
 
 _MEMBERS = {
@@ -137,15 +137,16 @@ def export_response_bundle_comparison(
     """Save the original report or render a verified comparison with its recorded settings."""
     if output_format not in {"png", "csv", "difference-png", "json", "html"}:
         raise ValueError("Choose PNG, CSV, difference PNG, JSON or HTML for the comparison")
-    if frequency_band_hz is not None and output_format != "csv":
-        raise ValueError("A new frequency band requires CSV output")
+    if frequency_band_hz is not None and output_format not in {"csv", "json"}:
+        raise ValueError("A new frequency band requires CSV or JSON output")
     require_new_path(output)
     if frequency_band_hz is not None:
         receipt, plot = load_response_bundle_plot(bundle)
         if plot is not None:
             receipt.pop("comparison")
-            export = write_comparison_band_csv(plot, output, frequency_band_hz=frequency_band_hz)
-            receipt["export"] = {"format": "csv", **export}
+            writer = write_comparison_band_csv if output_format == "csv" else write_comparison_band_json
+            export = writer(plot, output, frequency_band_hz=frequency_band_hz)
+            receipt["export"] = {"format": output_format, **export}
         return receipt
 
     files, digest = _read_bundle(bundle)
