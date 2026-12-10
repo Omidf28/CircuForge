@@ -117,8 +117,8 @@ def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
         assert len(saved_report["unconnected_items"]) == 4
         assert not list(reopened.GetTracks()) and not list(reopened.Zones())
     else:
-        expected = "net_conflict" if scenario == "wrong-pad-net" else "schematic_parity"
-        assert {issue["type"] for issue in issues} == {expected}
+        expected_rule = "net_conflict" if scenario == "wrong-pad-net" else "footprint_symbol_mismatch"
+        assert {issue["type"] for issue in issues} == {expected_rule}
     if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
         destination = Path(evidence)
         (destination / f"project-{scenario}-parity.json").write_text(json.dumps(report, indent=2) + "\n",
