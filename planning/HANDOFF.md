@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Inspect the visible comparison band — 2026-12-10
+
+P7-C80 adds **Inspect visible band** in interactive comparison plots.
+It reports the signed gain and phase peaks, their frequencies, aligned
+sample count and the verdict for recorded limits. It uses the same
+clipped interval as **Save visible band CSV…** and clears the summary
+when the active tab or its limits change.
+
+Source `827f063` passed 733 tests, 27 real installed CLI/HTTP simulator
+calls, five installed withdrawn Tk checks and eight installed
+comparison scenarios. Six displayed summaries and CSVs matched the
+CLI. Twelve peaks were independently checked from the archived
+waveforms. The checks covered passing, failing, absent limits and
+disjoint sweeps. Offline inspection made zero simulator calls and all
+46 runtime files matched the commit, wheel and isolated install. See
+[DESKTOP.md](../docs/DESKTOP.md#explore-the-comparison-plots) and
+`Automatic_Acceptance/inspect-visible-comparison-band-2026-12-10/final-proof.json`.
+
 ## CircuForge 0.4.47 Windows handoff — 2026-12-10
 
 P7-C79 packages exact plot zoom from source `b04a022`. All 733

@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C80",
+          "owner": "Codex",
+          "title": "Inspect the visible comparison band",
+          "action": "Recompute signed difference peaks and recorded limit checks for the active chart viewport within the verified range.",
+          "deliverable": "Offline desktop summary of frequencies, signed peaks, sample count and limit verdict for the interval exported to CSV.",
+          "acceptance": "Match the CLI and independent interpolation, exercise limits met, limits exceeded, absent limits and disjoint sweeps, and preserve chart and archive state.",
+          "effort": 5,
+          "dependsOn": ["P7-C79"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 827f063. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries and CSVs matched the CLI, twelve peaks matched independent interpolation and offline inspection made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md."
+        },
+        {
           "id": "P7-C79",
           "owner": "Codex",
           "title": "Package exact comparison zoom for Windows",

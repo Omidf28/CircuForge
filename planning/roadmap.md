@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C80 · Codex · Inspect the visible comparison band
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Recompute signed difference peaks and recorded limit checks for the active chart viewport within the verified range.
+
+**Deliverable:** Offline desktop summary of frequencies, signed peaks, sample count and limit verdict for the interval exported to CSV.
+
+**Acceptance:** Match the CLI and independent interpolation, exercise limits met, limits exceeded, absent limits and disjoint sweeps, and preserve chart and archive state.
+
+**Depends on:** P7-C79
+
+**Evidence:** Accepted 827f063. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries and CSVs matched the CLI, twelve peaks matched independent interpolation and offline inspection made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.
+
 #### P7-C79 · Codex · Package exact comparison zoom for Windows
 
 Status: done · Estimate: 5 active hours

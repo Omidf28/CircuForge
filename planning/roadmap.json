@@ -2,6 +2,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentVisibleComparisonBandInspection": "P7-C80 at 827f063 displays signed peak differences, frequencies, sample count and recorded limit checks for the active view. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries matched the CLI and twelve peaks matched independent interpolation.",
   "currentPreciseComparisonZoom": "P7-C78 at f907c4b sets exact plot bounds within the active tab. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Five chart views accepted exact bounds and four CSV intervals matched the CLI, including two selected numerically.",
   "currentComparisonSubBandExport": "P7-C76 at 316a54d exports a CSV from the visible plot interval or explicit CLI bounds. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Four exports matched independent design comparisons and eight endpoints were recomputed independently.",
   "currentComparisonFrequencyReadout": "P7-C74 at 396b27f reads aligned frequencies and synchronizes markers across both comparison tabs. All 732 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Six frequency selections matched independent CSV values.",
@@ -940,6 +941,21 @@
       ],
       "optional": false,
       "tasks": [
+        {
+          "id": "P7-C80",
+          "owner": "Codex",
+          "title": "Inspect the visible comparison band",
+          "action": "Recompute signed difference peaks and recorded limit checks for the active chart viewport within the verified range.",
+          "deliverable": "Offline desktop summary of frequencies, signed peaks, sample count and limit verdict for the interval exported to CSV.",
+          "acceptance": "Match the CLI and independent interpolation, exercise limits met, limits exceeded, absent limits and disjoint sweeps, and preserve chart and archive state.",
+          "effort": 5,
+          "dependsOn": [
+            "P7-C79"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 827f063. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries and CSVs matched the CLI, twelve peaks matched independent interpolation and offline inspection made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md."
+        },
         {
           "id": "P7-C79",
           "owner": "Codex",

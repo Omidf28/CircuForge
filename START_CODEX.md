@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-10)
 
+The development comparison plot can inspect the visible band. It
+reports both signed peaks, their frequencies and the verdict for any
+recorded limits over the same interval as the CSV. See docs/DESKTOP.md.
+
 The local 0.4.47 Windows handoff includes exact plot zoom. The quickstart
 reproduces the 1200–1700 Hz CSV with numeric plot bounds or the CLI.
 See docs/LOCAL_RELEASE.md.

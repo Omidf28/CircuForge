@@ -488,8 +488,8 @@ frequency marker follows the selection in both tabs and keeps the
 current zoom. Turn off Pan or Zoom before selecting by click.
 The readout is available over the shared frequency range.
 
-Choose **Inspect visible band** to see the largest signed gain and
-phase differences, their frequencies, the sample count and the
+Choose **Inspect visible band** to see the peak gain and phase
+differences with their signs and frequencies, the sample count and the
 verdict for any recorded limits. Changing the view or tab clears
 the summary. Choose **Save visible band CSV…** to export the same
 interval. Both actions clip the view to the verified comparison
