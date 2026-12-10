@@ -1,7 +1,8 @@
 """Export an editable, unrouted KiCad board from the typed RC placement."""
 
+from collections.abc import Mapping
 from pathlib import Path
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
@@ -35,7 +36,7 @@ def _mm(value: float) -> str:
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def _footprint(part: Placement) -> str:
+def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     footprint = FOOTPRINTS[part.ref]
     x1, y1, x2, y2 = footprint.courtyard
     # The placement model uses clockwise angles. KiCad uses counterclockwise
@@ -59,6 +60,8 @@ def _footprint(part: Placement) -> str:
         '      (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd")',
         f'      (uuid "{_uuid(part.ref + ".courtyard")}"))',
     ]
+    if symbol_id is not None:
+        lines.append(f'    (path "/{symbol_id}")')
     for number, pad in enumerate(footprint.pads, 1):
         if header:
             shape = "rect" if number == 1 else "oval"
@@ -71,25 +74,29 @@ def _footprint(part: Placement) -> str:
         lines.extend((
             f'    (pad "{number}" {style} (at {_mm(pad.x_mm)} {_mm(pad.y_mm)} {angle})',
             f'      (size {_mm(pad.width_mm)} {_mm(pad.height_mm)}) {layers}',
-            f'      (net {_NET_IDS[pad.net]} "{pad.net}") (uuid "{reference_pad_uuid(part.ref, number)}"))',
+            f'      (net {_NET_IDS[pad.net]} "{net_prefix}{pad.net}") (uuid "{reference_pad_uuid(part.ref, number)}"))',
         ))
     return "\n".join((*lines, "  )"))
 
 
-def export_reference_board(layout: BoardLayout, path: Path) -> None:
+def export_reference_board(layout: BoardLayout, path: Path, *,
+                           symbol_ids: Mapping[Ref, UUID] | None = None) -> None:
     """Write a new .kicad_pcb at one nanometre coordinate resolution."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry before export. " + ". ".join(issues))
+    # KiCad qualifies local labels on the schematic's root sheet with "/".
+    net_prefix = "/" if symbol_ids is not None else ""
     lines = [
         '(kicad_pcb (version 20240108) (generator "circuforge")',
         '  (general (thickness 1.6))',
         '  (paper "A4")',
         _LAYER_TABLE,
         '  (setup (pad_to_mask_clearance 0))',
-        *(f'  (net {number} "{name}")' for name, number in _NET_IDS.items()),
-        *(_footprint(part) for part in sorted(layout.placements, key=lambda part: part.ref)),
+        *(f'  (net {number} "{net_prefix}{name}")' for name, number in _NET_IDS.items()),
+        *(_footprint(part, net_prefix, None if symbol_ids is None else symbol_ids[part.ref])
+          for part in sorted(layout.placements, key=lambda part: part.ref)),
         f'  (gr_rect (start 0 0) (end {_mm(BOARD_WIDTH_MM)} {_mm(BOARD_HEIGHT_MM)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',

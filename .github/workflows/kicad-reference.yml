@@ -6,16 +6,19 @@ on:
       - .github/workflows/kicad-reference.yml
       - src/circuforge/synthesis/kicad_rc.py
       - src/circuforge/synthesis/kicad_board.py
+      - src/circuforge/synthesis/kicad_project.py
       - src/circuforge/domain/board_placement.py
       - src/circuforge/domain/component_registry.py
       - scripts/kicad_reference_rc.py
       - scripts/kicad_reference_board.py
       - scripts/check_kicad_placement.py
+      - scripts/kicad_reference_project.py
       - examples/passive-registry-v1.json
       - examples/rc-lowpass.kicad_pcb
       - tests/**/test_kicad_reference.py
       - tests/**/test_kicad_board.py
       - tests/**/test_kicad_placement_check.py
+      - tests/**/test_kicad_project.py
 
 permissions:
   contents: read
@@ -55,6 +58,11 @@ jobs:
         run: |
           kicad-cli version
           .venv/bin/python -m pytest -q -ra --junitxml evidence/placement-drc-tests.xml tests/unit/test_kicad_placement_check.py tests/integration/test_kicad_placement_check.py
+      - name: Check linked KiCad project and detect parity mismatches
+        env:
+          CIRCUFORGE_KICAD_EVIDENCE: evidence
+        run: |
+          .venv/bin/python -m pytest -q -ra --junitxml evidence/project-tests.xml tests/unit/test_kicad_project.py tests/integration/test_kicad_project.py
       - name: Keep the schematic, board and observed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -1,0 +1,30 @@
+"""Export an editable KiCad project ZIP for the reference RC placement."""
+
+import argparse
+from pathlib import Path
+import sys
+
+from circuforge.domain.board_placement import load_layout, reference_layout
+from circuforge.domain.component_registry import read_passive_registry
+from circuforge.synthesis.kicad_project import export_reference_project
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument("--layout", type=Path, help="saved placement JSON (default: reference placement)")
+    parser.add_argument("--output", type=Path, required=True, help="new KiCad project ZIP path")
+    args = parser.parse_args(argv)
+    try:
+        registry, _ = read_passive_registry(args.registry)
+        layout = load_layout(args.layout) if args.layout is not None else reference_layout()
+        export_reference_project(registry, layout, args.output)
+    except (OSError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(args.output)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

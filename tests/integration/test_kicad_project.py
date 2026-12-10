@@ -1,0 +1,116 @@
+"""Use the KiCad netlist exporter, board reader and native schematic parity check."""
+
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+import pytest
+
+from circuforge.domain.board_placement import Placement, reference_layout, save_layout
+
+pytestmark = pytest.mark.integration
+_ROOT = Path(__file__).resolve().parents[2]
+_EXPORT = runpy.run_path(str(_ROOT / "scripts/kicad_reference_project.py"))["main"]
+_VERIFY = runpy.run_path(str(_ROOT / "scripts/kicad_reference_rc.py"))["verify_schematic"]
+_REGISTRY = _ROOT / "examples/passive-registry-v1.json"
+
+
+@pytest.fixture(scope="module")
+def cli():
+    executable = shutil.which(os.environ.get("CIRCUFORGE_KICAD_CLI", "kicad-cli"))
+    if executable is None:
+        pytest.skip("kicad-cli unavailable")
+    return executable
+
+
+def _parity(cli, work):
+    env = {**os.environ, "KICAD_CONFIG_HOME": str(work / "settings"), "LC_ALL": "C", "LANGUAGE": "en"}
+    command = [cli, "pcb", "drc", "--schematic-parity", "--severity-all", "--format", "json",
+               "--output", "parity.json", "rc-lowpass.kicad_pcb"]
+    result = subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True, timeout=30, check=True,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    report = json.loads((work / "parity.json").read_text(encoding="utf-8"))
+    # KiCad can return zero when it could not load the schematic for parity.
+    # Require the emitted parity count as well as a report with a matching count.
+    count = re.search(r"Found (\d+) schematic parity issues", result.stdout)
+    assert count is not None, result.stdout + result.stderr
+    assert int(count[1]) == len(report["schematic_parity"])
+    return report
+
+
+@pytest.mark.parametrize("scenario", ["reference", "rotated", "wrong-pad-net", "wrong-value"])
+def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
+    pcbnew = pytest.importorskip("pcbnew")
+    archive = tmp_path / "editable RC project.zip"
+    work = tmp_path / "project with spaces"
+    work.mkdir()
+    layout = reference_layout()
+    args = ["--registry", str(_REGISTRY), "--output", str(archive)]
+    if scenario == "rotated":
+        saved = tmp_path / "rotated layout.json"
+        layout = layout.place(Placement(ref="J1", x_mm=9.125, y_mm=11.25, rotation_deg=90))
+        save_layout(layout, saved)
+        args += ["--layout", str(saved)]
+    assert _EXPORT(args) == 0
+    with ZipFile(archive) as bundle:
+        for suffix in ("pro", "sch", "pcb"):
+            name = f"rc-lowpass.kicad_{suffix}"
+            (work / name).write_bytes(bundle.read(name))
+
+    schematic, board_path = (work / f"rc-lowpass.kicad_{suffix}" for suffix in ("sch", "pcb"))
+    expected = _VERIFY(schematic, cli)
+    assert expected["status"] == "passed"
+    xml = ElementTree.fromstring(expected["netlist_xml"])
+    components = {comp.get("ref"): comp for comp in xml.findall("./components/comp")}
+    board = pcbnew.LoadBoard(str(board_path))
+    assert board is not None and board.GetCopperLayerCount() == 2
+    assert not list(board.GetTracks()) and not list(board.Zones())
+    footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
+    assert footprints.keys() == components.keys()
+    pads = {}
+    for part in layout.placements:
+        fp = footprints[part.ref]
+        comp = components[part.ref]
+        assert fp.GetPath().AsString() == "/" + comp.findtext("tstamps")
+        lib_id = fp.GetFPID()
+        assert f"{lib_id.GetLibNickname()}:{lib_id.GetLibItemName()}" == comp.findtext("footprint")
+        assert fp.GetValue() == comp.findtext("value")
+        assert (pcbnew.ToMM(fp.GetPosition().x), pcbnew.ToMM(fp.GetPosition().y)) == (part.x_mm, part.y_mm)
+        assert fp.GetOrientationDegrees() % 360 == -part.rotation_deg % 360
+        for pad in fp.Pads():
+            net = pad.GetNetname()
+            assert net.startswith("/")
+            pads.setdefault(net[1:], []).append(f"{part.ref}.{pad.GetNumber()}")
+    assert {net: sorted(pins) for net, pins in pads.items()} == expected["actual_nets"]
+
+    if scenario == "wrong-pad-net":
+        original = board_path.read_text(encoding="utf-8")
+        pad_net = '(net 2 "/VOUT") (uuid'
+        assert pad_net in original
+        board_path.write_text(original.replace(pad_net, '(net 3 "/GND") (uuid', 1), encoding="utf-8")
+    if scenario == "wrong-value":
+        original = schematic.read_text(encoding="utf-8")
+        assert original.count('(property "Value" "1k"') == 1
+        schematic.write_text(original.replace('(property "Value" "1k"', '(property "Value" "2k"'),
+                             encoding="utf-8")
+
+    report = _parity(cli, work)
+    assert len(report["unconnected_items"]) == 4 or scenario == "wrong-pad-net"
+    issues = report["schematic_parity"]
+    if scenario in ("reference", "rotated"):
+        assert not issues
+        assert all(item["type"] == "lib_footprint_issues" for item in report["violations"])
+    else:
+        assert issues
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        destination = Path(evidence)
+        shutil.copyfile(work / "parity.json", destination / f"project-{scenario}-parity.json")
+        if scenario == "reference":
+            shutil.copyfile(archive, destination / "rc-lowpass-kicad-project.zip")

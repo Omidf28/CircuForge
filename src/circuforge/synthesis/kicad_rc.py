@@ -1,10 +1,12 @@
 """Editable KiCad schematic for the Phase 8 reference RC low-pass."""
 
+from collections.abc import Mapping
 import json
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from circuforge.artifacts import write_new_text
+from circuforge.domain.board_placement import FOOTPRINTS, Ref
 from circuforge.domain.component_registry import PassiveRegistry
 
 _REFERENCE_PARTS = (
@@ -45,16 +47,24 @@ def _library_symbol(name: str, reference: str, drawing: str, pins: tuple) -> str
     )
 
 
-def _instance(name: str, reference: str, value: str, position: tuple[float, float],
-              project: str, root: str, pins: int, field_position: tuple[float, float]) -> str:
+def _instance(name: str, reference: Ref, value: str, position: tuple[float, float],
+              project: str, root: str, pins: int, field_position: tuple[float, float],
+              symbol_ids: Mapping[Ref, UUID] | None) -> str:
     x, y = position
     field_x, field_y = field_position
     pin_instances = " ".join(f'(pin "{pin}" (uuid "{uuid4()}"))' for pin in range(1, pins + 1))
+    identifier = uuid4() if symbol_ids is None else symbol_ids[reference]
+    footprint_field = ""
+    if symbol_ids is not None:
+        footprint_field = (
+            f'(property "Footprint" "{FOOTPRINTS[reference].library_id}" '
+            f'(at {x} {y} 0) (effects {_FONT} (hide yes))) '
+        )
     return (
         f'(symbol (lib_id "CircuForge:{name}") (at {x} {y} 0) (unit 1) '
-        f'(in_bom yes) (on_board yes) (dnp no) (uuid "{uuid4()}") '
+        f'(in_bom yes) (on_board yes) (dnp no) (uuid "{identifier}") '
         f'{_property("Reference", reference, field_x, field_y)} '
-        f'{_property("Value", value, field_x, field_y + 2.54)} {pin_instances} '
+        f'{_property("Value", value, field_x, field_y + 2.54)} {footprint_field}{pin_instances} '
         f'(instances (project {project} (path "/{root}" (reference "{reference}") (unit 1)))))'
     )
 
@@ -68,7 +78,8 @@ def _label(name: str, x: float, y: float) -> str:
     return f'(label "{name}" (at {x} {y} 0) (effects {_FONT} (justify left bottom)) (uuid "{uuid4()}"))'
 
 
-def export_reference_rc(registry: PassiveRegistry, output: Path) -> None:
+def export_reference_rc(registry: PassiveRegistry, output: Path, *,
+                        symbol_ids: Mapping[Ref, UUID] | None = None) -> None:
     """Write the fixed 1 kΩ / 100 nF low-pass as a self-contained schematic."""
     if output.suffix.lower() != ".kicad_sch":
         raise ValueError("Choose a .kicad_sch output filename")
@@ -86,9 +97,9 @@ def export_reference_rc(registry: PassiveRegistry, output: Path) -> None:
         f'(uuid "{root}") (paper "A4")',
         '(title_block (title "CircuForge reference RC low-pass"))',
         "(lib_symbols " + "\n".join(_library_symbol(*symbol) for symbol in _SYMBOLS) + ")",
-        _instance("Resistor", "R1", "1k", (88.9, 62.23), project, root, 2, (88.9, 55.88)),
-        _instance("Capacitor", "C1", "100n", (105.41, 72.39), project, root, 2, (111.76, 71.12)),
-        _instance("Ports", "J1", "Signal ports", (57.15, 62.23), project, root, 3, (57.15, 53.34)),
+        _instance("Resistor", "R1", "1k", (88.9, 62.23), project, root, 2, (88.9, 55.88), symbol_ids),
+        _instance("Capacitor", "C1", "100n", (105.41, 72.39), project, root, 2, (111.76, 71.12), symbol_ids),
+        _instance("Ports", "J1", "Signal ports", (57.15, 62.23), project, root, 3, (57.15, 53.34), symbol_ids),
         _wire(78.74, 62.23, 85.09, 62.23),
         _wire(92.71, 62.23, 105.41, 62.23),
         _wire(105.41, 62.23, 105.41, 68.58),

@@ -1,0 +1,39 @@
+"""Package the reference RC schematic and unrouted PCB as a linked KiCad project."""
+
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from circuforge.artifacts import require_new_path, write_new_bytes
+from circuforge.domain.board_placement import BoardLayout
+from circuforge.domain.component_registry import PassiveRegistry
+from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_rc import export_reference_rc
+
+_NAME = "rc-lowpass"
+
+
+def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, output: Path) -> None:
+    """Write a new ZIP containing the project descriptor and both editable documents."""
+    if output.suffix.lower() != ".zip":
+        raise ValueError("Choose a .zip project filename")
+    destination = output.parent.resolve() / output.name
+    require_new_path(destination)
+    symbol_ids = {part.ref: uuid4() for part in layout.placements}
+    archive = BytesIO()
+    with TemporaryDirectory(prefix="circuforge-kicad-project-") as workdir:
+        root = Path(workdir)
+        schematic = root / f"{_NAME}.kicad_sch"
+        board = root / f"{_NAME}.kicad_pcb"
+        project = f"{_NAME}.kicad_pro"
+        export_reference_rc(registry, schematic, symbol_ids=symbol_ids)
+        export_reference_board(layout, board, symbol_ids=symbol_ids)
+        descriptor = {"meta": {"filename": project, "version": 1}}
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+            bundle.writestr(project, json.dumps(descriptor, indent=2) + "\n")
+            for document in (schematic, board):
+                bundle.write(document, document.name)
+    write_new_bytes(destination, archive.getvalue(), temporary_prefix=".circuforge-kicad-project-")
