@@ -8,6 +8,7 @@ from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
     courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
+from circuforge.synthesis.kicad_board import export_reference_board
 
 
 class BoardEditor(ttk.Frame):
@@ -25,7 +26,8 @@ class BoardEditor(ttk.Frame):
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
-        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout)):
+        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout),
+                              ("Export PCB…", self.export_pcb)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
         ttk.Label(self.file_actions, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
@@ -194,6 +196,22 @@ class BoardEditor(ttk.Frame):
             self.notice.set(f"Could not save layout. {exc}")
         else:
             self.notice.set(f"Saved {Path(path).name}")
+
+    def export_pcb(self):
+        if issues := geometry_issues(self.layout):
+            self.notice.set("Resolve placement geometry before export. " + ". ".join(issues))
+            return
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=".kicad_pcb",
+                                            confirmoverwrite=False, initialfile="rc-lowpass.kicad_pcb",
+                                            filetypes=(("KiCad PCB", "*.kicad_pcb"),))
+        if not path:
+            return
+        try:
+            export_reference_board(self.layout, Path(path))
+        except (OSError, ValueError) as exc:
+            self.notice.set(f"Could not export PCB. {exc}")
+        else:
+            self.notice.set(f"Exported {Path(path).name}")
 
 
 def build_editor(window) -> BoardEditor:

@@ -5,6 +5,7 @@ import pytest
 
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, filedialog
+from circuforge.synthesis.kicad_board import export_reference_board
 
 
 def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
@@ -44,6 +45,19 @@ def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(path))
         editor.open_layout()
         assert editor.layout == saved
+        expected_pcb, actual_pcb = (tmp_path / name for name in ("expected.kicad_pcb", "edited.kicad_pcb"))
+        export_reference_board(saved, expected_pcb)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(actual_pcb))
+        editor.export_pcb()
+        assert editor.notice.get() == "Exported edited.kicad_pcb"
+        assert actual_pcb.read_bytes() == expected_pcb.read_bytes()
+        editor.export_pcb()
+        assert "output already exists" in editor.notice.get()
+        editor.x.set("0")
+        editor.apply_position()
+        editor.export_pcb()
+        assert "outside" in editor.notice.get() and actual_pcb.read_bytes() == expected_pcb.read_bytes()
+        editor.open_layout()
         editor.x.set("NaN")
         editor.apply_position()
         assert editor.layout == saved

@@ -5,10 +5,14 @@ on:
     paths:
       - .github/workflows/kicad-reference.yml
       - src/circuforge/synthesis/kicad_rc.py
+      - src/circuforge/synthesis/kicad_board.py
+      - src/circuforge/domain/board_placement.py
       - src/circuforge/domain/component_registry.py
       - scripts/kicad_reference_rc.py
+      - scripts/kicad_reference_board.py
       - examples/passive-registry-v1.json
       - tests/**/test_kicad_reference.py
+      - tests/**/test_kicad_board.py
 
 permissions:
   contents: read
@@ -26,7 +30,8 @@ jobs:
           sudo add-apt-repository --yes ppa:kicad/kicad-9.0-releases
           sudo apt-get -y install --no-install-recommends kicad
           kicad-cli version
-          python3 -m venv .venv
+          /usr/bin/python3 -c 'import pcbnew; print(pcbnew.GetBuildVersion())'
+          /usr/bin/python3 -m venv --system-site-packages .venv
           .venv/bin/python -m pip install . pytest
       - name: Check schematic and detect a disconnected pin
         run: |
@@ -34,7 +39,13 @@ jobs:
           .venv/bin/python scripts/kicad_reference_rc.py export --registry examples/passive-registry-v1.json --output evidence/rc-lowpass.kicad_sch
           .venv/bin/python scripts/kicad_reference_rc.py verify --schematic evidence/rc-lowpass.kicad_sch --output evidence/connectivity.json
           .venv/bin/python -m pytest -q -ra --junitxml evidence/tests.xml tests/unit/test_kicad_reference.py tests/integration/test_kicad_reference.py
-      - name: Keep the schematic and observed evidence
+      - name: Check editable board geometry, nets and native save
+        env:
+          CIRCUFORGE_KICAD_EVIDENCE: evidence
+        run: |
+          mkdir -p evidence
+          .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/integration/test_kicad_board.py
+      - name: Keep the schematic, board and observed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
