@@ -2,6 +2,11 @@
 
 ## Current continuation (2026-12-10)
 
+Phase 8 starts with the accepted ideal passive registry. Its R/C/L
+compatibility report is in docs/PASSIVE_REGISTRY.md. P8-C2 covers the
+KiCad export proof of concept, and the placement and 3D tasks depend
+on the P8 feasibility decision.
+
 The development desktop exports the visible comparison band as a
 re-verifiable JSON report. The CLI accepts the same explicit bounds.
 See docs/DESKTOP.md and docs/OPERATIONS.md.

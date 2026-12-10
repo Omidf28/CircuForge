@@ -1718,7 +1718,9 @@
           "dependsOn": [
             "P1-C2"
           ],
-          "status": "todo"
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 30cf2ac. ngspice-47 passed 20 ideal R/C/L reference probes. An independent audit checked every one of the 620 AC samples and found maximum absolute error 4.3133e-7. 747 tests and 27 installed CLI/HTTP calls passed. Installed relative-path replay and missing-simulator handling passed. See docs/PASSIVE_REGISTRY.md."
         },
         {
           "id": "P8-C2",

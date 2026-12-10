@@ -3,6 +3,7 @@
   "title": "CircuForge · Wave2Circuit Research Edition",
   "version": "2.1.0",
   "date": "2026-11-26",
+  "currentIdealPassiveRegistry": "P8-C1 at 30cf2ac defines a versioned R/C/L registry. ngspice-47 passed 20 ideal component probes and 620 independently audited AC samples. All 747 tests and 27 installed CLI/HTTP calls passed. An isolated replay confirmed relative paths and a blocked receipt for missing ngspice.",
   "currentVisibleComparisonBandJson": "P7-C82 at 17e1ca5 saves a re-verifiable comparison report for the visible viewport or explicit CLI bounds. All 733 tests, 27 real installed CLI/HTTP calls, three installed withdrawn Tk checks and eight scenarios passed. Six reports matched both CLI comparisons and reverified after repacking.",
   "currentVisibleComparisonBandInspection": "P7-C80 at 827f063 displays signed peak differences, frequencies, sample count and recorded limit checks for the active view. All 733 tests, 27 installed CLI/HTTP simulator calls, five installed withdrawn Tk checks and eight installed scenarios passed. Six summaries matched the CLI and twelve peaks matched independent interpolation.",
   "currentPreciseComparisonZoom": "P7-C78 at f907c4b sets exact plot bounds within the active tab. All 733 tests, 27 installed CLI/HTTP simulator calls, five withdrawn Tk checks and seven installed scenarios passed. Five chart views accepted exact bounds and four CSV intervals matched the CLI, including two selected numerically.",
@@ -2227,7 +2228,9 @@
           "dependsOn": [
             "P1-C2"
           ],
-          "status": "todo"
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 30cf2ac. ngspice-47 passed 20 ideal R/C/L reference probes. An independent audit checked every one of the 620 AC samples and found maximum absolute error 4.3133e-7. 747 tests and 27 installed CLI/HTTP calls passed. Installed relative-path replay and missing-simulator handling passed. See docs/PASSIVE_REGISTRY.md."
         },
         {
           "id": "P8-C2",

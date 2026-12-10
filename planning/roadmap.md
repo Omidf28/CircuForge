@@ -1834,7 +1834,7 @@ Status: deferred · Estimate: 4 active hours
 
 #### P8-C1 · Codex · Component registry and model compatibility
 
-Status: todo · Estimate: 8 active hours
+Status: done · Estimate: 8 active hours
 
 **Action:** Prototype versioned R/C/L records, SPICE model compatibility flags, licensing metadata and pin mapping.
 
@@ -1844,7 +1844,7 @@ Status: todo · Estimate: 8 active hours
 
 **Depends on:** P1-C2
 
-**Evidence:** Not recorded
+**Evidence:** Accepted 30cf2ac. ngspice-47 passed 20 ideal R/C/L reference probes. An independent audit checked every one of the 620 AC samples and found maximum absolute error 4.3133e-7. 747 tests and 27 installed CLI/HTTP calls passed. Installed relative-path replay and missing-simulator handling passed. See docs/PASSIVE_REGISTRY.md.
 
 #### P8-C2 · Codex · KiCad export proof of concept
 

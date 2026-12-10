@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Phase 8 ideal passive registry — 2026-12-10
+
+P8-C1 is complete at `30cf2ac`. The prototype defines a versioned
+registry for ideal resistors, capacitors and inductors with nominal
+SI values, pin mapping, simulator compatibility and license metadata.
+ngspice-47 passed all 20 reference probes. An independent audit
+checked 620 complex AC samples and found a maximum absolute error of
+4.3133 × 10⁻⁷ against the 2 × 10⁻⁶ acceptance threshold.
+
+All 747 tests and 27 installed CLI/HTTP simulator calls passed.
+An isolated installation repeated the 20 probes using relative paths
+and produced a blocked receipt for an unavailable executable.
+See [PASSIVE_REGISTRY.md](../docs/PASSIVE_REGISTRY.md) and
+`Automatic_Acceptance/passive-registry-v1-2026-12-10/final-proof.json`.
+P8-C2 is the next task. The P8 feasibility decision still governs
+the placement editor and 3D preview.
+
 ## Save visible-band JSON — 2026-12-10
 
 P7-C82 adds **Save band JSON…** to interactive comparison plots.
