@@ -10,13 +10,79 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from circuforge.evaluation.response_comparison import (
-    ResponseComparisonPlot, draw_verified_response_plot, write_comparison_band_csv,
+    ResponseComparisonPlot, draw_verified_response_plot, validate_frequency_band, write_comparison_band_csv,
 )
 
 
 class _ComparisonToolbar(NavigationToolbar2Tk):
     toolitems = tuple(item for item in NavigationToolbar2Tk.toolitems
                       if item[3] in {"home", "back", "forward", "pan", "zoom"})
+
+
+class _FrequencyRange(ttk.Frame):
+    """Keep editable frequency bounds in sync with the active chart."""
+
+    def __init__(self, window, tabs: ttk.Notebook, toolbars: list[_ComparisonToolbar]):
+        super().__init__(window)
+        self.tabs = tabs
+        self.toolbars = toolbars
+        self.axes = [toolbar.canvas.figure.axes[0] for toolbar in toolbars]
+        self.home_limits = [axis.get_xlim() for axis in self.axes]
+        self.minimum = StringVar(self)
+        self.maximum = StringVar(self)
+        self.notice = StringVar(self)
+        for column, (label, value) in enumerate((("Minimum (Hz)", self.minimum), ("Maximum (Hz)", self.maximum))):
+            ttk.Label(self, text=label).grid(row=0, column=column * 2, sticky="w")
+            entry = ttk.Entry(self, textvariable=value, width=14)
+            entry.grid(row=0, column=column * 2 + 1, sticky="w", padx=(6, 8))
+            entry.bind("<Return>", self._apply)
+        ttk.Button(self, text="Set range", command=self._apply).grid(row=0, column=4, sticky="w")
+        notice = ttk.Label(self, textvariable=self.notice)
+        notice.grid(row=1, column=0, columnspan=6, sticky="ew")
+        notice.bind("<Configure>", lambda event: notice.configure(wraplength=event.width))
+        self.columnconfigure(5, weight=1)
+        for axis in self.axes:
+            axis.callbacks.connect("xlim_changed", self._axis_changed)
+        tabs.bind("<<NotebookTabChanged>>", self._sync, add=True)
+        self._sync()
+
+    def _axis_changed(self, axis):
+        if axis is self.axes[self.tabs.index("current")]:
+            self._sync()
+
+    def _sync(self, event=None):
+        minimum, maximum = self.axes[self.tabs.index("current")].get_xlim()
+        self.minimum.set(str(minimum))
+        self.maximum.set(str(maximum))
+        self.notice.set("")
+
+    def _apply(self, event=None):
+        try:
+            band = float(self.minimum.get()), float(self.maximum.get())
+        except ValueError:
+            self.notice.set("Enter two frequencies in Hz.")
+            return
+        try:
+            validate_frequency_band(band)
+        except ValueError as exc:
+            self.notice.set(str(exc))
+            return
+        index = self.tabs.index("current")
+        axis = self.axes[index]
+        if band == axis.get_xlim():
+            self._sync()
+            return
+        lower, upper = self.home_limits[index]
+        if not lower <= band[0] < band[1] <= upper:
+            self.notice.set(f"Use a range within the original view ({lower} to {upper} Hz).")
+            return
+        if math.log10(band[0]) >= math.log10(band[1]):
+            self.notice.set("Choose a wider frequency range for the logarithmic chart.")
+            return
+        axis.set_xlim(*band)
+        toolbar = self.toolbars[index]
+        toolbar.push_current()
+        toolbar.canvas.draw_idle()
 
 
 class _FrequencyInspector(ttk.Frame):
@@ -144,7 +210,9 @@ def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
         toolbar.pack(side="top", anchor="w")
         canvas.get_tk_widget().pack(fill="both", expand=True)
         canvas.draw()
+        toolbar.push_current()
         toolbars.append(toolbar)
+    _FrequencyRange(window, tabs, toolbars).pack(fill="x", padx=12, pady=(0, 6))
     if plot.aligned is None:
         ttk.Label(window, text="The recorded frequency ranges do not overlap.").pack(anchor="w", padx=12)
     else:

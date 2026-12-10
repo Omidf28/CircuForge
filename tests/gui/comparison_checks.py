@@ -790,7 +790,7 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
 
     from matplotlib.backend_bases import MouseEvent
 
-    from circuforge.desktop.comparison_plot import _ComparisonToolbar, _FrequencyInspector
+    from circuforge.desktop.comparison_plot import _ComparisonToolbar, _FrequencyInspector, _FrequencyRange
 
     a, b = tmp_path / "Design A", tmp_path / "Design B"
     first = execute_run(build_request(FormValues()), a, None)
@@ -922,6 +922,53 @@ def test_desktop_plots_a_verified_comparison_bundle(tmp_path, monkeypatch):
         differences.canvas.callbacks.process("button_press_event", click)
         check_selection(1)
         assert axis.get_xlim() == initial
+
+        range_panel, = (child for child in window.winfo_children() if isinstance(child, _FrequencyRange))
+        set_range, = (child for child in range_panel.winfo_children() if isinstance(child, ttk.Button))
+        book.select(0)
+        root.update()
+        assert (float(range_panel.minimum.get()), float(range_panel.maximum.get())) == initial
+
+        def enter_range(minimum, maximum):
+            range_panel.minimum.set(str(minimum))
+            range_panel.maximum.set(str(maximum))
+            set_range.invoke()
+
+        exact = (1000.123456789012, 1000.187654321098)
+        enter_range(*exact)
+        assert all(chart.get_xlim() == exact for chart in overlay.canvas.figure.axes)
+        assert zoom_axis.get_xlim() == initial
+        check_selection(1)
+        for invalid in (("bad", 1000.166), (1000.144, "inf"), (0, 1000.166),
+                        (1000.166, 1000.144), (1000, 1000.166), (1000.16, 1000.16)):
+            enter_range(*invalid)
+            assert range_panel.notice.get() and axis.get_xlim() == exact
+        overlay.back()
+        assert axis.get_xlim() == initial and not range_panel.notice.get()
+        assert (float(range_panel.minimum.get()), float(range_panel.maximum.get())) == initial
+        overlay.forward()
+        assert axis.get_xlim() == exact
+        assert (float(range_panel.minimum.get()), float(range_panel.maximum.get())) == exact
+        enter_range(*exact)
+        overlay.back()
+        assert axis.get_xlim() == initial  # Identical submissions add no history entry.
+        overlay.forward()
+
+        book.select(1)
+        root.update()
+        assert (float(range_panel.minimum.get()), float(range_panel.maximum.get())) == initial
+        other = (1000.131, 1000.193)
+        enter_range(*other)
+        assert all(chart.get_xlim() == other for chart in differences.canvas.figure.axes)
+        assert axis.get_xlim() == exact
+        book.select(0)
+        root.update()
+        assert (float(range_panel.minimum.get()), float(range_panel.maximum.get())) == exact
+        overlay.home()
+        assert axis.get_xlim() == initial and zoom_axis.get_xlim() == other
+        differences.home()
+        assert zoom_axis.get_xlim() == initial
+        check_selection(1)
 
         save, = (child for child in window.winfo_children()
                  if isinstance(child, ttk.Button) and child.cget("text") == "Save visible band CSV…")

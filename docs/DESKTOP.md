@@ -475,6 +475,12 @@ sweeps show both measured responses with a no-overlap message.
 The plots are built offline after verification and leave the
 currently displayed design and its zoom in place.
 
+For an exact zoom, enter **Minimum (Hz)** and **Maximum (Hz)** and
+choose **Set range** or press Enter. Use increasing positive bounds
+within that tab's original view. The fields follow the active tab
+and its navigation history. The same range applies to both gain and
+phase in that tab.
+
 Click a plot, or enter **Frequency (Hz)** and choose **Inspect**, to
 select the nearest aligned sample on the logarithmic frequency axis.
 The readout shows the gain and phase for A, B and B minus A. The
