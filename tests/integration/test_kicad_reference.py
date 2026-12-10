@@ -29,3 +29,12 @@ def test_kicad_reads_reference_and_detects_a_broken_connection(tmp_path):
     failed = verify(target, cli)
     assert failed["status"] == "mismatch"
     assert "C1.1" not in failed["actual_nets"]["VOUT"]
+
+    port_out, port_gnd = '(label "VOUT" (at 69.85 62.23', '(label "GND" (at 69.85 64.77'
+    assert text.count(port_out) == text.count(port_gnd) == 1
+    swapped = text.replace(port_out, '(label "GND" (at 69.85 62.23')
+    swapped = swapped.replace(port_gnd, '(label "VOUT" (at 69.85 64.77')
+    target.write_text(swapped, encoding="utf-8")
+    failed = verify(target, cli)
+    assert failed["status"] == "mismatch"
+    assert failed["actual_nets"]["VOUT"] == ["C1.1", "J1.3", "R1.2"]
