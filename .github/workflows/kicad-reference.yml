@@ -1,0 +1,40 @@
+name: KiCad reference schematic
+
+on:
+  push:
+    paths:
+      - .github/workflows/kicad-reference.yml
+      - src/circuforge/synthesis/kicad_rc.py
+      - src/circuforge/domain/component_registry.py
+      - scripts/kicad_reference_rc.py
+      - examples/passive-registry-v1.json
+      - tests/**/test_kicad_reference.py
+
+permissions:
+  contents: read
+
+jobs:
+  connectivity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install KiCad 9 and test dependencies
+        run: |
+          sudo add-apt-repository --yes ppa:kicad/kicad-9.0-releases
+          sudo apt-get -y install --no-install-recommends kicad
+          kicad-cli version
+          python3 -m venv .venv
+          .venv/bin/python -m pip install . pytest
+      - name: Check schematic and detect a disconnected pin
+        run: |
+          mkdir evidence
+          .venv/bin/python scripts/kicad_reference_rc.py export --registry examples/passive-registry-v1.json --output evidence/rc-lowpass.kicad_sch
+          .venv/bin/python scripts/kicad_reference_rc.py verify --schematic evidence/rc-lowpass.kicad_sch --output evidence/connectivity.json
+          .venv/bin/python -m pytest -q -ra --junitxml evidence/tests.xml tests/unit/test_kicad_reference.py tests/integration/test_kicad_reference.py
+      - name: Keep the schematic and observed evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc-lowpass-kicad
+          path: evidence/
