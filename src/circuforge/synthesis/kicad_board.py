@@ -5,7 +5,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, geometry_issues,
+    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
 )
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
@@ -25,6 +25,10 @@ _LAYER_TABLE = """  (layers
 
 def _uuid(item: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"circuforge:reference-rc-lowpass:pcb:{item}"))
+
+
+def reference_pad_uuid(ref: Ref, number: int) -> str:
+    return _uuid(f"{ref}.{number}")
 
 
 def _mm(value: float) -> str:
@@ -67,7 +71,7 @@ def _footprint(part: Placement) -> str:
         lines.extend((
             f'    (pad "{number}" {style} (at {_mm(pad.x_mm)} {_mm(pad.y_mm)} {angle})',
             f'      (size {_mm(pad.width_mm)} {_mm(pad.height_mm)}) {layers}',
-            f'      (net {_NET_IDS[pad.net]} "{pad.net}") (uuid "{_uuid(f"{part.ref}.{number}")}"))',
+            f'      (net {_NET_IDS[pad.net]} "{pad.net}") (uuid "{reference_pad_uuid(part.ref, number)}"))',
         ))
     return "\n".join((*lines, "  )"))
 
