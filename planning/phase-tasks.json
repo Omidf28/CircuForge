@@ -1807,6 +1807,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 2e43f81. KiCad 9.0.9 passed six native PCB cases and four exporter unit tests in GitHub Actions run 48629430600. Two layouts covered all four angles, KiCad preserved the header pin mapping through a native move and rotation, and the sample matched the verified export byte for byte. Withdrawn Windows Tk checks passed. See docs/BOARD_PLACEMENT.md."
+        },
+        {
+          "id": "P8-C7",
+          "owner": "Codex",
+          "title": "Check the unrouted reference board with KiCad design rules",
+          "action": "Run native KiCad DRC on the generated layout and verify the open connections against the expected pad IDs and nets.",
+          "deliverable": "Reproducible placement-check command with a JSON receipt and retained native DRC findings.",
+          "acceptance": "Check the default and rotated placements against native KiCad. Verify all four expected open connections, reject unexpected pad pairs and detect a real edge-rule violation.",
+          "effort": 5,
+          "dependsOn": ["P8-C6"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 3b3bf53. All 12 checker tests passed in GitHub Actions run 48634066523, including three native KiCad 9.0.9 controls. Four expected opens matched the seven pad IDs on both positive layouts. Three footprint-library availability warnings remained visible on each. A silkscreen edge violation and invalid open-pad pairs failed the checks. See docs/BOARD_PLACEMENT.md."
         }
       ]
     }

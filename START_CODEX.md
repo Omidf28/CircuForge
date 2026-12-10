@@ -9,7 +9,9 @@ docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable
 unrouted KiCad PCB export for the reference design.
-See docs/BOARD_PLACEMENT.md for the prototype scope and controls.
+Run `scripts/check_kicad_placement.py` to check the layout with native
+KiCad rules and verify the four expected open connections before routing.
+See docs/BOARD_PLACEMENT.md for commands and results.
 
 The development desktop exports the visible comparison band as a
 re-verifiable JSON report. The CLI accepts the same explicit bounds.

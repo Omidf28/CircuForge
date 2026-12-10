@@ -4,6 +4,7 @@
   "date": "2026-11-26",
   "currentReferenceBoardPlacement": "P8-H1 approved the 40 × 25 mm two-layer RC board with three verified footprints. P8-C3 at f643ee8 implements geometry checks and save/reopen. P8-C4 at a4426ad tracks 2D edits and reopen in the 3D placeholder preview. 763 local tests and the two withdrawn-widget checks passed. See docs/BOARD_PLACEMENT.md.",
   "currentKiCadReferenceBoard": "P8-C6 at 2e43f81 exports the current RC layout as an editable unrouted PCB from the desktop or CLI. KiCad 9.0.9 checked three placements and seven pads through save, reopen and a native footprint edit. The repository example matches the 0.4.49 layout export. See docs/BOARD_PLACEMENT.md.",
+  "currentKiCadPlacementCheck": "P8-C7 at 3b3bf53 passed 12 tests including three native KiCad 9.0.9 cases. The reference and rotated layouts showed four expected opens, three library availability warnings and no other findings. A silkscreen-at-edge fixture failed. See docs/BOARD_PLACEMENT.md.",
   "currentKiCadReferenceSchematic": "P8-C2 at 8167595 exports one editable RC low-pass schematic. Actual KiCad 9.0.9 XML matched all three networks and seven pin memberships. Both open-wire and swapped-port mutations were detected. 751 local tests passed and the KiCad-only integration passed separately. See docs/KICAD_REFERENCE.md.",
   "currentIdealPassiveRegistry": "P8-C1 at 30cf2ac defines a versioned R/C/L registry. ngspice-47 passed 20 ideal component probes and 620 independently audited AC samples. All 747 tests and 27 installed CLI/HTTP calls passed. An isolated replay confirmed relative paths and a blocked receipt for missing ngspice.",
   "currentVisibleComparisonBandJson": "P7-C82 at 17e1ca5 saves a re-verifiable comparison report for the visible viewport or explicit CLI bounds. All 733 tests, 27 real installed CLI/HTTP calls, three installed withdrawn Tk checks and eight scenarios passed. Six reports matched both CLI comparisons and reverified after repacking.",
@@ -2328,6 +2329,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 2e43f81. KiCad 9.0.9 passed six native PCB cases and four exporter unit tests in GitHub Actions run 48629430600. Two layouts covered all four angles, KiCad preserved the header pin mapping through a native move and rotation, and the sample matched the verified export byte for byte. Withdrawn Windows Tk checks passed. See docs/BOARD_PLACEMENT.md."
+        },
+        {
+          "id": "P8-C7",
+          "owner": "Codex",
+          "title": "Check the unrouted reference board with KiCad design rules",
+          "action": "Run native KiCad DRC on the generated layout and verify the open connections against the expected pad IDs and nets.",
+          "deliverable": "Reproducible placement-check command with a JSON receipt and retained native DRC findings.",
+          "acceptance": "Check the default and rotated placements against native KiCad. Verify all four expected open connections, reject unexpected pad pairs and detect a real edge-rule violation.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C6"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 3b3bf53. All 12 checker tests passed in GitHub Actions run 48634066523, including three native KiCad 9.0.9 controls. Four expected opens matched the seven pad IDs on both positive layouts. Three footprint-library availability warnings remained visible on each. A silkscreen edge violation and invalid open-pad pairs failed the checks. See docs/BOARD_PLACEMENT.md."
         }
       ]
     }

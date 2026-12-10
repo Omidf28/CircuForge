@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## KiCad design-rule check for reference placement — 2026-12-10
+
+P8-C7 adds `scripts/check_kicad_placement.py` and a JSON receipt
+containing the board hash, native findings and verified open
+connections per network. KiCad 9.0.9 reported four expected opens
+and three footprint-library availability warnings for both the
+reference and rotated placements. A valid courtyard placement with
+silkscreen at the board edge failed the native rule check. All 12
+checker tests passed. The example remains unrouted.
+[Usage](../docs/BOARD_PLACEMENT.md#check-placement-before-routing) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48634066523).
+
 ## Editable KiCad reference PCB — 2026-12-10
 
 P8-C6 exports the current reference RC layout as a standalone

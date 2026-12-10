@@ -80,3 +80,38 @@ Tk checks exercised the export action, geometry errors and existing-file
 protection. The Windows suite with ngspice passed 767 tests, with the
 KiCad integrations run separately on GitHub Actions.
 [KiCad workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48629430600).
+
+## Check placement before routing
+
+With `kicad-cli` on PATH, run the checker from the checkout. Use
+`--layout` for a saved placement or omit it for the reference layout.
+The checker regenerates the PCB in a temporary directory and runs
+KiCad with its default board rules.
+
+```console
+python scripts/check_kicad_placement.py --layout "path/to/rc-board-layout.json" --output "placement-check.json"
+```
+
+The JSON receipt includes the board SHA-256, KiCad version, native DRC
+report and the verified count of open connections per net. On the
+unrouted RC design the expected counts are one for VIN, two for VOUT
+and one for GND. The checker verifies the pad IDs on the two ends of
+each reported connection and rejects duplicate or cross-net pairs.
+
+The placement check returns 0 when the expected opens account for all
+seven pads and the only remaining findings are footprint-library
+availability warnings. It returns 1 for other findings or unexpected
+opens, and 2 for invalid input or an unavailable or invalid KiCad result.
+Footprint-library availability warnings remain in the native report.
+The check covers the generated board before routing.
+[KiCad DRC command reference](https://docs.kicad.org/9.0/en/cli/cli.html#pcb-drc).
+
+KiCad 9.0.9 reported four expected opens and three footprint-library
+availability warnings for both the reference and rotated layouts in
+the isolated runner. It reported no other findings for either. Moving
+R1 so its silkscreen reference crossed the board edge produced a
+`silk_edge_clearance` finding despite the courtyard fitting inside the
+board. All 12 checker tests passed, including three native runs.
+An independent audit of both positive receipts matched all seven pad
+coordinates and net names in each.
+[Observed KiCad receipts](https://github.com/Omidf28/CircuForge/actions/runs/48634066523).
