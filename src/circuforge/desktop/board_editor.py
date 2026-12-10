@@ -21,11 +21,13 @@ class BoardEditor(ttk.Frame):
         self.notice = tk.StringVar(self)
         self.geometry_notice = tk.StringVar(self)
         self.drag_offset: tuple[float, float] | None = None
+        self.preview = None
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
         for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
+        ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
         ttk.Label(self.file_actions, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
 
         controls = ttk.Frame(self)
@@ -142,6 +144,21 @@ class BoardEditor(ttk.Frame):
     def _set_layout(self, layout: BoardLayout):
         self.layout = layout
         self._refresh()
+        if self.preview is not None and self.preview.winfo_exists():
+            self.preview.set_layout(layout)
+
+    def open_preview(self):
+        from circuforge.desktop.board_preview import BoardPreview
+
+        if self.preview is not None and self.preview.winfo_exists():
+            self.preview.winfo_toplevel().lift()
+            return
+        window = tk.Toplevel(self)
+        window.title("CircuForge · RC board 3D preview")
+        window.geometry("760x580")
+        window.minsize(480, 400)
+        self.preview = BoardPreview(window, self.layout)
+        self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):
         try:

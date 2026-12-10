@@ -35,6 +35,15 @@ def test_geometry_reports_rotated_bounds_and_overlap():
     assert not geometry_issues(touching)
 
 
+@pytest.mark.parametrize(("angle", "second_pin"), [(0, (10, 12.54)), (90, (7.46, 10)),
+                                                    (180, (10, 7.46)), (270, (12.54, 10))])
+def test_header_rotation_uses_pin_one_as_its_anchor(angle, second_pin):
+    part = Placement(ref="J1", x_mm=10, y_mm=10, rotation_deg=angle)
+    anchor, second, _ = placed_pads(part)
+    assert (anchor.x_mm, anchor.y_mm) == (10, 10)
+    assert (second.x_mm, second.y_mm) == pytest.approx(second_pin)
+
+
 @pytest.mark.parametrize("change", [
     {"ref": "C1"}, {"x_mm": "10"}, {"y_mm": float("inf")}, {"rotation_deg": 45},
     {"rotation_deg": True}, {"footprint": "change the design"},

@@ -26,3 +26,16 @@ pad-to-net assignments matched the accepted P8-C2 XML netlist.
 [R1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod) ·
 [C1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod) ·
 [J1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Vertical.kicad_mod).
+
+## Preview the same layout in 3D
+
+Choose **3D preview…** in the board editor. Drag in the preview to
+orbit and use the scroll wheel or the zoom buttons to zoom. **Reset
+view** fits the current layout. Moving, rotating or reopening a layout
+updates the scene while preserving the camera.
+
+The scene uses the same millimetre coordinates, pad centres and
+rotated courtyard extents as the placement editor. The board is drawn
+with a 1.6 mm thickness. The translucent component bodies are
+footprint-based placeholders with illustrative heights. The preview
+supports geometry review of the reference circuit.
