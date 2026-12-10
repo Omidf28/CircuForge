@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-10)
 
+The local 0.4.48 Windows handoff includes **Inspect visible band**.
+The quickstart reproduces both signed peaks, the phase limit verdict
+and the 33-row CSV for 1200–1700 Hz. See docs/LOCAL_RELEASE.md.
+
 The development comparison plot can inspect the visible band. It
 reports both signed peaks, their frequencies and the verdict for any
 recorded limits over the same interval as the CSV. See docs/DESKTOP.md.

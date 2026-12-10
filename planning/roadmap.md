@@ -648,6 +648,20 @@ Status: done · Estimate: 2 active hours
 
 **Gate evidence:** phase7-local-research-mvp-v1 passed 2026-11-22: 438 fresh tests without skips, unchanged 93-file source/test hash map, accepted scientific composite/report/source hashes and matching fresh installed package. Independent audit verified nine real demo calls and five-frame/75-second labeled captured-output replay; misses retained. P7-H1 engineering portion superseded by P7-C3 without human/CV/publication approval claims. Local research MVP only; no remote push/deployment or optional PCB/advanced-agent authorization.
 
+#### P7-C81 · Codex · Package visible-band inspection for Windows
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Build and verify a local Windows handoff with peak differences and recorded limit checks over the active comparison band.
+
+**Deliverable:** Reproducible wheel, verified ZIP, checked launcher and quickstart with the 1200–1700 Hz verdict and CSV.
+
+**Acceptance:** Verify fresh installation and upgrade, match desktop summaries to the CLI and archived waveforms, and reproduce the packaged example.
+
+**Depends on:** P7-C80
+
+**Evidence:** Accepted 0.4.48 at a2f6a6b. All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 checksums passed. Fresh installation and upgrade from 0.4.47 each passed eight installed scenarios, six visible-band summaries and twelve independent peak checks. See docs/LOCAL_RELEASE.md.
+
 #### P7-C80 · Codex · Inspect the visible comparison band
 
 Status: done · Estimate: 5 active hours

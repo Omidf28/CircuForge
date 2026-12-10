@@ -599,6 +599,19 @@
       "optional": false,
       "tasks": [
         {
+          "id": "P7-C81",
+          "owner": "Codex",
+          "title": "Package visible-band inspection for Windows",
+          "action": "Build and verify a local Windows handoff with peak differences and recorded limit checks over the active comparison band.",
+          "deliverable": "Reproducible wheel, verified ZIP, checked launcher and quickstart with the 1200–1700 Hz verdict and CSV.",
+          "acceptance": "Verify fresh installation and upgrade, match desktop summaries to the CLI and archived waveforms, and reproduce the packaged example.",
+          "effort": 5,
+          "dependsOn": ["P7-C80"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 0.4.48 at a2f6a6b. All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn Tk tests and 69 checksums passed. Fresh installation and upgrade from 0.4.47 each passed eight installed scenarios, six visible-band summaries and twelve independent peak checks. See docs/LOCAL_RELEASE.md."
+        },
+        {
           "id": "P7-C80",
           "owner": "Codex",
           "title": "Inspect the visible comparison band",

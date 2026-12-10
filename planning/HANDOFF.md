@@ -1,5 +1,15 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.48 Windows handoff — 2026-12-10
+
+P7-C81 packages visible-band inspection from source `a2f6a6b`.
+All 733 tests, 27 installed CLI/HTTP simulator calls, eleven withdrawn
+Tk tests and 69 archive checksums passed. Fresh installation and
+upgrade from 0.4.47 each passed eight installed scenarios, six
+visible-band summaries and twelve independent peak checks. Both
+installations matched the 1200–1700 Hz sample in the quickstart.
+See [LOCAL_RELEASE.md](../docs/LOCAL_RELEASE.md#circuforge-0448-windows-handoff--2026-12-10).
+
 ## Inspect the visible comparison band — 2026-12-10
 
 P7-C80 adds **Inspect visible band** in interactive comparison plots.
