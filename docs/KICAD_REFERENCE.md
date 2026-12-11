@@ -67,6 +67,24 @@ Keep the three extracted files together and open `rc-lowpass.kicad_pro`
 in KiCad. The project keeps the component placement and the schematic
 associations. Its four connections remain open until the board is routed.
 
+### Reproduce a project export
+
+On the development branch, exporting the same placement to different ZIP
+paths produces byte-identical files. The linked schematic uses stable
+identifiers and the archive uses fixed metadata. Moving or rotating a
+component changes the PCB member and preserves the linked schematic and
+project descriptor.
+
+The default and edited layouts matched byte for byte between Windows
+command-line exports, an installed Windows wheel built from `70d9ef3`
+and Linux CI. The Windows and Linux desktop editors also matched for the
+edited layout. KiCad 9.0.9 found zero schematic parity issues and four
+expected opens on the native samples. The tests still detected deliberately
+changed pad assignments and resistor values.
+[Native verification and sample files](https://github.com/Omidf28/CircuForge/actions/runs/48768119631).
+
+### Check schematic and PCB parity
+
 Run the native parity check with the board and schematic in the same folder.
 The JSON report lists the schematic parity findings and the open connections.
 

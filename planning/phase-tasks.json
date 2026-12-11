@@ -1859,6 +1859,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 0.4.50 at 954bb5c. All 779 Windows tests, 27 installed CLI/HTTP calls and 72 archive checksums passed. Fresh installation and upgrade from 0.4.49 matched the KiCad-verified project exports. The saved layout was unchanged. KiCad 9.0.9 run 48765861527 verified zero parity findings and four expected opens. The PCB remains unrouted. See docs/LOCAL_RELEASE.md."
+        },
+        {
+          "id": "P8-C11",
+          "owner": "Codex",
+          "title": "Make linked KiCad project exports reproducible",
+          "action": "Use stable schematic identifiers and fixed ZIP metadata when exporting a linked reference project.",
+          "deliverable": "Byte-identical project archives for repeat exports of the same placement.",
+          "acceptance": "Compare exports across Windows source, an installed wheel and Linux CI. Check an edited layout and verify schematic parity and preserved output protection.",
+          "effort": 3,
+          "dependsOn": ["P8-C10"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 70d9ef3. Windows source, installed-wheel and Linux CI project ZIPs matched byte for byte for the default and edited layouts. All 780 Windows regression tests and three isolated withdrawn-widget checks passed. KiCad 9.0.9 run 48768119631 verified zero parity findings and four expected opens. See docs/KICAD_REFERENCE.md."
         }
       ]
     }

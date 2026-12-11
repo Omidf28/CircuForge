@@ -1986,6 +1986,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 0.4.50 at 954bb5c. All 779 Windows tests, 27 installed CLI/HTTP calls and 72 archive checksums passed. Fresh installation and upgrade from 0.4.49 matched the KiCad-verified project exports. The saved layout was unchanged. KiCad 9.0.9 run 48765861527 verified zero parity findings and four expected opens. The PCB remains unrouted. See docs/LOCAL_RELEASE.md.
 
+#### P8-C11 · Codex · Make linked KiCad project exports reproducible
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Use stable schematic identifiers and fixed ZIP metadata when exporting a linked reference project.
+
+**Deliverable:** Byte-identical project archives for repeat exports of the same placement.
+
+**Acceptance:** Compare exports across Windows source, an installed wheel and Linux CI. Check an edited layout and verify schematic parity and preserved output protection.
+
+**Depends on:** P8-C10
+
+**Evidence:** Accepted 70d9ef3. Windows source, installed-wheel and Linux CI project ZIPs matched byte for byte for the default and edited layouts. All 780 Windows regression tests and three isolated withdrawn-widget checks passed. KiCad 9.0.9 run 48768119631 verified zero parity findings and four expected opens. See docs/KICAD_REFERENCE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

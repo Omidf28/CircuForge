@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## Reproducible KiCad project archives — 2026-12-11
+
+P8-C11 makes repeat exports of the same layout byte-identical. Windows
+source, installed-wheel and Linux CI exports matched for both the default
+layout and the moved and rotated header. KiCad 9.0.9 reported zero parity
+findings and four expected opens. All 780 Windows regression tests and the
+three isolated withdrawn-widget checks passed. A combined Windows Tk run
+exited during the preview check, which passed in a fresh process.
+[Usage and evidence](../docs/KICAD_REFERENCE.md#reproduce-a-project-export) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48768119631).
+
 ## CircuForge 0.4.50 Windows handoff — 2026-12-11
 
 P8-C10 packages the desktop KiCad project exporter and native-verified RC

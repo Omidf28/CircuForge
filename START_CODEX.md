@@ -8,6 +8,9 @@ or from the command line. KiCad 9.0.9 verified schematic
 parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
+The development exporter produces byte-identical KiCad ZIPs for the same
+placement. Native verification matched exports from Windows and Linux.
+
 The local 0.4.50 Windows handoff packages the desktop KiCad export and a
 verified reference project alongside manual placement and the linked 3D
 preview. Fresh installation and upgrade from 0.4.49 passed. See
