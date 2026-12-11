@@ -24,6 +24,8 @@ with its SHA-256, assembly receipt and fresh-install and upgrade receipts.
 The development board editor has **Undo** and **Redo** for manual
 placement. The 3D preview and KiCad exports follow the restored layout.
 Opening a saved layout starts a new editing history.
+The board editor marks unsaved edits and offers to save them before
+opening a different layout or closing the board or desktop.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

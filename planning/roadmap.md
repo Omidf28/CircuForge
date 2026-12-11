@@ -2084,6 +2084,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 4f586db. All 787 Windows core and 27 withdrawn GUI tests passed; five board checks passed again from the downloaded wheel. A separate run replayed 50 history entries across all three components. GitHub run 48778466529 passed native KiCad parity, five installed board checks, fresh Windows installation and upgrade from 0.4.50. Both layout exports matched the previous native samples byte for byte. The independently downloaded CI ZIP and both install receipts verified. See docs/BOARD_PLACEMENT.md and planning/HANDOFF.md.
 
+#### P8-C18 · Codex · Protect unsaved changes to the reference board layout
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Track whether the visible board differs from its saved layout and guard replacement, board-window close and desktop close with save, discard and cancel choices.
+
+**Deliverable:** Unsaved layout indicator and data-loss protection for the reference RC board editor.
+
+**Acceptance:** Verify that undo and redo track the saved state, cancelled and failed saves preserve the draft, and deferred desktop shutdown protects all open board editors. Repeat native KiCad and Windows installation checks.
+
+**Depends on:** P8-C17
+
+**Evidence:** Accepted 4ca13c3. All 787 Windows core tests, 29 withdrawn Windows GUI tests and seven board tests from the downloaded wheel passed. GitHub Actions run 48816137613 passed all seven installed board checks, native KiCad 9.0.9 parity and fresh Windows install and upgrade from 0.4.50. The default and edited KiCad exports matched prior samples byte for byte. Independent download verified the ZIP SHA-256, seven member checksums and both installation receipts.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -1,5 +1,22 @@
 # CircuForge — portable handoff
 
+## Protect unsaved reference board edits — 2026-12-11
+
+P8-C18 marks unsaved placement edits and prompts before replacing a layout
+or closing a board window or the desktop. Cancelling or failing to save
+preserves the draft and its editing history. The guard runs after an active
+desktop job finishes and protects every open board editor. All 787 Windows
+core tests and 29 withdrawn Windows GUI tests passed. Native KiCad 9.0.9
+reported zero schematic parity issues and four expected open connections.
+Fresh installation and upgrade from 0.4.50 passed in CI, and all seven
+board checks passed again from the downloaded Windows wheel. An independent
+check verified both installation receipts and all seven ZIP member hashes.
+The CI ZIP SHA-256 is
+`c2d38b31577468adb6b1e3b16334c8c6ac70fa14852ee31ade3e03153eff64fd`.
+[Placement instructions](../docs/BOARD_PLACEMENT.md) ·
+[GitHub Actions run](https://github.com/Omidf28/CircuForge/actions/runs/48816137613) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48816137613/artifacts/16538147478).
+
 ## Undo and redo for board placement — 2026-12-11
 
 P8-C17 adds Undo and Redo for the reference RC board. A complete drag,
