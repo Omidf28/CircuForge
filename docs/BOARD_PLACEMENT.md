@@ -17,6 +17,11 @@ dragging. **Move** uses the values entered in **X (mm)** and **Y (mm)**
 directly, including when the grid is enabled. The grid is a per-window
 setting.
 
+Click the board or Tab to its focus outline, then use the arrow keys
+to move the selected footprint. Each key press shifts it by the grid
+interval, or by 0.1 mm with the grid off. Movement starts from the
+current coordinates and each move can be undone.
+
 Use **Undo** and **Redo** to step through up to 50 recent moves and
 rotations. A drag counts as one move when the mouse button is released.
 After undoing a change, a new edit discards the redo steps. Opening a saved

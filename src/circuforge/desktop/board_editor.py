@@ -1,6 +1,7 @@
 """Screen-local placement editor for the reference RC board."""
 
 from collections import deque
+from decimal import Decimal
 from math import ceil, floor
 from pathlib import Path
 import tkinter as tk
@@ -23,6 +24,7 @@ NETS = tuple(dict.fromkeys(pad.net for footprint in FOOTPRINTS.values() for pad 
 NET_HIGHLIGHT = "#a5f3fc"
 GEOMETRY_HIGHLIGHT = "#fda4af"
 GRID_STEPS = {"Off": 0.0, "0.25": .25, "0.5": .5, "1": 1.0}
+NUDGE_DIRECTIONS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
 
 
 class BoardEditor(ttk.Frame):
@@ -84,12 +86,17 @@ class BoardEditor(ttk.Frame):
         ttk.Button(controls, text="Rotate 90°", command=self.rotate).pack(side="left")
         ttk.Label(controls, textvariable=self.angle).pack(side="left", padx=5)
 
-        self.canvas = tk.Canvas(self, width=630, height=390, background="#eef1f4", highlightthickness=0)
+        self.canvas = tk.Canvas(
+            self, width=630, height=390, background="#eef1f4", takefocus=True,
+            highlightthickness=2, highlightbackground="#eef1f4", highlightcolor="#0e7490",
+        )
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self._draw)
         self.canvas.bind("<ButtonPress-1>", self._start_drag)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
+        for key in NUDGE_DIRECTIONS:
+            self.canvas.bind(f"<{key}>", self._nudge)
         board_info = ttk.Frame(self)
         board_info.pack(fill="x", pady=(6, 0))
         ttk.Label(board_info, text="Net").pack(side="left")
@@ -230,6 +237,7 @@ class BoardEditor(ttk.Frame):
         return (event.x - left) / scale, (event.y - top) / scale
 
     def _start_drag(self, event):
+        self.canvas.focus_set()
         self._end_drag()
         x, y = self._board_point(event)
         for part in reversed(self.layout.placements):
@@ -263,6 +271,16 @@ class BoardEditor(ttk.Frame):
     def _remember(self, previous: BoardLayout):
         self._undo.append(previous)
         self._redo.clear()
+
+    def _nudge(self, event):
+        self._end_drag()
+        dx, dy = NUDGE_DIRECTIONS[event.keysym]
+        step = Decimal(str(GRID_STEPS[self.grid_choice.get()] or 0.1))
+        part = self.active_part
+        x = float(Decimal(str(part.x_mm)) + dx * step)
+        y = float(Decimal(str(part.y_mm)) + dy * step)
+        self._move(x, y, part.rotation_deg)
+        return "break"
 
     def _move(self, x, y, angle):
         try:

@@ -46,8 +46,15 @@ def verify_grid(editor):
     editor._end_drag()
     assert (editor.active_part.x_mm, editor.active_part.y_mm) == (13, 11.75)
     editor.undo()
+    assert editor._nudge(SimpleNamespace(keysym="Right")) == "break"
+    assert editor.active_part.x_mm == 12.5
+    editor.undo()
     editor.grid_choice.set("Off")
     assert not editor.canvas.find_withtag("placement-grid")
+    assert editor.canvas.bind("<Up>")
+    assert editor._nudge(SimpleNamespace(keysym="Up")) == "break"
+    assert editor.active_part.y_mm == 11.4
+    editor.undo()
     check_header(editor)
 
 
@@ -179,6 +186,7 @@ def verify_project(root, args, work):
         "net_inspection_checked": args.kicad_evidence is not None,
         "preview_net_inspection_checked": args.kicad_evidence is not None,
         "placement_grid_checked": True,
+        "placement_keyboard_checked": True,
         "geometry_warnings_checked": True,
         "existing_exports_preserved": True,
         "window_mapped": False,

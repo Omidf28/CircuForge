@@ -70,8 +70,9 @@ def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
         editor.grid_choice.set("0.25")
         scale, left, top = editor._transform()
         editor._start_drag(SimpleNamespace(x=left + 7 * scale, y=top + 9 * scale))
-        editor._drag(SimpleNamespace(x=left + 12.37 * scale, y=top + 11.62 * scale))
+        editor._drag(SimpleNamespace(x=left + 12.12 * scale, y=top + 11.62 * scale))
         editor._end_drag()
+        assert editor._nudge(SimpleNamespace(keysym="Right")) == "break"
         assert (editor.active_part.x_mm, editor.active_part.y_mm) == (12.25, 11.5)
         editor.rotate()
         editor.undo_button.invoke()
@@ -791,5 +792,58 @@ def test_geometry_warnings_follow_overlap_outside_and_restored_layout(tmp_path, 
         monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: pytest.fail("Invalid layout reached export"))
         editor.export_project()
         assert "Resolve placement geometry before export" in editor.notice.get()
+    finally:
+        root.destroy()
+
+
+def test_board_arrow_moves_preserve_grid_offsets_and_undo():
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        assert editor.canvas.cget("takefocus") == "1"
+        for key in ("Left", "Right", "Up", "Down"):
+            assert editor.canvas.bind(f"<{key}>") and not root.bind(f"<{key}>")
+
+        def press(key):
+            assert editor._nudge(SimpleNamespace(keysym=key)) == "break"
+
+        baseline = editor.layout
+        clean_title = root.title()
+        press("Left")
+        assert (editor.active_part.x_mm, editor.active_part.y_mm) == (6.9, 9)
+        press("Up")
+        assert (editor.active_part.x_mm, editor.active_part.y_mm) == (6.9, 8.9)
+        press("Right")
+        press("Down")
+        assert editor.layout == baseline and root.title() == clean_title
+        editor.undo()
+        assert editor.active_part.y_mm == 8.9 and "Unsaved changes" in root.title()
+        editor.redo()
+        assert editor.layout == baseline
+
+        editor.selected.set("R1")
+        editor.x.set("12.3456789")
+        editor.y.set("10.1234567")
+        editor.apply_position()
+        off_grid = editor.layout
+        for step, expected in (("0.25", 12.5956789), ("0.5", 12.8456789), ("1", 13.3456789)):
+            editor.grid_choice.set(step)
+            press("Right")
+            assert (editor.active_part.x_mm, editor.active_part.y_mm) == (expected, 10.1234567)
+            editor.undo()
+            assert editor.layout == off_grid
+        assert editor.layout.placements[0] == baseline.placements[0]
+
+        editor.x.set("1.68")
+        editor.apply_position()
+        assert "outside" not in editor.geometry_notice.get()
+        press("Left")
+        assert editor.active_part.x_mm == .68
+        assert "R1 extends outside the board" in editor.geometry_notice.get()
+        assert editor.canvas.find_withtag("geometry-warning") == editor.canvas.find_withtag("courtyard:R1")
+        editor.undo()
+        assert not editor.canvas.find_withtag("geometry-warning")
     finally:
         root.destroy()
