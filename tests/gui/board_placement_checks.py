@@ -69,6 +69,10 @@ def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
         editor.y.set("11.5")
         editor.apply_position()
         editor.rotate()
+        editor.undo_button.invoke()
+        assert editor.active_part.rotation_deg == 0
+        editor.redo_button.invoke()
+        assert editor.active_part.rotation_deg == 90
         target = tmp_path / "edited RC project.zip"
         dialogs = []
 
@@ -231,5 +235,98 @@ def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
         assert not preview.winfo_exists()
         editor.open_preview()
         assert editor.preview is not preview and not editor.preview.winfo_ismapped()
+    finally:
+        root.destroy()
+
+
+def test_board_history_groups_drag_and_restores_preview(tmp_path, monkeypatch):
+    from circuforge.desktop.board_editor import build_editor
+
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def hidden(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    try:
+        editor = build_editor(root)
+        editor.open_preview()
+        preview = editor.preview
+        root.update_idletasks()
+        assert root.state() == preview.winfo_toplevel().state() == "withdrawn"
+        undo, redo = editor.undo_button, editor.redo_button
+        assert undo.instate(["disabled"]) and redo.instate(["disabled"])
+        baseline = editor.layout
+        original_scene = preview.parts
+        scale, left, top = editor._transform()
+
+        def point(x, y):
+            return SimpleNamespace(x=left + x * scale, y=top + y * scale)
+
+        editor._start_drag(point(7, 9))
+        editor._drag(point(10, 10))
+        editor._drag(point(12.25, 11.5))
+        assert editor.layout != baseline and undo.instate(["disabled"])
+        editor._end_drag(None)
+        moved = editor.layout
+        root.update_idletasks()
+        moved_scene = preview.parts
+        editor.rotate()
+        rotated = editor.layout
+        root.update_idletasks()
+        rotated_scene = preview.parts
+        assert rotated_scene != moved_scene
+
+        undo.invoke()
+        root.update_idletasks()
+        assert editor.layout == moved and preview.parts == moved_scene
+        undo.invoke()
+        root.update_idletasks()
+        assert editor.layout == baseline and preview.parts == original_scene
+        assert undo.instate(["disabled"])
+        editor.apply_position()  # A no-op preserves the redo chain.
+        editor._start_drag(point(7, 9))
+        editor._drag(point(0, 9))
+        assert "outside" in editor.geometry_notice.get()
+        editor._drag(point(7, 9))
+        editor._end_drag(None)
+        root.update_idletasks()
+        assert undo.instate(["disabled"])
+        assert editor.layout == baseline and preview.parts == original_scene
+
+        path = tmp_path / "saved layout.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(path))
+        editor.save_layout()
+        redo.invoke()
+        root.update_idletasks()
+        assert editor.layout == moved and preview.parts == moved_scene
+        redo.invoke()
+        root.update_idletasks()
+        assert editor.layout == rotated and preview.parts == rotated_scene
+        assert redo.instate(["disabled"])
+
+        undo.invoke()
+        editor.x.set("NaN")
+        editor.apply_position()
+        assert editor.layout == moved and redo.instate(["!disabled"])
+        broken = tmp_path / "broken layout.json"
+        broken.write_text("invalid", encoding="utf-8")
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(broken))
+        editor.open_layout()
+        assert undo.instate(["!disabled"]) and redo.instate(["!disabled"])
+        editor.x.set("0")
+        editor.apply_position()
+        assert "outside" in editor.geometry_notice.get() and redo.instate(["disabled"])
+        undo.invoke()
+        assert editor.layout == moved and "outside" not in editor.geometry_notice.get()
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(path))
+        editor.open_layout()
+        root.update_idletasks()
+        assert editor.layout == baseline and preview.parts == original_scene
+        assert undo.instate(["disabled"]) and redo.instate(["disabled"])
     finally:
         root.destroy()

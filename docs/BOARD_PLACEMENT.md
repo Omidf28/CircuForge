@@ -10,6 +10,12 @@ and edit its coordinates. **Rotate 90°** rotates the selected part
 clockwise about its footprint origin. The origin of the board is its
 upper-left corner. X increases right and Y increases down, in mm.
 
+Use **Undo** and **Redo** to step through up to 50 recent moves and
+rotations. A drag counts as one move when the mouse button is released.
+After undoing a change, a new edit discards the redo steps. Opening a saved
+layout starts a new history. Saving keeps the current history in the editor,
+and the JSON contains the current placement.
+
 **Save layout as…** writes a versioned JSON layout. **Open layout…**
 restores the component identities, pin mapping, positions and rotations.
 The design ID determines the three fixed footprints and their nets.
@@ -31,8 +37,8 @@ pad-to-net assignments matched the accepted P8-C2 XML netlist.
 
 Choose **3D preview…** in the board editor. Drag in the preview to
 orbit and use the scroll wheel or the zoom buttons to zoom. **Reset
-view** fits the current layout. Moving, rotating or reopening a layout
-updates the scene while preserving the camera.
+view** fits the current layout. Moves, rotations, undo, redo and opening a
+layout update the scene while preserving the camera.
 
 The scene uses the same millimetre coordinates, pad centres and
 rotated courtyard extents as the placement editor. The board is drawn

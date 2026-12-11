@@ -1,5 +1,6 @@
 """Screen-local placement editor for the reference RC board."""
 
+from collections import deque
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, ttk
@@ -10,6 +11,9 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
+
+
+PLACEMENT_HISTORY_LIMIT = 50
 
 
 class BoardEditor(ttk.Frame):
@@ -23,6 +27,9 @@ class BoardEditor(ttk.Frame):
         self.notice = tk.StringVar(self)
         self.geometry_notice = tk.StringVar(self)
         self.drag_offset: tuple[float, float] | None = None
+        self._drag_start: BoardLayout | None = None
+        self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
+        self._redo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
         self.preview = None
 
         self.file_actions = ttk.Frame(self)
@@ -36,6 +43,10 @@ class BoardEditor(ttk.Frame):
         exports.pack(fill="x", pady=(6, 0))
         ttk.Button(exports, text="Export PCB…", command=self.export_pcb).pack(side="left", padx=(0, 6))
         ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left")
+        self.undo_button = ttk.Button(exports, text="Undo", command=self.undo)
+        self.undo_button.pack(side="left", padx=(12, 6))
+        self.redo_button = ttk.Button(exports, text="Redo", command=self.redo)
+        self.redo_button.pack(side="left")
 
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
@@ -73,7 +84,12 @@ class BoardEditor(ttk.Frame):
         self.y.set(f"{part.y_mm:g}")
         self.angle.set(f"{part.rotation_deg}°")
         self.geometry_notice.set(" · ".join(geometry_issues(self.layout)) or "Placement geometry fits the board.")
+        self._refresh_history_buttons()
         self._draw()
+
+    def _refresh_history_buttons(self):
+        self.undo_button.state(("!disabled" if self._undo else "disabled",))
+        self.redo_button.state(("!disabled" if self._redo else "disabled",))
 
     def _transform(self) -> tuple[float, float, float]:
         width = max(self.canvas.winfo_width(), 60)
@@ -120,13 +136,14 @@ class BoardEditor(ttk.Frame):
         return (event.x - left) / scale, (event.y - top) / scale
 
     def _start_drag(self, event):
+        self._end_drag()
         x, y = self._board_point(event)
-        self.drag_offset = None
         for part in reversed(self.layout.placements):
             x1, y1, x2, y2 = courtyard(part)
             if x1 <= x <= x2 and y1 <= y <= y2:
                 self.selected.set(part.ref)
                 self.drag_offset = part.x_mm - x, part.y_mm - y
+                self._drag_start = self.layout
                 self._refresh()
                 break
 
@@ -136,8 +153,17 @@ class BoardEditor(ttk.Frame):
             dx, dy = self.drag_offset
             self._move(round(x + dx, 2), round(y + dy, 2), self.active_part.rotation_deg)
 
-    def _end_drag(self, event):
+    def _end_drag(self, event=None):
+        start = self._drag_start
         self.drag_offset = None
+        self._drag_start = None
+        if start is not None and start != self.layout:
+            self._remember(start)
+            self._refresh_history_buttons()
+
+    def _remember(self, previous: BoardLayout):
+        self._undo.append(previous)
+        self._redo.clear()
 
     def _move(self, x, y, angle):
         try:
@@ -145,14 +171,31 @@ class BoardEditor(ttk.Frame):
         except ValueError:
             self.notice.set("Use finite coordinates from −1000 to 1000 mm.")
             return
+        layout = self.layout.place(part)
+        if self._drag_start is None and layout != self.layout:
+            self._remember(self.layout)
         self.notice.set("")
-        self._set_layout(self.layout.place(part))
+        self._set_layout(layout)
 
     def _set_layout(self, layout: BoardLayout):
         self.layout = layout
         self._refresh()
         if self.preview is not None and self.preview.winfo_exists():
             self.preview.set_layout(layout)
+
+    def undo(self):
+        self._end_drag()
+        if self._undo:
+            self._redo.append(self.layout)
+            self.notice.set("")
+            self._set_layout(self._undo.pop())
+
+    def redo(self):
+        self._end_drag()
+        if self._redo:
+            self._undo.append(self.layout)
+            self.notice.set("")
+            self._set_layout(self._redo.pop())
 
     def open_preview(self):
         from circuforge.desktop.board_preview import BoardPreview
@@ -168,6 +211,7 @@ class BoardEditor(ttk.Frame):
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):
+        self._end_drag()
         try:
             x, y = float(self.x.get()), float(self.y.get())
         except ValueError:
@@ -176,6 +220,7 @@ class BoardEditor(ttk.Frame):
         self._move(x, y, self.active_part.rotation_deg)
 
     def rotate(self):
+        self._end_drag()
         part = self.active_part
         self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
 
@@ -184,10 +229,15 @@ class BoardEditor(ttk.Frame):
         if not path:
             return
         try:
-            self._set_layout(load_layout(Path(path)))
+            layout = load_layout(Path(path))
         except (OSError, ValueError) as exc:
             self.notice.set(f"Could not open layout. {exc}")
         else:
+            self.drag_offset = None
+            self._drag_start = None
+            self._undo.clear()
+            self._redo.clear()
+            self._set_layout(layout)
             self.notice.set(f"Opened {Path(path).name}")
 
     def save_layout(self):
