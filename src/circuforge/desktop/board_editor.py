@@ -55,13 +55,16 @@ class BoardEditor(ttk.Frame):
         exports.pack(fill="x", pady=(6, 0))
         ttk.Button(exports, text="Export PCB…", command=self.export_pcb).pack(side="left", padx=(0, 6))
         ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left")
-        self.undo_button = ttk.Button(exports, text="Undo", command=self.undo)
-        self.undo_button.pack(side="left", padx=(12, 6))
-        self.redo_button = ttk.Button(exports, text="Redo", command=self.redo)
+
+        edit_actions = ttk.Frame(self)
+        edit_actions.pack(fill="x", pady=(6, 0))
+        self.undo_button = ttk.Button(edit_actions, text="Undo", command=self.undo)
+        self.undo_button.pack(side="left", padx=(0, 6))
+        self.redo_button = ttk.Button(edit_actions, text="Redo", command=self.redo)
         self.redo_button.pack(side="left")
-        ttk.Label(exports, text="Grid (mm)").pack(side="left", padx=(14, 4))
+        ttk.Label(edit_actions, text="Grid (mm)").pack(side="left", padx=(14, 4))
         self.grid_selector = ttk.Combobox(
-            exports, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
+            edit_actions, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
         )
         self.grid_selector.pack(side="left")
 
