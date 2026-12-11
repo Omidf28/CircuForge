@@ -52,6 +52,11 @@ orbit and use the scroll wheel or the zoom buttons to zoom. **Reset
 view** fits the current layout. Moves, rotations, undo, redo and opening a
 layout update the scene while preserving the camera.
 
+The preview follows the editor's **Net** selection. It lists the selected
+pin IDs and shows a marker above each highlighted pad at the pad centre.
+Select **All nets** to clear the markers. Markers sit above the placeholder
+bodies so their positions can be inspected while orbiting the scene.
+
 The scene uses the same millimetre coordinates, pad centres and
 rotated courtyard extents as the placement editor. The board is drawn
 with a 1.6 mm thickness. The translucent component bodies are

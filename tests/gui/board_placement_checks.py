@@ -588,3 +588,68 @@ def test_net_inspector_highlights_pins_and_tracks_restored_placement(tmp_path, m
         assert len(canvas.find_withtag("net-guide")) == 4 and not canvas.find_withtag("highlighted-pad")
     finally:
         root.destroy()
+
+
+def test_preview_uses_current_net_and_tracks_pin_centres(monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    try:
+        editor = build_editor(root)
+        editor.selected_net.set("VOUT")
+        editor.open_preview()
+        preview = editor.preview
+        root.update_idletasks()
+        assert not preview.winfo_toplevel().winfo_ismapped()
+
+        def check_markers(label, horizontal, vertical):
+            root.update_idletasks()
+            assert preview.net_notice.get() == label
+            markers, = (artist for artist in preview.axes.collections if artist.get_label() == "Highlighted net pads")
+            x, y, _ = markers._offsets3d
+            assert tuple(x) == pytest.approx(horizontal)
+            assert tuple(y) == pytest.approx(vertical)
+
+        check_markers("VOUT · J1.2, R1.2, C1.1", (7, 19.9125, 26), (11.54, 9, 14.05))
+        preview.axes.view_init(elev=26, azim=127, roll=18)
+        preview._zoom(.72)
+
+        def camera():
+            axes = preview.axes
+            return axes.elev, axes.azim, axes.roll, axes.get_xlim(), axes.get_ylim(), axes.get_zlim()
+
+        view = camera()
+        editor.selected_net.set("VIN")
+        editor.selected_net.set("GND")
+        check_markers("GND · J1.3, C1.2", (7, 26), (14.08, 15.95))
+        assert camera() == view
+        assert editor.layout == reference_layout() and editor.undo_button.instate(["disabled"])
+
+        editor.x.set("12.25")
+        editor.y.set("11.5")
+        editor.apply_position()
+        editor.rotate()
+        check_markers("GND · J1.3, C1.2", (7.17, 26), (11.5, 15.95))
+        editor.undo()
+        check_markers("GND · J1.3, C1.2", (12.25, 26), (16.58, 15.95))
+        assert camera() == view
+
+        editor.selected_net.set("All nets")
+        root.update_idletasks()
+        assert not preview.net_notice.get() and len(preview.axes.collections) == 11
+        editor.selected_net.set("VIN")
+        assert preview.redraw_id is not None
+        preview.winfo_toplevel().destroy()
+        assert preview.redraw_id is None
+        editor.open_preview()
+        preview = editor.preview
+        check_markers("VIN · J1.1, R1.1", (12.25, 18.0875), (11.5, 9))
+    finally:
+        root.destroy()

@@ -1,7 +1,7 @@
 """Read-only, millimetre-scale Matplotlib preview of the placement draft."""
 
 from dataclasses import dataclass
-from tkinter import ttk
+from tkinter import StringVar, ttk
 
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -40,9 +40,11 @@ def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: 
 
 
 class BoardPreview(ttk.Frame):
-    def __init__(self, parent, layout: BoardLayout):
+    def __init__(self, parent, layout: BoardLayout, *, net: str | None = None):
         super().__init__(parent, padding=10)
         self.layout = layout
+        self.net = net
+        self.net_notice = StringVar(self)
         self.redraw_id = None
         self.parts: tuple[PreviewPart, ...] = ()
         toolbar = ttk.Frame(self)
@@ -50,6 +52,7 @@ class BoardPreview(ttk.Frame):
         for label, action in (("Zoom in", lambda: self._zoom(.8)), ("Zoom out", lambda: self._zoom(1.25)),
                               ("Reset view", self.reset_view)):
             ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 6))
+        ttk.Label(toolbar, textvariable=self.net_notice).pack(side="left", padx=(6, 0))
         ttk.Label(self, text="Drag to orbit. Component bodies are placeholders.").pack(anchor="w", pady=6)
         figure = Figure(figsize=(7, 5), layout="constrained")
         self.axes = figure.add_subplot(projection="3d", proj_type="ortho")
@@ -61,6 +64,13 @@ class BoardPreview(ttk.Frame):
 
     def set_layout(self, layout: BoardLayout):
         self.layout = layout
+        self._schedule_redraw()
+
+    def set_net(self, net: str | None):
+        self.net = net
+        self._schedule_redraw()
+
+    def _schedule_redraw(self):
         if self.redraw_id is None:
             self.redraw_id = self.after_idle(self._draw)
 
@@ -73,15 +83,28 @@ class BoardPreview(ttk.Frame):
         axes.clear()
         self.parts = preview_parts(self.layout)
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b")
+        marked_pads = []
+        pin_ids = []
         for part in self.parts:
             _prism(axes, part.bounds, .04, part.height, _COLORS[part.ref], alpha=.65)
             for index, pad in enumerate(part.pads, 1):
                 half_w, half_h = pad.width_mm / 2, pad.height_mm / 2
+                color = "#f7de8a" if index == 1 else "#d7a648"
+                if pad.net == self.net:
+                    color = "#a5f3fc"
+                    pin_ids.append(f"{part.ref}.{index}")
+                    # Keep the marker visible above the translucent footprint body.
+                    marked_pads.append((pad.x_mm, pad.y_mm, part.height + .15))
                 _prism(axes, (pad.x_mm - half_w, pad.y_mm - half_h, pad.x_mm + half_w, pad.y_mm + half_h),
-                       0, .04, "#f7de8a" if index == 1 else "#d7a648")
+                       0, .04, color)
             x1, y1, x2, y2 = part.bounds
             axes.text((x1 + x2) / 2, (y1 + y2) / 2, part.height + .35,
                       part.ref, ha="center", color="#18232c")
+        if marked_pads:
+            x, y, z = zip(*marked_pads, strict=True)
+            axes.scatter(x, y, z, color="#a5f3fc", edgecolors="#164e63", depthshade=False,
+                         label="Highlighted net pads")
+        self.net_notice.set(f"{self.net} · {', '.join(pin_ids)}" if pin_ids else "")
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")
         axes.view_init(*view)
         if have_view:

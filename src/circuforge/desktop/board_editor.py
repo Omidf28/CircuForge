@@ -87,7 +87,7 @@ class BoardEditor(ttk.Frame):
         self.net_selector.pack(side="left", padx=(5, 8))
         ttk.Label(board_info, textvariable=self.net_notice).pack(side="left")
         ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
-        self.selected_net.trace_add("write", lambda *_: self._draw())
+        self.selected_net.trace_add("write", self._refresh_net)
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
         ttk.Label(self, textvariable=self.notice, wraplength=540).pack(anchor="w")
         self._refresh()
@@ -95,6 +95,16 @@ class BoardEditor(ttk.Frame):
     @property
     def active_part(self) -> Placement:
         return next(part for part in self.layout.placements if part.ref == self.selected.get())
+
+    @property
+    def active_net(self) -> str | None:
+        selected = self.selected_net.get()
+        return selected if selected != ALL_NETS else None
+
+    def _refresh_net(self, *_):
+        self._draw()
+        if self.preview is not None and self.preview.winfo_exists():
+            self.preview.set_net(self.active_net)
 
     def _refresh(self, event=None):
         part = self.active_part
@@ -130,14 +140,14 @@ class BoardEditor(ttk.Frame):
 
         canvas.create_rectangle(*xy(0, 0), *xy(BOARD_WIDTH_MM, BOARD_HEIGHT_MM),
                                 fill="#184b3d", outline="#10372c")
-        selected_net = self.selected_net.get()
+        selected_net = self.active_net
         parts = [(part, placed_pads(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
         for part, pads in parts:
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
-        if selected_net == ALL_NETS:
+        if selected_net is None:
             self.net_notice.set("Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
@@ -249,7 +259,7 @@ class BoardEditor(ttk.Frame):
         window.title("CircuForge · RC board 3D preview")
         window.geometry("760x580")
         window.minsize(480, 400)
-        self.preview = BoardPreview(window, self.layout)
+        self.preview = BoardPreview(window, self.layout, net=self.active_net)
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):

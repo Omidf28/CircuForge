@@ -118,9 +118,17 @@ def verify_project(root, args, work):
                                                    layout, reference, work)
 
         root.update_idletasks()
+        editor.open_preview()
+        root.update_idletasks()
+        if args.kicad_evidence:
+            assert editor.preview.net_notice.get() == "VOUT · J1.2, R1.2, C1.1"
+            marker, = (artist for artist in editor.preview.axes.collections
+                       if artist.get_label() == "Highlighted net pads")
+            x, y, _ = marker._offsets3d
+            pins = tuple((round(a, 6), round(b, 6)) for a, b in zip(x, y, strict=True))
+            assert pins == ((6.585, 8.75), (13.5875, 7.25), (25.125, 19.325))
         app.canvas.draw_idle()
         without_preview = pending()
-        editor.open_preview()
         editor.rotate()
         assert pending() > without_preview
         assert all(item.state() == "withdrawn" and not item.winfo_ismapped() for item in [root, *windows])
@@ -139,6 +147,7 @@ def verify_project(root, args, work):
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,
+        "preview_net_inspection_checked": args.kicad_evidence is not None,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,
