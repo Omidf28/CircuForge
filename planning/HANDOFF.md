@@ -1,5 +1,26 @@
 # CircuForge — portable handoff
 
+## Locate placement geometry warnings — 2026-12-12
+
+P8-C25 marks footprints involved in overlaps or extending outside the board.
+The 2D editor outlines the overlap area and keeps the label of an outlying
+footprint near the board edge. The 3D preview shows the same findings and
+tints the affected component bodies. A draft can be saved and reopened
+with warnings. The export guard continues to check placement geometry.
+Local fresh and upgraded Windows wheel installs both reported and
+cleared the warning in both views and matched the reference KiCad exports.
+All 799 Windows core tests and 35 withdrawn Windows GUI tests passed.
+The first CI run was cancelled while waiting for KiCad dependencies.
+The replacement run passed all thirteen installed board checks. KiCad
+reported zero schematic parity findings and four expected open
+connections on the valid exported placement.
+The CI Windows package matched both installation receipts and all seven
+payload hashes after download. ZIP SHA-256 is
+`e72bdf35a481cfcfe1e7c757f0f5252a874004ce240dd81b34583158edd544b1`.
+[Placement instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48840874192) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48840874192/artifacts/16553244612).
+
 ## Snap reference board drags to a grid — 2026-12-11
 
 P8-C24 adds a 0.25, 0.5 or 1 mm drag grid with an Off setting. A whole

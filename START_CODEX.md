@@ -36,6 +36,8 @@ guides for VIN, VOUT or GND on the current reference placement.
 The 3D preview follows the same selection and marks the pad centres.
 Use **Grid (mm)** for snap-to-grid dragging or the coordinate fields
 for exact placement.
+Out-of-board and overlapping footprints are marked in both views.
+The 2D editor outlines the overlap area.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

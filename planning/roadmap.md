@@ -2182,6 +2182,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 7a5951f. All 799 Windows core tests and 34 withdrawn Windows GUI tests passed. GitHub Actions 48838330003 passed twelve installed board checks and verified the snap-dragged and rotated header in native KiCad 9.0.9. Fresh Windows install and upgrade from 0.4.50 both exercised snapping and undo and reproduced the verified project bytes. Independent download checked both receipts and all seven ZIP member hashes.
 
+#### P8-C25 · Codex · Locate board placement geometry problems in both editor views
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Share the existing geometry checks across the display and export guard. Mark footprints outside the board, mark both footprints in a collision and outline their overlap in 2D.
+
+**Deliverable:** Synchronized 2D and 3D geometry warnings for the reference board.
+
+**Acceptance:** Verify overlap bounds, out-of-board and restored-draft warnings, camera preservation and export rejection. Clear warnings with undo in both installed Windows paths, then verify the native KiCad output.
+
+**Depends on:** P8-C3, P8-C23, P8-C24
+
+**Evidence:** Accepted a6b860f. All 799 Windows core and 35 withdrawn Windows GUI tests passed. GitHub Actions 48840874192 passed thirteen installed board checks and native KiCad parity. Fresh Windows installation and upgrade from 0.4.50 showed and cleared the same geometry warning in both views and reproduced the native PCB bytes. The downloaded package matched both receipts and all seven ZIP member hashes.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
