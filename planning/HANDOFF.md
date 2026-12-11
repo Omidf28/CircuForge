@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## Grouped Windows Tk checks — 2026-12-11
+
+P8-C12 cancels pending embedded Matplotlib draws and the desktop worker
+poll during window teardown. The new regression failed on the previous
+source with three callbacks left queued. All 26 Windows GUI checks
+passed together. Twenty repeated board groups passed in a single
+process, and four grouped checks passed from an installed Windows wheel.
+The verification logs contained no stale Tcl callback errors. The
+earlier native exit did not recur. All 780 Windows core tests passed.
+[Commands and diagnosis](../docs/DESKTOP.md#verify-desktop-window-cleanup) ·
+[Grouped widget and native KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/48770526123).
+
 ## Reproducible KiCad project archives — 2026-12-11
 
 P8-C11 makes repeat exports of the same layout byte-identical. Windows

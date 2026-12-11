@@ -5,6 +5,32 @@ It calls the same measured design engine as the CLI. Tkinter provides the window
 and existing Matplotlib provides the chart; there is no web server or model in
 this flow. The local comparison report opens as a standalone HTML file.
 
+## Verify desktop window cleanup
+
+Run the withdrawn-window checks together from a checkout with Tk,
+the test dependencies and ngspice available.
+
+```powershell
+python -m pytest -q tests/gui
+```
+
+Windows runs of the former version queued Matplotlib idle draws and a
+desktop poll after their windows had closed. When another test started
+processing events, Tcl tried to run commands for destroyed widgets.
+The desktop now cancels the poll when the root is destroyed and cancels
+the idle draw when an embedded chart closes. The short placement test
+also lets Tk finish its initial theme notification before teardown.
+The GUI suite captures Python streams while keeping native file
+descriptors intact. Runs that used pytest's file-descriptor capture
+occasionally failed to read Tk's initialization files on this Windows host.
+
+A new test failed on the former source with three callbacks still
+queued. The fix passed all 26 Windows widget checks in one process,
+80 board checks across 20 repetitions in another process and four
+board checks from an installed Windows wheel. No stale Tcl callbacks
+appeared in those logs. The earlier native Windows exit `0xc0000008`
+did not recur, so its direct cause remains unconfirmed.
+
 ## Export a saved comparison
 
 In the [local Windows handoff](LOCAL_RELEASE.md), choose **Export saved

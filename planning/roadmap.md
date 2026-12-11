@@ -2000,6 +2000,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted 70d9ef3. Windows source, installed-wheel and Linux CI project ZIPs matched byte for byte for the default and edited layouts. All 780 Windows regression tests and three isolated withdrawn-widget checks passed. KiCad 9.0.9 run 48768119631 verified zero parity findings and four expected opens. See docs/KICAD_REFERENCE.md.
 
+#### P8-C12 · Codex · Clean up pending Tk callbacks when desktop windows close
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Cancel queued embedded chart draws and the worker poll at window destruction. Run the board widget checks together in CI.
+
+**Deliverable:** Tk teardown repair and a regression that checks pending callbacks after closing a preview and the desktop.
+
+**Acceptance:** Reproduce stale callbacks on the previous source. Pass the Windows GUI suite and repeated board checks in single processes, and verify the grouped checks from an installed wheel.
+
+**Depends on:** P8-C11
+
+**Evidence:** Accepted d5b31d1 with GUI test configuration at 1576a1f. The previous source reported 59 stale Tcl callbacks during repeated board checks. All 26 Windows GUI checks, 80 repeated board checks, four installed-wheel checks and 780 core tests passed. GitHub run 48770526123 passed grouped GUI and native KiCad checks. The earlier native Windows exit did not recur. See docs/DESKTOP.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
