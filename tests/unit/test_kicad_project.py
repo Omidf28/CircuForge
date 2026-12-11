@@ -40,3 +40,21 @@ def test_project_export_with_invalid_geometry_leaves_no_archive(tmp_path):
     with pytest.raises(ValueError, match="extends outside"):
         export_reference_project(registry, bad, tmp_path / "invalid.zip")
     assert not list(tmp_path.iterdir())
+
+
+def test_project_reexports_identical_bytes_until_the_layout_changes(tmp_path):
+    registry = load_reference_rc_passives()
+    layout = reference_layout()
+    edited = layout.place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
+    before = tmp_path / "default.zip"
+    first = tmp_path / "first.zip"
+    second = tmp_path / "second with spaces.zip"
+    export_reference_project(registry, layout, before)
+    export_reference_project(registry, edited, first)
+    export_reference_project(registry, edited, second)
+
+    assert first.read_bytes() == second.read_bytes()
+    with ZipFile(before) as original, ZipFile(first) as moved:
+        assert original.read("rc-lowpass.kicad_sch") == moved.read("rc-lowpass.kicad_sch")
+        assert original.read("rc-lowpass.kicad_pro") == moved.read("rc-lowpass.kicad_pro")
+        assert original.read("rc-lowpass.kicad_pcb") != moved.read("rc-lowpass.kicad_pcb")

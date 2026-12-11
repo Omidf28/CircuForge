@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 import json
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import FOOTPRINTS, Ref
@@ -48,12 +48,14 @@ def _library_symbol(name: str, reference: str, drawing: str, pins: tuple) -> str
 
 
 def _instance(name: str, reference: Ref, value: str, position: tuple[float, float],
-              project: str, root: str, pins: int, field_position: tuple[float, float],
+              project: str, root: UUID, pins: int, field_position: tuple[float, float],
               symbol_ids: Mapping[Ref, UUID] | None) -> str:
     x, y = position
     field_x, field_y = field_position
-    pin_instances = " ".join(f'(pin "{pin}" (uuid "{uuid4()}"))' for pin in range(1, pins + 1))
-    identifier = uuid4() if symbol_ids is None else symbol_ids[reference]
+    identifier = uuid5(root, f"symbol:{reference}") if symbol_ids is None else symbol_ids[reference]
+    pin_instances = " ".join(
+        f'(pin "{pin}" (uuid "{uuid5(identifier, f"pin:{pin}")}"))' for pin in range(1, pins + 1)
+    )
     footprint_field = ""
     if symbol_ids is not None:
         footprint_field = (
@@ -69,13 +71,15 @@ def _instance(name: str, reference: Ref, value: str, position: tuple[float, floa
     )
 
 
-def _wire(x1: float, y1: float, x2: float, y2: float) -> str:
+def _wire(root: UUID, x1: float, y1: float, x2: float, y2: float) -> str:
+    identifier = uuid5(root, f"wire:{x1},{y1}:{x2},{y2}")
     return (f'(wire (pts (xy {x1} {y1}) (xy {x2} {y2})) '
-            f'(stroke (width 0) (type default)) (uuid "{uuid4()}"))')
+            f'(stroke (width 0) (type default)) (uuid "{identifier}"))')
 
 
-def _label(name: str, x: float, y: float) -> str:
-    return f'(label "{name}" (at {x} {y} 0) (effects {_FONT} (justify left bottom)) (uuid "{uuid4()}"))'
+def _label(root: UUID, name: str, x: float, y: float) -> str:
+    identifier = uuid5(root, f"label:{name}:{x},{y}")
+    return f'(label "{name}" (at {x} {y} 0) (effects {_FONT} (justify left bottom)) (uuid "{identifier}"))'
 
 
 def export_reference_rc(registry: PassiveRegistry, output: Path, *,
@@ -90,7 +94,9 @@ def export_reference_rc(registry: PassiveRegistry, output: Path, *,
                 or (part.pin_map.pin_1, part.pin_map.pin_2) != ("terminal_a", "terminal_b")):
             raise ValueError(f"{identifier} revision 1 must match the reference value and pin mapping")
 
-    root = str(uuid4())
+    root = uuid4() if symbol_ids is None else uuid5(
+        NAMESPACE_URL, f"circuforge:reference-rc-lowpass:schematic:{output.stem}"
+    )
     project = json.dumps(output.stem, ensure_ascii=False)
     lines = [
         '(kicad_sch (version 20250114) (generator "circuforge")',
@@ -100,16 +106,16 @@ def export_reference_rc(registry: PassiveRegistry, output: Path, *,
         _instance("Resistor", "R1", "1k", (88.9, 62.23), project, root, 2, (88.9, 55.88), symbol_ids),
         _instance("Capacitor", "C1", "100n", (105.41, 72.39), project, root, 2, (111.76, 71.12), symbol_ids),
         _instance("Ports", "J1", "Signal ports", (57.15, 62.23), project, root, 3, (57.15, 53.34), symbol_ids),
-        _wire(78.74, 62.23, 85.09, 62.23),
-        _wire(92.71, 62.23, 105.41, 62.23),
-        _wire(105.41, 62.23, 105.41, 68.58),
-        _wire(105.41, 76.2, 105.41, 82.55),
-        _label("VIN", 78.74, 62.23),
-        _label("VOUT", 105.41, 62.23),
-        _label("GND", 105.41, 82.55),
+        _wire(root, 78.74, 62.23, 85.09, 62.23),
+        _wire(root, 92.71, 62.23, 105.41, 62.23),
+        _wire(root, 105.41, 62.23, 105.41, 68.58),
+        _wire(root, 105.41, 76.2, 105.41, 82.55),
+        _label(root, "VIN", 78.74, 62.23),
+        _label(root, "VOUT", 105.41, 62.23),
+        _label(root, "GND", 105.41, 82.55),
     ]
     for name, y in (("VIN", 59.69), ("VOUT", 62.23), ("GND", 64.77)):
-        lines.extend((_wire(62.23, y, 69.85, y), _label(name, 69.85, y)))
+        lines.extend((_wire(root, 62.23, y, 69.85, y), _label(root, name, 69.85, y)))
     lines.extend(('(sheet_instances (path "/" (page "1")))', ")"))
     destination = output.parent.resolve() / output.name
     write_new_text(destination, "\n".join(lines) + "\n", temporary_prefix=".circuforge-kicad-")

@@ -5,8 +5,8 @@ from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import uuid4
-from zipfile import ZIP_DEFLATED, ZipFile
+from uuid import NAMESPACE_URL, uuid5
+from zipfile import ZipFile, ZipInfo
 
 from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.domain.board_placement import BoardLayout
@@ -24,12 +24,13 @@ def load_reference_rc_passives() -> PassiveRegistry:
 
 
 def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, output: Path) -> None:
-    """Write a new ZIP containing the project descriptor and both editable documents."""
+    """Write a reproducible ZIP with the descriptor and both editable documents."""
     if output.suffix.lower() != ".zip":
         raise ValueError("Choose a .zip project filename")
     destination = output.parent.resolve() / output.name
     require_new_path(destination)
-    symbol_ids = {part.ref: uuid4() for part in layout.placements}
+    symbol_ids = {part.ref: uuid5(NAMESPACE_URL, f"circuforge:reference-rc-lowpass:symbol:{part.ref}")
+                  for part in layout.placements}
     archive = BytesIO()
     with TemporaryDirectory(prefix="circuforge-kicad-project-") as workdir:
         root = Path(workdir)
@@ -39,8 +40,15 @@ def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, out
         export_reference_rc(registry, schematic, symbol_ids=symbol_ids)
         export_reference_board(layout, board, symbol_ids=symbol_ids)
         descriptor = {"meta": {"filename": project, "version": 1}}
-        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
-            bundle.writestr(project, json.dumps(descriptor, indent=2) + "\n")
-            for document in (schematic, board):
-                bundle.write(document, document.name)
+        members = (
+            (project, (json.dumps(descriptor, indent=2) + "\n").encode("utf-8")),
+            (schematic.name, schematic.read_bytes()),
+            (board.name, board.read_bytes()),
+        )
+        with ZipFile(archive, "w") as bundle:
+            for name, content in members:
+                # Fixed ZIP metadata and stored entries avoid host and zlib differences.
+                entry = ZipInfo(name)
+                entry.create_system = 3
+                bundle.writestr(entry, content)
     write_new_bytes(destination, archive.getvalue(), temporary_prefix=".circuforge-kicad-project-")
