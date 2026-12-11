@@ -6,9 +6,18 @@ import pytest
 
 from circuforge.domain.board_placement import Placement, reference_layout
 from circuforge.domain.component_registry import read_passive_registry
-from circuforge.synthesis.kicad_project import export_reference_project
+from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 _REGISTRY = Path(__file__).resolve().parents[2] / "examples/passive-registry-v1.json"
+
+
+def test_bundled_reference_passives_match_the_verified_registry():
+    registry, _ = read_passive_registry(_REGISTRY)
+    expected = {part for part in registry.components
+                if (part.id, part.revision) in {("ideal-r-05", 1), ("ideal-c-04", 1)}}
+    bundled = load_reference_rc_passives()
+    assert len(expected) == len(bundled.components) == 2
+    assert set(bundled.components) == expected
 
 
 def test_project_zip_contains_the_editable_pair_and_preserves_existing_output(tmp_path):

@@ -9,6 +9,7 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 
 class BoardEditor(ttk.Frame):
@@ -26,11 +27,15 @@ class BoardEditor(ttk.Frame):
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
-        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout),
-                              ("Export PCB…", self.export_pcb)):
+        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
         ttk.Label(self.file_actions, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
+
+        exports = ttk.Frame(self)
+        exports.pack(fill="x", pady=(6, 0))
+        ttk.Button(exports, text="Export PCB…", command=self.export_pcb).pack(side="left", padx=(0, 6))
+        ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left")
 
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
@@ -198,18 +203,27 @@ class BoardEditor(ttk.Frame):
             self.notice.set(f"Saved {Path(path).name}")
 
     def export_pcb(self):
+        self._export("PCB", ".kicad_pcb", "KiCad PCB", export_reference_board)
+
+    def export_project(self):
+        self._export(
+            "KiCad project", ".zip", "KiCad project archive",
+            lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path),
+        )
+
+    def _export(self, name, extension, filetype, writer):
         if issues := geometry_issues(self.layout):
             self.notice.set("Resolve placement geometry before export. " + ". ".join(issues))
             return
-        path = filedialog.asksaveasfilename(parent=self, defaultextension=".kicad_pcb",
-                                            confirmoverwrite=False, initialfile="rc-lowpass.kicad_pcb",
-                                            filetypes=(("KiCad PCB", "*.kicad_pcb"),))
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=extension,
+                                            confirmoverwrite=False, initialfile=f"rc-lowpass{extension}",
+                                            filetypes=((filetype, f"*{extension}"),))
         if not path:
             return
         try:
-            export_reference_board(self.layout, Path(path))
+            writer(self.layout, Path(path))
         except (OSError, ValueError) as exc:
-            self.notice.set(f"Could not export PCB. {exc}")
+            self.notice.set(f"Could not export {name}. {exc}")
         else:
             self.notice.set(f"Exported {Path(path).name}")
 

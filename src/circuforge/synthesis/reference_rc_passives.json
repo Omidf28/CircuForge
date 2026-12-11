@@ -1,0 +1,27 @@
+{
+  "schema_version": "circuforge-passive-registry-v1",
+  "components": [
+    {
+      "id": "ideal-r-05",
+      "revision": 1,
+      "kind": "resistor",
+      "nominal": 1000,
+      "unit": "ohm",
+      "spice_model": "ngspice_builtin_ideal",
+      "pin_map": {"pin_1": "terminal_a", "pin_2": "terminal_b"},
+      "origin": "circuForge_ideal_reference",
+      "license": "NOASSERTION"
+    },
+    {
+      "id": "ideal-c-04",
+      "revision": 1,
+      "kind": "capacitor",
+      "nominal": 1e-7,
+      "unit": "F",
+      "spice_model": "ngspice_builtin_ideal",
+      "pin_map": {"pin_1": "terminal_a", "pin_2": "terminal_b"},
+      "origin": "circuForge_ideal_reference",
+      "license": "NOASSERTION"
+    }
+  ]
+}

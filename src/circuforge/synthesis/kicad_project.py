@@ -1,5 +1,6 @@
 """Package the reference RC schematic and unrouted PCB as a linked KiCad project."""
 
+from importlib.resources import files
 from io import BytesIO
 import json
 from pathlib import Path
@@ -14,6 +15,12 @@ from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_rc import export_reference_rc
 
 _NAME = "rc-lowpass"
+
+
+def load_reference_rc_passives() -> PassiveRegistry:
+    """Load the installed revision-one registry entries for the RC project."""
+    resource = files("circuforge.synthesis").joinpath("reference_rc_passives.json")
+    return PassiveRegistry.model_validate_json(resource.read_bytes())
 
 
 def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, output: Path) -> None:

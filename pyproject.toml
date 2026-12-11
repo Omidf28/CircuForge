@@ -24,6 +24,9 @@ circuforge-desktop = "circuforge.desktop.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"circuforge.synthesis" = ["reference_rc_passives.json"]
+
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
 testpaths = ["tests"]

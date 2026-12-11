@@ -7,6 +7,8 @@ on:
       - src/circuforge/synthesis/kicad_rc.py
       - src/circuforge/synthesis/kicad_board.py
       - src/circuforge/synthesis/kicad_project.py
+      - src/circuforge/synthesis/reference_rc_passives.json
+      - src/circuforge/desktop/board_editor.py
       - src/circuforge/domain/board_placement.py
       - src/circuforge/domain/component_registry.py
       - scripts/kicad_reference_rc.py
@@ -19,6 +21,8 @@ on:
       - tests/**/test_kicad_board.py
       - tests/**/test_kicad_placement_check.py
       - tests/**/test_kicad_project.py
+      - tests/gui/board_placement_checks.py
+      - pyproject.toml
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
       - name: Install KiCad 9 and test dependencies
         run: |
           sudo add-apt-repository --yes ppa:kicad/kicad-9.0-releases
-          sudo apt-get -y install --no-install-recommends kicad
+          sudo apt-get -y install --no-install-recommends kicad python3-tk xauth xvfb
           kicad-cli version
           /usr/bin/python3 -c 'import pcbnew; print(pcbnew.GetBuildVersion())'
           /usr/bin/python3 -m venv --system-site-packages .venv
@@ -63,6 +67,34 @@ jobs:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
           .venv/bin/python -m pytest -q -ra --junitxml evidence/project-tests.xml tests/unit/test_kicad_project.py tests/integration/test_kicad_project.py
+      - name: Validate the project exported by the withdrawn desktop editor
+        env:
+          CIRCUFORGE_KICAD_EVIDENCE: evidence
+        run: |
+          xvfb-run -a .venv/bin/python -m pytest -q --junitxml evidence/desktop-project-tests.xml \
+            tests/gui/board_placement_checks.py::test_export_linked_kicad_project_from_edited_board
+          mkdir "$RUNNER_TEMP/desktop-project"
+          .venv/bin/python -m zipfile -e evidence/desktop-edited-rc-project.zip "$RUNNER_TEMP/desktop-project"
+          LC_ALL=C kicad-cli pcb drc --schematic-parity --severity-all --format json \
+            --output "$PWD/evidence/desktop-project-parity.json" "$RUNNER_TEMP/desktop-project/rc-lowpass.kicad_pcb" \
+            | tee evidence/desktop-kicad.log
+          grep -F 'Found 0 schematic parity issues' evidence/desktop-kicad.log
+          .venv/bin/python - "$RUNNER_TEMP/desktop-project" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          import pcbnew
+
+          report = json.loads(Path("evidence/desktop-project-parity.json").read_bytes())
+          assert not report["schematic_parity"] and len(report["unconnected_items"]) == 4
+          assert all(item["type"] == "lib_footprint_issues" for item in report["violations"])
+          board = pcbnew.LoadBoard(str(Path(sys.argv[1]) / "rc-lowpass.kicad_pcb"))
+          header, = (part for part in board.GetFootprints() if part.GetReference() == "J1")
+          position = header.GetPosition()
+          assert (pcbnew.ToMM(position.x), pcbnew.ToMM(position.y)) == (12.25, 11.5)
+          assert header.GetOrientationDegrees() % 360 == 270
+          assert not list(board.GetTracks()) and not list(board.Zones())
+          PY
       - name: Keep the schematic, board and observed evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

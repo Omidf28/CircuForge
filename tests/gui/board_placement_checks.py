@@ -1,11 +1,66 @@
+import os
+from pathlib import Path
 from types import SimpleNamespace
 import tkinter as tk
+from tkinter import ttk
+from zipfile import ZipFile
 
 import pytest
 
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, filedialog
 from circuforge.synthesis.kicad_board import export_reference_board
+
+
+def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
+    from circuforge.desktop.board_editor import build_editor
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        assert root.state() == "withdrawn" and not root.winfo_ismapped()
+        export, = (button for row in editor.winfo_children() for button in row.winfo_children()
+                   if isinstance(button, ttk.Button) and button.cget("text") == "Export KiCad project…")
+        assert export.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        editor.x.set("12.25")
+        editor.y.set("11.5")
+        editor.apply_position()
+        editor.rotate()
+        target = tmp_path / "edited RC project.zip"
+        dialogs = []
+
+        def save_dialog(**options):
+            dialogs.append(options)
+            return str(target)
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", save_dialog)
+        export.invoke()
+        assert editor.notice.get() == f"Exported {target.name}"
+        assert dialogs[0]["defaultextension"] == ".zip"
+        original = target.read_bytes()
+        with ZipFile(target) as bundle:
+            assert bundle.testzip() is None
+            assert set(bundle.namelist()) == {"rc-lowpass.kicad_pro", "rc-lowpass.kicad_pcb", "rc-lowpass.kicad_sch"}
+            assert b"(at 12.25 11.5 -90)" in bundle.read("rc-lowpass.kicad_pcb")
+        export.invoke()
+        assert "output already exists" in editor.notice.get()
+        assert target.read_bytes() == original
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: "")
+        export.invoke()
+        assert target.read_bytes() == original
+        editor.x.set("0")
+        editor.apply_position()
+        monkeypatch.setattr(filedialog, "asksaveasfilename", save_dialog)
+        export.invoke()
+        assert len(dialogs) == 2 and "outside" in editor.notice.get()
+        assert target.read_bytes() == original
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            (Path(evidence) / "desktop-edited-rc-project.zip").write_bytes(original)
+    finally:
+        root.destroy()
 
 
 def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
