@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Import a linked KiCad project ZIP — 2026-12-11
+
+P8-C21 lets **RC board… → Import KiCad…** open either a reference PCB
+or its linked project ZIP. The reader checks the three root members and
+reads the PCB directly through the existing placement validator.
+Malformed archives and rejected boards leave the active draft open.
+KiCad 9.0.9 moved and rotated all three components in the linked board.
+The ZIP containing that board reproduced the same placement and PCB
+bytes. All 799 Windows core and 31 grouped Windows desktop tests passed.
+Nine board checks also passed from the downloaded Windows wheel.
+Both the fresh CI installation and upgrade from 0.4.50 reproduced the
+native board when importing its ZIP. The independent download verified
+the two installation receipts and all seven member checksums. The CI ZIP
+SHA-256 is
+`33ed7c1c05de3d67831361172125031c34ab013a2bfebe858f6269808fa0dbd3`.
+[Import instructions](../docs/BOARD_PLACEMENT.md#bring-a-kicad-placement-back-to-circuforge) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48826105217) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48826105217/artifacts/16545256077).
+
 ## Import a KiCad board directly in the desktop — 2026-12-11
 
 P8-C20 adds **RC board… → Import KiCad PCB…** for the reference

@@ -2126,6 +2126,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** Accepted d1d112a. All 793 Windows core tests, 30 withdrawn Windows GUI tests and eight board checks with a locally installed wheel passed. GitHub Actions 48824159231 passed 24 PCB tests, eight installed board editor checks and direct import after both fresh Windows installation and upgrade from 0.4.50. Both installation paths reproduced the native re-export byte for byte. See planning/HANDOFF.md.
 
+#### P8-C21 · Codex · Import linked reference KiCad ZIPs without manual extraction
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Accept the CircuForge project ZIP in the desktop import action and pass the bounded PCB member through the existing placement and pin checks.
+
+**Deliverable:** One KiCad import action for standalone PCBs and linked reference ZIPs, plus verified package installation receipts.
+
+**Acceptance:** Open an exported ZIP and a ZIP containing a board edited and saved in KiCad. Reject malformed or unsupported archives, protect active layouts, and reproduce the native PCB bytes after fresh installation and upgrade.
+
+**Depends on:** P8-C8, P8-C20
+
+**Evidence:** Accepted 2eb7120. All 799 Windows core, 31 withdrawn Windows GUI and nine downloaded-wheel board checks passed. GitHub Actions 48826105217 passed 24 PCB, 14 project and nine desktop board checks. The fresh install and upgrade from 0.4.50 imported both the native-edited PCB and its ZIP and reproduced the same PCB bytes. Independent download verified both receipts and all seven ZIP member checksums.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
