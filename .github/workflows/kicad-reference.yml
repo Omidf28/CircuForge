@@ -26,6 +26,7 @@ on:
       - tests/**/test_kicad_placement_check.py
       - tests/**/test_kicad_project.py
       - tests/gui/board_placement_checks.py
+      - tests/gui/pytest.ini
       - pyproject.toml
 
 permissions:
