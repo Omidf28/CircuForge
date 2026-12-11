@@ -153,7 +153,7 @@ def _check_pads(footprint, part, nets, angle):
             or layers != ({"*.Cu", "*.Mask"} if header else {"F.Cu", "F.Paste", "F.Mask"})
             or _field(pad, "remove_unused_layers", 1, optional=True) not in ((), ("no",))
         ):
-            raise ValueError(f"{pin} pad geometry or layers differ from the reference")
+            raise ValueError(f"{pin} pad position, shape, size, drill, angle or layers differ from the reference")
 
 
 def load_kicad_placement(source: Path) -> BoardLayout:
