@@ -8,12 +8,13 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, placed_pads,
+    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, geometry_findings, placed_pads,
 )
 
 BOARD_THICKNESS_MM = 1.6
 _HEIGHTS = {"R1": .65, "C1": 1.0, "J1": 2.5}
 _COLORS = {"R1": "#304252", "C1": "#a77949", "J1": "#405369"}
+_WARNING_COLOR = "#9f1239"
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,7 @@ class BoardPreview(ttk.Frame):
         self.layout = layout
         self.net = net
         self.net_notice = StringVar(self)
+        self.geometry_notice = StringVar(self)
         self.redraw_id = None
         self.parts: tuple[PreviewPart, ...] = ()
         toolbar = ttk.Frame(self)
@@ -54,6 +56,7 @@ class BoardPreview(ttk.Frame):
             ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Label(toolbar, textvariable=self.net_notice).pack(side="left", padx=(6, 0))
         ttk.Label(self, text="Drag to orbit. Component bodies are placeholders.").pack(anchor="w", pady=6)
+        ttk.Label(self, textvariable=self.geometry_notice, wraplength=420).pack(anchor="w")
         figure = Figure(figsize=(7, 5), layout="constrained")
         self.axes = figure.add_subplot(projection="3d", proj_type="ortho")
         self.canvas = EmbeddedFigureCanvas(figure, master=self)
@@ -82,11 +85,15 @@ class BoardPreview(ttk.Frame):
         view = axes.elev, axes.azim, axes.roll
         axes.clear()
         self.parts = preview_parts(self.layout)
+        findings = geometry_findings(self.layout)
+        self.geometry_notice.set(" · ".join(finding.message for finding in findings))
+        flagged = {ref for finding in findings for ref in finding.refs}
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b")
         marked_pads = []
         pin_ids = []
         for part in self.parts:
-            _prism(axes, part.bounds, .04, part.height, _COLORS[part.ref], alpha=.65)
+            warning = part.ref in flagged
+            _prism(axes, part.bounds, .04, part.height, _WARNING_COLOR if warning else _COLORS[part.ref], alpha=.65)
             for index, pad in enumerate(part.pads, 1):
                 half_w, half_h = pad.width_mm / 2, pad.height_mm / 2
                 color = "#f7de8a" if index == 1 else "#d7a648"
@@ -99,7 +106,8 @@ class BoardPreview(ttk.Frame):
                        0, .04, color)
             x1, y1, x2, y2 = part.bounds
             axes.text((x1 + x2) / 2, (y1 + y2) / 2, part.height + .35,
-                      part.ref, ha="center", color="#18232c")
+                      f"{part.ref} !" if warning else part.ref, ha="center",
+                      color=_WARNING_COLOR if warning else "#18232c")
         if marked_pads:
             x, y, z = zip(*marked_pads, strict=True)
             axes.scatter(x, y, z, color="#a5f3fc", edgecolors="#164e63", depthshade=False,

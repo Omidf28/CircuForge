@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
-    courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
+    courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
@@ -21,6 +21,7 @@ BOARD_TITLE = "CircuForge · Reference RC board"
 ALL_NETS = "All nets"
 NETS = tuple(dict.fromkeys(pad.net for footprint in FOOTPRINTS.values() for pad in footprint.pads))
 NET_HIGHLIGHT = "#a5f3fc"
+GEOMETRY_HIGHLIGHT = "#fda4af"
 GRID_STEPS = {"Off": 0.0, "0.25": .25, "0.5": .5, "1": 1.0}
 
 
@@ -123,7 +124,6 @@ class BoardEditor(ttk.Frame):
         self.x.set(str(part.x_mm).removesuffix(".0"))
         self.y.set(str(part.y_mm).removesuffix(".0"))
         self.angle.set(f"{part.rotation_deg}°")
-        self.geometry_notice.set(" · ".join(geometry_issues(self.layout)) or "Placement geometry fits the board.")
         self._refresh_title()
         self._refresh_history_buttons()
         self._draw()
@@ -163,9 +163,9 @@ class BoardEditor(ttk.Frame):
                 y = row * step
                 canvas.create_line(*xy(0, y), *xy(BOARD_WIDTH_MM, y), fill="#376255", tags=("placement-grid",))
         selected_net = self.active_net
-        parts = [(part, placed_pads(part)) for part in self.layout.placements]
+        parts = [(part, placed_pads(part), courtyard(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
-        for part, pads in parts:
+        for part, pads, _ in parts:
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
@@ -185,11 +185,18 @@ class BoardEditor(ttk.Frame):
                 canvas.create_line(*start, *point, fill=NET_HIGHLIGHT if highlighted else "#94c2b9",
                                    dash=(4, 4), width=2 if highlighted else 1, tags=("net-guide", f"net-guide:{net}"))
 
-        for part, pads in parts:
-            x1, y1, x2, y2 = courtyard(part)
+        findings = geometry_findings(self.layout)
+        self.geometry_notice.set(" · ".join(finding.message for finding in findings) or "Placement geometry fits the board.")
+        flagged = {ref for finding in findings for ref in finding.refs}
+        for part, pads, (x1, y1, x2, y2) in parts:
             active = part.ref == self.selected.get()
-            canvas.create_rectangle(*xy(x1, y1), *xy(x2, y2), outline="#fde68a" if active else "#bac7c3",
-                                    fill="#2c5e50", width=2 if active else 1)
+            warning = part.ref in flagged
+            outline = "#fde68a" if active else "#bac7c3"
+            canvas.create_rectangle(
+                *xy(x1, y1), *xy(x2, y2), outline=GEOMETRY_HIGHLIGHT if warning else outline,
+                fill="#2c5e50", width=1 + int(active) + int(warning),
+                tags=(f"courtyard:{part.ref}", "geometry-warning" if warning else "courtyard"),
+            )
             for index, pad in enumerate(pads, 1):
                 pad_box = (*xy(pad.x_mm - pad.width_mm / 2, pad.y_mm - pad.height_mm / 2),
                            *xy(pad.x_mm + pad.width_mm / 2, pad.y_mm + pad.height_mm / 2))
@@ -203,7 +210,20 @@ class BoardEditor(ttk.Frame):
                     radius = pad.drill_mm / 2
                     canvas.create_oval(*xy(pad.x_mm - radius, pad.y_mm - radius),
                                        *xy(pad.x_mm + radius, pad.y_mm + radius), fill="#102823", outline="")
-            canvas.create_text(*xy((x1 + x2) / 2, y1 - 1), text=part.ref, fill="#ffffff")
+        for finding in findings:
+            if finding.overlap is not None:
+                x1, y1, x2, y2 = finding.overlap
+                canvas.create_rectangle(*xy(x1, y1), *xy(x2, y2), outline=GEOMETRY_HIGHLIGHT,
+                                        dash=(3, 3), tags=("geometry-overlap",))
+        for part, _, (x1, y1, x2, _) in parts:
+            label_x, label_y = (x1 + x2) / 2, y1 - 1
+            warning = part.ref in flagged
+            if warning:
+                # Keep an identifier on the board even when its footprint is off screen.
+                label_x = min(max(label_x, 2), BOARD_WIDTH_MM - 2)
+                label_y = min(max(label_y, 1), BOARD_HEIGHT_MM - 1)
+            canvas.create_text(*xy(label_x, label_y), text=f"{part.ref} !" if warning else part.ref,
+                               fill=GEOMETRY_HIGHLIGHT if warning else "#ffffff", tags=(f"part-label:{part.ref}",))
 
     def _board_point(self, event) -> tuple[float, float]:
         scale, left, top = self._transform()

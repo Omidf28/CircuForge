@@ -3,7 +3,8 @@ import json
 import pytest
 
 from circuforge.domain.board_placement import (
-    BoardLayout, Placement, courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
+    BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
+    save_layout,
 )
 
 
@@ -31,6 +32,11 @@ def test_geometry_reports_rotated_bounds_and_overlap():
     )
     moved = layout.place(Placement(ref="R1", x_mm=26, y_mm=15))
     assert geometry_issues(moved) == ("R1 overlaps C1",)
+    combined = moved.place(Placement(ref="J1", x_mm=5, y_mm=10, rotation_deg=90))
+    outside, overlap = geometry_findings(combined)
+    assert outside.refs == ("J1",) and outside.overlap is None
+    assert overlap.refs == ("R1", "C1") and overlap.overlap == pytest.approx((25.02, 14.05, 26.98, 15.95))
+    assert geometry_issues(combined) == (outside.message, overlap.message)
     touching = layout.place(Placement(ref="R1", x_mm=1.68, y_mm=3))
     assert not geometry_issues(touching)
 

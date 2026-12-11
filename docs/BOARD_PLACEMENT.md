@@ -34,8 +34,15 @@ open. Exporting KiCad files does not save the editable JSON layout.
 The design ID determines the three fixed footprints and their nets.
 The editor accepts drafts with geometry issues and reports them,
 including rotated courtyards outside the board and overlapping
-courtyard rectangles. Layout JSON stores placement data. Dashed lines
-are guides for the logical nets.
+courtyard rectangles. Pink outlines and an exclamation mark identify
+the affected footprints. A dashed rectangle shows the overlap area.
+When a footprint is far outside the board, its warning label stays
+near the relevant edge. The 3D preview shows the same warnings and
+tints the affected component bodies. Move or rotate the indicated
+parts until the warnings clear before exporting to KiCad.
+
+Layout JSON stores placement data. Dashed lines between pads are
+guides for the logical nets.
 
 Choose **VIN**, **VOUT** or **GND** in the **Net** selector to see its
 pin IDs and highlight the corresponding pads and dashed guides. The

@@ -716,3 +716,80 @@ def test_placement_grid_snaps_drag_and_preserves_exact_moves():
         assert (editor.active_part.x_mm, editor.active_part.y_mm) == (12.37, 11.62)
     finally:
         root.destroy()
+
+
+def test_geometry_warnings_follow_overlap_outside_and_restored_layout(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+    try:
+        editor = build_editor(root)
+        editor.open_preview()
+        preview = editor.preview
+        preview.axes.view_init(elev=23, azim=120)
+        camera = preview.axes.elev, preview.axes.azim, preview.axes.get_xlim()
+        editor.selected_net.set("VOUT")
+        canvas = editor.canvas
+
+        def assert_warnings(refs, text, overlaps):
+            root.update_idletasks()
+            assert preview.geometry_notice.get() == text
+            assert editor.geometry_notice.get() == (text or "Placement geometry fits the board.")
+            assert set(canvas.find_withtag("geometry-warning")) == {
+                element for ref in refs for element in canvas.find_withtag(f"courtyard:{ref}")
+            }
+            assert len(canvas.find_withtag("geometry-overlap")) == overlaps
+            assert {artist.get_text() for artist in preview.axes.texts if artist.get_text().endswith(" !")} == {
+                f"{ref} !" for ref in refs
+            }
+            assert len(canvas.find_withtag("highlighted-pad")) == 3
+            assert (preview.axes.elev, preview.axes.azim, preview.axes.get_xlim()) == camera
+
+        assert_warnings((), "", 0)
+        editor.selected.set("R1")
+        editor.x.set("26")
+        editor.y.set("15")
+        editor.apply_position()
+        assert_warnings(("R1", "C1"), "R1 overlaps C1", 1)
+        scale, left, top = editor._transform()
+        rectangle, = canvas.find_withtag("geometry-overlap")
+        assert canvas.coords(rectangle) == pytest.approx(
+            (left + 25.02 * scale, top + 14.05 * scale, left + 26.98 * scale, top + 15.95 * scale)
+        )
+
+        editor.selected.set("J1")
+        editor.x.set("-100")
+        editor.y.set("9")
+        editor.apply_position()
+        warning = "J1 extends outside the board · R1 overlaps C1"
+        assert_warnings(("J1", "R1", "C1"), warning, 1)
+        label, = canvas.find_withtag("part-label:J1")
+        assert canvas.itemcget(label, "text") == "J1 !"
+        assert canvas.coords(label)[0] == pytest.approx(left + 2 * scale)
+
+        path = tmp_path / "geometry draft.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(path))
+        assert editor.save_layout()
+        editor.undo()
+        assert_warnings(("R1", "C1"), "R1 overlaps C1", 1)
+        editor.undo()
+        assert_warnings((), "", 0)
+        editor.redo()
+        assert_warnings(("R1", "C1"), "R1 overlaps C1", 1)
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(path))
+        editor.open_layout()
+        assert_warnings(("J1", "R1", "C1"), warning, 1)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: pytest.fail("Invalid layout reached export"))
+        editor.export_project()
+        assert "Resolve placement geometry before export" in editor.notice.get()
+    finally:
+        root.destroy()

@@ -37,6 +37,13 @@ class Footprint:
     pads: tuple[Pad, ...]
 
 
+@dataclass(frozen=True)
+class GeometryFinding:
+    refs: tuple[Ref, ...]
+    message: str
+    overlap: Bounds | None = None
+
+
 # Courtyard extents and pad coordinates from the pinned KiCad library in docs/BOARD_PLACEMENT.md.
 FOOTPRINTS = MappingProxyType({
     "R1": Footprint("Resistor_SMD:R_0805_2012Metric", (-1.68, -.95, 1.68, .95),
@@ -124,10 +131,19 @@ def placed_pads(part: Placement) -> tuple[Pad, ...]:
     return tuple(pads)
 
 
-def geometry_issues(layout: BoardLayout) -> tuple[str, ...]:
+def geometry_findings(layout: BoardLayout) -> tuple[GeometryFinding, ...]:
     boxes = [(part.ref, courtyard(part)) for part in layout.placements]
-    outside = [f"{ref} extends outside the board" for ref, (x1, y1, x2, y2) in boxes
-               if not (0 <= x1 <= x2 <= BOARD_WIDTH_MM and 0 <= y1 <= y2 <= BOARD_HEIGHT_MM)]
-    overlap = [f"{left} overlaps {right}" for (left, a), (right, b) in combinations(boxes, 2)
-               if max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])]
-    return tuple(outside + overlap)
+    findings = [
+        GeometryFinding((ref,), f"{ref} extends outside the board")
+        for ref, (x1, y1, x2, y2) in boxes
+        if not (0 <= x1 <= x2 <= BOARD_WIDTH_MM and 0 <= y1 <= y2 <= BOARD_HEIGHT_MM)
+    ]
+    for (left, a), (right, b) in combinations(boxes, 2):
+        x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+        if x1 < x2 and y1 < y2:
+            findings.append(GeometryFinding((left, right), f"{left} overlaps {right}", (x1, y1, x2, y2)))
+    return tuple(findings)
+
+
+def geometry_issues(layout: BoardLayout) -> tuple[str, ...]:
+    return tuple(finding.message for finding in geometry_findings(layout))

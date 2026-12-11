@@ -147,6 +147,16 @@ def verify_project(root, args, work):
             x, y, _ = marker._offsets3d
             pins = tuple((round(a, 6), round(b, 6)) for a, b in zip(x, y, strict=True))
             assert pins == ((6.585, 8.75), (13.5875, 7.25), (25.125, 19.325))
+        editor.x.set("0")
+        editor.apply_position()
+        root.update_idletasks()
+        assert editor.geometry_notice.get() == "J1 extends outside the board"
+        assert editor.preview.geometry_notice.get() == editor.geometry_notice.get()
+        assert editor.canvas.find_withtag("geometry-warning") == editor.canvas.find_withtag("courtyard:J1")
+        assert "J1 !" in {label.get_text() for label in editor.preview.axes.texts}
+        editor.undo()
+        root.update_idletasks()
+        assert not editor.canvas.find_withtag("geometry-warning") and not editor.preview.geometry_notice.get()
         app.canvas.draw_idle()
         without_preview = pending()
         editor.rotate()
@@ -169,6 +179,7 @@ def verify_project(root, args, work):
         "net_inspection_checked": args.kicad_evidence is not None,
         "preview_net_inspection_checked": args.kicad_evidence is not None,
         "placement_grid_checked": True,
+        "geometry_warnings_checked": True,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,
