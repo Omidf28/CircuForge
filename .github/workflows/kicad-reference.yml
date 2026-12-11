@@ -71,13 +71,14 @@ jobs:
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
-          xvfb-run -a .venv/bin/python -m pytest -q --junitxml evidence/desktop-project-tests.xml \
+          xvfb-run -a .venv/bin/python -m pytest -q -o pythonpath= --junitxml evidence/desktop-project-tests.xml \
             tests/gui/board_placement_checks.py::test_export_linked_kicad_project_from_edited_board
           mkdir "$RUNNER_TEMP/desktop-project"
           .venv/bin/python -m zipfile -e evidence/desktop-edited-rc-project.zip "$RUNNER_TEMP/desktop-project"
           LC_ALL=C kicad-cli pcb drc --schematic-parity --severity-all --format json \
             --output "$PWD/evidence/desktop-project-parity.json" "$RUNNER_TEMP/desktop-project/rc-lowpass.kicad_pcb" \
-            | tee evidence/desktop-kicad.log
+            > evidence/desktop-kicad.log
+          cat evidence/desktop-kicad.log
           grep -F 'Found 0 schematic parity issues' evidence/desktop-kicad.log
           .venv/bin/python - "$RUNNER_TEMP/desktop-project" <<'PY'
           import json
