@@ -17,6 +17,9 @@ from circuforge.synthesis.kicad_project import (
 
 PLACEMENT_HISTORY_LIMIT = 50
 BOARD_TITLE = "CircuForge · Reference RC board"
+ALL_NETS = "All nets"
+NETS = tuple(dict.fromkeys(pad.net for footprint in FOOTPRINTS.values() for pad in footprint.pads))
+NET_HIGHLIGHT = "#a5f3fc"
 
 
 class BoardEditor(ttk.Frame):
@@ -30,6 +33,8 @@ class BoardEditor(ttk.Frame):
         self.angle = tk.StringVar(self)
         self.notice = tk.StringVar(self)
         self.geometry_notice = tk.StringVar(self)
+        self.selected_net = tk.StringVar(self, value=ALL_NETS)
+        self.net_notice = tk.StringVar(self)
         self.drag_offset: tuple[float, float] | None = None
         self._drag_start: BoardLayout | None = None
         self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
@@ -75,8 +80,14 @@ class BoardEditor(ttk.Frame):
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
         board_info = ttk.Frame(self)
         board_info.pack(fill="x", pady=(6, 0))
-        ttk.Label(board_info, text="Dashed lines show net connections.").pack(side="left")
+        ttk.Label(board_info, text="Net").pack(side="left")
+        self.net_selector = ttk.Combobox(
+            board_info, textvariable=self.selected_net, values=(ALL_NETS, *NETS), width=8, state="readonly",
+        )
+        self.net_selector.pack(side="left", padx=(5, 8))
+        ttk.Label(board_info, textvariable=self.net_notice).pack(side="left")
         ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
+        self.selected_net.trace_add("write", lambda *_: self._draw())
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
         ttk.Label(self, textvariable=self.notice, wraplength=540).pack(anchor="w")
         self._refresh()
@@ -119,24 +130,43 @@ class BoardEditor(ttk.Frame):
 
         canvas.create_rectangle(*xy(0, 0), *xy(BOARD_WIDTH_MM, BOARD_HEIGHT_MM),
                                 fill="#184b3d", outline="#10372c")
-        endpoints: dict[str, list[tuple[float, float]]] = {}
-        for part in self.layout.placements:
-            for pad in placed_pads(part):
-                endpoints.setdefault(pad.net, []).append(xy(pad.x_mm, pad.y_mm))
-        for points in endpoints.values():
-            for point in points[1:]:
-                canvas.create_line(*points[0], *point, fill="#94c2b9", dash=(4, 4))
+        selected_net = self.selected_net.get()
+        parts = [(part, placed_pads(part)) for part in self.layout.placements]
+        endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
+        for part, pads in parts:
+            for number, pad in enumerate(pads, 1):
+                endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
-        for part in self.layout.placements:
+        if selected_net == ALL_NETS:
+            self.net_notice.set("Dashed lines show net connections.")
+            visible_nets = endpoints.items()
+        else:
+            pins = endpoints.get(selected_net, [])
+            self.net_notice.set(", ".join(pin for pin, _ in pins))
+            visible_nets = [(selected_net, pins)]
+        for net, pins in visible_nets:
+            if not pins:
+                continue
+            start = pins[0][1]
+            highlighted = net == selected_net
+            for _, point in pins[1:]:
+                canvas.create_line(*start, *point, fill=NET_HIGHLIGHT if highlighted else "#94c2b9",
+                                   dash=(4, 4), width=2 if highlighted else 1, tags=("net-guide", f"net-guide:{net}"))
+
+        for part, pads in parts:
             x1, y1, x2, y2 = courtyard(part)
             active = part.ref == self.selected.get()
             canvas.create_rectangle(*xy(x1, y1), *xy(x2, y2), outline="#fde68a" if active else "#bac7c3",
                                     fill="#2c5e50", width=2 if active else 1)
-            for index, pad in enumerate(placed_pads(part), 1):
+            for index, pad in enumerate(pads, 1):
                 pad_box = (*xy(pad.x_mm - pad.width_mm / 2, pad.y_mm - pad.height_mm / 2),
                            *xy(pad.x_mm + pad.width_mm / 2, pad.y_mm + pad.height_mm / 2))
                 draw = canvas.create_oval if pad.drill_mm and index != 1 else canvas.create_rectangle
-                draw(*pad_box, outline="", fill="#f3c76e")
+                highlighted = pad.net == selected_net
+                pad_tag = "highlighted-pad" if highlighted else "pad"
+                draw(*pad_box, outline=NET_HIGHLIGHT if highlighted else "",
+                     fill=NET_HIGHLIGHT if highlighted else "#f3c76e", width=2 if highlighted else 1,
+                     tags=(f"pad:{part.ref}.{index}", pad_tag))
                 if pad.drill_mm:
                     radius = pad.drill_mm / 2
                     canvas.create_oval(*xy(pad.x_mm - radius, pad.y_mm - radius),

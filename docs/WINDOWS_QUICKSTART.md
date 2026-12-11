@@ -26,6 +26,9 @@ in **RC board…** and select the saved reference board or linked project
 ZIP. Use
 **Save layout as…** to keep the imported placement as JSON.
 
+Choose a net in the board editor to highlight its pads and see their pin
+IDs. **All nets** restores the full set of dashed connection guides.
+
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the
 workflow. The ZIP also contains SHA-256 values for each payload file in
 `CHECKSUMS.sha256`.

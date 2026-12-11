@@ -518,3 +518,71 @@ def test_import_kicad_button_preserves_draft_and_opens_an_unsaved_layout(tmp_pat
         assert load_layout(saved) == expected
     finally:
         root.destroy()
+
+
+def test_net_inspector_highlights_pins_and_tracks_restored_placement(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        assert editor.net_selector.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        canvas = editor.canvas
+        baseline = editor.layout
+        baseline_title = root.title()
+        mapping = {
+            "VIN": ("J1.1", "R1.1"),
+            "VOUT": ("J1.2", "R1.2", "C1.1"),
+            "GND": ("J1.3", "C1.2"),
+        }
+
+        def select(net):
+            editor.net_selector.current(editor.net_selector["values"].index(net))
+
+        def check_visible(net):
+            expected = mapping[net]
+            assert editor.net_notice.get() == ", ".join(expected)
+            assert set(canvas.find_withtag("highlighted-pad")) == {
+                item for pin in expected for item in canvas.find_withtag(f"pad:{pin}")
+            }
+            guides = canvas.find_withtag(f"net-guide:{net}")
+            assert guides == canvas.find_withtag("net-guide") and len(guides) == len(expected) - 1
+
+        assert len(canvas.find_withtag("net-guide")) == 4
+        editor.x.set("12.25")  # Inspecting a net leaves unsubmitted coordinates intact.
+        for net in mapping:
+            select(net)
+            check_visible(net)
+        assert editor.layout == baseline and root.title() == baseline_title
+        assert editor.undo_button.instate(["disabled"]) and editor.x.get() == "12.25"
+        select("VOUT")
+        guide = canvas.coords(canvas.find_withtag("net-guide:VOUT")[0])
+        editor.y.set("11.5")
+        editor.apply_position()
+        editor.rotate()
+        moved_layout = editor.layout
+        check_visible("VOUT")
+        moved_guide = canvas.coords(canvas.find_withtag("net-guide:VOUT")[0])
+        assert moved_guide != guide
+        scale, left, top = editor._transform()
+        assert moved_guide[:2] == pytest.approx((left + 9.71 * scale, top + 11.5 * scale))
+        editor.undo()
+        editor.undo()
+        check_visible("VOUT")
+        assert canvas.coords(canvas.find_withtag("net-guide:VOUT")[0]) == guide
+        editor.redo()
+        editor.redo()
+        assert canvas.coords(canvas.find_withtag("net-guide:VOUT")[0]) == moved_guide
+        path = tmp_path / "Saved net placement.json"
+        save_layout(moved_layout, path)
+        editor.undo()
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(path))
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kw: False)
+        editor.open_layout()
+        assert editor.layout == moved_layout
+        check_visible("VOUT")
+        assert canvas.coords(canvas.find_withtag("net-guide:VOUT")[0]) == moved_guide
+        select("All nets")
+        assert len(canvas.find_withtag("net-guide")) == 4 and not canvas.find_withtag("highlighted-pad")
+    finally:
+        root.destroy()

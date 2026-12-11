@@ -30,6 +30,12 @@ including rotated courtyards outside the board and overlapping
 courtyard rectangles. Layout JSON stores placement data. Dashed lines
 are guides for the logical nets.
 
+Choose **VIN**, **VOUT** or **GND** in the **Net** selector to see its
+pin IDs and highlight the corresponding pads and dashed guides. The
+highlight follows component moves, rotations and restored layouts.
+Select **All nets** to see every guide. Changing the selected net
+leaves the saved layout and KiCad export data intact.
+
 R1 and C1 use the standard 0805 resistor and capacitor footprints.
 J1 uses the three-pin 2.54 mm through-hole vertical header.
 Courtyard extents, pad dimensions, pad centres and drill diameters

@@ -65,6 +65,10 @@ def verify_direct_import(editor, source, layout, reference, work):
         editor.import_pcb()
     assert editor.layout == layout and editor.notice.get().startswith(f"Imported {source.name}.")
     assert "Unsaved changes" in editor.winfo_toplevel().title()
+    editor.net_selector.current(editor.net_selector["values"].index("VOUT"))
+    assert editor.net_notice.get() == "J1.2, R1.2, C1.1"
+    assert len(editor.canvas.find_withtag("highlighted-pad")) == 3
+    assert editor.canvas.find_withtag("net-guide") == editor.canvas.find_withtag("net-guide:VOUT")
     reexport = work / f"imported {source.stem}.kicad_pcb"
     with patch.object(filedialog, "asksaveasfilename", return_value=str(reexport)):
         editor.export_pcb()
@@ -134,6 +138,7 @@ def verify_project(root, args, work):
         "edited_project_sha256": edited_hash,
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
+        "net_inspection_checked": args.kicad_evidence is not None,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,
