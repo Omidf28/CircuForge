@@ -7,7 +7,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
     save_layout,
 )
-from circuforge.evaluation.placement_comparison import compare_placements
+from circuforge.evaluation.placement_comparison import compare_placements, export_placement_comparison
 from circuforge.evaluation.placement_report import (
     MAX_PLACEMENT_REPORT_BYTES, export_placement_report, load_placement_report,
 )
@@ -118,6 +118,19 @@ def test_compare_placements_matches_reference_ids_and_signed_changes():
     assert (resistor.dx_mm, resistor.dy_mm, resistor.rotation_deg) == (Decimal(".1234567"), 0, -90)
     capacitor = changes["C1"]
     assert capacitor.current == capacitor.baseline and capacitor.rotation_deg == 0
+
+
+def test_export_comparison_preserves_precision_and_signed_turn(tmp_path):
+    baseline = reference_layout()
+    current = baseline.place(Placement(ref="R1", x_mm=19.1234567, y_mm=8.9, rotation_deg=270))
+    changes = compare_placements(baseline, current)
+    with pytest.raises(ValueError, match=r"\.csv extension"):
+        export_placement_comparison(changes, tmp_path / "comparison.json")
+    path = tmp_path / "placement comparison.CSV"
+    export_placement_comparison(changes, path)
+    rows = path.read_bytes().splitlines(keepends=True)
+    assert len(rows) == 4
+    assert b"R1,19.0,9.0,0,19.1234567,8.9,270,0.1234567,-0.1,-90\n" in rows
 
 
 @pytest.mark.parametrize(("angle", "second_pin"), [(0, (10, 12.54)), (90, (7.46, 10)),

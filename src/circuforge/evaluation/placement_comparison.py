@@ -1,8 +1,12 @@
 """Compare component origins and orientations on the reference board."""
 
+import csv
 from dataclasses import dataclass
 from decimal import Decimal
+from io import StringIO
+from pathlib import Path
 
+from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import BoardLayout, Placement
 
 
@@ -29,3 +33,27 @@ def compare_placements(baseline: BoardLayout, current: BoardLayout) -> tuple[Pla
     """Match the fixed reference parts by ID regardless of file order."""
     saved = {part.ref: part for part in baseline.placements}
     return tuple(PlacementChange(saved[part.ref], part) for part in current.placements)
+
+
+def export_placement_comparison(changes: tuple[PlacementChange, ...], output: Path) -> None:
+    """Write the comparison snapshot as a new UTF-8 CSV."""
+    if output.suffix.lower() != ".csv":
+        raise ValueError("Choose a destination with a .csv extension.")
+
+    with StringIO(newline="") as buffer:
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow((
+            "ref", "baseline_x_mm", "baseline_y_mm", "baseline_rotation_deg",
+            "current_x_mm", "current_y_mm", "current_rotation_deg",
+            "dx_mm", "dy_mm", "delta_rotation_deg",
+        ))
+        for change in changes:
+            baseline, current = change.baseline, change.current
+            writer.writerow((
+                current.ref, baseline.x_mm, baseline.y_mm, baseline.rotation_deg,
+                current.x_mm, current.y_mm, current.rotation_deg,
+                format(change.dx_mm.normalize(), "f"), format(change.dy_mm.normalize(), "f"),
+                change.rotation_deg,
+            ))
+        output = output.parent.resolve() / output.name
+        write_new_text(output, buffer.getvalue(), temporary_prefix=".placement-comparison-")

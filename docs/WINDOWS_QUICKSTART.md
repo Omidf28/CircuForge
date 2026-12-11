@@ -40,6 +40,7 @@ Use **Open report…** to verify the report and restore its placement
 as an unsaved draft.
 Use **Compare…** to inspect the current footprint positions and angles
 against a saved layout or verified placement report.
+Choose **Save CSV…** in the comparison window to export the displayed snapshot.
 
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the
 workflow. The ZIP also contains SHA-256 values for each payload file in

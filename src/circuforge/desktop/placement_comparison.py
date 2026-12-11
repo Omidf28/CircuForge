@@ -1,10 +1,11 @@
 """Read-only desktop table for two reference board placement snapshots."""
 
+from pathlib import Path
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from circuforge.domain.board_placement import BoardLayout, Placement
-from circuforge.evaluation.placement_comparison import compare_placements
+from circuforge.evaluation.placement_comparison import compare_placements, export_placement_comparison
 
 
 def _pose(part: Placement) -> str:
@@ -39,3 +40,23 @@ def show_placement_comparison(parent, baseline_name: str, baseline: BoardLayout,
                      values=(item.current.ref, _pose(item.baseline), _pose(item.current), f"{dx}, {dy}, {angle}"))
     table.pack(fill="both", expand=True)
     ttk.Label(frame, text="Coordinates in mm. Positive turns are clockwise.").pack(anchor="w", pady=(6, 0))
+
+    notice = tk.StringVar(frame)
+
+    def save_csv():
+        destination = filedialog.asksaveasfilename(
+            parent=window, defaultextension=".csv", confirmoverwrite=False,
+            initialfile="rc-lowpass-placement-comparison.csv", filetypes=(("CSV", "*.csv"),),
+        )
+        if not destination:
+            return
+        path = Path(destination)
+        try:
+            export_placement_comparison(changes, path)
+        except (OSError, ValueError) as exc:
+            notice.set(f"Could not save CSV: {exc}")
+        else:
+            notice.set(f"Saved {path.name}")
+
+    ttk.Button(frame, text="Save CSV…", command=save_csv).pack(anchor="w", pady=(6, 0))
+    ttk.Label(frame, textvariable=notice, wraplength=520).pack(anchor="w")

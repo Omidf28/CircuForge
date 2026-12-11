@@ -46,6 +46,7 @@ Use **Open report…** to verify those fields and restore the embedded
 layout as a draft.
 Use **Compare…** to view footprint positions, angles and differences
 against a saved layout or verified report.
+Use **Save CSV…** in that window to export the comparison snapshot.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

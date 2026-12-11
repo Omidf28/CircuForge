@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from pathlib import Path
@@ -987,5 +988,31 @@ def test_compare_saved_layout_and_report_preserves_current_draft(tmp_path, monke
         assert editor.layout == current
         editor.undo()
         assert table.item("J1", "values")[2] == "12.25, 11.5, 90°"
+        snapshot = editor.layout
+        path = tmp_path / "Placement comparison.csv"
+        save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
+        notice = frame.winfo_children()[-1]
+        assert save.cget("text") == "Save CSV…"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: "")
+        save.invoke()
+        assert not path.exists() and not notice.getvar(notice.cget("textvariable"))
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(path))
+        save.invoke()
+        assert notice.getvar(notice.cget("textvariable")) == f"Saved {path.name}"
+        original = path.read_bytes()
+        rows = list(csv.DictReader(original.decode("utf-8").splitlines()))
+        assert {row["ref"] for row in rows} == {"J1", "R1", "C1"}
+        header = next(row for row in rows if row["ref"] == "J1")
+        assert header == {
+            "ref": "J1", "baseline_x_mm": "7.0", "baseline_y_mm": "9.0", "baseline_rotation_deg": "0",
+            "current_x_mm": "12.25", "current_y_mm": "11.5", "current_rotation_deg": "90",
+            "dx_mm": "5.25", "dy_mm": "2.5", "delta_rotation_deg": "90",
+        }
+        save.invoke()
+        assert "already exists" in notice.getvar(notice.cget("textvariable"))
+        assert path.read_bytes() == original and editor.layout == snapshot
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            (Path(evidence) / "desktop-placement-comparison.csv").write_bytes(original)
     finally:
         root.destroy()
