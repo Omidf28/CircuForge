@@ -82,10 +82,22 @@ KiCad are saved in the PCB file.
 
 ## Bring a KiCad placement back to CircuForge
 
-After moving or rotating the reference components in KiCad, save the
-board. Run the import command from the checkout in an environment with
-CircuForge and KiCad's Python `pcbnew` module. You can pass a standalone
-board export or the `.kicad_pcb` extracted from a linked project.
+After moving or rotating the reference components in KiCad 9, save the
+board. Open **RC board… → Import KiCad PCB…** in CircuForge and choose
+the `.kicad_pcb` file. The desktop reads standalone boards and boards
+from extracted linked projects with no extra Python packages. It marks
+the imported placement as unsaved. Use **Save layout as…** to keep it as
+editable JSON, or continue with the preview or export. The source PCB is
+read-only during import.
+
+The desktop accepts the reference formats emitted by CircuForge and
+KiCad 9. It caps input at 1 MiB and checks the outline, copper layers,
+reference footprints, values, pad geometry and net assignments. Rotation
+must be a quarter turn. The import checks run before the editor asks
+whether to save or discard a previously edited layout.
+
+The separate command uses KiCad's Python `pcbnew` module and writes the
+same placement JSON from the checkout.
 
 ```console
 python scripts/import_kicad_placement.py --pcb "edited reference.kicad_pcb" --output "imported layout.json"

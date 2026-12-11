@@ -10,6 +10,7 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_placement import load_kicad_placement
 from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 
@@ -21,7 +22,7 @@ class BoardEditor(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent, padding=12)
         self.layout = reference_layout()
-        self._saved_layout = self.layout
+        self._saved_layout: BoardLayout | None = self.layout
         self.selected = tk.StringVar(self, value="J1")
         self.x = tk.StringVar(self)
         self.y = tk.StringVar(self)
@@ -36,10 +37,10 @@ class BoardEditor(ttk.Frame):
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
-        for label, action in (("Open layout…", self.open_layout), ("Save layout as…", self.save_layout)):
+        for label, action in (("Open layout…", self.open_layout), ("Import KiCad PCB…", self.import_pcb),
+                              ("Save layout as…", self.save_layout)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
-        ttk.Label(self.file_actions, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
 
         exports = ttk.Frame(self)
         exports.pack(fill="x", pady=(6, 0))
@@ -71,7 +72,10 @@ class BoardEditor(ttk.Frame):
         self.canvas.bind("<ButtonPress-1>", self._start_drag)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
-        ttk.Label(self, text="Dashed lines show net connections.").pack(anchor="w", pady=(6, 0))
+        board_info = ttk.Frame(self)
+        board_info.pack(fill="x", pady=(6, 0))
+        ttk.Label(board_info, text="Dashed lines show net connections.").pack(side="left")
+        ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
         ttk.Label(self, textvariable=self.notice, wraplength=540).pack(anchor="w")
         self._refresh()
@@ -232,22 +236,32 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
 
     def open_layout(self):
-        path = filedialog.askopenfilename(parent=self, filetypes=(("CircuForge layout", "*.json"),))
+        self._open_layout(load_layout, ("CircuForge layout", "*.json"), imported=False)
+
+    def import_pcb(self):
+        self._open_layout(load_kicad_placement, ("KiCad PCB", "*.kicad_pcb"), imported=True)
+
+    def _open_layout(self, loader, filetype, *, imported: bool):
+        path = filedialog.askopenfilename(parent=self, filetypes=(filetype,))
         if not path:
             return
         try:
-            layout = load_layout(Path(path))
+            layout = loader(Path(path))
         except (OSError, ValueError) as exc:
-            self.notice.set(f"Could not open layout. {exc}")
+            action = "import KiCad PCB" if imported else "open layout"
+            self.notice.set(f"Could not {action}. {exc}")
             return
         if self.confirm_leave():
             self.drag_offset = None
             self._drag_start = None
             self._undo.clear()
             self._redo.clear()
-            self._saved_layout = layout
+            self._saved_layout = None if imported else layout
             self._set_layout(layout)
-            self.notice.set(f"Opened {Path(path).name}")
+            if imported:
+                self.notice.set(f"Imported {Path(path).name}. Save the layout as JSON to keep editing later.")
+            else:
+                self.notice.set(f"Opened {Path(path).name}")
 
     def save_layout(self) -> bool:
         path = filedialog.asksaveasfilename(parent=self, defaultextension=".json", confirmoverwrite=False,

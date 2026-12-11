@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import circuforge
 from circuforge.desktop.app import DesktopApp
-from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
+from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
 from circuforge.domain.board_placement import load_layout
 
 
@@ -55,6 +55,26 @@ def export_and_compare(editor, output, reference):
     return sha256(data).hexdigest()
 
 
+def verify_direct_import(editor, evidence, work):
+    source = evidence / "placement-return-native.kicad_pcb"
+    layout = load_layout(evidence / "placement-return.json")
+    before = source.read_bytes()
+    with (
+        patch.object(filedialog, "askopenfilename", return_value=str(source)),
+        patch.object(messagebox, "askyesnocancel", return_value=False),
+    ):
+        editor.import_pcb()
+    assert editor.layout == layout and editor.notice.get().startswith(f"Imported {source.name}.")
+    assert "Unsaved changes" in editor.winfo_toplevel().title()
+    reexport = work / "imported board.kicad_pcb"
+    with patch.object(filedialog, "asksaveasfilename", return_value=str(reexport)):
+        editor.export_pcb()
+    data = reexport.read_bytes()
+    assert data == (evidence / "placement-return-reexport.kicad_pcb").read_bytes()
+    assert source.read_bytes() == before
+    return sha256(data).hexdigest()
+
+
 def verify_project(root, args, work):
     real_toplevel = tk.Toplevel
     windows = []
@@ -85,6 +105,7 @@ def verify_project(root, args, work):
             assert editor.layout == load_layout(args.layout)
         check_header(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
+        import_hash = verify_direct_import(editor, args.kicad_evidence, work) if args.kicad_evidence else None
 
         root.update_idletasks()
         app.canvas.draw_idle()
@@ -105,6 +126,7 @@ def verify_project(root, args, work):
         "prior_layout_sha256": prior_hash,
         "default_project_sha256": sample_hash,
         "edited_project_sha256": edited_hash,
+        "direct_import_pcb_sha256": import_hash,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,
@@ -121,6 +143,7 @@ def main():
     verify.add_argument("--sample", type=Path, required=True)
     verify.add_argument("--edited-sample", type=Path, required=True)
     verify.add_argument("--layout", type=Path)
+    verify.add_argument("--kicad-evidence", type=Path)
     args = parser.parse_args()
 
     if sys.flags.optimize:

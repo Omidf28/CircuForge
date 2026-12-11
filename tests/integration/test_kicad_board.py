@@ -11,6 +11,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_placement import load_kicad_placement
 from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 pytestmark = pytest.mark.integration
@@ -145,6 +146,7 @@ def test_import_kicad_placement_round_trip(pcbnew, tmp_path, linked, capsys):
     baseline = tmp_path / "Original placement.json"
     assert main(["--pcb", str(source), "--output", str(baseline)]) == 0
     assert load_layout(baseline) == reference_layout()
+    assert load_kicad_placement(source) == load_layout(baseline)
     board = pcbnew.LoadBoard(str(source))
     by_ref = {footprint.GetReference(): footprint for footprint in board.GetFootprints()}
     for part in _EDITED.placements:
@@ -159,6 +161,7 @@ def test_import_kicad_placement_round_trip(pcbnew, tmp_path, linked, capsys):
     args = ["--pcb", str(native), "--output", str(staged)]
     assert main(args) == 0
     assert load_layout(staged) == _EDITED and native.read_bytes() == native_bytes
+    assert load_kicad_placement(native) == load_layout(staged)
     original = staged.read_bytes()
     assert main(args) == 2 and "output already exists" in capsys.readouterr().err
     assert staged.read_bytes() == original
@@ -191,3 +194,5 @@ def test_import_rejects_reference_board_changes(pcbnew, tmp_path, before, after,
     assert main(["--pcb", str(source), "--output", str(output)]) == 2
     assert message in capsys.readouterr().err
     assert not output.exists()
+    with pytest.raises(ValueError, match=message):
+        load_kicad_placement(source)

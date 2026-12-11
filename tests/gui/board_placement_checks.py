@@ -465,3 +465,51 @@ def test_close_guards_board_windows_and_deferred_desktop_shutdown(tmp_path, monk
     finally:
         if not closed:
             root.destroy()
+
+
+def test_import_kicad_button_preserves_draft_and_opens_an_unsaved_layout(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        button, = (widget for widget in editor.file_actions.winfo_children()
+                   if isinstance(widget, ttk.Button) and widget.cget("text") == "Import KiCad PCB…")
+        assert editor.file_actions.winfo_reqwidth() <= root.minsize()[0] - 24
+        clean_title = root.title()
+        pcb = tmp_path / "Reference board.kicad_pcb"
+        expected = editor.layout
+        export_reference_board(expected, pcb)
+        editor.rotate()
+        draft = editor.layout
+        invalid = tmp_path / "Invalid board.kicad_pcb"
+        invalid.write_text("(kicad_pcb", encoding="utf-8")
+
+        def unexpected_prompt(*args, **kwargs):
+            pytest.fail("An unreadable or cancelled import asked to discard the draft")
+
+        monkeypatch.setattr(messagebox, "askyesnocancel", unexpected_prompt)
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: "")
+        button.invoke()
+        assert editor.layout == draft
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(invalid))
+        button.invoke()
+        assert "Could not import KiCad PCB" in editor.notice.get()
+        assert editor.layout == draft and editor.undo_button.instate(["!disabled"])
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(pcb))
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: None)
+        button.invoke()
+        assert editor.layout == draft and editor.undo_button.instate(["!disabled"])
+        original = pcb.read_bytes()
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+        button.invoke()
+        assert editor.layout == expected and pcb.read_bytes() == original
+        assert editor.notice.get().startswith(f"Imported {pcb.name}.")
+        assert "Unsaved changes" in root.title() and editor.undo_button.instate(["disabled"])
+        saved = tmp_path / "Imported layout.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(saved))
+        assert editor.save_layout() and root.title() == clean_title
+        assert load_layout(saved) == expected
+    finally:
+        root.destroy()

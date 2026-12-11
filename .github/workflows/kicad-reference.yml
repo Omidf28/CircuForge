@@ -22,6 +22,7 @@ on:
       - tests/**/test_kicad_reference.py
       - tests/**/test_kicad_board.py
       - tests/**/test_kicad_placement_check.py
+      - tests/**/test_kicad_placement_import.py
       - tests/**/test_kicad_project.py
       - tests/gui/board_placement_checks.py
       - tests/gui/pytest.ini
@@ -57,7 +58,7 @@ jobs:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
           mkdir -p evidence
-          .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/integration/test_kicad_board.py
+          .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/unit/test_kicad_placement_import.py tests/integration/test_kicad_board.py
           cmp examples/rc-lowpass.kicad_pcb evidence/rc-lowpass.kicad_pcb
       - name: Run design rules on the unrouted reference board
         env:
@@ -196,11 +197,12 @@ jobs:
           $release = Get-Content -Raw dist/verified/assembly.json | ConvertFrom-Json
           $sample = (Get-Item dist/check/examples/rc-lowpass-kicad-project.zip).FullName
           $edited = (Get-Item dist/kicad/desktop-edited-rc-project.zip).FullName
+          $nativeEvidence = (Get-Item dist/kicad).FullName
           $receiptDir = (Get-Item dist/verified).FullName
           Set-Location $env:RUNNER_TEMP
           $env:MPLCONFIGDIR = Join-Path $env:RUNNER_TEMP 'handoff-matplotlib'
           $layout = Join-Path $env:RUNNER_TEMP 'persisted RC layout.json'
-          $check = @('verify', '--sample', $sample, '--edited-sample', $edited)
+          $check = @('verify', '--sample', $sample, '--edited-sample', $edited, '--kicad-evidence', $nativeEvidence)
 
           python -m venv handoff-fresh
           $fresh = './handoff-fresh/Scripts/python.exe'
