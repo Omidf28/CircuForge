@@ -40,6 +40,8 @@ Out-of-board and overlapping footprints are marked in both views.
 The 2D editor outlines the overlap area.
 With the board focused, arrow keys move the selected footprint by
 the grid interval or 0.1 mm with the grid off.
+Use **Placement report…** to record the current draft, pad assignments
+and geometry findings in JSON.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

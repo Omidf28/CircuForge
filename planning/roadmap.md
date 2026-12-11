@@ -2210,6 +2210,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 5b6bb25. All 799 Windows core tests, 36 withdrawn Windows GUI tests and fourteen checks from the downloaded Windows wheel passed. GitHub Actions 48871569842 passed fourteen installed board tests and verified the keyboard-edited header with native KiCad 9.0.9. Fresh Windows installation and upgrade from 0.4.50 exercised keyboard moves and undo with grid enabled and disabled and reproduced the native output. Both receipts and all seven ZIP member hashes matched after download.
 
+#### P8-C27 · Codex · Export a reproducible reference board placement report
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Record the current layout, courtyard bounds, pad positions and assignments, and geometry findings in a versioned JSON report.
+
+**Deliverable:** Placement report action in the desktop and a report verified against native KiCad.
+
+**Acceptance:** Verify deterministic output for one layout, warnings for an invalid draft, cancellation and write protection. Compare the report to all seven native KiCad pads and reproduce the report in both installed Windows paths.
+
+**Depends on:** P8-C25, P8-C26
+
+**Evidence:** Accepted f75c42d. All 800 Windows core tests, 37 withdrawn Windows GUI tests, and fifteen downloaded-wheel board checks passed. KiCad 9.0.9 run 48873782194 matched all three placements and seven pads against the JSON. Fresh Windows installation and upgrade from 0.4.50 regenerated the report byte for byte. Independent download verified both receipts and all seven package member hashes.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

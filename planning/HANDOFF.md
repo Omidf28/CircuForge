@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Export a reference board placement report — 2026-12-12
+
+P8-C27 adds **Placement report…** for the current editor draft. The
+versioned JSON contains the layout, courtyard bounds, pad positions,
+dimensions, drills, net assignments and geometry findings. Reports can
+record drafts with warnings while the KiCad export still checks geometry.
+KiCad 9.0.9 matched the report's three placements and all seven pads.
+All 800 Windows core tests and 37 withdrawn Windows GUI tests passed.
+All fifteen board checks passed in CI and from the downloaded Windows wheel.
+The local and CI reports matched byte for byte. The example SHA-256 is
+`e7edb6e884206031d6891fb9d58e3a1dff67dc0a47141d4171156b1edefa67b3`.
+The Windows fresh install and upgrade from 0.4.50 reproduced the
+same report. The downloaded package matched both receipts and all
+seven payload hashes. CI ZIP SHA-256 is
+`ba83d456efde331e3dbfc0560eb56fb228280450ebf7811ce5e212e806b2e959`.
+[Board editor instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48873782194) ·
+[KiCad evidence and report](https://github.com/Omidf28/CircuForge/actions/runs/48873782194/artifacts/16569766026) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48873782194/artifacts/16568876340).
+
 ## Move reference board parts with arrow keys — 2026-12-12
 
 P8-C26 gives the board canvas keyboard focus and scopes arrow keys to
