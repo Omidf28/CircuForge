@@ -2678,6 +2678,22 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted runtime 973df3d. The final Windows run passed 805 core tests and 38 withdrawn widget tests. All sixteen board checks passed in GitHub Actions 48875120740 and from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 reopened the same native-verified report and restored its coordinates. Both receipts and all seven ZIP member hashes matched after download."
+        },
+        {
+          "id": "P8-C29",
+          "owner": "Codex",
+          "title": "Compare the current reference board with a saved placement",
+          "action": "Match footprints by reference ID and show baseline, current snapshot, signed coordinate differences and shortest rotation for a saved layout or verified placement report.",
+          "deliverable": "Read-only comparison table in the board editor.",
+          "acceptance": "Verify coordinate and orientation differences, order independence, rejection of inconsistent reports and preservation of the draft. Exercise both baseline types on fresh and upgraded Windows installs.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C26",
+            "P8-C28"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 2eaf986. All 806 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48877388035 passed seventeen installed board checks and KiCad parity. Fresh installation and upgrade from 0.4.50 verified a moved header against the saved layout and zero change against the matching placement report. Both receipts and all seven payload hashes matched after download."
         }
       ]
     }

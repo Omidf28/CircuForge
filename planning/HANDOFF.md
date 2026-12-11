@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Compare reference board placements — 2026-12-12
+
+P8-C29 adds **Compare…** for a saved layout or verified placement
+report. The read-only table matches footprints by reference ID and
+shows both placements and the signed change. The view is a snapshot
+of the draft when the comparison opens. Tests verified reversed
+ordering, decimal differences, and shortest turns, including the
+180° convention. Comparison kept unsaved edits and undo history.
+The native CI run passed all seventeen board checks and KiCad parity.
+All seventeen board checks also passed from the downloaded Windows wheel.
+All 806 Windows core and 39 withdrawn GUI tests passed. The fresh
+installation and upgrade from 0.4.50 checked both baseline types.
+The downloaded ZIP matched both installation receipts and all seven
+member hashes. CI ZIP SHA-256 is
+`5a16969a3b54d37d164b7b68f69af369255adcdeb636fc5f07d0ad3adfa55c2e`.
+[Placement comparison instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48877388035) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48877388035/artifacts/16570940743).
+
 ## Verify and reopen a placement report — 2026-12-12
 
 P8-C28 adds **Open report…**. It recomputes the report's fields from

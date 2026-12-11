@@ -2238,6 +2238,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted runtime 973df3d. The final Windows run passed 805 core tests and 38 withdrawn widget tests. All sixteen board checks passed in GitHub Actions 48875120740 and from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 reopened the same native-verified report and restored its coordinates. Both receipts and all seven ZIP member hashes matched after download.
 
+#### P8-C29 · Codex · Compare the current reference board with a saved placement
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Match footprints by reference ID and show baseline, current snapshot, signed coordinate differences and shortest rotation for a saved layout or verified placement report.
+
+**Deliverable:** Read-only comparison table in the board editor.
+
+**Acceptance:** Verify coordinate and orientation differences, order independence, rejection of inconsistent reports and preservation of the draft. Exercise both baseline types on fresh and upgraded Windows installs.
+
+**Depends on:** P8-C26, P8-C28
+
+**Evidence:** Accepted 2eaf986. All 806 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48877388035 passed seventeen installed board checks and KiCad parity. Fresh installation and upgrade from 0.4.50 verified a moved header against the saved layout and zero change against the matching placement report. Both receipts and all seven payload hashes matched after download.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
