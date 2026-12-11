@@ -12,6 +12,47 @@ from circuforge.desktop.board_editor import BoardEditor, filedialog
 from circuforge.synthesis.kicad_board import export_reference_board
 
 
+def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
+    def pending():
+        return set(root.tk.splitlist(root.tk.call("after", "info")))
+
+    root = tk.Tk()
+    root.withdraw()
+    closed = False
+    real_toplevel = tk.Toplevel
+
+    def hidden(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    try:
+        app = DesktopApp(root, output_root=tmp_path)
+        root.update_idletasks()
+        assert len(pending()) == 1  # The desktop worker poll.
+        app.canvas.draw_idle()
+        app_only = pending()
+        assert len(app_only) == 2
+
+        app.open_reference_board()
+        board, = (child for child in root.winfo_children() if isinstance(child, real_toplevel))
+        editor, = board.winfo_children()
+        editor.open_preview()
+        editor.rotate()  # Queue both an embedded-canvas draw and a preview redraw.
+        assert len(pending() - app_only) == 2
+        editor.preview.winfo_toplevel().destroy()
+        after_preview_close = pending()
+
+        app.close()
+        closed = True
+        assert not pending()
+        assert after_preview_close == app_only
+    finally:
+        if not closed:
+            root.destroy()
+
+
 def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
     from circuforge.desktop.board_editor import build_editor
 
@@ -78,6 +119,7 @@ def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
     monkeypatch.setattr(tk, "Toplevel", hidden)
     try:
         app = DesktopApp(root, output_root=tmp_path)
+        root.update_idletasks()
         app.open_reference_board()
         window, = windows
         editor, = (child for child in window.winfo_children() if isinstance(child, BoardEditor))

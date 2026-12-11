@@ -164,8 +164,9 @@ def _response_verification_message(result: dict, *, displayed_a: bool = True) ->
 
 class DesktopApp:
     def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
-        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
         from matplotlib.figure import Figure
+
+        from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 
         self.root, self.controller = root, RunController()
         self.closing, self.output, self.result = False, None, None
@@ -255,7 +256,7 @@ class DesktopApp:
         self.chart.grid(row=3, column=0, sticky="nsew")
         self.figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
         self.axes = self.figure.subplots(2, 1, sharex=True)
-        self.canvas = FigureCanvasTkAgg(self.figure, master=self.chart)
+        self.canvas = EmbeddedFigureCanvas(self.figure, master=self.chart)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
         self.tradeoff_canvas = None
         self._empty_plot()
@@ -370,7 +371,8 @@ class DesktopApp:
             variable.trace_add("write", self._form_changed)
         for variable in (self.output_root, self.executable):
             variable.trace_add("write", self._changed)
-        self.root.after(80, self._poll)
+        self._poll_id = self.root.after(80, self._poll)
+        self.root.bind("<Destroy>", self._cancel_poll, add="+")
 
     def _build_response_option_panel(self, foot, row, labels, hint):
         panel = tk.Frame(foot, bg=BG)
@@ -506,12 +508,13 @@ class DesktopApp:
 
     def _toggle_tradeoff(self):
         if self.tradeoff_canvas is None:
-            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
             from matplotlib.figure import Figure
+
+            from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 
             figure = Figure(figsize=(7.2, 5), dpi=100, facecolor="white", layout="constrained")
             figure.add_subplot()
-            self.tradeoff_canvas = FigureCanvasTkAgg(figure, master=self.chart)
+            self.tradeoff_canvas = EmbeddedFigureCanvas(figure, master=self.chart)
             self.tradeoff_canvas.mpl_connect("button_press_event", self._pick_tradeoff_pair)
         widget = self.tradeoff_canvas.get_tk_widget()
         if widget.winfo_manager():
@@ -1335,6 +1338,7 @@ class DesktopApp:
         self.progress.start(12)
 
     def _poll(self):
+        self._poll_id = None
         event = self.controller.poll()
         if event is not None:
             self.progress.stop()
@@ -1427,7 +1431,12 @@ class DesktopApp:
             else:
                 self._finish_design(event)
             self._enable(True)
-        self.root.after(80, self._poll)
+        self._poll_id = self.root.after(80, self._poll)
+
+    def _cancel_poll(self, event):
+        if event.widget is self.root and self._poll_id is not None:
+            self.root.after_cancel(self._poll_id)
+            self._poll_id = None
 
     def _finish_design(self, event):
         self.output, self.result = event.output, event.result

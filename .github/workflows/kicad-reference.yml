@@ -9,6 +9,9 @@ on:
       - src/circuforge/synthesis/kicad_project.py
       - src/circuforge/synthesis/reference_rc_passives.json
       - src/circuforge/desktop/board_editor.py
+      - src/circuforge/desktop/board_preview.py
+      - src/circuforge/desktop/figure_canvas.py
+      - src/circuforge/desktop/app.py
       - src/circuforge/domain/board_placement.py
       - src/circuforge/domain/component_registry.py
       - scripts/kicad_reference_rc.py
@@ -67,12 +70,12 @@ jobs:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
           .venv/bin/python -m pytest -q -ra --junitxml evidence/project-tests.xml tests/unit/test_kicad_project.py tests/integration/test_kicad_project.py
-      - name: Validate the project exported by the withdrawn desktop editor
+      - name: Run the grouped withdrawn desktop checks and validate the exported project
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
           xvfb-run -a .venv/bin/python -m pytest -q -o pythonpath= --junitxml evidence/desktop-project-tests.xml \
-            tests/gui/board_placement_checks.py::test_export_linked_kicad_project_from_edited_board
+            tests/gui/board_placement_checks.py
           mkdir "$RUNNER_TEMP/desktop-project"
           .venv/bin/python -m zipfile -e evidence/desktop-edited-rc-project.zip "$RUNNER_TEMP/desktop-project"
           LC_ALL=C kicad-cli pcb drc --schematic-parity --severity-all --format json \

@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 from tkinter import ttk
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
+from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, placed_pads,
 )
@@ -53,7 +53,7 @@ class BoardPreview(ttk.Frame):
         ttk.Label(self, text="Drag to orbit. Component bodies are placeholders.").pack(anchor="w", pady=6)
         figure = Figure(figsize=(7, 5), layout="constrained")
         self.axes = figure.add_subplot(projection="3d", proj_type="ortho")
-        self.canvas = FigureCanvasTkAgg(figure, master=self)
+        self.canvas = EmbeddedFigureCanvas(figure, master=self)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
         self.canvas.mpl_connect("scroll_event", lambda event: self._zoom(.8 if event.step > 0 else 1.25))
         self._draw()
@@ -114,4 +114,5 @@ class BoardPreview(ttk.Frame):
     def destroy(self):
         if self.redraw_id is not None:
             self.after_cancel(self.redraw_id)
+            self.redraw_id = None
         super().destroy()

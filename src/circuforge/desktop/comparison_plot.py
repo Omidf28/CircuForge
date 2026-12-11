@@ -5,10 +5,11 @@ from pathlib import Path
 from tkinter import StringVar, filedialog, ttk
 
 from matplotlib.backend_bases import MouseButton
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
+from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.evaluation.response_comparison import (
     ResponseComparisonPlot, draw_verified_response_plot, summarize_comparison_band, validate_frequency_band,
     write_comparison_band_csv, write_comparison_band_json,
@@ -271,7 +272,7 @@ def build_bundle_plot(window, plot: ResponseComparisonPlot) -> None:
         view = ttk.Frame(tabs)
         tabs.add(view, text=label)
         figure = Figure(figsize=(7.5, 5), layout="constrained")
-        canvas = FigureCanvasTkAgg(figure, master=view)
+        canvas = EmbeddedFigureCanvas(figure, master=view)
         draw_verified_response_plot(figure, plot, differences=differences)
         toolbar = _ComparisonToolbar(canvas, view, pack_toolbar=False)
         toolbar.update()
