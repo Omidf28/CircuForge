@@ -2042,6 +2042,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Windows reconstructed the 0.4.51 archive byte for byte from inside and outside the checkout with all 72 checksums. All 786 Windows core tests passed, including six dedicated CLI tests. See docs/LOCAL_RELEASE.md.
 
+#### P8-C15 · Codex · Build and verify the Windows handoff in GitHub Actions
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Use same-run KiCad evidence to build the Windows wheel and ZIP twice, compare the hashes and publish the verified artifact.
+
+**Deliverable:** Windows workflow job with a downloadable ZIP, SHA-256 sidecar and assembly receipt.
+
+**Acceptance:** Pass the workflow on a hosted Windows runner and independently verify the downloaded ZIP, its member checksums and its native KiCad inputs.
+
+**Depends on:** P8-C14
+
+**Evidence:** GitHub run 48775027605 at 64eabc0 passed native KiCad and Windows packaging. Both wheels and ZIPs matched, all seven payload checksums were verified, and the packaged wheel installed. An independent download and local rebuild matched SHA-256 d5277ae5d339cbd8fd4982643f04f4bb895520fa81ae4ba828c416388f003462. All 787 Windows core tests passed. The prior 0.4.51 handoff still reproduces its recorded hash. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

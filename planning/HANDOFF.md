@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## Windows handoff on GitHub Actions — 2026-12-11
+
+P8-C15 adds a Windows package job after native KiCad verification. Run
+48775027605 produced matching wheels and ZIPs, rehashed all seven ZIP
+members and installed the packaged wheel. An independent download matched
+the SHA-256 receipt and the original KiCad sample and parity report.
+The standalone CI package uses the current checkout and needs no local
+predecessor. The previous-handoff rebuild still reproduces 0.4.51.
+All 787 Windows core tests passed, including seven packaging tests.
+[Workflow and artifact instructions](../docs/LOCAL_RELEASE.md#windows-build-on-github-actions) ·
+[Successful run](https://github.com/Omidf28/CircuForge/actions/runs/48775027605).
+
 ## Rebuild the Windows handoff — 2026-12-11
 
 P8-C14 moves Windows ZIP assembly into `scripts/build_windows_handoff.py`.

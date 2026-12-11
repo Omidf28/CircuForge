@@ -17,6 +17,10 @@ Use `scripts/build_windows_handoff.py` to assemble the Windows handoff
 from accepted inputs. The command and the byte-identical 0.4.51 replay
 are documented in docs/LOCAL_RELEASE.md.
 
+GitHub Actions builds and checks the Windows ZIP after native KiCad
+verification. The successful run exposes the `windows-handoff` artifact
+with its SHA-256 and assembly receipt.
+
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable
 unrouted KiCad PCB export for the reference design.

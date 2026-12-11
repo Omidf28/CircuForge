@@ -1,5 +1,34 @@
 # Local handoff bundles
 
+## Windows build on GitHub Actions
+
+The **KiCad reference and Windows handoff** workflow runs on pushes that
+change the packaging inputs. After native KiCad verification succeeds, a
+Windows runner builds two wheels from separate copies of the same commit
+and compares them. It assembles the ZIP twice, compares the SHA-256 values,
+extracts the first ZIP and rehashes every payload file against
+`CHECKSUMS.sha256`. It also installs and imports the packaged wheel.
+
+Download **windows-handoff** from a successful run. The artifact contains a
+Windows ZIP, its `.zip.sha256` file and `assembly.json`. To check the
+downloaded ZIP in PowerShell, compare the command's result with the value
+in the adjacent checksum file.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath ./circuforge-0.4.51-windows-64eabc0.zip
+```
+
+The CI ZIP includes the committed circuit request, quickstart, linked
+unrouted KiCad project, native parity report, wheel and source. Its contents
+come from the workflow's own commit and KiCad run. Use the rebuild command
+below with a predecessor to carry forward its measured examples and reproduce
+the historical local handoff.
+
+The first verified run built `circuforge-0.4.51-windows-64eabc0.zip`.
+Both runner builds and a local rebuild from the downloaded inputs verified SHA-256
+`d5277ae5d339cbd8fd4982643f04f4bb895520fa81ae4ba828c416388f003462`.
+All seven payload checksums matched. [Workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48775027605).
+
 ## Rebuild a Windows handoff
 
 `scripts/build_windows_handoff.py` assembles a local Windows ZIP without
