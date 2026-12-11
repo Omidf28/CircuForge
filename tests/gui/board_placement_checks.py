@@ -934,3 +934,58 @@ def test_open_report_verifies_before_replacing_draft(tmp_path, monkeypatch):
         assert editor.save_layout() and load_layout(destination) == expected
     finally:
         root.destroy()
+
+
+def test_compare_saved_layout_and_report_preserves_current_draft(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    windows = []
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        windows.append(window)
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    monkeypatch.setattr(messagebox, "askyesnocancel",
+                        lambda *args, **kwargs: pytest.fail("A comparison requested to replace the draft"))
+    try:
+        editor = build_editor(root)
+        editor.x.set("12.25")
+        editor.y.set("11.5")
+        editor.apply_position()
+        editor.rotate()
+        current = editor.layout
+        dirty_title = root.title()
+        files = (tmp_path / "Baseline layout.json", tmp_path / "Baseline report.json")
+        save_layout(reference_layout(), files[0])
+        export_placement_report(reference_layout(), files[1])
+        for index, source in enumerate(files):
+            original = source.read_bytes()
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(source))
+            editor.comparison_menu.invoke(index)
+            root.update_idletasks()
+            window = windows[index]
+            assert not window.winfo_ismapped()
+            frame, = window.winfo_children()
+            table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
+            assert table.item("J1", "values") == ("J1", "7, 9, 0°", "12.25, 11.5, 90°", "+5.25, +2.5, +90°")
+            assert not table.tag_has("changed", "R1") and not table.tag_has("changed", "C1")
+            assert table.tag_has("changed", "J1")
+            assert editor.layout == current and root.title() == dirty_title
+            assert source.read_bytes() == original and editor.undo_button.instate(["!disabled"])
+
+        altered = json.loads(files[1].read_bytes())
+        altered["pads"]["J1.2"]["net"] = "VIN"
+        damaged = tmp_path / "Altered report.json"
+        damaged.write_text(json.dumps(altered), encoding="utf-8")
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(damaged))
+        editor.comparison_menu.invoke(1)
+        assert len(windows) == 2 and "pads does not match" in editor.notice.get()
+        assert editor.layout == current
+        editor.undo()
+        assert table.item("J1", "values")[2] == "12.25, 11.5, 90°"
+    finally:
+        root.destroy()

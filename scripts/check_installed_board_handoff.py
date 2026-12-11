@@ -8,14 +8,14 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import circuforge
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
-from circuforge.domain.board_placement import load_layout
+from circuforge.domain.board_placement import load_layout, reference_layout, save_layout
 
 
 MOVED_HEADER = ("J1", 12.25, 11.5, 90)
@@ -124,6 +124,21 @@ def verify_placement_report(editor, reference, work):
     return sha256(report_data).hexdigest()
 
 
+def verify_placement_comparison(editor, report_path, work):
+    baseline = work / "reference layout.json"
+    save_layout(reference_layout(), baseline)
+    current = editor.layout
+    for index, source, delta in ((0, baseline, "+5.25, +2.5, +90°"), (1, report_path, "0, 0, 0°")):
+        existing = set(editor.winfo_children())
+        with patch.object(filedialog, "askopenfilename", return_value=str(source)):
+            editor.comparison_menu.invoke(index)
+        comparison, = set(editor.winfo_children()) - existing
+        frame, = comparison.winfo_children()
+        table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
+        assert table.item("J1", "values")[-1] == delta
+        assert editor.layout == current and "Unsaved changes" in editor.winfo_toplevel().title()
+
+
 def verify_project(root, args, work):
     real_toplevel = tk.Toplevel
     windows = []
@@ -158,7 +173,9 @@ def verify_project(root, args, work):
         report_hash = None
         import_hash = zip_import_hash = None
         if evidence := args.kicad_evidence:
-            report_hash = verify_placement_report(editor, evidence / "desktop-placement-report.json", work)
+            placement_report = evidence / "desktop-placement-report.json"
+            report_hash = verify_placement_report(editor, placement_report, work)
+            verify_placement_comparison(editor, placement_report, work)
             layout = load_layout(evidence / "placement-return.json")
             reference = evidence / "placement-return-reexport.kicad_pcb"
             import_hash = verify_direct_import(editor, evidence / "placement-return-native.kicad_pcb",
@@ -205,6 +222,7 @@ def verify_project(root, args, work):
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,
         "placement_report_reopened": report_hash is not None,
+        "placement_comparison_checked": args.kicad_evidence is not None,
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,

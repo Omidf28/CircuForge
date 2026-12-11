@@ -61,6 +61,13 @@ geometry fields from the embedded coordinates before prompting about
 any unsaved edits. A consistent report can restore a draft that has
 placement warnings.
 
+Choose **Compare… → With saved layout…** or **With placement report…**
+to compare the current draft with a JSON baseline. The table shows the
+baseline, a snapshot of the current placement, and their differences for
+each footprint. Positive X and Y differences point right and down.
+The angle is the shortest signed turn from baseline to current, with
+clockwise positive and a half-turn shown as +180°.
+
 Choose **VIN**, **VOUT** or **GND** in the **Net** selector to see its
 pin IDs and highlight the corresponding pads and dashed guides. The
 highlight follows component moves, rotations and restored layouts.

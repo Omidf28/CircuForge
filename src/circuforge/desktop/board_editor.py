@@ -7,6 +7,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
@@ -73,6 +74,12 @@ class BoardEditor(ttk.Frame):
             edit_actions, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
         )
         self.grid_selector.pack(side="left")
+        compare = ttk.Menubutton(edit_actions, text="Compare…")
+        self.comparison_menu = tk.Menu(compare, tearoff=False)
+        for label, loader in (("With saved layout…", load_layout), ("With placement report…", load_placement_report)):
+            self.comparison_menu.add_command(label=label, command=lambda read=loader: self._compare_layout(read))
+        compare.configure(menu=self.comparison_menu)
+        compare.pack(side="left", padx=(12, 0))
 
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
@@ -356,6 +363,18 @@ class BoardEditor(ttk.Frame):
 
     def open_report(self):
         self._open_layout(load_placement_report, (("Placement report", "*.json"),), imported="placement report")
+
+    def _compare_layout(self, loader):
+        filename = filedialog.askopenfilename(parent=self, filetypes=(("CircuForge JSON", "*.json"),))
+        if not filename:
+            return
+        source = Path(filename)
+        try:
+            baseline = loader(source)
+        except (OSError, ValueError) as exc:
+            self.notice.set(f"Could not compare placement. {exc}")
+            return
+        show_placement_comparison(self, source.name, baseline, self.layout)
 
     def _open_layout(self, loader, filetypes, *, imported: str | None = None):
         path = filedialog.askopenfilename(parent=self, filetypes=filetypes)

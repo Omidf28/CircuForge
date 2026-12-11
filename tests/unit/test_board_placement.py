@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -6,6 +7,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
     save_layout,
 )
+from circuforge.evaluation.placement_comparison import compare_placements
 from circuforge.evaluation.placement_report import (
     MAX_PLACEMENT_REPORT_BYTES, export_placement_report, load_placement_report,
 )
@@ -102,6 +104,20 @@ def test_load_placement_report_accepts_reformatting_and_rejects_ambiguous_json(t
     path.write_bytes(b" " * (MAX_PLACEMENT_REPORT_BYTES + 1))
     with pytest.raises(ValueError, match="size limit"):
         load_placement_report(path)
+
+
+def test_compare_placements_matches_reference_ids_and_signed_changes():
+    baseline = reference_layout().place(Placement(ref="J1", x_mm=7, y_mm=9, rotation_deg=270))
+    current = BoardLayout(placements=tuple(reversed(baseline.placements)))
+    current = current.place(Placement(ref="J1", x_mm=12.25, y_mm=8.9, rotation_deg=90))
+    current = current.place(Placement(ref="R1", x_mm=19.1234567, y_mm=9, rotation_deg=270))
+    changes = {item.current.ref: item for item in compare_placements(baseline, current)}
+    header = changes["J1"]
+    assert (header.dx_mm, header.dy_mm, header.rotation_deg) == (Decimal("5.25"), Decimal("-.1"), 180)
+    resistor = changes["R1"]
+    assert (resistor.dx_mm, resistor.dy_mm, resistor.rotation_deg) == (Decimal(".1234567"), 0, -90)
+    capacitor = changes["C1"]
+    assert capacitor.current == capacitor.baseline and capacitor.rotation_deg == 0
 
 
 @pytest.mark.parametrize(("angle", "second_pin"), [(0, (10, 12.54)), (90, (7.46, 10)),
