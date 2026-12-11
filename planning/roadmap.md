@@ -2112,6 +2112,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 61f29a8. KiCad 9.0.9 run 48818831429 passed all 18 PCB checks, including two native import round-trips and six rejected mutations. The downloaded Windows wheel opened the recovered JSON and reproduced the same 3D pin positions and re-exported PCB bytes. All 787 Windows core tests passed. Windows CI fresh install and upgrade, both receipts, and all seven member checksums verified. See planning/HANDOFF.md.
 
+#### P8-C20 · Codex · Import KiCad reference placements directly in the desktop editor
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Read standalone and linked reference PCBs in the installed desktop and validate their placements and pin assignments. Protect the active layout and mark a successful import as unsaved JSON.
+
+**Deliverable:** Import KiCad PCB action and direct-import evidence for fresh and upgraded Windows installs.
+
+**Acceptance:** Compare the desktop reader with native KiCad on boards and negative controls, verify the save and discard interactions, and reproduce the native PCB from imported placement in both Windows installation paths.
+
+**Depends on:** P8-C18, P8-C19
+
+**Evidence:** Accepted d1d112a. All 793 Windows core tests, 30 withdrawn Windows GUI tests and eight board checks with a locally installed wheel passed. GitHub Actions 48824159231 passed 24 PCB tests, eight installed board editor checks and direct import after both fresh Windows installation and upgrade from 0.4.50. Both installation paths reproduced the native re-export byte for byte. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

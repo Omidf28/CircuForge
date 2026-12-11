@@ -1,5 +1,29 @@
 # CircuForge — portable handoff
 
+## Import a KiCad board directly in the desktop — 2026-12-11
+
+P8-C20 adds **RC board… → Import KiCad PCB…** for the reference
+CircuForge and KiCad 9 board formats. The installed editor reads a board
+without a separate KiCad Python installation. It validates the reference
+geometry and pin assignments before asking whether to replace an
+edited layout. An imported layout can be saved as new CircuForge JSON.
+All 793 Windows core and 30 withdrawn Windows GUI tests passed. Native
+KiCad CI passed 24 PCB tests and eight installed board editor checks.
+All eight board checks also passed from the locally built Windows wheel.
+Fresh and upgraded local installations imported the native-edited reference
+board and reproduced its expected PCB SHA-256
+`b0c91dadb2f66c45cf39a57b8af46fb07734b49b9502b74ad0388f3edfad6a70`.
+The first CI run exposed a mismatch in an expected diagnostic. The next
+run exposed an upgrade check that imported a symbol from the old editor.
+Both issues were corrected and the successful native results were retained.
+The final CI package passed direct import after fresh installation and
+upgrade. A separate download matched the PCB hash in both installed
+receipts and verified all seven ZIP member hashes. CI ZIP SHA-256 is
+`a02d462992654e5e32cc9de58ace82b44bfd04326468ad21e65f09daecf91520`.
+[Import instructions](../docs/BOARD_PLACEMENT.md#bring-a-kicad-placement-back-to-circuforge) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48824159231) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48824159231/artifacts/16543659031).
+
 ## Recover reference board placements from KiCad — 2026-12-11
 
 P8-C19 adds a checkout command that turns a KiCad-saved reference RC board
