@@ -1,14 +1,15 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.49 handoff** includes manual placement and a
-linked 3D preview for the reference RC board. Open **RC board…** in
-the desktop and load the bundled layout.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0449-windows-handoff--2026-12-10) ·
+The **local Windows 0.4.50 handoff** includes manual placement, a
+linked 3D preview and a verified KiCad project for the reference RC board.
+Open **RC board…** in the desktop, load the bundled layout and choose
+**Export KiCad project…**.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0450-windows-handoff--2026-12-11) ·
 [Board placement](docs/BOARD_PLACEMENT.md) ·
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 
-The development desktop can export the current RC placement as an editable
+The desktop can export the current RC placement as an editable
 unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.kicad_pcb) ·
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).

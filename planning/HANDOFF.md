@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.50 Windows handoff — 2026-12-11
+
+P8-C10 packages the desktop KiCad project exporter and native-verified RC
+project. Fresh installation and upgrade from 0.4.49 passed with the same
+54 runtime files. The upgraded editor reopened an unchanged 0.4.49 layout
+and exported its moved and rotated header. Windows passed 779 tests and 27
+installed ngspice calls. KiCad matched the schematic and the unrouted board
+with zero parity findings and four expected opens.
+[Package and installation evidence](../docs/LOCAL_RELEASE.md#circuforge-0450-windows-handoff--2026-12-11) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48765861527).
+
 ## Desktop KiCad project export — 2026-12-11
 
 P8-C9 adds **RC board… → Export KiCad project…**. The installed package

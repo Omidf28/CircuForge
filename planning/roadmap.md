@@ -1972,6 +1972,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 13398f0. Withdrawn Windows source and installed-wheel editor checks passed. GitHub Actions run 48765078600 used KiCad 9.0.9 to validate the installed desktop ZIP, including the edited header, zero parity findings and four expected opens. Cancellation, out-of-board rejection and protection of existing output passed. All 779 Windows regression tests passed. See docs/KICAD_REFERENCE.md.
 
+#### P8-C10 · Codex · Package the linked KiCad project for Windows
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Ship the desktop exporter and an editable reference KiCad project in the Windows handoff.
+
+**Deliverable:** Windows 0.4.50 ZIP with a verified sample, install and upgrade instructions, and checksums.
+
+**Acceptance:** Verify a fresh isolated install and an upgrade from 0.4.49 using the released ZIP. Preserve a previously saved layout and verify both reference and edited projects with native KiCad parity checks.
+
+**Depends on:** P8-C9
+
+**Evidence:** Accepted 0.4.50 at 954bb5c. All 779 Windows tests, 27 installed CLI/HTTP calls and 72 archive checksums passed. Fresh installation and upgrade from 0.4.49 matched the KiCad-verified project exports. The saved layout was unchanged. KiCad 9.0.9 run 48765861527 verified zero parity findings and four expected opens. The PCB remains unrouted. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
