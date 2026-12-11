@@ -9,6 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import messagebox
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import circuforge
@@ -30,6 +31,24 @@ def move_header(editor):
 def check_header(editor):
     part = editor.active_part
     assert (part.ref, part.x_mm, part.y_mm, part.rotation_deg) == MOVED_HEADER
+
+
+def verify_grid(editor):
+    scale, left, top = editor._transform()
+
+    def point(x, y):
+        return SimpleNamespace(x=left + x * scale, y=top + y * scale)
+
+    editor.grid_choice.set("0.25")
+    assert editor.canvas.find_withtag("placement-grid")
+    editor._start_drag(point(12.25, 11.5))
+    editor._drag(point(13.12, 11.63))
+    editor._end_drag()
+    assert (editor.active_part.x_mm, editor.active_part.y_mm) == (13, 11.75)
+    editor.undo()
+    editor.grid_choice.set("Off")
+    assert not editor.canvas.find_withtag("placement-grid")
+    check_header(editor)
 
 
 def save_upgrade_fixture(root, output):
@@ -107,6 +126,7 @@ def verify_project(root, args, work):
             assert editor.notice.get() == f"Opened {args.layout.name}"
             assert editor.layout == load_layout(args.layout)
         check_header(editor)
+        verify_grid(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
         import_hash = zip_import_hash = None
         if evidence := args.kicad_evidence:
@@ -148,6 +168,7 @@ def verify_project(root, args, work):
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,
         "preview_net_inspection_checked": args.kicad_evidence is not None,
+        "placement_grid_checked": True,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,

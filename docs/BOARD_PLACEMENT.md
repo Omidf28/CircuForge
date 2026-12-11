@@ -10,6 +10,13 @@ and edit its coordinates. **Rotate 90°** rotates the selected part
 clockwise about its footprint origin. The origin of the board is its
 upper-left corner. X increases right and Y increases down, in mm.
 
+Set **Grid (mm)** to 0.25, 0.5 or 1 to snap dragged footprint origins
+to that interval from the board origin. Closely spaced lines are drawn
+at a wider multiple of the selected interval. Choose **Off** for free
+dragging. **Move** uses the values entered in **X (mm)** and **Y (mm)**
+directly, including when the grid is enabled. The grid is a per-window
+setting.
+
 Use **Undo** and **Redo** to step through up to 50 recent moves and
 rotations. A drag counts as one move when the mouse button is released.
 After undoing a change, a new edit discards the redo steps. Opening a saved

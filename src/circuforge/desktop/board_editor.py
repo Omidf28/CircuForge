@@ -1,6 +1,7 @@
 """Screen-local placement editor for the reference RC board."""
 
 from collections import deque
+from math import ceil, floor
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -20,6 +21,7 @@ BOARD_TITLE = "CircuForge · Reference RC board"
 ALL_NETS = "All nets"
 NETS = tuple(dict.fromkeys(pad.net for footprint in FOOTPRINTS.values() for pad in footprint.pads))
 NET_HIGHLIGHT = "#a5f3fc"
+GRID_STEPS = {"Off": 0.0, "0.25": .25, "0.5": .5, "1": 1.0}
 
 
 class BoardEditor(ttk.Frame):
@@ -35,6 +37,7 @@ class BoardEditor(ttk.Frame):
         self.geometry_notice = tk.StringVar(self)
         self.selected_net = tk.StringVar(self, value=ALL_NETS)
         self.net_notice = tk.StringVar(self)
+        self.grid_choice = tk.StringVar(self, value="Off")
         self.drag_offset: tuple[float, float] | None = None
         self._drag_start: BoardLayout | None = None
         self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
@@ -56,6 +59,11 @@ class BoardEditor(ttk.Frame):
         self.undo_button.pack(side="left", padx=(12, 6))
         self.redo_button = ttk.Button(exports, text="Redo", command=self.redo)
         self.redo_button.pack(side="left")
+        ttk.Label(exports, text="Grid (mm)").pack(side="left", padx=(14, 4))
+        self.grid_selector = ttk.Combobox(
+            exports, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
+        )
+        self.grid_selector.pack(side="left")
 
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
@@ -88,6 +96,7 @@ class BoardEditor(ttk.Frame):
         ttk.Label(board_info, textvariable=self.net_notice).pack(side="left")
         ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
         self.selected_net.trace_add("write", self._refresh_net)
+        self.grid_choice.trace_add("write", lambda *_: self._draw())
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
         ttk.Label(self, textvariable=self.notice, wraplength=540).pack(anchor="w")
         self._refresh()
@@ -108,8 +117,8 @@ class BoardEditor(ttk.Frame):
 
     def _refresh(self, event=None):
         part = self.active_part
-        self.x.set(f"{part.x_mm:g}")
-        self.y.set(f"{part.y_mm:g}")
+        self.x.set(str(part.x_mm).removesuffix(".0"))
+        self.y.set(str(part.y_mm).removesuffix(".0"))
         self.angle.set(f"{part.rotation_deg}°")
         self.geometry_notice.set(" · ".join(geometry_issues(self.layout)) or "Placement geometry fits the board.")
         self._refresh_title()
@@ -140,6 +149,16 @@ class BoardEditor(ttk.Frame):
 
         canvas.create_rectangle(*xy(0, 0), *xy(BOARD_WIDTH_MM, BOARD_HEIGHT_MM),
                                 fill="#184b3d", outline="#10372c")
+        if step := GRID_STEPS[self.grid_choice.get()]:
+            # Show a multiple of the snap interval when adjacent lines would be crowded.
+            while step * scale < 6:
+                step *= 2
+            for column in range(1, ceil(BOARD_WIDTH_MM / step)):
+                x = column * step
+                canvas.create_line(*xy(x, 0), *xy(x, BOARD_HEIGHT_MM), fill="#376255", tags=("placement-grid",))
+            for row in range(1, ceil(BOARD_HEIGHT_MM / step)):
+                y = row * step
+                canvas.create_line(*xy(0, y), *xy(BOARD_WIDTH_MM, y), fill="#376255", tags=("placement-grid",))
         selected_net = self.active_net
         parts = [(part, placed_pads(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
@@ -203,7 +222,12 @@ class BoardEditor(ttk.Frame):
         if self.drag_offset is not None:
             x, y = self._board_point(event)
             dx, dy = self.drag_offset
-            self._move(round(x + dx, 2), round(y + dy, 2), self.active_part.rotation_deg)
+            x, y = x + dx, y + dy
+            if step := GRID_STEPS[self.grid_choice.get()]:
+                x, y = floor(x / step + .5) * step, floor(y / step + .5) * step
+            else:
+                x, y = round(x, 2), round(y, 2)
+            self._move(x, y, self.active_part.rotation_deg)
 
     def _end_drag(self, event=None):
         start = self._drag_start

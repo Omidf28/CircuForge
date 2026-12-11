@@ -30,6 +30,9 @@ Choose a net in the board editor to highlight its pads and see their pin
 IDs. **All nets** restores the full set of dashed connection guides.
 The 3D preview follows that selection and marks the same pad centres.
 
+Choose **Grid (mm)** to snap dragged components at 0.25, 0.5 or 1 mm.
+Use the coordinate fields and **Move** to place at an exact position.
+
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the
 workflow. The ZIP also contains SHA-256 values for each payload file in
 `CHECKSUMS.sha256`.

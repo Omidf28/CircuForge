@@ -67,9 +67,12 @@ def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
         export, = (button for row in editor.winfo_children() for button in row.winfo_children()
                    if isinstance(button, ttk.Button) and button.cget("text") == "Export KiCad project…")
         assert export.master.winfo_reqwidth() <= root.minsize()[0] - 24
-        editor.x.set("12.25")
-        editor.y.set("11.5")
-        editor.apply_position()
+        editor.grid_choice.set("0.25")
+        scale, left, top = editor._transform()
+        editor._start_drag(SimpleNamespace(x=left + 7 * scale, y=top + 9 * scale))
+        editor._drag(SimpleNamespace(x=left + 12.37 * scale, y=top + 11.62 * scale))
+        editor._end_drag()
+        assert (editor.active_part.x_mm, editor.active_part.y_mm) == (12.25, 11.5)
         editor.rotate()
         editor.undo_button.invoke()
         assert editor.active_part.rotation_deg == 0
@@ -651,5 +654,65 @@ def test_preview_uses_current_net_and_tracks_pin_centres(monkeypatch):
         editor.open_preview()
         preview = editor.preview
         check_markers("VIN · J1.1, R1.1", (12.25, 18.0875), (11.5, 9))
+    finally:
+        root.destroy()
+
+
+def test_placement_grid_snaps_drag_and_preserves_exact_moves():
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        assert editor.grid_selector.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        baseline = editor.layout
+        clean_title = root.title()
+        scale, left, top = editor._transform()
+
+        def point(x, y):
+            return SimpleNamespace(x=left + x * scale, y=top + y * scale)
+
+        choices = editor.grid_selector["values"]
+        for grid, expected in (("0.25", (12.25, 11.5)), ("0.5", (12.5, 11.5)), ("1", (12, 12))):
+            editor.x.set("12.3456789")
+            editor.grid_selector.current(choices.index(grid))
+            assert editor.x.get() == "12.3456789" and editor.layout == baseline
+            assert root.title() == clean_title and editor.undo_button.instate(["disabled"])
+            assert editor.canvas.find_withtag("placement-grid")
+
+            # The mouse starts off centre. The footprint origin is what snaps.
+            editor._start_drag(point(7.3, 9.4))
+            editor._drag(point(10.3, 9.4))
+            editor._drag(point(12.67, 12.02))
+            editor._end_drag()
+            assert (editor.active_part.x_mm, editor.active_part.y_mm) == expected
+            editor.undo()
+            assert editor.layout == baseline
+            editor.redo()
+            assert (editor.active_part.x_mm, editor.active_part.y_mm) == expected
+            editor.undo()
+
+        editor.x.set("12.3456789")
+        editor.y.set("11.2345678")
+        editor.apply_position()
+        assert (editor.active_part.x_mm, editor.active_part.y_mm) == (12.3456789, 11.2345678)
+        editor.y.set("11")
+        editor.apply_position()
+        assert editor.active_part.x_mm == 12.3456789
+        editor.undo()
+        editor.undo()
+        assert editor.layout == baseline
+
+        editor._start_drag(point(7, 9))
+        editor._drag(point(.14, 9))
+        editor._end_drag()
+        assert editor.active_part.x_mm == 0 and "outside" in editor.geometry_notice.get()
+        editor.undo()
+        editor.grid_selector.current(choices.index("Off"))
+        assert not editor.canvas.find_withtag("placement-grid")
+        editor._start_drag(point(7, 9))
+        editor._drag(point(12.37, 11.62))
+        editor._end_drag()
+        assert (editor.active_part.x_mm, editor.active_part.y_mm) == (12.37, 11.62)
     finally:
         root.destroy()
