@@ -1,5 +1,23 @@
 # CircuForge — portable handoff
 
+## Undo and redo for board placement — 2026-12-11
+
+P8-C17 adds Undo and Redo for the reference RC board. A complete drag,
+coordinate move or rotation is one edit. Restoring a layout refreshes its
+geometry status and 3D scene. Reopening a saved layout starts a new session
+history. All 787 Windows core tests and 27 withdrawn Windows widget tests
+passed. A separate check replayed 50 retained edits across all three
+components. KiCad 9.0.9 validated the project exported after undo and redo
+with zero schematic parity findings and four expected open connections.
+The Windows CI build at `4f586db` passed fresh install and upgrade from
+0.4.50. All five board checks passed again from the downloaded wheel.
+Independent verification matched both installation receipts and the seven
+ZIP member hashes. ZIP SHA-256 is
+`2265498076bc00f78c101386321b3293b7c81aa3d2634389b840b7a207e5a1aa`.
+[Placement instructions](../docs/BOARD_PLACEMENT.md) ·
+[GitHub Actions run](https://github.com/Omidf28/CircuForge/actions/runs/48778466529) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48778466529/artifacts/16518099589).
+
 ## Windows handoff installation checks — 2026-12-11
 
 P8-C16 adds fresh-install and upgrade checks to the Windows package job.

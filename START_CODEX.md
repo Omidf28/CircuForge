@@ -19,7 +19,11 @@ are documented in docs/LOCAL_RELEASE.md.
 
 GitHub Actions builds and checks the Windows ZIP after native KiCad
 verification. The successful run exposes the `windows-handoff` artifact
-with its SHA-256 and assembly receipt.
+with its SHA-256, assembly receipt and fresh-install and upgrade receipts.
+
+The development board editor has **Undo** and **Redo** for manual
+placement. The 3D preview and KiCad exports follow the restored layout.
+Opening a saved layout starts a new editing history.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

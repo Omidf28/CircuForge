@@ -2070,6 +2070,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** GitHub run 48777149981 at b6c8964 passed seven packaging tests, a fresh wheel install and a 0.4.50 to 0.4.51 upgrade. Both installs reproduced native KiCad project bytes. Independent download verified the two receipts, outer SHA-256 and all seven payload checksums. KiCad found zero schematic parity issues and four expected open connections in both layouts. See docs/LOCAL_RELEASE.md.
 
+#### P8-C17 · Codex · Undo and redo manual reference board placement edits
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Keep a bounded in-session history of reference board placements. Treat a drag as one move and update the 2D editor, geometry checks and live 3D preview when restoring a layout.
+
+**Deliverable:** Undo and Redo controls for reference RC placement, with withdrawn widget tests and validation of the restored KiCad export.
+
+**Acceptance:** Undo and redo a multi-event drag and rotation, preserve or clear redo at the correct points, and start a new history on successful reopen. Verify the edited export in native KiCad and rerun the Windows handoff checks.
+
+**Depends on:** P8-C3, P8-C4, P8-C16
+
+**Evidence:** Accepted 4f586db. All 787 Windows core and 27 withdrawn GUI tests passed; five board checks passed again from the downloaded wheel. A separate run replayed 50 history entries across all three components. GitHub run 48778466529 passed native KiCad parity, five installed board checks, fresh Windows installation and upgrade from 0.4.50. Both layout exports matched the previous native samples byte for byte. The independently downloaded CI ZIP and both install receipts verified. See docs/BOARD_PLACEMENT.md and planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
