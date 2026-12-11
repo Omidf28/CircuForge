@@ -1958,6 +1958,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 8309ee7. All six project tests passed in GitHub Actions run 48648298294 using KiCad 9.0.9. The two positive layouts retained three symbol links and seven pad memberships with zero parity findings and four expected opens after native save. KiCad detected the deliberately changed pad net and resistor value. All 778 Windows tests and an installed project ZIP export passed. See docs/KICAD_REFERENCE.md.
 
+#### P8-C9 · Codex · Export the linked project from the desktop placement editor
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Add direct KiCad project ZIP export for the current layout, with installed reference passives and shared placement checks.
+
+**Deliverable:** Desktop export action and a verified edited-layout ZIP.
+
+**Acceptance:** Export a moved and rotated layout from a withdrawn editor and an installed Windows wheel. Verify its placement and parity in KiCad, cancellation, geometry rejection and protection of existing output.
+
+**Depends on:** P8-C8
+
+**Evidence:** Accepted 13398f0. Withdrawn Windows source and installed-wheel editor checks passed. GitHub Actions run 48765078600 used KiCad 9.0.9 to validate the installed desktop ZIP, including the edited header, zero parity findings and four expected opens. Cancellation, out-of-board rejection and protection of existing output passed. All 779 Windows regression tests passed. See docs/KICAD_REFERENCE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

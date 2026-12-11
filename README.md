@@ -9,7 +9,7 @@ the desktop and load the bundled layout.
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
 
 The development desktop can export the current RC placement as an editable
-unrouted board for KiCad. [Sample PCB](examples/rc-lowpass.kicad_pcb) ·
+unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.kicad_pcb) ·
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 

@@ -7,6 +7,7 @@
   "currentKiCadReferenceBoard": "P8-C6 at 2e43f81 exports the current RC layout as an editable unrouted PCB from the desktop or CLI. KiCad 9.0.9 checked three placements and seven pads through save, reopen and a native footprint edit. The repository example matches the 0.4.49 layout export. See docs/BOARD_PLACEMENT.md.",
   "currentKiCadPlacementCheck": "P8-C7 at 3b3bf53 passed 12 tests including three native KiCad 9.0.9 cases. The reference and rotated layouts showed four expected opens, three library availability warnings and no other findings. A silkscreen-at-edge fixture failed. See docs/BOARD_PLACEMENT.md.",
   "currentKiCadReferenceProject": "P8-C8 at 8309ee7 exports a linked project ZIP. KiCad 9.0.9 matched three footprints and seven pads in two placements before and after native save, and detected a changed pad net and resistor value. Six project and 778 Windows tests passed. See docs/KICAD_REFERENCE.md.",
+  "currentDesktopKiCadProject": "P8-C9 at 13398f0 exports the current layout as a linked KiCad project from the desktop. Withdrawn Windows source and installed-widget checks passed. KiCad 9.0.9 matched the moved and rotated header, with zero parity findings and four expected opens. See docs/KICAD_REFERENCE.md.",
   "currentKiCadReferenceSchematic": "P8-C2 at 8167595 exports one editable RC low-pass schematic. Actual KiCad 9.0.9 XML matched all three networks and seven pin memberships. Both open-wire and swapped-port mutations were detected. 751 local tests passed and the KiCad-only integration passed separately. See docs/KICAD_REFERENCE.md.",
   "currentIdealPassiveRegistry": "P8-C1 at 30cf2ac defines a versioned R/C/L registry. ngspice-47 passed 20 ideal component probes and 620 independently audited AC samples. All 747 tests and 27 installed CLI/HTTP calls passed. An isolated replay confirmed relative paths and a blocked receipt for missing ngspice.",
   "currentVisibleComparisonBandJson": "P7-C82 at 17e1ca5 saves a re-verifiable comparison report for the visible viewport or explicit CLI bounds. All 733 tests, 27 real installed CLI/HTTP calls, three installed withdrawn Tk checks and eight scenarios passed. Six reports matched both CLI comparisons and reverified after repacking.",
@@ -2362,6 +2363,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 8309ee7. All six project tests passed in GitHub Actions run 48648298294 using KiCad 9.0.9. The two positive layouts retained three symbol links and seven pad memberships with zero parity findings and four expected opens after native save. KiCad detected the deliberately changed pad net and resistor value. All 778 Windows tests and an installed project ZIP export passed. See docs/KICAD_REFERENCE.md."
+        },
+        {
+          "id": "P8-C9",
+          "owner": "Codex",
+          "title": "Export the linked project from the desktop placement editor",
+          "action": "Add direct KiCad project ZIP export for the current layout, with installed reference passives and shared placement checks.",
+          "deliverable": "Desktop export action and a verified edited-layout ZIP.",
+          "acceptance": "Export a moved and rotated layout from a withdrawn editor and an installed Windows wheel. Verify its placement and parity in KiCad, cancellation, geometry rejection and protection of existing output.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C8"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 13398f0. Withdrawn Windows source and installed-wheel editor checks passed. GitHub Actions run 48765078600 used KiCad 9.0.9 to validate the installed desktop ZIP, including the edited header, zero parity findings and four expected opens. Cancellation, out-of-board rejection and protection of existing output passed. All 779 Windows regression tests passed. See docs/KICAD_REFERENCE.md."
         }
       ]
     }

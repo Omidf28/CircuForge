@@ -42,8 +42,21 @@ and KiCad project file in one ZIP. It assigns standard footprints to the
 schematic symbols and stores their IDs in the matching PCB footprints.
 The PCB uses KiCad's root-sheet net names `/VIN`, `/VOUT` and `/GND`.
 
-Run the exporter from an environment in which CircuForge is installed.
-Omit `--layout` for the default board or pass a saved placement JSON.
+In the desktop, choose **RC board…**, then **Export KiCad project…**.
+The ZIP uses the current placements, including moves and rotations
+made since the layout was last saved. The desktop supplies the two
+reference parts from its bundled registry.
+
+The Windows source and installed-wheel desktop tests exported an
+edited J1 and exercised cancellation, invalid placement and output
+protection. KiCad 9.0.9 opened the files from the ZIP produced by the
+withdrawn editor in CI and verified J1 at (12.25, 11.5) mm with its
+90° clockwise rotation, zero parity findings and four expected opens.
+The three footprint-library availability warnings remain in the report.
+[Desktop export verification](https://github.com/Omidf28/CircuForge/actions/runs/48765078600).
+
+The checkout also provides a command-line exporter. Omit `--layout`
+for the default board or pass a saved placement JSON.
 
 ```powershell
 python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --output rc-lowpass-project.zip

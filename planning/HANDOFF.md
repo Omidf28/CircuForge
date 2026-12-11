@@ -1,5 +1,18 @@
 # CircuForge — portable handoff
 
+## Desktop KiCad project export — 2026-12-11
+
+P8-C9 adds **RC board… → Export KiCad project…**. The installed package
+includes the two validated reference passive entries. A withdrawn
+editor exported the current, unsaved move and rotation of J1.
+KiCad 9.0.9 verified its placement, zero schematic parity findings
+and four expected opens. Widget tests exercised cancellation, geometry
+rejection and output protection, including an installed wheel. The
+Windows regression suite passed all 779 tests with ngspice, with the
+native KiCad integrations run separately.
+[Usage](../docs/KICAD_REFERENCE.md#linked-schematic-and-board-project) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48765078600).
+
 ## Linked reference RC project for KiCad — 2026-12-11
 
 P8-C8 makes the editable schematic, unrouted two-layer PCB and project

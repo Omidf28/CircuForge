@@ -3,7 +3,8 @@
 ## Current continuation (2026-12-11)
 
 Phase 8 can export a linked KiCad project ZIP for the reference RC
-schematic and current placement. KiCad 9.0.9 verified schematic
+schematic and current placement from **RC board… → Export KiCad project…**
+or from the command line. KiCad 9.0.9 verified schematic
 parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
