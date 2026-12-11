@@ -2438,6 +2438,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 0.4.51 at aa13166. All 780 Windows core tests, 26 grouped installed GUI checks, 27 installed ngspice calls and 72 archive checksums passed. Fresh install and upgrade from 0.4.50 verified the native default and edited projects byte for byte, retained the saved layout, and closed with no pending Tk callbacks. KiCad 9.0.9 run 48771125536 reported zero parity issues and four expected opens. See docs/LOCAL_RELEASE.md."
+        },
+        {
+          "id": "P8-C14",
+          "owner": "Codex",
+          "title": "Make Windows handoff assembly reproducible from the checkout",
+          "action": "Assemble the handoff from accepted predecessor, wheel, committed source and native KiCad inputs.",
+          "deliverable": "One local build command with a checksum receipt and output protection.",
+          "acceptance": "Rebuild and byte-compare the existing 0.4.51 ZIP. Reject invalid inputs and outputs without publishing a partial archive.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C13"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Windows reconstructed the 0.4.51 archive byte for byte from inside and outside the checkout with all 72 checksums. All 786 Windows core tests passed, including six dedicated CLI tests. See docs/LOCAL_RELEASE.md."
         }
       ]
     }

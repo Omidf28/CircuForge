@@ -1,5 +1,42 @@
 # Local handoff bundles
 
+## Rebuild a Windows handoff
+
+`scripts/build_windows_handoff.py` assembles a local Windows ZIP without
+running an install or making network requests. Supply the accepted previous
+Windows ZIP and its recorded SHA-256, a committed source ZIP from
+`git archive --format=zip <commit>`, a wheel built from that source, and the
+extracted `rc-lowpass-kicad` artifact for the same release candidate. Keep
+each input in its original ZIP format. The source and wheel can also be
+reused directly from an extracted handoff.
+
+For example, this reconstructs 0.4.51 with Python 3.12 and verifies the
+recorded package hash before writing a new archive. Run it in a CircuForge
+development environment from the checkout root.
+
+```powershell
+python scripts/build_windows_handoff.py `
+  --source ./inputs/CircuForge-source.zip `
+  --wheel ./inputs/circuforge-0.4.51-py3-none-any.whl `
+  --previous-release ./inputs/CircuForge-0.4.50-local-954bb5c-py312.zip `
+  --previous-sha256 91f61fa241f6f97ba085247d0784bb24b110b231f97362e6f11f8c8b19892756 `
+  --kicad-evidence ./inputs/rc-lowpass-kicad --kicad-run 48771125536 `
+  --output ./CircuForge-rebuilt.zip `
+  --expected-sha256 ccccfaa7f0abd294efa72e0117f1bbd04bf9ebef9f1247bad2c692337fd6e70d
+```
+
+The builder carries forward the previous measured examples and constraints,
+verifies source and wheel runtime bytes, and reads the native KiCad report.
+It prints a receipt with the output hash and the number of verified archive
+members. Rebuilding the earlier package byte for byte requires the same
+input bytes and compatible ZIP compression. For a new release, omit the
+expected output hash and keep the generated receipt with the install and
+upgrade evidence. [0.4.51 KiCad inputs](https://github.com/Omidf28/CircuForge/actions/runs/48771125536).
+
+The replay produced the same 2,616,896 bytes as the original 0.4.51 ZIP
+from inside and outside the checkout. Six dedicated tests exercised
+repeat exports, existing file protection, and invalid inputs.
+
 ## CircuForge 0.4.51 Windows handoff — 2026-12-11
 
 `Releases/CircuForge-0.4.51-local-aa13166-py312.zip` contains the Python 3.12

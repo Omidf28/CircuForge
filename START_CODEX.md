@@ -13,6 +13,10 @@ the same placement. Closing the preview or desktop cancels its pending
 callbacks. Both a fresh install and an upgrade from 0.4.50 verified these
 behaviors. See docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
 
+Use `scripts/build_windows_handoff.py` to assemble the Windows handoff
+from accepted inputs. The command and the byte-identical 0.4.51 replay
+are documented in docs/LOCAL_RELEASE.md.
+
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable
 unrouted KiCad PCB export for the reference design.

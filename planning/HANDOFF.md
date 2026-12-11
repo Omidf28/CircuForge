@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## Rebuild the Windows handoff — 2026-12-11
+
+P8-C14 moves Windows ZIP assembly into `scripts/build_windows_handoff.py`.
+The command validates the predecessor checksums, wheel runtime files and
+native KiCad report, and writes a new ZIP only after checking its contents
+and optional expected digest. Windows reproduced 0.4.51 byte for byte
+from inside and outside the checkout. Six targeted tests passed, including
+rejection of stale checksums, mismatched wheel bytes, parity failures,
+route geometry and case-insensitive filename collisions. All 786 Windows
+core tests passed.
+[Rebuild command and inputs](../docs/LOCAL_RELEASE.md#rebuild-a-windows-handoff).
+
 ## CircuForge 0.4.51 Windows handoff — 2026-12-11
 
 P8-C13 packages reproducible KiCad exports and the desktop Tk teardown

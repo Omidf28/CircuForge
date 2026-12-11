@@ -2028,6 +2028,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 0.4.51 at aa13166. All 780 Windows core tests, 26 grouped installed GUI checks, 27 installed ngspice calls and 72 archive checksums passed. Fresh install and upgrade from 0.4.50 verified the native default and edited projects byte for byte, retained the saved layout, and closed with no pending Tk callbacks. KiCad 9.0.9 run 48771125536 reported zero parity issues and four expected opens. See docs/LOCAL_RELEASE.md.
 
+#### P8-C14 · Codex · Make Windows handoff assembly reproducible from the checkout
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Assemble the handoff from accepted predecessor, wheel, committed source and native KiCad inputs.
+
+**Deliverable:** One local build command with a checksum receipt and output protection.
+
+**Acceptance:** Rebuild and byte-compare the existing 0.4.51 ZIP. Reject invalid inputs and outputs without publishing a partial archive.
+
+**Depends on:** P8-C13
+
+**Evidence:** Windows reconstructed the 0.4.51 archive byte for byte from inside and outside the checkout with all 72 checksums. All 786 Windows core tests passed, including six dedicated CLI tests. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
