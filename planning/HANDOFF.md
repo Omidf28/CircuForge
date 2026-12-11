@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Move reference board parts with arrow keys — 2026-12-12
+
+P8-C26 gives the board canvas keyboard focus and scopes arrow keys to
+that canvas. A key press moves the selected footprint from its current
+coordinates by the grid interval or 0.1 mm with the grid off. Tests kept
+the off-grid coordinate offset, exercised all four directions and
+restored a geometry warning with undo. Native KiCad 9.0.9 verified the
+header moved by snap drag and a keyboard step before rotation. The
+unrouted result had zero schematic parity issues and four expected
+open connections. All 799 Windows core and 36 withdrawn GUI tests passed.
+The fourteen board checks passed in CI and from the downloaded Windows wheel.
+Fresh Windows installation and upgrade from 0.4.50 both exercised
+keyboard movement and reproduced the reference project bytes. The
+downloaded CI package matched both receipts and all seven ZIP member
+hashes. CI ZIP SHA-256 is
+`e846402a2599b3d276363835925ea5adf3494e87d2cb5927eeff025fdd3df239`.
+[Placement instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48871569842) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48871569842/artifacts/16566458904).
+
 ## Locate placement geometry warnings — 2026-12-12
 
 P8-C25 marks footprints involved in overlaps or extending outside the board.

@@ -2196,6 +2196,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted a6b860f. All 799 Windows core and 35 withdrawn Windows GUI tests passed. GitHub Actions 48840874192 passed thirteen installed board checks and native KiCad parity. Fresh Windows installation and upgrade from 0.4.50 showed and cleared the same geometry warning in both views and reproduced the native PCB bytes. The downloaded package matched both receipts and all seven ZIP member hashes.
 
+#### P8-C26 · Codex · Move reference footprints with the board's arrow-key controls
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Bind directional movement to the focused board. Translate from the current position by the active grid interval or 0.1 mm with the grid off.
+
+**Deliverable:** Keyboard placement controls with visible focus, undo and geometry feedback.
+
+**Acceptance:** Verify all four directions, scope to the board, retained numeric precision, the three grid step sizes, undo and boundary warnings. Verify a keyboard-edited export in KiCad and rerun both installed Windows paths.
+
+**Depends on:** P8-C24, P8-C25
+
+**Evidence:** Accepted 5b6bb25. All 799 Windows core tests, 36 withdrawn Windows GUI tests and fourteen checks from the downloaded Windows wheel passed. GitHub Actions 48871569842 passed fourteen installed board tests and verified the keyboard-edited header with native KiCad 9.0.9. Fresh Windows installation and upgrade from 0.4.50 exercised keyboard moves and undo with grid enabled and disabled and reproduced the native output. Both receipts and all seven ZIP member hashes matched after download.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
