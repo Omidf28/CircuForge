@@ -174,6 +174,7 @@ class DesktopApp:
         self.response_comparison_output: Path | None = None
         self.bundle_summary_window: tk.Toplevel | None = None
         self.bundle_plot_window: tk.Toplevel | None = None
+        self._board_editors = []
         self.loaded_request: DesignRequest | None = None
         self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
@@ -1343,8 +1344,11 @@ class DesktopApp:
         if event is not None:
             self.progress.stop()
             if self.closing:
-                self.root.destroy()
-                return
+                self.closing = False
+                if self._confirm_board_edits():
+                    self.root.destroy()
+                    return
+                self.status.set("Close cancelled.")
             if event.kind == "comparison":
                 if event.error:
                     message = " ".join(event.error.split())
@@ -1539,13 +1543,17 @@ class DesktopApp:
             self.closing = True
             self._enable(False)
             self.status.set("Finishing the current job before closing…")
-        else:
+        elif self._confirm_board_edits():
             self.root.destroy()
+
+    def _confirm_board_edits(self):
+        return all(editor.confirm_leave() for editor in self._board_editors if editor.winfo_exists())
 
     def open_reference_board(self):
         from circuforge.desktop.board_editor import build_editor
 
-        build_editor(tk.Toplevel(self.root))
+        self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
+        self._board_editors.append(build_editor(tk.Toplevel(self.root)))
 
 
 def main(argv=None):

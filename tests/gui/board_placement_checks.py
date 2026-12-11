@@ -8,7 +8,9 @@ from zipfile import ZipFile
 import pytest
 
 from circuforge.desktop.app import DesktopApp
-from circuforge.desktop.board_editor import BoardEditor, filedialog
+from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
+from circuforge.desktop.model import RunEvent
+from circuforge.domain.board_placement import load_layout, reference_layout, save_layout
 from circuforge.synthesis.kicad_board import export_reference_board
 
 
@@ -44,6 +46,7 @@ def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
         editor.preview.winfo_toplevel().destroy()
         after_preview_close = pending()
 
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
         app.close()
         closed = True
         assert not pending()
@@ -54,8 +57,6 @@ def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
 
 
 def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
-    from circuforge.desktop.board_editor import build_editor
-
     root = tk.Tk()
     root.withdraw()
     try:
@@ -121,6 +122,7 @@ def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
         return window
 
     monkeypatch.setattr(tk, "Toplevel", hidden)
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
     try:
         app = DesktopApp(root, output_root=tmp_path)
         root.update_idletasks()
@@ -173,7 +175,6 @@ def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
 
 def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
     from circuforge.desktop import board_preview
-    from circuforge.desktop.board_editor import build_editor
 
     root = tk.Tk()
     root.withdraw()
@@ -192,6 +193,7 @@ def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
         return real_prism(axes, bounds, low, high, color, **options)
 
     monkeypatch.setattr(tk, "Toplevel", hidden)
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
     monkeypatch.setattr(board_preview, "_prism", record)
     try:
         editor = build_editor(root)
@@ -240,8 +242,6 @@ def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
 
 
 def test_board_history_groups_drag_and_restores_preview(tmp_path, monkeypatch):
-    from circuforge.desktop.board_editor import build_editor
-
     root = tk.Tk()
     root.withdraw()
     real_toplevel = tk.Toplevel
@@ -252,6 +252,7 @@ def test_board_history_groups_drag_and_restores_preview(tmp_path, monkeypatch):
         return window
 
     monkeypatch.setattr(tk, "Toplevel", hidden)
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
     try:
         editor = build_editor(root)
         editor.open_preview()
@@ -330,3 +331,137 @@ def test_board_history_groups_drag_and_restores_preview(tmp_path, monkeypatch):
         assert undo.instate(["disabled"]) and redo.instate(["disabled"])
     finally:
         root.destroy()
+
+
+def test_unsaved_layout_survives_cancel_and_failed_save(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        clean_title = root.title()
+        editor.rotate()
+        modified = editor.layout
+        dirty_title = root.title()
+        assert "Unsaved changes" in dirty_title
+        editor.undo_button.invoke()
+        assert root.title() == clean_title
+        editor.redo_button.invoke()
+        assert root.title() == dirty_title
+
+        prior = tmp_path / "prior.json"
+        save_layout(reference_layout(), prior)
+        original_bytes = prior.read_bytes()
+        broken = tmp_path / "broken.json"
+        broken.write_text("invalid", encoding="utf-8")
+        choices = iter([None, True, True, True])
+        prompts = []
+
+        def ask(*args, **options):
+            prompts.append(options)
+            return next(choices)
+
+        monkeypatch.setattr(messagebox, "askyesnocancel", ask)
+        for source in ("", str(broken)):
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: source)
+            editor.open_layout()
+        assert not prompts and editor.layout == modified
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(prior))
+        editor.open_layout()  # Cancel the open.
+        assert editor.layout == modified and root.title() == dirty_title
+        assert prompts[-1] == {"parent": root, "default": messagebox.CANCEL}
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: "")
+        editor.open_layout()  # Choose Save, then cancel its file dialog.
+        assert editor.layout == modified and root.title() == dirty_title
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(prior))
+        editor.open_layout()  # Existing layouts are protected.
+        assert editor.layout == modified and prior.read_bytes() == original_bytes
+        assert "output already exists" in editor.notice.get()
+
+        new_path = tmp_path / "saved edits.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(new_path))
+        editor.open_layout()
+        assert load_layout(new_path) == modified and prior.read_bytes() == original_bytes
+        assert editor.layout == reference_layout() and root.title() == clean_title
+        assert editor.undo_button.instate(["disabled"])
+
+        editor.rotate()
+        target = tmp_path / "second save.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(target))
+        assert editor.save_layout() and root.title() == clean_title
+        editor.undo_button.invoke()
+        assert root.title() == dirty_title and load_layout(target) == modified
+        editor.redo_button.invoke()
+        assert root.title() == clean_title
+    finally:
+        root.destroy()
+
+
+def test_close_guards_board_windows_and_deferred_desktop_shutdown(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    closed = False
+    windows = []
+    real_toplevel = tk.Toplevel
+
+    def hidden(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        windows.append(window)
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    try:
+        app = DesktopApp(root, output_root=tmp_path)
+        app.open_reference_board()
+        first, = windows[0].winfo_children()
+        first.rotate()
+        replies = iter([None, False, None, None, True, False])
+        parents = []
+
+        def ask(*args, **options):
+            parents.append(options["parent"])
+            return next(replies)
+
+        monkeypatch.setattr(messagebox, "askyesnocancel", ask)
+        root.tk.call(windows[0].protocol("WM_DELETE_WINDOW"))
+        assert windows[0].winfo_exists()
+        app.open_reference_board()
+        second, = windows[1].winfo_children()
+        second.rotate()
+        root.update_idletasks()
+        app.close()
+        assert all(window.winfo_exists() for window in windows)
+        assert all("Unsaved changes" in window.title() for window in windows)
+
+        app.controller.busy = True
+        app.close()
+        assert app.closing and len(parents) == 3
+        preserved = tmp_path / "desktop-close.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(preserved))
+        expected = first.layout
+
+        def completed():
+            app.controller.busy = False
+            return RunEvent(tmp_path, error="simulated completion")
+
+        monkeypatch.setattr(app.controller, "poll", completed)
+        root.after_cancel(app._poll_id)
+        app._poll()
+        assert not app.closing and not app.controller.busy
+        assert app.details.get() == "simulated completion"
+        assert all(window.winfo_exists() for window in windows)
+        assert not preserved.exists()
+
+        app.controller.busy = True
+        app.close()
+        root.after_cancel(app._poll_id)
+        app._poll()
+        closed = True
+        assert load_layout(preserved) == expected
+        assert parents == [windows[0], windows[0], windows[1], windows[0], windows[0], windows[1]]
+        assert not root.tk.call("after", "info")
+    finally:
+        if not closed:
+            root.destroy()

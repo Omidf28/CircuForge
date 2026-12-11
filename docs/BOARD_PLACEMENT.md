@@ -18,6 +18,12 @@ and the JSON contains the current placement.
 
 **Save layout as…** writes a versioned JSON layout. **Open layout…**
 restores the component identities, pin mapping, positions and rotations.
+The window title marks edits that differ from the last saved or opened
+layout. Before replacing an edited layout or closing the board or desktop,
+choose **Yes** to save to a new JSON file, **No** to discard the edits, or
+**Cancel** to continue editing. A cancelled or failed save leaves the draft
+open. Exporting KiCad files does not save the editable JSON layout.
+
 The design ID determines the three fixed footprints and their nets.
 The editor accepts drafts with geometry issues and reports them,
 including rotated courtyards outside the board and overlapping

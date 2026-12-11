@@ -3,7 +3,7 @@
 from collections import deque
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
@@ -14,12 +14,14 @@ from circuforge.synthesis.kicad_project import export_reference_project, load_re
 
 
 PLACEMENT_HISTORY_LIMIT = 50
+BOARD_TITLE = "CircuForge · Reference RC board"
 
 
 class BoardEditor(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent, padding=12)
         self.layout = reference_layout()
+        self._saved_layout = self.layout
         self.selected = tk.StringVar(self, value="J1")
         self.x = tk.StringVar(self)
         self.y = tk.StringVar(self)
@@ -84,8 +86,13 @@ class BoardEditor(ttk.Frame):
         self.y.set(f"{part.y_mm:g}")
         self.angle.set(f"{part.rotation_deg}°")
         self.geometry_notice.set(" · ".join(geometry_issues(self.layout)) or "Placement geometry fits the board.")
+        self._refresh_title()
         self._refresh_history_buttons()
         self._draw()
+
+    def _refresh_title(self):
+        suffix = " · Unsaved changes" if self.layout != self._saved_layout else ""
+        self.winfo_toplevel().title(BOARD_TITLE + suffix)
 
     def _refresh_history_buttons(self):
         self.undo_button.state(("!disabled" if self._undo else "disabled",))
@@ -232,25 +239,45 @@ class BoardEditor(ttk.Frame):
             layout = load_layout(Path(path))
         except (OSError, ValueError) as exc:
             self.notice.set(f"Could not open layout. {exc}")
-        else:
+            return
+        if self.confirm_leave():
             self.drag_offset = None
             self._drag_start = None
             self._undo.clear()
             self._redo.clear()
+            self._saved_layout = layout
             self._set_layout(layout)
             self.notice.set(f"Opened {Path(path).name}")
 
-    def save_layout(self):
+    def save_layout(self) -> bool:
         path = filedialog.asksaveasfilename(parent=self, defaultextension=".json", confirmoverwrite=False,
                                             filetypes=(("CircuForge layout", "*.json"),))
         if not path:
-            return
+            return False
         try:
             save_layout(self.layout, Path(path))
         except OSError as exc:
             self.notice.set(f"Could not save layout. {exc}")
-        else:
-            self.notice.set(f"Saved {Path(path).name}")
+            return False
+        self._saved_layout = self.layout
+        self._refresh_title()
+        self.notice.set(f"Saved {Path(path).name}")
+        return True
+
+    def confirm_leave(self) -> bool:
+        if self.layout == self._saved_layout:
+            return True
+        save = messagebox.askyesnocancel(
+            "Unsaved board layout",
+            "Save the layout changes before leaving?",
+            parent=self.winfo_toplevel(),
+            default=messagebox.CANCEL,
+        )
+        return self.save_layout() if save else save is False
+
+    def close(self):
+        if self.confirm_leave():
+            self.winfo_toplevel().destroy()
 
     def export_pcb(self):
         self._export("PCB", ".kicad_pcb", "KiCad PCB", export_reference_board)
@@ -279,11 +306,11 @@ class BoardEditor(ttk.Frame):
 
 
 def build_editor(window) -> BoardEditor:
-    window.title("CircuForge · Reference RC board")
     window.geometry("760x570")
     window.minsize(630, 460)
     editor = BoardEditor(window)
     editor.pack(fill="both", expand=True)
+    window.protocol("WM_DELETE_WINDOW", editor.close)
     return editor
 
 
