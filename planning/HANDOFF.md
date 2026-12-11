@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## Inspect placed net pads in 3D — 2026-12-11
+
+P8-C23 synchronizes the 2D **Net** choice with the 3D preview. Pin labels
+and markers follow the current pad centres through rotation and undo while
+preserving the camera. Tests checked queued redraw cleanup and reopening
+with a selected net. All 799 Windows core, 33 withdrawn GUI and eleven
+downloaded-wheel board checks passed. KiCad 9.0.9 passed schematic parity
+on the unrouted board. The fresh CI install and upgrade from 0.4.50
+verified the three imported VOUT marker coordinates and reproduced the
+same KiCad PCB bytes. The downloaded package validated both receipts and
+all seven inner hashes. CI ZIP SHA-256 is
+`eda5b7e57318b497baf198c87a30aa5554ab40b19a597b630999b5f5ce2626ea`.
+[Preview instructions](../docs/BOARD_PLACEMENT.md#preview-the-same-layout-in-3d) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48836008338) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48836008338/artifacts/16551348475).
+
 ## Inspect nets in reference board placement — 2026-12-11
 
 P8-C22 adds **Net** selection to the 2D board editor. VIN, VOUT and GND

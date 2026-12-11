@@ -33,6 +33,7 @@ The board editor marks unsaved edits and offers to save them before
 opening a different layout or closing the board or desktop.
 Use the **Net** selector to see the pin memberships and dashed
 guides for VIN, VOUT or GND on the current reference placement.
+The 3D preview follows the same selection and marks the pad centres.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

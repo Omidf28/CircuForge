@@ -2579,6 +2579,22 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted c289968. All 799 Windows core tests and 32 withdrawn Windows GUI tests passed. GitHub Actions 48829434996 passed ten installed board checks, the Linux minimum-width assertions and native KiCad parity. Fresh Windows installation and upgrade from 0.4.50 verified the VOUT pins after PCB and project ZIP import and reproduced the native export bytes."
+        },
+        {
+          "id": "P8-C23",
+          "owner": "Codex",
+          "title": "Highlight inspected net pads in the reference 3D preview",
+          "action": "Share the 2D editor's selected net with the 3D preview and mark the current pad centres with a readable pin list.",
+          "deliverable": "Synchronized 3D pad markers for VIN, VOUT and GND on the reference RC placement.",
+          "acceptance": "Verify marker coordinates, live selection, camera preservation and teardown after queued redraws. Recheck imported PCB and ZIP placements in fresh and upgraded Windows handoffs.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C4",
+            "P8-C22"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted d53a384. All 799 Windows core tests, 33 withdrawn Windows GUI tests and eleven board checks from the downloaded wheel passed. GitHub Actions 48836008338 passed eleven installed board checks and native KiCad parity. Fresh installation and upgrade from 0.4.50 verified the highlighted VOUT pad centres after import and reproduced the native PCB bytes. The downloaded ZIP, seven member hashes and both installation receipts verified."
         }
       ]
     }
