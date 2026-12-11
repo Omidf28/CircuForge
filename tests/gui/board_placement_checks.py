@@ -540,6 +540,8 @@ def test_net_inspector_highlights_pins_and_tracks_restored_placement(tmp_path, m
             editor.net_selector.current(editor.net_selector["values"].index(net))
 
         def check_visible(net):
+            root.update_idletasks()
+            assert editor.net_selector.master.winfo_reqwidth() <= root.minsize()[0] - 24
             expected = mapping[net]
             assert editor.net_notice.get() == ", ".join(expected)
             assert set(canvas.find_withtag("highlighted-pad")) == {

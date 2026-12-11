@@ -138,7 +138,7 @@ class BoardEditor(ttk.Frame):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
         if selected_net == ALL_NETS:
-            self.net_notice.set("Dashed lines show net connections.")
+            self.net_notice.set("Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
             pins = endpoints.get(selected_net, [])
