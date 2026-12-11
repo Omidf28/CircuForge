@@ -2098,6 +2098,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 4ca13c3. All 787 Windows core tests, 29 withdrawn Windows GUI tests and seven board tests from the downloaded wheel passed. GitHub Actions run 48816137613 passed all seven installed board checks, native KiCad 9.0.9 parity and fresh Windows install and upgrade from 0.4.50. The default and edited KiCad exports matched prior samples byte for byte. Independent download verified the ZIP SHA-256, seven member checksums and both installation receipts.
 
+#### P8-C19 · Codex · Recover reference board placements after native KiCad edits
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use KiCad's Python reader to recover the reference component coordinates and quarter-turn orientations from a standalone or linked board, after checking the outline, footprints, pad dimensions and nets.
+
+**Deliverable:** Import command for a new CircuForge layout JSON and proof of a placement round-trip.
+
+**Acceptance:** Round-trip both board forms through native move, rotate and save. Reject changed pad assignments or geometry and verify the returned layout in the Windows board editor.
+
+**Depends on:** P8-C6, P8-C8, P8-C18
+
+**Evidence:** Accepted 61f29a8. KiCad 9.0.9 run 48818831429 passed all 18 PCB checks, including two native import round-trips and six rejected mutations. The downloaded Windows wheel opened the recovered JSON and reproduced the same 3D pin positions and re-exported PCB bytes. All 787 Windows core tests passed. Windows CI fresh install and upgrade, both receipts, and all seven member checksums verified. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

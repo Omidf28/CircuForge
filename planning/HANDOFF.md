@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Recover reference board placements from KiCad — 2026-12-11
+
+P8-C19 adds a checkout command that turns a KiCad-saved reference RC board
+into CircuForge placement JSON. KiCad 9.0.9 moved and rotated all three
+footprints on both standalone and linked boards, saved them, and verified
+the re-exported positions and seven pads. The PCB suite passed 18 tests,
+including six rejected changes to the reference board. All 787 Windows
+core tests passed. The initial CI run waited on package setup and was
+cancelled after the fresh runner passed the native checks.
+The downloaded Windows wheel opened the recovered JSON in the board editor
+and reproduced the same 3D header pin positions and PCB export bytes. The
+re-export SHA-256 is
+`b0c91dadb2f66c45cf39a57b8af46fb07734b49b9502b74ad0388f3edfad6a70`.
+The ZIP passed fresh installation and upgrade from 0.4.50, with both
+receipts and all seven member checksums independently verified.
+[Import command](../docs/BOARD_PLACEMENT.md#bring-a-kicad-placement-back-to-circuforge) ·
+[Native test run](https://github.com/Omidf28/CircuForge/actions/runs/48818831429) ·
+[Native board and recovered JSON](https://github.com/Omidf28/CircuForge/actions/runs/48818831429/artifacts/16540736161) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48818831429/artifacts/16538709727).
+
 ## Protect unsaved reference board edits — 2026-12-11
 
 P8-C18 marks unsaved placement edits and prompts before replacing a layout

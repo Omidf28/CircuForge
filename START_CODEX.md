@@ -8,6 +8,10 @@ or from the command line. KiCad 9.0.9 verified schematic
 parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
+Use `scripts/import_kicad_placement.py` with KiCad's Python `pcbnew`
+module to recover the placement JSON after moving or rotating the reference
+components in KiCad. Open the JSON in the CircuForge board editor.
+
 The local 0.4.51 Windows handoff produces byte-identical KiCad ZIPs for
 the same placement. Closing the preview or desktop cancels its pending
 callbacks. Both a fresh install and an upgrade from 0.4.50 verified these
