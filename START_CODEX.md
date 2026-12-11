@@ -42,6 +42,8 @@ With the board focused, arrow keys move the selected footprint by
 the grid interval or 0.1 mm with the grid off.
 Use **Placement report…** to record the current draft, pad assignments
 and geometry findings in JSON.
+Use **Open report…** to verify those fields and restore the embedded
+layout as a draft.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

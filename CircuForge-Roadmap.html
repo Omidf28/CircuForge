@@ -2662,6 +2662,22 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted f75c42d. All 800 Windows core tests, 37 withdrawn Windows GUI tests, and fifteen downloaded-wheel board checks passed. KiCad 9.0.9 run 48873782194 matched all three placements and seven pads against the JSON. Fresh Windows installation and upgrade from 0.4.50 regenerated the report byte for byte. Independent download verified both receipts and all seven package member hashes."
+        },
+        {
+          "id": "P8-C28",
+          "owner": "Codex",
+          "title": "Verify and reopen reference board placement reports",
+          "action": "Recompute report fields from the embedded board layout and restore it as an unsaved draft only after successful verification.",
+          "deliverable": "Open report action using the existing unsaved-layout protection.",
+          "acceptance": "Reject inconsistent report fields, duplicate JSON keys and oversized data before altering the active draft. Restore a verified draft with geometry warnings and reopen the native-checked report after each Windows installation path.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C18",
+            "P8-C27"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted runtime 973df3d. The final Windows run passed 805 core tests and 38 withdrawn widget tests. All sixteen board checks passed in GitHub Actions 48875120740 and from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 reopened the same native-verified report and restored its coordinates. Both receipts and all seven ZIP member hashes matched after download."
         }
       ]
     }

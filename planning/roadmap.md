@@ -2224,6 +2224,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted f75c42d. All 800 Windows core tests, 37 withdrawn Windows GUI tests, and fifteen downloaded-wheel board checks passed. KiCad 9.0.9 run 48873782194 matched all three placements and seven pads against the JSON. Fresh Windows installation and upgrade from 0.4.50 regenerated the report byte for byte. Independent download verified both receipts and all seven package member hashes.
 
+#### P8-C28 · Codex · Verify and reopen reference board placement reports
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Recompute report fields from the embedded board layout and restore it as an unsaved draft only after successful verification.
+
+**Deliverable:** Open report action using the existing unsaved-layout protection.
+
+**Acceptance:** Reject inconsistent report fields, duplicate JSON keys and oversized data before altering the active draft. Restore a verified draft with geometry warnings and reopen the native-checked report after each Windows installation path.
+
+**Depends on:** P8-C18, P8-C27
+
+**Evidence:** Accepted runtime 973df3d. The final Windows run passed 805 core tests and 38 withdrawn widget tests. All sixteen board checks passed in GitHub Actions 48875120740 and from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 reopened the same native-verified report and restored its coordinates. Both receipts and all seven ZIP member hashes matched after download.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

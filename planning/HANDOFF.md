@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Verify and reopen a placement report — 2026-12-12
+
+P8-C28 adds **Open report…**. It recomputes the report's fields from
+the embedded typed layout. A consistent report restores an unsaved
+draft, including its geometry warnings. Inconsistent fields, duplicate
+keys, malformed JSON and files above 64 KiB are rejected before any
+unsaved-draft prompt. The previous P8-C27 sample and the current
+KiCad-verified report reopened to identical placements. All sixteen
+CI board tests passed and KiCad reported zero schematic parity findings.
+The final local run passed 805 core and 38 withdrawn Windows GUI tests.
+The deep malformed input test checks rejection across JSON recursion limits.
+All sixteen board tests also passed from the downloaded Windows wheel.
+Fresh installation and upgrade from 0.4.50 both reopened the report
+verified by KiCad. The Windows ZIP, both receipts and all seven
+payload hashes matched after download. CI ZIP SHA-256 is
+`0cfadd7d2ccb2234d76e67a5e71dd5d16e8a605eccadaca79813ed6c85f2ab3e`.
+[Report instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48875120740) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48875120740/artifacts/16568298795).
+
 ## Export a reference board placement report — 2026-12-12
 
 P8-C27 adds **Placement report…** for the current editor draft. The
