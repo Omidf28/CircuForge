@@ -2595,6 +2595,23 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted d53a384. All 799 Windows core tests, 33 withdrawn Windows GUI tests and eleven board checks from the downloaded wheel passed. GitHub Actions 48836008338 passed eleven installed board checks and native KiCad parity. Fresh installation and upgrade from 0.4.50 verified the highlighted VOUT pad centres after import and reproduced the native PCB bytes. The downloaded ZIP, seven member hashes and both installation receipts verified."
+        },
+        {
+          "id": "P8-C24",
+          "owner": "Codex",
+          "title": "Snap manual reference board placement to an optional grid",
+          "action": "Offer 0.25, 0.5 and 1 mm drag snapping and draw the grid at a legible interval. Preserve directly entered coordinates and keep each drag as one undo step.",
+          "deliverable": "Per-window placement grid and verified snapped KiCad export.",
+          "acceptance": "Check all three intervals, free dragging, exact numeric moves, geometry warnings and undo. Export a snapped placement and verify it in native KiCad. Repeat installed Windows checks after fresh installation and upgrade.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C3",
+            "P8-C17",
+            "P8-C23"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 7a5951f. All 799 Windows core tests and 34 withdrawn Windows GUI tests passed. GitHub Actions 48838330003 passed twelve installed board checks and verified the snap-dragged and rotated header in native KiCad 9.0.9. Fresh Windows install and upgrade from 0.4.50 both exercised snapping and undo and reproduced the verified project bytes. Independent download checked both receipts and all seven ZIP member hashes."
         }
       ]
     }

@@ -1,5 +1,26 @@
 # CircuForge — portable handoff
 
+## Snap reference board drags to a grid — 2026-12-11
+
+P8-C24 adds a 0.25, 0.5 or 1 mm drag grid with an Off setting. A whole
+drag remains one undo step. Direct X/Y moves use the entered values,
+and the editor preserves their displayed precision on subsequent edits.
+Independent checks verified guide spacing at three canvas scales.
+All 799 Windows core and 34 withdrawn Windows GUI tests passed. The
+separate edit toolbar fixed the minimum-width overflow found in the
+first Linux run. The final run passed twelve installed board checks.
+KiCad 9.0.9 confirmed the snapped header at (12.25, 11.5) mm and
+90 degrees clockwise with zero schematic parity findings and four
+expected open connections.
+All twelve board checks also passed from the downloaded Windows wheel.
+Fresh installation and upgrade from 0.4.50 passed grid snapping and undo
+and reproduced the native project bytes. An independent download verified
+both receipts and all seven ZIP member hashes. CI ZIP SHA-256 is
+`5c338af880446aee7ee75d227724f75995da7a5e48a8d232203c53c8de1e36fc`.
+[Placement instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48838330003) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48838330003/artifacts/16550944464).
+
 ## Inspect placed net pads in 3D — 2026-12-11
 
 P8-C23 synchronizes the 2D **Net** choice with the 3D preview. Pin labels
