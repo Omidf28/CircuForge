@@ -8,11 +8,12 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import tkinter as tk
+from tkinter import messagebox
 from unittest.mock import patch
 
 import circuforge
 from circuforge.desktop.app import DesktopApp
-from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
+from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
 from circuforge.domain.board_placement import load_layout
 
 
