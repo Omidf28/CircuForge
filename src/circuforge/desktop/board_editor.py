@@ -11,7 +11,7 @@ from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
-from circuforge.evaluation.placement_report import export_placement_report
+from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
@@ -59,7 +59,8 @@ class BoardEditor(ttk.Frame):
         exports.pack(fill="x", pady=(6, 0))
         ttk.Button(exports, text="Export PCB…", command=self.export_pcb).pack(side="left", padx=(0, 6))
         ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left", padx=(0, 6))
-        ttk.Button(exports, text="Placement report…", command=self.export_report).pack(side="left")
+        ttk.Button(exports, text="Placement report…", command=self.export_report).pack(side="left", padx=(0, 6))
+        ttk.Button(exports, text="Open report…", command=self.open_report).pack(side="left")
 
         edit_actions = ttk.Frame(self)
         edit_actions.pack(fill="x", pady=(6, 0))
@@ -344,23 +345,26 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
 
     def open_layout(self):
-        self._open_layout(load_layout, (("CircuForge layout", "*.json"),), imported=False)
+        self._open_layout(load_layout, (("CircuForge layout", "*.json"),))
 
     def import_pcb(self):
         self._open_layout(
             load_kicad_project_placement,
             (("KiCad files", ("*.kicad_pcb", "*.zip")), ("KiCad PCB", "*.kicad_pcb"), ("Project ZIP", "*.zip")),
-            imported=True,
+            imported="KiCad file",
         )
 
-    def _open_layout(self, loader, filetypes, *, imported: bool):
+    def open_report(self):
+        self._open_layout(load_placement_report, (("Placement report", "*.json"),), imported="placement report")
+
+    def _open_layout(self, loader, filetypes, *, imported: str | None = None):
         path = filedialog.askopenfilename(parent=self, filetypes=filetypes)
         if not path:
             return
         try:
             layout = loader(Path(path))
         except (OSError, ValueError) as exc:
-            action = "import KiCad file" if imported else "open layout"
+            action = f"import {imported}" if imported else "open layout"
             self.notice.set(f"Could not {action}. {exc}")
             return
         if self.confirm_leave():

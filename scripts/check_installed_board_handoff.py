@@ -104,6 +104,26 @@ def verify_direct_import(editor, source, layout, reference, work):
     return sha256(data).hexdigest()
 
 
+def verify_placement_report(editor, reference, work):
+    report_path = work / "placement report.json"
+    with patch.object(filedialog, "asksaveasfilename", return_value=str(report_path)):
+        editor.export_report()
+    report_data = report_path.read_bytes()
+    assert report_data == reference.read_bytes()
+    expected = editor.layout
+    editor.rotate()
+    assert editor.layout != expected
+    with (
+        patch.object(filedialog, "askopenfilename", return_value=str(reference)),
+        patch.object(messagebox, "askyesnocancel", return_value=False),
+    ):
+        editor.open_report()
+    assert editor.layout == expected and editor.notice.get().startswith(f"Imported {reference.name}.")
+    assert "Unsaved changes" in editor.winfo_toplevel().title()
+    assert reference.read_bytes() == report_data
+    return sha256(report_data).hexdigest()
+
+
 def verify_project(root, args, work):
     real_toplevel = tk.Toplevel
     windows = []
@@ -138,12 +158,7 @@ def verify_project(root, args, work):
         report_hash = None
         import_hash = zip_import_hash = None
         if evidence := args.kicad_evidence:
-            report_path = work / "placement report.json"
-            with patch.object(filedialog, "asksaveasfilename", return_value=str(report_path)):
-                editor.export_report()
-            report_data = report_path.read_bytes()
-            assert report_data == (evidence / "desktop-placement-report.json").read_bytes()
-            report_hash = sha256(report_data).hexdigest()
+            report_hash = verify_placement_report(editor, evidence / "desktop-placement-report.json", work)
             layout = load_layout(evidence / "placement-return.json")
             reference = evidence / "placement-return-reexport.kicad_pcb"
             import_hash = verify_direct_import(editor, evidence / "placement-return-native.kicad_pcb",
@@ -189,6 +204,7 @@ def verify_project(root, args, work):
         "default_project_sha256": sample_hash,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,
+        "placement_report_reopened": report_hash is not None,
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,

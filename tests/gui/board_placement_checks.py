@@ -11,7 +11,8 @@ import pytest
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
 from circuforge.desktop.model import RunEvent
-from circuforge.domain.board_placement import load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
+from circuforge.evaluation.placement_report import export_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
@@ -887,5 +888,49 @@ def test_export_placement_report_preserves_unsaved_draft(tmp_path, monkeypatch):
         editor.undo()
         button.invoke()
         assert "output already exists" in editor.notice.get() and target.read_bytes() == original
+    finally:
+        root.destroy()
+
+
+def test_open_report_verifies_before_replacing_draft(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        button, = (widget for row in editor.winfo_children() for widget in row.winfo_children()
+                   if isinstance(widget, ttk.Button) and widget.cget("text") == "Open report…")
+        assert button.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        editor.rotate()
+        draft = editor.layout
+        expected = reference_layout().place(Placement(ref="J1", x_mm=0, y_mm=11.5, rotation_deg=90))
+        source = tmp_path / "Board report.json"
+        export_placement_report(expected, source)
+        original = source.read_bytes()
+        modified = tmp_path / "Altered report.json"
+        tampered = json.loads(original)
+        tampered["geometry"]["findings"] = []
+        modified.write_text(json.dumps(tampered), encoding="utf-8")
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(modified))
+        monkeypatch.setattr(messagebox, "askyesnocancel",
+                            lambda *args, **kwargs: pytest.fail("Invalid report asked to discard edits"))
+        button.invoke()
+        assert "geometry does not match" in editor.notice.get()
+        assert editor.layout == draft and editor.undo_button.instate(["!disabled"])
+
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(source))
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: None)
+        button.invoke()
+        assert editor.layout == draft and editor.undo_button.instate(["!disabled"])
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+        button.invoke()
+        assert editor.layout == expected and source.read_bytes() == original
+        assert editor.notice.get().startswith(f"Imported {source.name}.")
+        assert "J1 extends outside" in editor.geometry_notice.get()
+        assert "Unsaved changes" in root.title() and editor.undo_button.instate(["disabled"])
+        destination = tmp_path / "Restored layout.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(destination))
+        assert editor.save_layout() and load_layout(destination) == expected
     finally:
         root.destroy()

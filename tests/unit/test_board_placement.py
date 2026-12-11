@@ -6,7 +6,9 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
     save_layout,
 )
-from circuforge.evaluation.placement_report import export_placement_report
+from circuforge.evaluation.placement_report import (
+    MAX_PLACEMENT_REPORT_BYTES, export_placement_report, load_placement_report,
+)
 
 
 def test_round_trip_preserves_parts_pins_and_rotations(tmp_path):
@@ -49,6 +51,7 @@ def test_placement_report_reproduces_snapshot_and_warning_bounds(tmp_path):
     export_placement_report(layout, first)
     export_placement_report(layout, second)
     assert first.read_bytes() == second.read_bytes()
+    assert load_placement_report(first) == layout
     report = json.loads(first.read_bytes())
     assert report["schema_version"] == "circuforge-placement-report-v1"
     assert BoardLayout.model_validate(report["layout"]) == layout
@@ -64,6 +67,40 @@ def test_placement_report_reproduces_snapshot_and_warning_bounds(tmp_path):
     with pytest.raises(FileExistsError):
         export_placement_report(reference_layout(), first)
     assert first.read_bytes() == second.read_bytes()
+
+
+@pytest.mark.parametrize(("field", "change"), [
+    ("pads", lambda data: data["J1.2"].update(net="VIN")),
+    ("geometry", lambda data: data.update(status="issues_found")),
+    ("board", lambda data: data.update(copper_layers=3)),
+    ("courtyards", lambda data: data["J1"].update(bounds_mm=[0, 0, 1, 1])),
+])
+def test_load_placement_report_rejects_inconsistent_fields(tmp_path, field, change):
+    path = tmp_path / "report.json"
+    export_placement_report(reference_layout(), path)
+    report = json.loads(path.read_bytes())
+    change(report[field])
+    path.write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(ValueError, match=rf"report {field} does not match"):
+        load_placement_report(path)
+
+
+def test_load_placement_report_accepts_reformatting_and_rejects_ambiguous_json(tmp_path):
+    path = tmp_path / "report.json"
+    export_placement_report(reference_layout(), path)
+    data = json.loads(path.read_bytes())
+    formatted = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    path.write_text(formatted, encoding="utf-8")
+    assert load_placement_report(path) == reference_layout()
+    path.write_text(formatted.replace('"width_mm":40.0', '"width_mm":40.0,"width_mm":40.0', 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate field"):
+        load_placement_report(path)
+    path.write_text("[" * 1100 + "0" + "]" * 1100, encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid placement report JSON"):
+        load_placement_report(path)
+    path.write_bytes(b" " * (MAX_PLACEMENT_REPORT_BYTES + 1))
+    with pytest.raises(ValueError, match="size limit"):
+        load_placement_report(path)
 
 
 @pytest.mark.parametrize(("angle", "second_pin"), [(0, (10, 12.54)), (90, (7.46, 10)),

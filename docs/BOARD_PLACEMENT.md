@@ -55,6 +55,11 @@ courtyard bounds, pad centres and nets, and any geometry findings.
 Bounds are listed as `[min_x, min_y, max_x, max_y]` in board millimetres.
 The report's geometry status covers footprint placement. Use
 **Save layout as…** for an editable CircuForge layout file.
+Use **Open report…** to verify a report and restore its embedded layout
+as an unsaved draft. The app recomputes the board, courtyard, pad and
+geometry fields from the embedded coordinates before prompting about
+any unsaved edits. A consistent report can restore a draft that has
+placement warnings.
 
 Choose **VIN**, **VOUT** or **GND** in the **Net** selector to see its
 pin IDs and highlight the corresponding pads and dashed guides. The
