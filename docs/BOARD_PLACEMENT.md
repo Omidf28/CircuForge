@@ -80,6 +80,25 @@ counterclockwise convention. The file embeds pads, courtyards and labels
 using the standard library IDs. The board is unrouted. Edits made in
 KiCad are saved in the PCB file.
 
+## Bring a KiCad placement back to CircuForge
+
+After moving or rotating the reference components in KiCad, save the
+board. Run the import command from the checkout in an environment with
+CircuForge and KiCad's Python `pcbnew` module. You can pass a standalone
+board export or the `.kicad_pcb` extracted from a linked project.
+
+```console
+python scripts/import_kicad_placement.py --pcb "edited reference.kicad_pcb" --output "imported layout.json"
+```
+
+Use **Open layout…** in the board editor to open the new JSON. The importer
+checks the outline, copper layer count, reference footprints, component
+values, pad geometry and net memberships before saving the placement.
+Supported rotations are 0°, 90°, 180° and 270°. Boards with tracks or
+zones, incorrect geometry or changed pin assignments are rejected. The
+JSON stores placement data and the fixed reference design ID. The imported
+layout can be edited, previewed in 3D and exported again.
+
 ### Automated verification
 
 KiCad 9.0.9 opened two exported layouts covering all four supported

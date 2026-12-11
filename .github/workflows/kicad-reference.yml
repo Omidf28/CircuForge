@@ -14,6 +14,7 @@ on:
       - src/circuforge/**
       - scripts/kicad_reference_rc.py
       - scripts/kicad_reference_board.py
+      - scripts/import_kicad_placement.py
       - scripts/check_kicad_placement.py
       - scripts/kicad_reference_project.py
       - examples/passive-registry-v1.json

@@ -10,7 +10,7 @@ from circuforge.domain.board_placement import (
 )
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
-_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
+REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
 _LAYER_TABLE = """  (layers
     (0 "F.Cu" signal)
     (31 "B.Cu" signal)
@@ -52,7 +52,7 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
         f'    (property "Reference" "{part.ref}" (at 0 {_mm(y1 - .8)} {text_angle})',
         f'      (layer "F.SilkS") (uuid "{_uuid(part.ref + ".reference")}")',
         '      (effects (font (size 1 1) (thickness 0.15))))',
-        f'    (property "Value" "{_VALUES[part.ref]}" (at 0 {_mm(y2 + .8)} {text_angle})',
+        f'    (property "Value" "{REFERENCE_VALUES[part.ref]}" (at 0 {_mm(y2 + .8)} {text_angle})',
         f'      (layer "F.Fab") (uuid "{_uuid(part.ref + ".value")}")',
         '      (effects (font (size 1 1) (thickness 0.15))))',
         f'    (attr {attribute})',

@@ -3,13 +3,15 @@
 import os
 from pathlib import Path
 import runpy
+from zipfile import ZipFile
 
 import pytest
 
 from circuforge.domain.board_placement import (
-    BoardLayout, Placement, placed_pads, reference_layout, save_layout,
+    BoardLayout, Placement, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -126,3 +128,66 @@ def test_kicad_board_detects_a_changed_pad_or_placement(pcbnew, tmp_path, before
     target.write_text(original.replace(before, after, 1), encoding="utf-8")
     with pytest.raises(AssertionError, match=message):
         _read_board(pcbnew, target, layout)
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["standalone", "linked"])
+def test_import_kicad_placement_round_trip(pcbnew, tmp_path, linked, capsys):
+    main = runpy.run_path(str(_ROOT / "scripts/import_kicad_placement.py"))["main"]
+    source = tmp_path / "Original board.kicad_pcb"
+    if linked:
+        project = tmp_path / "Reference project.zip"
+        export_reference_project(load_reference_rc_passives(), reference_layout(), project)
+        with ZipFile(project) as archive:
+            source.write_bytes(archive.read("rc-lowpass.kicad_pcb"))
+    else:
+        export_reference_board(reference_layout(), source)
+
+    baseline = tmp_path / "Original placement.json"
+    assert main(["--pcb", str(source), "--output", str(baseline)]) == 0
+    assert load_layout(baseline) == reference_layout()
+    board = pcbnew.LoadBoard(str(source))
+    by_ref = {footprint.GetReference(): footprint for footprint in board.GetFootprints()}
+    for part in _EDITED.placements:
+        footprint = by_ref[part.ref]
+        footprint.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(part.x_mm), pcbnew.FromMM(part.y_mm)))
+        footprint.SetOrientation(pcbnew.EDA_ANGLE(-part.rotation_deg, pcbnew.DEGREES_T))
+    native = tmp_path / "Moved in KiCad.kicad_pcb"
+    assert pcbnew.SaveBoard(str(native), board)
+    native_bytes = native.read_bytes()
+
+    staged = tmp_path / "Reimported placement.json"
+    args = ["--pcb", str(native), "--output", str(staged)]
+    assert main(args) == 0
+    assert load_layout(staged) == _EDITED and native.read_bytes() == native_bytes
+    original = staged.read_bytes()
+    assert main(args) == 2 and "output already exists" in capsys.readouterr().err
+    assert staged.read_bytes() == original
+    replayed = tmp_path / "Exported again.kicad_pcb"
+    export_reference_board(load_layout(staged), replayed)
+    _read_board(pcbnew, replayed, _EDITED)
+    if linked and (directory := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE")):
+        evidence = Path(directory)
+        (evidence / "placement-return-native.kicad_pcb").write_bytes(native_bytes)
+        (evidence / "placement-return.json").write_bytes(original)
+        (evidence / "placement-return-reexport.kicad_pcb").write_bytes(replayed.read_bytes())
+
+
+@pytest.mark.parametrize(("before", "after", "message"), [
+    ('(net 1 "VIN") (uuid', '(net 2 "VOUT") (uuid', "must be on VIN"),
+    ("(at 26 15 -90)", "(at 26 15 -45)", "rotation"),
+    ("(at -0.95 0 -90)", "(at -0.75 0 -90)", "pad position"),
+    ("(end 40 25)", "(end 41 25)", "board outline"),
+    ('(property "Value" "1k"', '(property "Value" "2k"', "footprint and value"),
+    ("(at 7 9 0)", "(at 0 9 0)", "outside the board"),
+])
+def test_import_rejects_reference_board_changes(pcbnew, tmp_path, before, after, message, capsys):
+    main = runpy.run_path(str(_ROOT / "scripts/import_kicad_placement.py"))["main"]
+    source = tmp_path / "Changed board.kicad_pcb"
+    output = tmp_path / "Placement.json"
+    export_reference_board(reference_layout(), source)
+    original = source.read_text(encoding="utf-8")
+    assert before in original
+    source.write_text(original.replace(before, after, 1), encoding="utf-8")
+    assert main(["--pcb", str(source), "--output", str(output)]) == 2
+    assert message in capsys.readouterr().err
+    assert not output.exists()
