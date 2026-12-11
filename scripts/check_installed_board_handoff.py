@@ -135,8 +135,15 @@ def verify_project(root, args, work):
         check_header(editor)
         verify_grid(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
+        report_hash = None
         import_hash = zip_import_hash = None
         if evidence := args.kicad_evidence:
+            report_path = work / "placement report.json"
+            with patch.object(filedialog, "asksaveasfilename", return_value=str(report_path)):
+                editor.export_report()
+            report_data = report_path.read_bytes()
+            assert report_data == (evidence / "desktop-placement-report.json").read_bytes()
+            report_hash = sha256(report_data).hexdigest()
             layout = load_layout(evidence / "placement-return.json")
             reference = evidence / "placement-return-reexport.kicad_pcb"
             import_hash = verify_direct_import(editor, evidence / "placement-return-native.kicad_pcb",
@@ -181,6 +188,7 @@ def verify_project(root, args, work):
         "prior_layout_sha256": prior_hash,
         "default_project_sha256": sample_hash,
         "edited_project_sha256": edited_hash,
+        "placement_report_sha256": report_hash,
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,

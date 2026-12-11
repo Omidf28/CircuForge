@@ -99,6 +99,35 @@ jobs:
           assert (pcbnew.ToMM(position.x), pcbnew.ToMM(position.y)) == (12.25, 11.5)
           assert header.GetOrientationDegrees() % 360 == 270
           assert not list(board.GetTracks()) and not list(board.Zones())
+
+          placement = json.loads(Path("evidence/desktop-placement-report.json").read_bytes())
+          assert placement["geometry"] == {"status": "passed", "findings": []}
+          assert placement["board"]["copper_layers"] == board.GetCopperLayerCount()
+          parts = {part["ref"]: part for part in placement["layout"]["placements"]}
+          observed_pins = set()
+          for footprint in board.GetFootprints():
+              ref = footprint.GetReference()
+              part = parts.pop(ref)
+              position = footprint.GetPosition()
+              assert (pcbnew.ToMM(position.x), pcbnew.ToMM(position.y)) == (part["x_mm"], part["y_mm"])
+              angle = footprint.GetOrientationDegrees() % 360
+              assert angle == -part["rotation_deg"] % 360
+              for pad in footprint.Pads():
+                  pin = f"{ref}.{pad.GetNumber()}"
+                  observed_pins.add(pin)
+                  recorded = placement["pads"][pin]
+                  position = pad.GetPosition()
+                  assert abs(pcbnew.ToMM(position.x) - recorded["x_mm"]) <= 1e-6
+                  assert abs(pcbnew.ToMM(position.y) - recorded["y_mm"]) <= 1e-6
+                  assert pad.GetNetname().removeprefix("/") == recorded["net"]
+                  size = pad.GetSize()
+                  dimensions = (pcbnew.ToMM(size.x), pcbnew.ToMM(size.y))
+                  if angle in (90, 270):
+                      dimensions = dimensions[::-1]
+                  assert dimensions == (recorded["width_mm"], recorded["height_mm"])
+                  drill = pad.GetDrillSize()
+                  assert pcbnew.ToMM(drill.x) == pcbnew.ToMM(drill.y) == recorded["drill_mm"]
+          assert not parts and len(observed_pins) == 7 and observed_pins == placement["pads"].keys()
           PY
       - name: Keep the schematic, board and observed evidence
         if: always()

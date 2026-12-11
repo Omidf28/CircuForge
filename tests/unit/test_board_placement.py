@@ -6,6 +6,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
     save_layout,
 )
+from circuforge.evaluation.placement_report import export_placement_report
 
 
 def test_round_trip_preserves_parts_pins_and_rotations(tmp_path):
@@ -39,6 +40,30 @@ def test_geometry_reports_rotated_bounds_and_overlap():
     assert geometry_issues(combined) == (outside.message, overlap.message)
     touching = layout.place(Placement(ref="R1", x_mm=1.68, y_mm=3))
     assert not geometry_issues(touching)
+
+
+def test_placement_report_reproduces_snapshot_and_warning_bounds(tmp_path):
+    layout = reference_layout().place(Placement(ref="R1", x_mm=26, y_mm=15))
+    first = tmp_path / "placed board.json"
+    second = tmp_path / "repeated report.json"
+    export_placement_report(layout, first)
+    export_placement_report(layout, second)
+    assert first.read_bytes() == second.read_bytes()
+    report = json.loads(first.read_bytes())
+    assert report["schema_version"] == "circuforge-placement-report-v1"
+    assert BoardLayout.model_validate(report["layout"]) == layout
+    assert report["board"] == {"width_mm": 40, "height_mm": 25, "copper_layers": 2}
+    assert report["geometry"]["status"] == "issues_found"
+    overlap, = report["geometry"]["findings"]
+    assert overlap["refs"] == ["R1", "C1"]
+    assert overlap["overlap_bounds_mm"] == pytest.approx((25.02, 14.05, 26.98, 15.95))
+    assert report["courtyards"]["R1"]["bounds_mm"] == pytest.approx((24.32, 14.05, 27.68, 15.95))
+    assert set(report["pads"]) == {"J1.1", "J1.2", "J1.3", "R1.1", "R1.2", "C1.1", "C1.2"}
+    pad = report["pads"]["C1.1"]
+    assert (pad["net"], pad["x_mm"], pad["y_mm"]) == ("VOUT", 26, 14.05)
+    with pytest.raises(FileExistsError):
+        export_placement_report(reference_layout(), first)
+    assert first.read_bytes() == second.read_bytes()
 
 
 @pytest.mark.parametrize(("angle", "second_pin"), [(0, (10, 12.54)), (90, (7.46, 10)),

@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,6 +96,12 @@ def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
             assert bundle.testzip() is None
             assert set(bundle.namelist()) == {"rc-lowpass.kicad_pro", "rc-lowpass.kicad_pcb", "rc-lowpass.kicad_sch"}
             assert b"(at 12.25 11.5 -90)" in bundle.read("rc-lowpass.kicad_pcb")
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            report_path = Path(evidence) / "desktop-placement-report.json"
+            with monkeypatch.context() as dialogs_override:
+                dialogs_override.setattr(filedialog, "asksaveasfilename", lambda **_: str(report_path))
+                editor.export_report()
+            assert editor.notice.get() == f"Exported {report_path.name}"
         export.invoke()
         assert "output already exists" in editor.notice.get()
         assert target.read_bytes() == original
@@ -845,5 +852,40 @@ def test_board_arrow_moves_preserve_grid_offsets_and_undo():
         assert editor.canvas.find_withtag("geometry-warning") == editor.canvas.find_withtag("courtyard:R1")
         editor.undo()
         assert not editor.canvas.find_withtag("geometry-warning")
+    finally:
+        root.destroy()
+
+
+def test_export_placement_report_preserves_unsaved_draft(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        button, = (widget for row in editor.winfo_children() for widget in row.winfo_children()
+                   if isinstance(widget, ttk.Button) and widget.cget("text") == "Placement report…")
+        assert button.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        editor.x.set("0")
+        editor.apply_position()
+        dirty_title = root.title()
+        assert "Unsaved changes" in dirty_title
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: "")
+        button.invoke()
+        assert not list(tmp_path.iterdir())
+        target = tmp_path / "geometry report.json"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(target))
+        button.invoke()
+        original = target.read_bytes()
+        report = json.loads(original)
+        assert report["layout"] == editor.layout.model_dump(mode="json")
+        assert report["geometry"] == {
+            "status": "issues_found",
+            "findings": [{"refs": ["J1"], "message": "J1 extends outside the board", "overlap_bounds_mm": None}],
+        }
+        assert editor.notice.get() == f"Exported {target.name}"
+        assert editor.undo_button.instate(["!disabled"]) and root.title() == dirty_title
+        editor.undo()
+        button.invoke()
+        assert "output already exists" in editor.notice.get() and target.read_bytes() == original
     finally:
         root.destroy()

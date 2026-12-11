@@ -49,6 +49,13 @@ parts until the warnings clear before exporting to KiCad.
 Layout JSON stores placement data. Dashed lines between pads are
 guides for the logical nets.
 
+Use **Placement report…** to save the current draft as a versioned
+JSON report. It records the board size, footprint positions and rotations,
+courtyard bounds, pad centres and nets, and any geometry findings.
+Bounds are listed as `[min_x, min_y, max_x, max_y]` in board millimetres.
+The report's geometry status covers footprint placement. Use
+**Save layout as…** for an editable CircuForge layout file.
+
 Choose **VIN**, **VOUT** or **GND** in the **Net** selector to see its
 pin IDs and highlight the corresponding pads and dashed guides. The
 highlight follows component moves, rotations and restored layouts.

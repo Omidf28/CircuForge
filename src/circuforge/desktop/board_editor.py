@@ -11,6 +11,7 @@ from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
+from circuforge.evaluation.placement_report import export_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
@@ -57,7 +58,8 @@ class BoardEditor(ttk.Frame):
         exports = ttk.Frame(self)
         exports.pack(fill="x", pady=(6, 0))
         ttk.Button(exports, text="Export PCB…", command=self.export_pcb).pack(side="left", padx=(0, 6))
-        ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left")
+        ttk.Button(exports, text="Export KiCad project…", command=self.export_project).pack(side="left", padx=(0, 6))
+        ttk.Button(exports, text="Placement report…", command=self.export_report).pack(side="left")
 
         edit_actions = ttk.Frame(self)
         edit_actions.pack(fill="x", pady=(6, 0))
@@ -404,20 +406,28 @@ class BoardEditor(ttk.Frame):
             self.winfo_toplevel().destroy()
 
     def export_pcb(self):
-        self._export("PCB", ".kicad_pcb", "KiCad PCB", export_reference_board)
+        self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
 
     def export_project(self):
-        self._export(
-            "KiCad project", ".zip", "KiCad project archive",
+        self._export_board(
+            "KiCad project", "rc-lowpass.zip", "KiCad project archive",
             lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path),
         )
 
-    def _export(self, name, extension, filetype, writer):
+    def export_report(self):
+        self._save_export("placement report", "rc-lowpass-placement-report.json", "Placement report",
+                          export_placement_report)
+
+    def _export_board(self, name, filename, filetype, writer):
         if issues := geometry_issues(self.layout):
             self.notice.set("Resolve placement geometry before export. " + ". ".join(issues))
             return
+        self._save_export(name, filename, filetype, writer)
+
+    def _save_export(self, name, filename, filetype, writer):
+        extension = Path(filename).suffix
         path = filedialog.asksaveasfilename(parent=self, defaultextension=extension,
-                                            confirmoverwrite=False, initialfile=f"rc-lowpass{extension}",
+                                            confirmoverwrite=False, initialfile=filename,
                                             filetypes=((filetype, f"*{extension}"),))
         if not path:
             return

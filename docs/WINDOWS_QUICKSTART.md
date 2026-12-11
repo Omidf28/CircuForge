@@ -34,6 +34,8 @@ Choose **Grid (mm)** to snap dragged components at 0.25, 0.5 or 1 mm.
 Use the coordinate fields and **Move** to place at an exact position.
 With the board focused, the arrow keys move the selected part by the
 grid interval or 0.1 mm when the grid is off.
+Choose **Placement report…** to record coordinates, pins, and geometry
+findings from the current draft in JSON.
 
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the
 workflow. The ZIP also contains SHA-256 values for each payload file in
