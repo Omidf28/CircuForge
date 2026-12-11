@@ -31,6 +31,8 @@ placement. The 3D preview and KiCad exports follow the restored layout.
 Opening a saved layout starts a new editing history.
 The board editor marks unsaved edits and offers to save them before
 opening a different layout or closing the board or desktop.
+Use the **Net** selector to see the pin memberships and dashed
+guides for VIN, VOUT or GND on the current reference placement.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

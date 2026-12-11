@@ -2140,6 +2140,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 2eb7120. All 799 Windows core, 31 withdrawn Windows GUI and nine downloaded-wheel board checks passed. GitHub Actions 48826105217 passed 24 PCB, 14 project and nine desktop board checks. The fresh install and upgrade from 0.4.50 imported both the native-edited PCB and its ZIP and reproduced the same PCB bytes. Independent download verified both receipts and all seven ZIP member checksums.
 
+#### P8-C22 · Codex · Inspect reference net membership in the placement editor
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Add a net selector that lists pin IDs and highlights the selected net's pads and dashed guides on the current placement.
+
+**Deliverable:** Read-only 2D inspection for VIN, VOUT and GND from the reference placement model.
+
+**Acceptance:** Verify all seven pin memberships, coordinate refresh after editing and restoring a placement, and exact PCB bytes while a net is highlighted after fresh install and upgrade.
+
+**Depends on:** P8-C3, P8-C21
+
+**Evidence:** Accepted c289968. All 799 Windows core tests and 32 withdrawn Windows GUI tests passed. GitHub Actions 48829434996 passed ten installed board checks, the Linux minimum-width assertions and native KiCad parity. Fresh Windows installation and upgrade from 0.4.50 verified the VOUT pins after PCB and project ZIP import and reproduced the native export bytes.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

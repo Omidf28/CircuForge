@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Inspect nets in reference board placement — 2026-12-11
+
+P8-C22 adds **Net** selection to the 2D board editor. VIN, VOUT and GND
+show their pin IDs and highlight the corresponding pads and dashed guides.
+The highlights follow moves, rotations, undo, redo and reopened layouts.
+All 799 Windows core and 32 withdrawn Windows GUI tests passed. The
+Linux minimum-width check initially found a two-pixel overflow at the
+default selector state. A shorter guide label fit at minimum width and
+all ten final installed board checks passed. KiCad 9.0.9 reported zero
+schematic parity findings and four expected open connections.
+All ten board checks also passed from the downloaded Windows wheel.
+Fresh installation and upgrade from 0.4.50 highlighted the three VOUT
+pins and reproduced the native PCB bytes after both import paths. A
+separate download verified the two installation receipts and all seven
+ZIP member hashes. The CI ZIP SHA-256 is
+`ade8bfc87c9fac4945b1ab62e89c67cc8e1ffe66d6f8974c1d9566b1d50baf1a`.
+[Board editor instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48829434996) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48829434996/artifacts/16547012640).
+
 ## Import a linked KiCad project ZIP — 2026-12-11
 
 P8-C21 lets **RC board… → Import KiCad…** open either a reference PCB
