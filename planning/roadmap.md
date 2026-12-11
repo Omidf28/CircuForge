@@ -2252,6 +2252,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 2eaf986. All 806 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48877388035 passed seventeen installed board checks and KiCad parity. Fresh installation and upgrade from 0.4.50 verified a moved header against the saved layout and zero change against the matching placement report. Both receipts and all seven payload hashes matched after download.
 
+#### P8-C30 · Codex · Export reference board placement comparisons as CSV
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Save the displayed comparison snapshot as numeric CSV with footprint IDs, both poses and signed differences. Preserve the draft and existing files.
+
+**Deliverable:** Save CSV action in the placement comparison window.
+
+**Acceptance:** Verify decimal precision, signed rotations, cancellation, snapshot stability and refusal to overwrite. Compare CSV bytes from fresh and upgraded Windows installs against the KiCad workflow evidence.
+
+**Depends on:** P8-C29
+
+**Evidence:** Accepted 8aee749. All 807 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48882087584 passed 17 board checks and KiCad parity. The 17 board checks also passed from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 produced the same CSV bytes as the KiCad job and local GUI. The ZIP, both installation receipts and seven payload hashes were independently verified.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

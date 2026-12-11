@@ -2693,6 +2693,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 2eaf986. All 806 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48877388035 passed seventeen installed board checks and KiCad parity. Fresh installation and upgrade from 0.4.50 verified a moved header against the saved layout and zero change against the matching placement report. Both receipts and all seven payload hashes matched after download."
+        },
+        {
+          "id": "P8-C30",
+          "owner": "Codex",
+          "title": "Export reference board placement comparisons as CSV",
+          "action": "Save the displayed comparison snapshot as numeric CSV with footprint IDs, both poses and signed differences. Preserve the draft and existing files.",
+          "deliverable": "Save CSV action in the placement comparison window.",
+          "acceptance": "Verify decimal precision, signed rotations, cancellation, snapshot stability and refusal to overwrite. Compare CSV bytes from fresh and upgraded Windows installs against the KiCad workflow evidence.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C29"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 8aee749. All 807 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48882087584 passed 17 board checks and KiCad parity. The 17 board checks also passed from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 produced the same CSV bytes as the KiCad job and local GUI. The ZIP, both installation receipts and seven payload hashes were independently verified."
         }
       ]
     }
