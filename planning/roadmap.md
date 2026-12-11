@@ -2056,6 +2056,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** GitHub run 48775027605 at 64eabc0 passed native KiCad and Windows packaging. Both wheels and ZIPs matched, all seven payload checksums were verified, and the packaged wheel installed. An independent download and local rebuild matched SHA-256 d5277ae5d339cbd8fd4982643f04f4bb895520fa81ae4ba828c416388f003462. All 787 Windows core tests passed. The prior 0.4.51 handoff still reproduces its recorded hash. See docs/LOCAL_RELEASE.md.
 
+#### P8-C16 · Codex · Verify Windows handoff fresh installation and upgrade in GitHub Actions
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Install the assembled ZIP's wheel in a fresh environment and upgrade a separate 0.4.50 installation with a persisted board layout.
+
+**Deliverable:** Windows CI gate and two installation receipts beside the verified ZIP.
+
+**Acceptance:** Both installed desktop paths must reproduce default and edited native-verified KiCad archives, preserve existing files and clean up withdrawn preview callbacks. Independently verify the downloaded receipts and ZIP.
+
+**Depends on:** P8-C15
+
+**Evidence:** GitHub run 48777149981 at b6c8964 passed seven packaging tests, a fresh wheel install and a 0.4.50 to 0.4.51 upgrade. Both installs reproduced native KiCad project bytes. Independent download verified the two receipts, outer SHA-256 and all seven payload checksums. KiCad found zero schematic parity issues and four expected open connections in both layouts. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

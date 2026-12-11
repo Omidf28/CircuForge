@@ -7,12 +7,22 @@ change the packaging inputs. After native KiCad verification succeeds, a
 Windows runner builds two wheels from separate copies of the same commit
 and compares them. It assembles the ZIP twice, compares the SHA-256 values,
 extracts the first ZIP and rehashes every payload file against
-`CHECKSUMS.sha256`. It also installs and imports the packaged wheel.
+`CHECKSUMS.sha256`.
+
+The Windows job uses the wheel from that ZIP in two isolated Python 3.12
+environments. The fresh installation moves and rotates J1 in the board editor.
+The upgrade first saves a layout using a wheel rebuilt from the accepted 0.4.50
+source (`954bb5c`), then upgrades the same environment and reopens the saved
+layout. Both paths reproduce the default and edited KiCad archives verified
+earlier in the run. The checker also exercises existing-file protection and
+3D preview cleanup with withdrawn Tk windows.
 
 Download **windows-handoff** from a successful run. The artifact contains a
-Windows ZIP, its `.zip.sha256` file and `assembly.json`. To check the
-downloaded ZIP in PowerShell, compare the command's result with the value
-in the adjacent checksum file.
+Windows ZIP, its `.zip.sha256` file and `assembly.json`. Runs with the
+installation checks also include `fresh-install.json` and
+`upgrade-install.json` beside the ZIP. To check the downloaded ZIP in
+PowerShell, compare the command's result with the value in the adjacent
+checksum file.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath ./circuforge-0.4.51-windows-64eabc0.zip
@@ -28,6 +38,16 @@ The first verified run built `circuforge-0.4.51-windows-64eabc0.zip`.
 Both runner builds and a local rebuild from the downloaded inputs verified SHA-256
 `d5277ae5d339cbd8fd4982643f04f4bb895520fa81ae4ba828c416388f003462`.
 All seven payload checksums matched. [Workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48775027605).
+
+Run `48777149981` passed the fresh install and the 0.4.50 → 0.4.51 upgrade.
+An independent download verified both install receipts, the seven payload
+checksums and ZIP SHA-256
+`e36bb1d27befa373f402d035a52c6b3e474b2eb90c5aab6c46ff6f632d1295c9`.
+Both install receipts matched the default and edited native KiCad exports.
+KiCad recorded zero schematic parity findings and four expected unrouted
+connections for each layout.
+[Workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48777149981) ·
+[Windows artifact](https://github.com/Omidf28/CircuForge/actions/runs/48777149981/artifacts/16518477773).
 
 ## Rebuild a Windows handoff
 

@@ -1,5 +1,16 @@
 # CircuForge — portable handoff
 
+## Windows handoff installation checks — 2026-12-11
+
+P8-C16 adds fresh-install and upgrade checks to the Windows package job.
+Run 48777149981 installed the wheel from the assembled ZIP in one clean
+environment and upgraded a separate installation built from accepted 0.4.50
+source. The board editor reopened the saved 0.4.50 layout, reproduced both
+native-verified KiCad exports and closed the 3D preview with its callbacks
+cleared. An independent download matched both install receipts and all seven
+payload hashes. The tests used withdrawn Tk windows.
+[Release instructions and evidence](../docs/LOCAL_RELEASE.md#windows-build-on-github-actions).
+
 ## Windows handoff on GitHub Actions — 2026-12-11
 
 P8-C15 adds a Windows package job after native KiCad verification. Run
