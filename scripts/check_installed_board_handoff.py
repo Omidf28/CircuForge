@@ -1,0 +1,150 @@
+"""Exercise the Windows handoff's installed board editor with withdrawn windows."""
+
+import argparse
+from hashlib import sha256
+from importlib.metadata import version
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import tkinter as tk
+from unittest.mock import patch
+
+import circuforge
+from circuforge.desktop.app import DesktopApp
+from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
+from circuforge.domain.board_placement import load_layout
+
+
+MOVED_HEADER = ("J1", 12.25, 11.5, 90)
+
+
+def move_header(editor):
+    editor.x.set("12.25")
+    editor.y.set("11.5")
+    editor.apply_position()
+    editor.rotate()
+
+
+def check_header(editor):
+    part = editor.active_part
+    assert (part.ref, part.x_mm, part.y_mm, part.rotation_deg) == MOVED_HEADER
+
+
+def save_upgrade_fixture(root, output):
+    editor = build_editor(root)
+    move_header(editor)
+    check_header(editor)
+    with patch.object(filedialog, "asksaveasfilename", return_value=str(output)):
+        editor.save_layout()
+    assert editor.notice.get() == f"Saved {output.name}"
+    assert load_layout(output) == editor.layout
+    root.update_idletasks()
+    assert root.state() == "withdrawn" and not root.winfo_ismapped()
+
+
+def export_and_compare(editor, output, reference):
+    with patch.object(filedialog, "asksaveasfilename", return_value=str(output)):
+        editor.export_project()
+        assert editor.notice.get() == f"Exported {output.name}"
+        data = output.read_bytes()
+        editor.export_project()
+        assert "output already exists" in editor.notice.get()
+        assert output.read_bytes() == data
+    assert data == reference.read_bytes(), f"KiCad export differs from {reference.name}"
+    return sha256(data).hexdigest()
+
+
+def verify_project(root, args, work):
+    real_toplevel = tk.Toplevel
+    windows = []
+
+    def withdrawn_toplevel(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        windows.append(window)
+        return window
+
+    def pending():
+        return set(root.tk.splitlist(root.tk.call("after", "info")))
+
+    with patch.object(tk, "Toplevel", side_effect=withdrawn_toplevel):
+        app = DesktopApp(root, output_root=work / "unused")
+        app.open_reference_board()
+        window, = windows
+        editor, = (child for child in window.winfo_children() if isinstance(child, BoardEditor))
+        sample_hash = export_and_compare(editor, work / "default project.zip", args.sample)
+        prior_hash = None
+        if args.layout is None:
+            move_header(editor)
+        else:
+            prior_hash = sha256(args.layout.read_bytes()).hexdigest()
+            with patch.object(filedialog, "askopenfilename", return_value=str(args.layout)):
+                editor.open_layout()
+            assert editor.notice.get() == f"Opened {args.layout.name}"
+            assert editor.layout == load_layout(args.layout)
+        check_header(editor)
+        edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
+
+        root.update_idletasks()
+        app.canvas.draw_idle()
+        without_preview = pending()
+        editor.open_preview()
+        editor.rotate()
+        assert pending() > without_preview
+        assert all(item.state() == "withdrawn" and not item.winfo_ismapped() for item in [root, *windows])
+        editor.preview.winfo_toplevel().destroy()
+        assert pending() == without_preview
+
+    if args.layout is not None:
+        assert sha256(args.layout.read_bytes()).hexdigest() == prior_hash
+    return {
+        "status": "passed",
+        "mode": "fresh" if args.layout is None else "upgrade",
+        "version": args.version,
+        "prior_layout_sha256": prior_hash,
+        "default_project_sha256": sample_hash,
+        "edited_project_sha256": edited_hash,
+        "existing_exports_preserved": True,
+        "window_mapped": False,
+        "callbacks_after_close": False,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("save-layout")
+    verify = commands.add_parser("verify")
+    verify.add_argument("--sample", type=Path, required=True)
+    verify.add_argument("--edited-sample", type=Path, required=True)
+    verify.add_argument("--layout", type=Path)
+    args = parser.parse_args()
+
+    if sys.flags.optimize:
+        parser.error("Run this check with assertions enabled")
+    assert sys.prefix != sys.base_prefix, "Run this check in an isolated wheel environment"
+    assert Path(circuforge.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+    assert version("circuforge") == circuforge.__version__ == args.version
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        if args.command == "save-layout":
+            save_upgrade_fixture(root, args.output)
+            return
+        with TemporaryDirectory(prefix="circuforge-board-") as work:
+            report = verify_project(root, args, Path(work))
+    finally:
+        root.destroy()
+
+    assert not root.tk.call("after", "info"), "Tk callbacks remained after closing the desktop"
+    with args.output.open("x", encoding="utf-8") as receipt:
+        json.dump(report, receipt, indent=2)
+        receipt.write("\n")
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    main()

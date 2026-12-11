@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/kicad-reference.yml
       - scripts/build_windows_handoff.py
+      - scripts/check_installed_board_handoff.py
       - scripts/check_secrets.py
       - docs/WINDOWS_QUICKSTART.md
       - tests/unit/test_windows_handoff.py
@@ -111,10 +112,14 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    env:
+      UPGRADE_SOURCE: 954bb5c8abbe9cd626ce2c9397ce3aff9381fee3
+      UPGRADE_VERSION: '0.4.50'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
@@ -174,12 +179,43 @@ jobs:
           "$hash  $name" | Set-Content -Encoding ascii "$output.sha256"
           $receipt | Set-Content -Encoding utf8 dist/verified/assembly.json
           "Windows ZIP SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
-      - name: Check the wheel inside the assembled ZIP
+      - name: Build the upgrade baseline from accepted 0.4.50 source
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git archive --format=zip -o dist/upgrade-source.zip $env:UPGRADE_SOURCE
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct $env:UPGRADE_SOURCE).Trim()
+          Expand-Archive -LiteralPath dist/upgrade-source.zip -DestinationPath dist/upgrade-source
+          python -m build --wheel --no-isolation --outdir dist/upgrade-wheel dist/upgrade-source
+      - name: Verify fresh install and upgrade using the packaged wheel
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $script = (Get-Item scripts/check_installed_board_handoff.py).FullName
           $wheel = Get-Item dist/check/*.whl
-          python -m pip install --no-index --no-deps $wheel.FullName
-          if ($LASTEXITCODE) { throw 'Packaged wheel installation failed' }
-          python -I -c 'import circuforge; print(circuforge.__version__)'
+          $baseline = Get-Item "dist/upgrade-wheel/circuforge-${env:UPGRADE_VERSION}-py3-none-any.whl"
+          $release = Get-Content -Raw dist/verified/assembly.json | ConvertFrom-Json
+          $sample = (Get-Item dist/check/examples/rc-lowpass-kicad-project.zip).FullName
+          $edited = (Get-Item dist/kicad/desktop-edited-rc-project.zip).FullName
+          $receiptDir = (Get-Item dist/verified).FullName
+          Set-Location $env:RUNNER_TEMP
+          $env:MPLCONFIGDIR = Join-Path $env:RUNNER_TEMP 'handoff-matplotlib'
+          $layout = Join-Path $env:RUNNER_TEMP 'persisted RC layout.json'
+          $check = @('verify', '--sample', $sample, '--edited-sample', $edited)
+
+          python -m venv handoff-fresh
+          $fresh = './handoff-fresh/Scripts/python.exe'
+          & $fresh -m pip install "$($wheel.FullName)[gui]"
+          & $fresh -m pip check
+          & $fresh -I $script --version $release.version --output "$receiptDir/fresh-install.json" @check
+
+          python -m venv handoff-upgrade
+          $upgrade = './handoff-upgrade/Scripts/python.exe'
+          & $upgrade -m pip install "$($baseline.FullName)[gui]"
+          & $upgrade -m pip check
+          & $upgrade -I $script --version $env:UPGRADE_VERSION --output $layout save-layout
+          & $upgrade -m pip install --upgrade "$($wheel.FullName)[gui]"
+          & $upgrade -m pip check
+          & $upgrade -I $script --version $release.version --output "$receiptDir/upgrade-install.json" @check --layout $layout
+          "Fresh install and upgrade from $env:UPGRADE_VERSION reproduced both KiCad project ZIPs." >> $env:GITHUB_STEP_SUMMARY
       - name: Upload the Windows handoff and SHA-256
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
