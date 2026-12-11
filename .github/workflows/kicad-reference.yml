@@ -10,6 +10,7 @@ on:
       - src/circuforge/synthesis/reference_rc_passives.json
       - src/circuforge/desktop/board_editor.py
       - src/circuforge/desktop/board_preview.py
+      - src/circuforge/desktop/comparison_plot.py
       - src/circuforge/desktop/figure_canvas.py
       - src/circuforge/desktop/app.py
       - src/circuforge/domain/board_placement.py
@@ -45,7 +46,7 @@ jobs:
           kicad-cli version
           /usr/bin/python3 -c 'import pcbnew; print(pcbnew.GetBuildVersion())'
           /usr/bin/python3 -m venv --system-site-packages .venv
-          .venv/bin/python -m pip install . pytest
+          .venv/bin/python -m pip install '.[gui]' pytest
       - name: Check schematic and detect a disconnected pin
         run: |
           mkdir evidence
