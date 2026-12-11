@@ -26,6 +26,8 @@ def release(tmp_path):
     write_zip(source, {
         "pyproject.toml": '[project]\nname = "circuforge"\nversion = "0.4.51"\n',
         "src/circuforge/__init__.py": module,
+        "docs/WINDOWS_QUICKSTART.md": b"# Windows build\n",
+        "examples/fixed-target.json": b'{"cutoff_hz": 1000}',
     }, comment=b"a" * 40)
     wheel = tmp_path / "circuforge-0.4.51-py3-none-any.whl"
     wheel_files = {
@@ -55,16 +57,33 @@ def release(tmp_path):
     return (source, wheel, wheel_files, previous, previous_files, native, project, project_files, parity, report)
 
 
-def run_handoff(release, output, *options):
+def run_handoff(release, output, *options, with_previous=True):
     source, wheel, _, previous, _, native, *_ = release
+    previous_args = []
+    if with_previous:
+        previous_args = ["--previous-release", str(previous),
+                         "--previous-sha256", sha256(previous.read_bytes()).hexdigest()]
     return subprocess.run(
         [sys.executable, str(ROOT / "scripts/build_windows_handoff.py"),
-         "--source", str(source), "--wheel", str(wheel), "--previous-release", str(previous),
-         "--previous-sha256", sha256(previous.read_bytes()).hexdigest(), "--kicad-evidence", str(native),
-         "--kicad-run", "123", "--output", str(output), *options],
+         "--source", str(source), "--wheel", str(wheel), "--kicad-evidence", str(native),
+         "--kicad-run", "123", "--output", str(output), *previous_args, *options],
         cwd=output.parent, env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         capture_output=True, text=True, timeout=15,
     )
+
+
+def test_ci_handoff_uses_committed_inputs_without_a_predecessor(release, tmp_path):
+    output = tmp_path / "ci.zip"
+    rejected = run_handoff(release, output, "--previous-sha256", "a" * 64, with_previous=False)
+    assert rejected.returncode == 2 and "must be supplied together" in rejected.stderr
+    assert not output.exists()
+    result = run_handoff(release, output, with_previous=False)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["previous_release"] is None
+    with ZipFile(output) as archive:
+        assert archive.read("QUICKSTART.md") == b"# Windows build\n"
+        assert archive.read("examples/fixed-target.json") == b'{"cutoff_hz": 1000}'
+        assert "examples/rc-board-layout.json" not in archive.namelist()
 
 
 def test_handoff_repeatability_and_output_protection(release, tmp_path):

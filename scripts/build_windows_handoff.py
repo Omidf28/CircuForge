@@ -59,8 +59,8 @@ def read_predecessor(path: Path, expected_sha256: str) -> tuple[str, dict[str, b
     return version, files
 
 
-def source_and_wheel(source: bytes, wheel_path: Path) -> tuple[str, str, tuple[int, ...], bytes, int]:
-    files = archive_files(source)
+def source_and_wheel(source: bytes, files: dict[str, bytes],
+                     wheel_path: Path) -> tuple[str, str, tuple[int, ...], bytes, int]:
     with ZipFile(BytesIO(source)) as archive:
         commit = archive.comment.decode("ascii")
         date = archive.getinfo("pyproject.toml").date_time[:3]
@@ -120,29 +120,37 @@ def build(args: argparse.Namespace) -> dict:
         raise ValueError("choose a new .zip output filename")
     output = args.output.parent.resolve() / args.output.name
     require_new_path(output)
-    previous_version, old = read_predecessor(args.previous_release, args.previous_sha256)
     source = args.source.read_bytes()
-    commit, version, stamp, wheel, runtime_count = source_and_wheel(source, args.wheel)
-    if tuple(map(int, version.split("."))) <= tuple(map(int, previous_version.split("."))):
-        raise ValueError("source version must be newer than the previous release")
+    source_files = archive_files(source)
+    commit, version, stamp, wheel, runtime_count = source_and_wheel(source, source_files, args.wheel)
     project, parity, kicad_version = read_kicad_evidence(args.kicad_evidence)
-    quickstart = old["QUICKSTART.md"].decode().replace(previous_version, version)
-    quickstart = quickstart.replace(
-        "The board is unrouted. KiCad opens and edits the exported project.",
-        "The board is unrouted. Exports from the same placement produce identical ZIPs.",
-    )
     proof = {
         "version": version, "source": commit, "python": "3.12",
-        "previous_release": {"version": previous_version, "sha256": args.previous_sha256},
+    }
+    if args.previous_release is None:
+        quickstart = source_files["docs/WINDOWS_QUICKSTART.md"]
+        files = {"examples/fixed-target.json": source_files["examples/fixed-target.json"]}
+        proof["previous_release"] = None
+    else:
+        previous_version, old = read_predecessor(args.previous_release, args.previous_sha256)
+        if tuple(map(int, version.split("."))) <= tuple(map(int, previous_version.split("."))):
+            raise ValueError("source version must be newer than the previous release")
+        guide = old["QUICKSTART.md"].decode().replace(previous_version, version)
+        quickstart = guide.replace(
+            "The board is unrouted. KiCad opens and edits the exported project.",
+            "The board is unrouted. Exports from the same placement produce identical ZIPs.",
+        ).encode()
+        files = {name: data for name, data in old.items() if name.startswith(("examples/", "example-"))
+                 or name in {"fixed-target.json", "constraints-tested.txt"}}
+        proof["previous_release"] = {"version": previous_version, "sha256": args.previous_sha256}
+    proof.update({
         "wheel_sha256": sha256(wheel).hexdigest(), "matching_runtime_files": runtime_count,
         "kicad_sample": {"sha256": sha256(project).hexdigest(), "run": args.kicad_run,
                          "version": kicad_version, "parity_findings": 0,
                          "expected_open_connections": 4, "routing": "unrouted"},
-    }
-    files = {name: data for name, data in old.items() if name.startswith(("examples/", "example-"))
-             or name in {"fixed-target.json", "constraints-tested.txt"}}
+    })
     files.update({
-        args.wheel.name: wheel, "CircuForge-source.zip": source, "QUICKSTART.md": quickstart.encode(),
+        args.wheel.name: wheel, "CircuForge-source.zip": source, "QUICKSTART.md": quickstart,
         f"examples/{PROJECT}": project, "examples/rc-lowpass-kicad-parity.json": parity,
         "VERIFICATION.json": (json.dumps(proof, indent=2) + "\n").encode(),
     })
@@ -175,13 +183,15 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True, help="ZIP produced by git archive of the release commit")
     parser.add_argument("--wheel", type=Path, required=True, help="wheel built from that commit")
-    parser.add_argument("--previous-release", type=Path, required=True, help="accepted predecessor Windows ZIP")
-    parser.add_argument("--previous-sha256", required=True, help="predecessor ZIP SHA-256")
+    parser.add_argument("--previous-release", type=Path, help="accepted predecessor Windows ZIP")
+    parser.add_argument("--previous-sha256", help="SHA-256 of the supplied predecessor")
     parser.add_argument("--kicad-evidence", type=Path, required=True, help="extracted rc-lowpass-kicad workflow artifact")
     parser.add_argument("--kicad-run", type=int, required=True, help="GitHub Actions run ID for the evidence")
     parser.add_argument("--output", type=Path, required=True, help="new ZIP to write")
     parser.add_argument("--expected-sha256", help="require this output hash before publishing the ZIP")
     args = parser.parse_args(argv)
+    if (args.previous_release is None) != (args.previous_sha256 is None):
+        parser.error("--previous-release and --previous-sha256 must be supplied together")
     if any(value is not None and not SHA256.fullmatch(value) for value in (args.previous_sha256, args.expected_sha256)):
         parser.error("SHA-256 arguments must use 64 lowercase hexadecimal characters")
     if args.kicad_run < 1:

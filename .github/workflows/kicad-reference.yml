@@ -1,20 +1,16 @@
-name: KiCad reference schematic and board
+name: KiCad reference and Windows handoff
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - .github/workflows/kicad-reference.yml
-      - src/circuforge/synthesis/kicad_rc.py
-      - src/circuforge/synthesis/kicad_board.py
-      - src/circuforge/synthesis/kicad_project.py
-      - src/circuforge/synthesis/reference_rc_passives.json
-      - src/circuforge/desktop/board_editor.py
-      - src/circuforge/desktop/board_preview.py
-      - src/circuforge/desktop/comparison_plot.py
-      - src/circuforge/desktop/figure_canvas.py
-      - src/circuforge/desktop/app.py
-      - src/circuforge/domain/board_placement.py
-      - src/circuforge/domain/component_registry.py
+      - scripts/build_windows_handoff.py
+      - scripts/check_secrets.py
+      - docs/WINDOWS_QUICKSTART.md
+      - tests/unit/test_windows_handoff.py
+      - examples/fixed-target.json
+      - src/circuforge/**
       - scripts/kicad_reference_rc.py
       - scripts/kicad_reference_board.py
       - scripts/check_kicad_placement.py
@@ -107,3 +103,86 @@ jobs:
         with:
           name: rc-lowpass-kicad
           path: evidence/
+
+  windows-handoff:
+    needs: connectivity
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc-lowpass-kicad
+          path: dist/kicad
+      - name: Install build and test tools
+        run: python -m pip install build==1.5.0 setuptools==83.0.0 pytest==9.2.0
+      - name: Test Windows ZIP assembly
+        run: python -m pytest -q tests/unit/test_windows_handoff.py
+      - name: Build and compare wheels from two clean source snapshots
+        run: |
+          git archive --format=zip -o dist/source.zip "$env:GITHUB_SHA"
+          $env:SOURCE_DATE_EPOCH = (git show -s --format=%ct "$env:GITHUB_SHA").Trim()
+          foreach ($copy in @('first', 'second')) {
+            Expand-Archive -LiteralPath dist/source.zip -DestinationPath "dist/$copy/source"
+            python -m build --wheel --no-isolation --outdir "dist/$copy/wheel" "dist/$copy/source"
+            if ($LASTEXITCODE) { throw "Wheel build failed for $copy" }
+          }
+          $first = @(Get-ChildItem dist/first/wheel/*.whl)
+          $second = @(Get-ChildItem dist/second/wheel/*.whl)
+          if ($first.Count -ne 1 -or $second.Count -ne 1 -or
+              (Get-FileHash -LiteralPath $first[0].FullName).Hash -ne
+              (Get-FileHash -LiteralPath $second[0].FullName).Hash) {
+            throw 'Independent Windows wheel builds differ'
+          }
+      - name: Assemble Windows ZIPs and verify SHA-256
+        run: |
+          $env:PYTHONPATH = 'src'
+          $firstWheel = Get-Item dist/first/wheel/*.whl
+          $secondWheel = Get-Item dist/second/wheel/*.whl
+          $stem = $firstWheel.BaseName.Replace('-py3-none-any', '')
+          $name = "$stem-windows-$($env:GITHUB_SHA.Substring(0, 7)).zip"
+          $output = "dist/verified/$name"
+          New-Item -ItemType Directory dist/verified | Out-Null
+          $common = @('--source', 'dist/source.zip', '--kicad-evidence', 'dist/kicad',
+                      '--kicad-run', $env:GITHUB_RUN_ID)
+          $receipt = python scripts/build_windows_handoff.py @common --wheel $firstWheel.FullName --output $output
+          if ($LASTEXITCODE) { throw 'Windows ZIP assembly failed' }
+          $hash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -cne ($receipt | ConvertFrom-Json).archive_sha256) { throw 'ZIP receipt hash mismatch' }
+          $replay = @('--wheel', $secondWheel.FullName, '--output', 'dist/second/verify.zip', '--expected-sha256', $hash)
+          python scripts/build_windows_handoff.py @common @replay
+          if ($LASTEXITCODE -or (Get-FileHash -LiteralPath dist/second/verify.zip).Hash.ToLowerInvariant() -cne $hash) {
+            throw 'Independent Windows ZIP builds differ'
+          }
+          Expand-Archive -LiteralPath $output -DestinationPath dist/check
+          $lines = @(Get-Content -LiteralPath dist/check/CHECKSUMS.sha256)
+          $checked = @(Get-ChildItem dist/check -File -Recurse -Force)
+          if ($lines.Count -ne $checked.Count - 1) { throw 'ZIP checksum count mismatch' }
+          foreach ($line in $lines) {
+            $expected, $nameInZip = $line -split '  ', 2
+            $actual = (Get-FileHash -LiteralPath (Join-Path dist/check $nameInZip)).Hash.ToLowerInvariant()
+            if ($actual -cne $expected) { throw "ZIP member checksum mismatch for $nameInZip" }
+          }
+          "$hash  $name" | Set-Content -Encoding ascii "$output.sha256"
+          $receipt | Set-Content -Encoding utf8 dist/verified/assembly.json
+          "Windows ZIP SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - name: Check the wheel inside the assembled ZIP
+        run: |
+          $wheel = Get-Item dist/check/*.whl
+          python -m pip install --no-index --no-deps $wheel.FullName
+          if ($LASTEXITCODE) { throw 'Packaged wheel installation failed' }
+          python -I -c 'import circuforge; print(circuforge.__version__)'
+      - name: Upload the Windows handoff and SHA-256
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-handoff
+          path: dist/verified/
+          if-no-files-found: error

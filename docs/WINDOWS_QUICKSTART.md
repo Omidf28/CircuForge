@@ -1,0 +1,26 @@
+# CircuForge Windows build
+
+Extract the ZIP and open PowerShell in the extracted folder. Use Python 3.12
+with Tk support for the desktop.
+
+```powershell
+py -3.12 -m venv .venv
+$cfPython = '.\.venv\Scripts\python.exe'
+$wheel = Get-Item -Path './circuforge-*-py3-none-any.whl'
+& $cfPython -m pip install "$($wheel.FullName)[gui]"
+& $cfPython -m pip check
+& $cfPython -m circuforge.desktop
+```
+
+Install ngspice separately and set its console executable in the desktop
+before running a circuit simulation. The bundled `examples/fixed-target.json`
+is a sample circuit request.
+
+Choose **RC board…** for the default placement, then use
+**Export KiCad project…** to save a new project ZIP. To inspect the bundled
+sample, extract `examples/rc-lowpass-kicad-project.zip` and open
+`rc-lowpass.kicad_pro` in KiCad. The sample PCB is unrouted.
+
+Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the
+workflow. The ZIP also contains SHA-256 values for each payload file in
+`CHECKSUMS.sha256`.
