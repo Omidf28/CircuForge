@@ -8,13 +8,10 @@ or from the command line. KiCad 9.0.9 verified schematic
 parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
-The development exporter produces byte-identical KiCad ZIPs for the same
-placement. Native verification matched exports from Windows and Linux.
-
-The local 0.4.50 Windows handoff packages the desktop KiCad export and a
-verified reference project alongside manual placement and the linked 3D
-preview. Fresh installation and upgrade from 0.4.49 passed. See
-docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
+The local 0.4.51 Windows handoff produces byte-identical KiCad ZIPs for
+the same placement. Closing the preview or desktop cancels its pending
+callbacks. Both a fresh install and an upgrade from 0.4.50 verified these
+behaviors. See docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
 
 Phase 8 includes the verified passive registry, KiCad reference
 schematic, manual board placement, linked 3D preview and editable

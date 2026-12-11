@@ -2014,6 +2014,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted d5b31d1 with GUI test configuration at 1576a1f. The previous source reported 59 stale Tcl callbacks during repeated board checks. All 26 Windows GUI checks, 80 repeated board checks, four installed-wheel checks and 780 core tests passed. GitHub run 48770526123 passed grouped GUI and native KiCad checks. The earlier native Windows exit did not recur. See docs/DESKTOP.md.
 
+#### P8-C13 · Codex · Package reproducible KiCad exports and Tk cleanup for Windows
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Build the Windows 0.4.51 handoff with the Tk teardown repair and deterministic KiCad sample.
+
+**Deliverable:** Release ZIP with a verified wheel, updated project, quickstart and SHA-256 checksums.
+
+**Acceptance:** Verify clean installation and upgrade from 0.4.50 using the release ZIP. Preserve the saved layout and verify byte-identical exports and callback cleanup.
+
+**Depends on:** P8-C12
+
+**Evidence:** Accepted 0.4.51 at aa13166. All 780 Windows core tests, 26 grouped installed GUI checks, 27 installed ngspice calls and 72 archive checksums passed. Fresh install and upgrade from 0.4.50 verified the native default and edited projects byte for byte, retained the saved layout, and closed with no pending Tk callbacks. KiCad 9.0.9 run 48771125536 reported zero parity issues and four expected opens. See docs/LOCAL_RELEASE.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -1,5 +1,17 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.51 Windows handoff — 2026-12-11
+
+P8-C13 packages reproducible KiCad exports and the desktop Tk teardown
+repair. Fresh installation and upgrade from 0.4.50 exported byte-identical
+default and edited projects against the native samples, and the upgraded
+installation preserved a saved 0.4.50 layout. The release passed all 780
+Windows core tests and 26 grouped installed interface checks. Both
+installs verified callback cleanup and the 3D preview using withdrawn
+windows.
+[Package and install evidence](../docs/LOCAL_RELEASE.md#circuforge-0451-windows-handoff--2026-12-11) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48771125536).
+
 ## Grouped Windows Tk checks — 2026-12-11
 
 P8-C12 cancels pending embedded Matplotlib draws and the desktop worker

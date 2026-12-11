@@ -62,7 +62,7 @@
   "currentDesktopToleranceChart": "P7-C14 at c3a464b draws the saved target and analytic cutoff range on the desktop gain and phase charts. The 604-test suite, 27 installed CLI/HTTP calls and withdrawn source and installed checks passed. Chart edits preserved limits and measured curves. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopToleranceExport": "P7-C13 at 19ff862 exports the displayed component-tolerance report from the desktop as CLI-compatible JSON. The 604-test suite and 27 installed CLI/HTTP calls passed. Three withdrawn installed exports matched the CLI without new simulations. See docs/DESKTOP.md and planning/HANDOFF.md.",
   "currentDesktopTolerance": "P7-C12 at ec71f1b shows the predicted cutoff interval and saved target coverage for the current desktop measurement. 604 core tests, 27 installed CLI/HTTP calls and withdrawn source and fresh-installed widget checks passed. Reopening saved evidence and changing tolerances made zero simulator calls. See docs/DESKTOP.md and planning/HANDOFF.md.",
-  "currentStableHandoff": "Local 0.4.50 Windows ZIP builds from 954bb5c with desktop KiCad project export and a verified unrouted project sample. All 779 Windows tests, 27 installed CLI/HTTP calls and 72 archive checksums passed. Fresh installation and upgrade from 0.4.49 reproduced the KiCad project and preserved the saved layout. Archive SHA-256 91f61fa241f6f97ba085247d0784bb24b110b231f97362e6f11f8c8b19892756. See docs/LOCAL_RELEASE.md.",
+  "currentStableHandoff": "Local 0.4.51 Windows ZIP builds from aa13166 with reproducible KiCad ZIP export and clean Tk window teardown. All 780 Windows tests, 26 installed interface checks, 27 installed ngspice calls and 72 archive checksums passed. Fresh installation and upgrade from 0.4.50 reproduced the native projects byte for byte and preserved the saved layout. Archive SHA-256 ccccfaa7f0abd294efa72e0117f1bbd04bf9ebef9f1247bad2c692337fd6e70d. See docs/LOCAL_RELEASE.md.",
   "currentNominalE24": "P7-C8 passed phase7-rc-e24-v1 at 56326f8 on codex/rc-e24. Nominal E24 selection and explicit simulation use the existing typed RC pipeline. Accepted evidence includes 573 core tests, 27 standard interface calls, six E24 interface calls and three additional raw-audited manual and withdrawn widget calls. The independent Cartesian check matched in 256 cases. See docs/ANALYTIC_RC.md and planning/HANDOFF.md.",
   "currentLoadedRc": "P7-C9 passed phase7-loaded-rc-v1 at e4785c1 on codex/rc-source-and-load. Explicit simulation measures both RC topologies with series source resistance and shunt load, with cutoff relative to the modeled passband. 595 core tests, 27 standard installed calls, six loaded interface calls, one direct CLI call, two withdrawn GUI calls and three boundary calls passed. See docs/LOADED_RC.md and planning/HANDOFF.md.",
   "currentLoadedDesign": "P7-C10 passed phase7-loaded-design-v1 at 5db131d. The analytic workflow selects continuous or E24 R/C values for the specified source and load, then measures one pair. 601 core tests, 27 standard installed calls, six loaded-design interface calls, one direct optimize call and four withdrawn GUI calls passed. An independent check covered 256 numeric cases. See docs/LOADED_RC.md and planning/HANDOFF.md.",
@@ -2423,6 +2423,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted d5b31d1 with GUI test configuration at 1576a1f. The previous source reported 59 stale Tcl callbacks during repeated board checks. All 26 Windows GUI checks, 80 repeated board checks, four installed-wheel checks and 780 core tests passed. GitHub run 48770526123 passed grouped GUI and native KiCad checks. The earlier native Windows exit did not recur. See docs/DESKTOP.md."
+        },
+        {
+          "id": "P8-C13",
+          "owner": "Codex",
+          "title": "Package reproducible KiCad exports and Tk cleanup for Windows",
+          "action": "Build the Windows 0.4.51 handoff with the Tk teardown repair and deterministic KiCad sample.",
+          "deliverable": "Release ZIP with a verified wheel, updated project, quickstart and SHA-256 checksums.",
+          "acceptance": "Verify clean installation and upgrade from 0.4.50 using the release ZIP. Preserve the saved layout and verify byte-identical exports and callback cleanup.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C12"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 0.4.51 at aa13166. All 780 Windows core tests, 26 grouped installed GUI checks, 27 installed ngspice calls and 72 archive checksums passed. Fresh install and upgrade from 0.4.50 verified the native default and edited projects byte for byte, retained the saved layout, and closed with no pending Tk callbacks. KiCad 9.0.9 run 48771125536 reported zero parity issues and four expected opens. See docs/LOCAL_RELEASE.md."
         }
       ]
     }

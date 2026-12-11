@@ -1,5 +1,33 @@
 # Local handoff bundles
 
+## CircuForge 0.4.51 Windows handoff — 2026-12-11
+
+`Releases/CircuForge-0.4.51-local-aa13166-py312.zip` contains the Python 3.12
+wheel, tracked source, quickstart and measured examples. The 2,616,896-byte
+ZIP has SHA-256
+`ccccfaa7f0abd294efa72e0117f1bbd04bf9ebef9f1247bad2c692337fd6e70d`.
+The checked launcher for this machine is
+`Releases/v0451/Open CircuForge 0.4.51.cmd`.
+
+Open **RC board…**, load `examples/rc-board-layout.json` and choose
+**Export KiCad project…**. Repeating an export for the same layout gives
+identical ZIP bytes. Extract the bundled
+`examples/rc-lowpass-kicad-project.zip` and open `rc-lowpass.kicad_pro` in
+KiCad to view the editable schematic and unrouted two-layer PCB.
+
+Both a fresh install from the ZIP and an upgrade from 0.4.50 regenerated
+the default and edited projects byte for byte against the native KiCad
+outputs. The upgrade preserved a layout saved in 0.4.50. Both installations
+verified the 3D preview and seven pads, cleaned up pending Tk callbacks when
+windows closed, and reproduced the bundled measured CSV.
+All 26 grouped interface checks passed against the installed Windows
+package. The acceptance run passed 780 Windows core tests and 27 installed
+CLI/HTTP ngspice calls, with 18 raw calls audited and nine JSON traces
+matched. All 72 archive checksums and 55 runtime files matched. The two
+wheel builds differed in their `WHEEL` metadata and the corresponding
+`RECORD` entry. See `Releases/v0451/final-proof.json`.
+[Native KiCad verification](https://github.com/Omidf28/CircuForge/actions/runs/48771125536).
+
 ## CircuForge 0.4.50 Windows handoff — 2026-12-11
 
 `Releases/CircuForge-0.4.50-local-954bb5c-py312.zip` contains the Python 3.12
