@@ -9,7 +9,7 @@ parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
 After moving or rotating the reference components in KiCad 9, use
-**RC board… → Import KiCad PCB…** to open the saved board directly. The
+**RC board… → Import KiCad…** to open a saved board or linked project ZIP. The
 desktop marks it as an unsaved layout. The checkout command
 `scripts/import_kicad_placement.py` also accepts a PCB through `pcbnew`.
 

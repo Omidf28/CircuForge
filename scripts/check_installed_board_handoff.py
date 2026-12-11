@@ -56,9 +56,7 @@ def export_and_compare(editor, output, reference):
     return sha256(data).hexdigest()
 
 
-def verify_direct_import(editor, evidence, work):
-    source = evidence / "placement-return-native.kicad_pcb"
-    layout = load_layout(evidence / "placement-return.json")
+def verify_direct_import(editor, source, layout, reference, work):
     before = source.read_bytes()
     with (
         patch.object(filedialog, "askopenfilename", return_value=str(source)),
@@ -67,11 +65,11 @@ def verify_direct_import(editor, evidence, work):
         editor.import_pcb()
     assert editor.layout == layout and editor.notice.get().startswith(f"Imported {source.name}.")
     assert "Unsaved changes" in editor.winfo_toplevel().title()
-    reexport = work / "imported board.kicad_pcb"
+    reexport = work / f"imported {source.stem}.kicad_pcb"
     with patch.object(filedialog, "asksaveasfilename", return_value=str(reexport)):
         editor.export_pcb()
     data = reexport.read_bytes()
-    assert data == (evidence / "placement-return-reexport.kicad_pcb").read_bytes()
+    assert data == reference.read_bytes()
     assert source.read_bytes() == before
     return sha256(data).hexdigest()
 
@@ -106,7 +104,14 @@ def verify_project(root, args, work):
             assert editor.layout == load_layout(args.layout)
         check_header(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
-        import_hash = verify_direct_import(editor, args.kicad_evidence, work) if args.kicad_evidence else None
+        import_hash = zip_import_hash = None
+        if evidence := args.kicad_evidence:
+            layout = load_layout(evidence / "placement-return.json")
+            reference = evidence / "placement-return-reexport.kicad_pcb"
+            import_hash = verify_direct_import(editor, evidence / "placement-return-native.kicad_pcb",
+                                               layout, reference, work)
+            zip_import_hash = verify_direct_import(editor, evidence / "placement-return-project.zip",
+                                                   layout, reference, work)
 
         root.update_idletasks()
         app.canvas.draw_idle()
@@ -128,6 +133,7 @@ def verify_project(root, args, work):
         "default_project_sha256": sample_hash,
         "edited_project_sha256": edited_hash,
         "direct_import_pcb_sha256": import_hash,
+        "zip_import_pcb_sha256": zip_import_hash,
         "existing_exports_preserved": True,
         "window_mapped": False,
         "callbacks_after_close": False,

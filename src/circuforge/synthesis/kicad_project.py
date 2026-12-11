@@ -4,17 +4,57 @@ from importlib.resources import files
 from io import BytesIO
 import json
 from pathlib import Path
+from stat import S_IFMT, S_IFREG
 from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
-from zipfile import ZipFile, ZipInfo
+from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
+from zlib import error as ZlibError
 
 from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.domain.board_placement import BoardLayout
 from circuforge.domain.component_registry import PassiveRegistry
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES, load_kicad_placement, read_kicad_placement
 from circuforge.synthesis.kicad_rc import export_reference_rc
 
 _NAME = "rc-lowpass"
+_BOARD = f"{_NAME}.kicad_pcb"
+_SCHEMATIC = f"{_NAME}.kicad_sch"
+_PROJECT = f"{_NAME}.kicad_pro"
+_PROJECT_MEMBERS = {_BOARD, _SCHEMATIC, _PROJECT}
+_MAX_PROJECT_ZIP_BYTES = 4 * MAX_PCB_BYTES
+
+
+def load_kicad_project_placement(source: Path) -> BoardLayout:
+    """Load placement from a standalone PCB or the CircuForge project ZIP."""
+    if source.suffix.lower() != ".zip":
+        return load_kicad_placement(source)
+    if not source.is_file():
+        raise ValueError("Choose an existing KiCad project ZIP")
+    with source.open("rb") as stream:
+        content = stream.read(_MAX_PROJECT_ZIP_BYTES + 1)
+    if len(content) > _MAX_PROJECT_ZIP_BYTES:
+        raise ValueError("The KiCad project ZIP exceeds the size limit")
+
+    try:
+        with ZipFile(BytesIO(content)) as archive:
+            members = archive.infolist()
+            if len(members) != len(_PROJECT_MEMBERS) or {member.orig_filename for member in members} != _PROJECT_MEMBERS:
+                raise ValueError("Expected the three reference KiCad project files at the ZIP root")
+            if any(
+                member.flag_bits & 1
+                or member.external_attr & 0x10
+                or member.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
+                or S_IFMT(member.external_attr >> 16) not in (0, S_IFREG)
+                or member.file_size > MAX_PCB_BYTES
+                for member in members
+            ):
+                raise ValueError("The KiCad project ZIP has an unsupported or oversized member")
+            with archive.open(_BOARD) as board:
+                data = board.read(MAX_PCB_BYTES + 1)
+    except (BadZipFile, EOFError, RuntimeError, NotImplementedError, ZlibError) as exc:
+        raise ValueError("Could not read the KiCad project ZIP") from exc
+    return read_kicad_placement(data)
 
 
 def load_reference_rc_passives() -> PassiveRegistry:
@@ -34,14 +74,13 @@ def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, out
     archive = BytesIO()
     with TemporaryDirectory(prefix="circuforge-kicad-project-") as workdir:
         root = Path(workdir)
-        schematic = root / f"{_NAME}.kicad_sch"
-        board = root / f"{_NAME}.kicad_pcb"
-        project = f"{_NAME}.kicad_pro"
+        schematic = root / _SCHEMATIC
+        board = root / _BOARD
         export_reference_rc(registry, schematic, symbol_ids=symbol_ids)
         export_reference_board(layout, board, symbol_ids=symbol_ids)
-        descriptor = {"meta": {"filename": project, "version": 1}}
+        descriptor = {"meta": {"filename": _PROJECT, "version": 1}}
         members = (
-            (project, (json.dumps(descriptor, indent=2) + "\n").encode("utf-8")),
+            (_PROJECT, (json.dumps(descriptor, indent=2) + "\n").encode("utf-8")),
             (schematic.name, schematic.read_bytes()),
             (board.name, board.read_bytes()),
         )

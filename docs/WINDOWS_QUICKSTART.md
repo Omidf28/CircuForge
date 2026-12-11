@@ -21,8 +21,9 @@ Choose **RC board…** for the default placement, then use
 sample, extract `examples/rc-lowpass-kicad-project.zip` and open
 `rc-lowpass.kicad_pro` in KiCad. The sample PCB is unrouted.
 
-After saving placement edits in KiCad 9, choose **Import KiCad PCB…**
-in **RC board…** and select the saved reference board. Use
+After saving placement edits in KiCad 9, choose **Import KiCad…**
+in **RC board…** and select the saved reference board or linked project
+ZIP. Use
 **Save layout as…** to keep the imported placement as JSON.
 
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the

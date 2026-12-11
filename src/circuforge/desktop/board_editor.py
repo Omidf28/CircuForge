@@ -10,8 +10,9 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
-from circuforge.synthesis.kicad_placement import load_kicad_placement
-from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
+from circuforge.synthesis.kicad_project import (
+    export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
+)
 
 
 PLACEMENT_HISTORY_LIMIT = 50
@@ -37,7 +38,7 @@ class BoardEditor(ttk.Frame):
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
-        for label, action in (("Open layout…", self.open_layout), ("Import KiCad PCB…", self.import_pcb),
+        for label, action in (("Open layout…", self.open_layout), ("Import KiCad…", self.import_pcb),
                               ("Save layout as…", self.save_layout)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
@@ -236,19 +237,23 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
 
     def open_layout(self):
-        self._open_layout(load_layout, ("CircuForge layout", "*.json"), imported=False)
+        self._open_layout(load_layout, (("CircuForge layout", "*.json"),), imported=False)
 
     def import_pcb(self):
-        self._open_layout(load_kicad_placement, ("KiCad PCB", "*.kicad_pcb"), imported=True)
+        self._open_layout(
+            load_kicad_project_placement,
+            (("KiCad files", ("*.kicad_pcb", "*.zip")), ("KiCad PCB", "*.kicad_pcb"), ("Project ZIP", "*.zip")),
+            imported=True,
+        )
 
-    def _open_layout(self, loader, filetype, *, imported: bool):
-        path = filedialog.askopenfilename(parent=self, filetypes=(filetype,))
+    def _open_layout(self, loader, filetypes, *, imported: bool):
+        path = filedialog.askopenfilename(parent=self, filetypes=filetypes)
         if not path:
             return
         try:
             layout = loader(Path(path))
         except (OSError, ValueError) as exc:
-            action = "import KiCad PCB" if imported else "open layout"
+            action = "import KiCad file" if imported else "open layout"
             self.notice.set(f"Could not {action}. {exc}")
             return
         if self.confirm_leave():

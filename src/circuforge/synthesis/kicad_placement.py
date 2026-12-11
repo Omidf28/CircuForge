@@ -162,6 +162,11 @@ def load_kicad_placement(source: Path) -> BoardLayout:
         raise ValueError("Choose an existing .kicad_pcb file")
     with source.open("rb") as stream:
         data = stream.read(MAX_PCB_BYTES + 1)
+    return read_kicad_placement(data)
+
+
+def read_kicad_placement(data: bytes) -> BoardLayout:
+    """Validate reference PCB bytes from a board file or linked project."""
     if len(data) > MAX_PCB_BYTES:
         raise ValueError("The PCB file exceeds the reference board size limit")
     board = _parse(data.decode("utf-8-sig"))

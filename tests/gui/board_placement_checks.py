@@ -12,6 +12,7 @@ from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialo
 from circuforge.desktop.model import RunEvent
 from circuforge.domain.board_placement import load_layout, reference_layout, save_layout
 from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
 
 
 def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
@@ -467,22 +468,26 @@ def test_close_guards_board_windows_and_deferred_desktop_shutdown(tmp_path, monk
             root.destroy()
 
 
-def test_import_kicad_button_preserves_draft_and_opens_an_unsaved_layout(tmp_path, monkeypatch):
+@pytest.mark.parametrize("extension", [".kicad_pcb", ".zip"])
+def test_import_kicad_button_preserves_draft_and_opens_an_unsaved_layout(tmp_path, monkeypatch, extension):
     root = tk.Tk()
     root.withdraw()
     try:
         editor = build_editor(root)
         root.update_idletasks()
         button, = (widget for widget in editor.file_actions.winfo_children()
-                   if isinstance(widget, ttk.Button) and widget.cget("text") == "Import KiCad PCB…")
+                   if isinstance(widget, ttk.Button) and widget.cget("text") == "Import KiCad…")
         assert editor.file_actions.winfo_reqwidth() <= root.minsize()[0] - 24
         clean_title = root.title()
-        pcb = tmp_path / "Reference board.kicad_pcb"
+        pcb = tmp_path / f"Reference board{extension}"
         expected = editor.layout
-        export_reference_board(expected, pcb)
+        if extension == ".zip":
+            export_reference_project(load_reference_rc_passives(), expected, pcb)
+        else:
+            export_reference_board(expected, pcb)
         editor.rotate()
         draft = editor.layout
-        invalid = tmp_path / "Invalid board.kicad_pcb"
+        invalid = tmp_path / f"Invalid board{extension}"
         invalid.write_text("(kicad_pcb", encoding="utf-8")
 
         def unexpected_prompt(*args, **kwargs):
@@ -494,7 +499,7 @@ def test_import_kicad_button_preserves_draft_and_opens_an_unsaved_layout(tmp_pat
         assert editor.layout == draft
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(invalid))
         button.invoke()
-        assert "Could not import KiCad PCB" in editor.notice.get()
+        assert "Could not import KiCad file" in editor.notice.get()
         assert editor.layout == draft and editor.undo_button.instate(["!disabled"])
 
         monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(pcb))

@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 import runpy
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 
@@ -12,7 +12,9 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_placement import load_kicad_placement
-from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
+from circuforge.synthesis.kicad_project import (
+    export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
+)
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -168,11 +170,18 @@ def test_import_kicad_placement_round_trip(pcbnew, tmp_path, linked, capsys):
     replayed = tmp_path / "Exported again.kicad_pcb"
     export_reference_board(load_layout(staged), replayed)
     _read_board(pcbnew, replayed, _EDITED)
-    if linked and (directory := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE")):
-        evidence = Path(directory)
-        (evidence / "placement-return-native.kicad_pcb").write_bytes(native_bytes)
-        (evidence / "placement-return.json").write_bytes(original)
-        (evidence / "placement-return-reexport.kicad_pcb").write_bytes(replayed.read_bytes())
+    if linked:
+        native_project = tmp_path / "KiCad edited project.zip"
+        with ZipFile(project) as baseline, ZipFile(native_project, "w", compression=ZIP_DEFLATED) as edited:
+            for name in baseline.namelist():
+                edited.writestr(name, native_bytes if name == "rc-lowpass.kicad_pcb" else baseline.read(name))
+        assert load_kicad_project_placement(native_project) == _EDITED
+        if directory := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            evidence = Path(directory)
+            (evidence / "placement-return-native.kicad_pcb").write_bytes(native_bytes)
+            (evidence / "placement-return-project.zip").write_bytes(native_project.read_bytes())
+            (evidence / "placement-return.json").write_bytes(original)
+            (evidence / "placement-return-reexport.kicad_pcb").write_bytes(replayed.read_bytes())
 
 
 @pytest.mark.parametrize(("before", "after", "message"), [
