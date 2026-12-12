@@ -62,6 +62,54 @@ def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
             root.destroy()
 
 
+def test_export_routed_project_only_from_reference_placement(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        editor = build_editor(root)
+        root.update_idletasks()
+        export, = (button for button in editor.grid_selector.master.winfo_children()
+                   if isinstance(button, ttk.Button) and button.cget("text") == "Export routed RC…")
+        assert export.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        target = tmp_path / "routed RC.zip"
+        dialogs = []
+
+        def choose(**options):
+            dialogs.append(options)
+            return "" if len(dialogs) == 1 else str(target)
+
+        monkeypatch.setattr(filedialog, "asksaveasfilename", choose)
+        editor.rotate()
+        export.invoke()
+        assert "original part positions and angles" in editor.notice.get()
+        assert editor.active_part.rotation_deg == 90
+        editor.undo()
+        editor._nudge(SimpleNamespace(keysym="Right"))
+        moved = editor.layout
+        export.invoke()
+        assert not dialogs and editor.layout == moved
+        editor.undo()
+        export.invoke()
+        assert dialogs[0]["initialfile"] == "rc-lowpass-routed-project.zip"
+        assert not target.exists()
+        export.invoke()
+        assert editor.notice.get() == f"Exported {target.name}"
+        original = target.read_bytes()
+        with ZipFile(target) as bundle:
+            assert bundle.testzip() is None
+            assert bundle.read("rc-lowpass.kicad_pcb").count(b"(segment ") == 7
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            assert original == (Path(evidence) / "rc-lowpass-routed-project.zip").read_bytes()
+        export.invoke()
+        assert "output already exists" in editor.notice.get()
+        assert target.read_bytes() == original
+        editor.redo()
+        assert editor.layout == moved
+        assert root.state() == "withdrawn" and not root.winfo_ismapped()
+    finally:
+        root.destroy()
+
+
 def test_export_linked_kicad_project_from_edited_board(tmp_path, monkeypatch):
     root = tk.Tk()
     root.withdraw()

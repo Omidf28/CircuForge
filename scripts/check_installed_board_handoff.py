@@ -71,12 +71,13 @@ def save_upgrade_fixture(root, output):
     assert root.state() == "withdrawn" and not root.winfo_ismapped()
 
 
-def export_and_compare(editor, output, reference):
+def export_and_compare(editor, output, reference, *, routed=False):
+    export = editor.export_routed_project if routed else editor.export_project
     with patch.object(filedialog, "asksaveasfilename", return_value=str(output)):
-        editor.export_project()
+        export()
         assert editor.notice.get() == f"Exported {output.name}"
         data = output.read_bytes()
-        editor.export_project()
+        export()
         assert "output already exists" in editor.notice.get()
         assert output.read_bytes() == data
     assert data == reference.read_bytes(), f"KiCad export differs from {reference.name}"
@@ -202,6 +203,12 @@ def verify_project(root, args, work):
         window, = windows
         editor, = (child for child in window.winfo_children() if isinstance(child, BoardEditor))
         sample_hash = export_and_compare(editor, work / "default project.zip", args.sample)
+        routed_hash = None
+        if args.kicad_evidence:
+            routed_hash = export_and_compare(
+                editor, work / "routed project.zip", args.kicad_evidence / "rc-lowpass-routed-project.zip",
+                routed=True,
+            )
         prior_hash = None
         if args.layout is None:
             move_header(editor)
@@ -263,6 +270,7 @@ def verify_project(root, args, work):
         "version": args.version,
         "prior_layout_sha256": prior_hash,
         "default_project_sha256": sample_hash,
+        "routed_project_sha256": routed_hash,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,
         "placement_report_reopened": report_hash is not None,

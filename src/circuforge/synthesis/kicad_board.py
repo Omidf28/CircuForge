@@ -88,12 +88,16 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     return "\n".join((*lines, "  )"))
 
 
+def supports_reference_route(layout: BoardLayout) -> bool:
+    """The fixed tracks fit only the original pad positions and rotations."""
+    return set(layout.placements) == set(reference_layout().placements)
+
+
 def _reference_tracks(layout: BoardLayout) -> list[str]:
-    reference = reference_layout()
-    if set(layout.placements) != set(reference.placements):
+    if not supports_reference_route(layout):
         raise ValueError("Routed export requires the default reference footprint positions and angles")
 
-    pads = {(part.ref, number): pad for part in reference.placements
+    pads = {(part.ref, number): pad for part in layout.placements
             for number, pad in enumerate(placed_pads(part), 1)}
     tracks = []
     for start_pin, bends, end_pin in _REFERENCE_PATHS:

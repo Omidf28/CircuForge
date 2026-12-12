@@ -13,7 +13,7 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
-from circuforge.synthesis.kicad_board import export_reference_board
+from circuforge.synthesis.kicad_board import export_reference_board, supports_reference_route
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
 )
@@ -89,6 +89,7 @@ class BoardEditor(ttk.Frame):
             )
         compare.configure(menu=self.comparison_menu)
         compare.pack(side="left", padx=(12, 0))
+        ttk.Button(edit_actions, text="Export routed RC…", command=self.export_routed_project).pack(side="right")
 
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
@@ -440,10 +441,20 @@ class BoardEditor(ttk.Frame):
     def export_pcb(self):
         self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
 
-    def export_project(self):
+    def export_routed_project(self):
+        if not supports_reference_route(self.layout):
+            self.notice.set(
+                "Routing needs the original part positions and angles. "
+                "Undo changes or use Export KiCad project for an unrouted board."
+            )
+            return
+        self.export_project(routed=True)
+
+    def export_project(self, *, routed=False):
         self._export_board(
-            "KiCad project", "rc-lowpass.zip", "KiCad project archive",
-            lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path),
+            "KiCad project", "rc-lowpass-routed-project.zip" if routed else "rc-lowpass.zip",
+            "KiCad project archive",
+            lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path, routed=routed),
         )
 
     def export_report(self):
