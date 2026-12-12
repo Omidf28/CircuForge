@@ -10,15 +10,16 @@ from math import ceil, floor
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Pad, geometry_issues, placed_pads,
 )
-from circuforge.domain.board_routing import Trace, Via, reference_traces, supports_reference_route
+from circuforge.domain.board_routing import (
+    DEFAULT_RULES, TRACK_WIDTHS, RoutingRules, Trace, Via, reference_traces, supports_reference_route,
+)
 from circuforge.domain.trace_shortcuts import shorten_traces
 
 Cell = tuple[int, int]
 _STEP = 0.25
 _EDGE = 0.5
-_WIDTH = 0.25
-_CLEARANCE = 0.25
-_INSET = ceil((_EDGE + _WIDTH / 2) / _STEP)
+# Every supported width needs the same three-cell inset on this grid.
+_INSET = ceil((_EDGE + max(TRACK_WIDTHS) / 2) / _STEP)
 _X_MAX = int(BOARD_WIDTH_MM / _STEP) - _INSET
 _Y_MAX = int(BOARD_HEIGHT_MM / _STEP) - _INSET
 _DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
@@ -36,9 +37,8 @@ class Route:
         return self.traces
 
 
-def _pad_obstacle(pad: Pad, radius: float = _WIDTH / 2) -> set[Cell]:
+def _pad_obstacle(pad: Pad, margin: float) -> set[Cell]:
     # Block the complete bounding box, including rounded pad corners.
-    margin = _CLEARANCE + radius
     dx, dy = pad.width_mm / 2 + margin, pad.height_mm / 2 + margin
     return {(x, y)
             for x in range(ceil((pad.x_mm - dx) / _STEP), floor((pad.x_mm + dx) / _STEP) + 1)
@@ -47,6 +47,9 @@ def _pad_obstacle(pad: Pad, radius: float = _WIDTH / 2) -> set[Cell]:
 
 def _connect(tree: set[Cell], target: Cell, blocked: set[Cell]) -> list[Cell]:
     """Multi-source A* with Manhattan distance and a tie preference for straight runs."""
+    if target in blocked or not tree.isdisjoint(blocked):
+        return []
+
     def distance(cell):
         return abs(cell[0] - target[0]) + abs(cell[1] - target[1])
 
@@ -82,7 +85,7 @@ def _connect(tree: set[Cell], target: Cell, blocked: set[Cell]) -> list[Cell]:
     return []
 
 
-def _segments(net: str, paths: list[list[Cell]]) -> list[Trace]:
+def _segments(net: str, paths: list[list[Cell]], width: float) -> list[Trace]:
     # Keep branch junctions as explicit endpoints even on straight runs.
     junctions = {p for path in paths for p in (path[0], path[-1])}
     traces = []
@@ -93,15 +96,17 @@ def _segments(net: str, paths: list[list[Cell]]) -> list[Trace]:
                 continue
             traces.append(Trace(f"auto:{net}:{start}:{end}", net,
                                 (start[0] * _STEP, start[1] * _STEP),
-                                (end[0] * _STEP, end[1] * _STEP), _WIDTH))
+                                (end[0] * _STEP, end[1] * _STEP), width))
             start = end
     return traces
 
 
 def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
-                foreign: set[Cell]) -> Route | None:
+                foreign: set[Cell], rules: RoutingRules) -> Route | None:
     """Connect the SMD tree to J1 through a free via and its plated header pin."""
     header, first, *rest = pins
+    if first in blocked:
+        return None
     tree = {first}
     paths = []
     for target in rest:
@@ -112,13 +117,14 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
         tree.update(path)
 
     # Vias must clear every pad (including the same net) on both faces.
-    radius = Via.diameter_mm / 2
+    radius = rules.via_mm / 2
     inset = ceil((_EDGE + radius) / _STEP)
-    forbidden = set().union(*(_pad_obstacle(pad, radius) for pad in pads))
-    reach = ceil((radius + _WIDTH / 2 + _CLEARANCE) / _STEP) - 1
+    forbidden = set().union(*(_pad_obstacle(pad, radius + rules.clearance_mm) for pad in pads))
+    margin = rules.width_mm / 2 + rules.clearance_mm
+    reach = ceil((radius + margin) / _STEP) - 1
     offsets = range(-reach, reach + 1)
     forbidden.update((x + dx, y + dy) for x, y in foreign for dx in offsets for dy in offsets)
-    bottom = set().union(*(_pad_obstacle(p) for p in pads if p.drill_mm and p.net != net))
+    bottom = set().union(*(_pad_obstacle(p, margin) for p in pads if p.drill_mm and p.net != net))
 
     # Walk outwards from the SMD tree. Only through-hole pads block B.Cu.
     queue = deque(sorted(tree))
@@ -135,9 +141,10 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
             while cell is not None:
                 branch.append(cell)
                 cell = parent[cell]
-            front = _segments(net, [*paths, branch])
-            rear = [replace(t, layer="B.Cu", key="back:" + t.key) for t in _segments(net, [back])]
-            return Route(tuple(front + rear), vias=(Via(net, (x * _STEP, y * _STEP)),))
+            front = _segments(net, [*paths, branch], rules.width_mm)
+            rear = [replace(t, layer="B.Cu", key="back:" + t.key)
+                    for t in _segments(net, [back], rules.width_mm)]
+            return Route(tuple(front + rear), vias=(Via(net, (x * _STEP, y * _STEP), rules.via_mm),))
         for dx, dy in _DIRECTIONS:
             nxt = (x + dx, y + dy)
             if (_INSET <= nxt[0] <= _X_MAX and _INSET <= nxt[1] <= _Y_MAX
@@ -153,9 +160,9 @@ def _score(route: Route) -> float:
 
 
 @lru_cache(maxsize=32)
-def route_layout(layout: BoardLayout, *, allow_via: bool = True) -> Route:
+def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, allow_via: bool = True) -> Route:
     """Return a complete route or an explanation. Never expose a partial net."""
-    if supports_reference_route(layout):
+    if (rules.width_mm, rules.clearance_mm) == (.25, .25) and supports_reference_route(layout):
         return Route(reference_traces(layout))
     if issues := geometry_issues(layout):
         return Route(error="Resolve placement geometry before routing. " + ". ".join(issues))
@@ -170,11 +177,15 @@ def route_layout(layout: BoardLayout, *, allow_via: bool = True) -> Route:
                 return Route(error=f"Move {part.ref}.{number} at least 0.5 mm from the board edge.")
             # All RC pads contain the nearest grid point, even after a quarter turn.
             terminals.setdefault(pad.net, []).append((round(pad.x_mm / _STEP), round(pad.y_mm / _STEP)))
-            obstacles.setdefault(pad.net, set()).update(_pad_obstacle(pad))
+            margin = rules.width_mm / 2 + rules.clearance_mm
+            obstacles.setdefault(pad.net, set()).update(_pad_obstacle(pad, margin))
 
     # Try each of the six net orders. Later nets cannot cross existing copper.
     candidates = []
     fallback = []
+    reach = ceil((rules.width_mm + rules.clearance_mm) / _STEP) - 1
+    offsets = range(-reach, reach + 1)
+    via_enabled = allow_via and rules.allow_via
     for order in permutations(("VOUT", "VIN", "GND")):
         tracks = []
         occupied: set[Cell] = set()
@@ -191,23 +202,23 @@ def route_layout(layout: BoardLayout, *, allow_via: bool = True) -> Route:
                 paths.append(path)
                 tree.update(path)
             if len(paths) != len(targets):
-                if allow_via and net == order[-1] and not candidates:
+                if via_enabled and net == order[-1] and not candidates:
                     fallback.append((tuple(tracks), net, blocked, foreign))
                 break
-            tracks.extend(_segments(net, paths))
+            tracks.extend(_segments(net, paths, rules.width_mm))
             foreign.update(tree)
-            # One empty grid row gives 0.50 mm between trace centre lines.
             occupied.update((x + dx, y + dy) for x, y in tree
-                            for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+                            for dx in offsets for dy in offsets)
         else:
             candidates.append(Route(tuple(tracks)))
     if not candidates:
         for prefix, net, blocked, foreign in fallback:
-            branch = _via_branch(net, terminals[net], pads, blocked, foreign)
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules)
             if branch:
                 candidates.append(Route(prefix + branch.traces, vias=branch.vias))
     if not candidates:
-        return Route(error="No complete route found. Move or rotate a part and retry.")
+        hint = "Move a part or adjust routing settings." if via_enabled else "Allow one via or move a part."
+        return Route(error=f"No complete route found. {hint}")
     route = min(candidates, key=_score)
     fixed = {(x * _STEP, y * _STEP) for cells in terminals.values() for x, y in cells}
-    return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed, _CLEARANCE))
+    return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed, rules.clearance_mm))

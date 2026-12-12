@@ -6,6 +6,33 @@ from typing import Literal
 from circuforge.domain.board_placement import BoardLayout, placed_pads, reference_layout
 
 Point = tuple[float, float]
+TRACK_WIDTHS = (.20, .25, .30, .40, .50)
+CLEARANCES = (.20, .25, .30, .40)
+VIA_DIAMETERS = (.80, 1.00, 1.20)
+
+
+@dataclass(frozen=True)
+class RoutingRules:
+    """Supported RC geometry in millimetres. Keep the drill and board edge fixed."""
+
+    width_mm: float = .25
+    clearance_mm: float = .25
+    via_mm: float = .8
+    allow_via: bool = True
+
+    def __post_init__(self):
+        for name, value, choices in (
+            ("Track width", self.width_mm, TRACK_WIDTHS),
+            ("Copper clearance", self.clearance_mm, CLEARANCES),
+            ("Via diameter", self.via_mm, VIA_DIAMETERS),
+        ):
+            if type(value) not in (int, float) or value not in choices:
+                raise ValueError(f"{name} must be one of {choices} mm")
+        if type(self.allow_via) is not bool:
+            raise ValueError("Via permission must be a boolean")
+
+
+DEFAULT_RULES = RoutingRules()
 
 
 @dataclass(frozen=True)

@@ -248,6 +248,69 @@ def test_rc_via_fallback_under_native_kicad(cli, tmp_path, rx, ry, rotation, cx)
     check("without-via", 1)
 
 
+@pytest.mark.parametrize("mode,width,clearance,diameter", [
+    ("front", .5, .4, .8), ("via", .2, .25, 1.2),
+])
+def test_custom_routing_settings_under_native_kicad(cli, tmp_path, mode, width, clearance, diameter):
+    pcbnew = pytest.importorskip("pcbnew")
+    stem = f"rerouted-settings-{mode}"
+    archive = tmp_path / f"{stem}.zip"
+    args = ["--registry", str(_REGISTRY), "--autoroute", "--width-mm", str(width),
+            "--clearance-mm", str(clearance), "--via-mm", str(diameter), "--output", str(archive)]
+    if mode == "via":
+        saved = tmp_path / "placement.json"
+        save_layout(BoardLayout(placements=(
+            Placement(ref="J1", x_mm=2, y_mm=2),
+            Placement(ref="R1", x_mm=4, y_mm=10),
+            Placement(ref="C1", x_mm=7, y_mm=1.5, rotation_deg=180),
+        )), saved)
+        args += ["--layout", str(saved)]
+        assert _EXPORT([*args, "--front-only"]) == 2 and not archive.exists()
+    else:
+        args.append("--front-only")
+    assert _EXPORT(args) == 0
+    with ZipFile(archive) as bundle:
+        for suffix in ("pro", "sch", "pcb"):
+            name = f"rc-lowpass.kicad_{suffix}"
+            (tmp_path / name).write_bytes(bundle.read(name))
+    path = tmp_path / "rc-lowpass.kicad_pcb"
+    descriptor = tmp_path / "rc-lowpass.kicad_pro"
+    project = json.loads(descriptor.read_bytes())
+    settings, = project["net_settings"]["classes"]
+    assert settings["clearance"] == clearance
+    for stage in ("generated", "resaved"):
+        board = pcbnew.LoadBoard(str(path))
+        tracks = list(board.GetTracks())
+        lines = [t for t in tracks if t.GetClass() == "PCB_TRACK"]
+        holes = [t for t in tracks if t.GetClass() == "PCB_VIA"]
+        assert lines and all(t.GetWidth() == pcbnew.FromMM(width) for t in lines)
+        if mode == "via":
+            hole, = holes
+            assert hole.GetWidth() == pcbnew.FromMM(diameter)
+            assert hole.GetDrillValue() == pcbnew.FromMM(.4)
+            assert {t.GetLayer() for t in lines} == {pcbnew.F_Cu, pcbnew.B_Cu}
+        else:
+            assert not holes and all(t.GetLayer() == pcbnew.F_Cu for t in lines)
+        report = _parity(cli, tmp_path)
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            destination = Path(evidence)
+            shutil.copyfile(tmp_path / "parity.json", destination / f"{stem}-{stage}.json")
+            if stage == "generated":
+                shutil.copyfile(archive, destination / archive.name)
+        assert not report["unconnected_items"] and not report["schematic_parity"]
+        assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
+                   for item in report["violations"]), report["violations"]
+        if stage == "generated":
+            assert pcbnew.SaveBoard(str(path), board)
+    # Prove the native checker reads the project clearance by tightening a test copy.
+    settings["clearance"] = 1.0
+    descriptor.write_text(json.dumps(project), encoding="utf-8")
+    strict = _parity(cli, tmp_path)
+    assert any(item["type"] == "clearance" for item in strict["violations"])
+    if evidence:
+        shutil.copyfile(tmp_path / "parity.json", Path(evidence) / f"{stem}-strict.json")
+
+
 def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli, tmp_path):
     pcbnew = pytest.importorskip("pcbnew")
     archive = tmp_path / "Routed reference.zip"

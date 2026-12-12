@@ -12,6 +12,7 @@ from zlib import error as ZlibError
 
 from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.domain.board_placement import BoardLayout
+from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Via
 from circuforge.domain.component_registry import PassiveRegistry
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES, load_kicad_placement, read_kicad_placement
@@ -65,6 +66,7 @@ def load_reference_rc_passives() -> PassiveRegistry:
 
 def export_reference_project(
     registry: PassiveRegistry, layout: BoardLayout, output: Path, *, routed: bool = False,
+    rules: RoutingRules = DEFAULT_RULES,
 ) -> None:
     """Write a reproducible ZIP with the descriptor and both editable documents."""
     if output.suffix.lower() != ".zip":
@@ -79,8 +81,16 @@ def export_reference_project(
         schematic = root / _SCHEMATIC
         board = root / _BOARD
         export_reference_rc(registry, schematic, symbol_ids=symbol_ids)
-        export_reference_board(layout, board, symbol_ids=symbol_ids, routed=routed)
+        export_reference_board(layout, board, symbol_ids=symbol_ids, routed=routed, rules=rules)
         descriptor = {"meta": {"filename": _PROJECT, "version": 1}}
+        if routed and rules != DEFAULT_RULES:
+            descriptor["net_settings"] = {
+                "meta": {"version": 3},
+                "classes": [{
+                    "name": "Default", "clearance": rules.clearance_mm, "track_width": rules.width_mm,
+                    "via_diameter": rules.via_mm, "via_drill": Via.drill_mm,
+                }],
+            }
         members = (
             (_PROJECT, (json.dumps(descriptor, indent=2) + "\n").encode("utf-8")),
             (schematic.name, schematic.read_bytes()),

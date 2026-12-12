@@ -17,6 +17,7 @@ import circuforge
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
 from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
+from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 
 
 MOVED_HEADER = ("J1", 12.25, 11.5, 90)
@@ -226,6 +227,7 @@ def verify_project(root, args, work):
         assert not editor.canvas.find_withtag("net-guide")
         rerouted_hash = None
         via_hash = None
+        settings_hash = None
         if args.kicad_evidence:
             rerouted_hash = export_and_compare(
                 editor, work / "rerouted project.zip", args.kicad_evidence / "rerouted-J1-12.25.zip",
@@ -239,6 +241,12 @@ def verify_project(root, args, work):
                 editor, work / "two-layer project.zip", args.kicad_evidence / "rerouted-via-4.zip",
                 routed=True,
             )
+            editor.apply_routing_settings(RoutingRules(.2, .25, 1.2))
+            settings_hash = export_and_compare(
+                editor, work / "custom settings.zip", args.kicad_evidence / "rerouted-settings-via.zip",
+                routed=True,
+            )
+            editor.apply_routing_settings(DEFAULT_RULES)
             editor._set_layout(edited_layout)
             assert not editor.canvas.find_withtag("via")
         editor.copper_toggle.invoke()
@@ -297,6 +305,7 @@ def verify_project(root, args, work):
         "routed_project_sha256": routed_hash,
         "rerouted_project_sha256": rerouted_hash,
         "via_project_sha256": via_hash,
+        "settings_project_sha256": settings_hash,
         "copper_overlay_checked": True,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,

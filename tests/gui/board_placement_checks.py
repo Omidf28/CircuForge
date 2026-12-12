@@ -754,6 +754,82 @@ def test_copper_matches_kicad_in_both_views_and_follows_edits(tmp_path, monkeypa
         root.destroy()
 
 
+def test_routing_settings_cancel_apply_block_and_reset(tmp_path, monkeypatch):
+    from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
+
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    try:
+        editor = build_editor(root)
+        editor.open_preview()
+        preview = editor.preview
+        button, = (child for child in editor.file_actions.winfo_children() if child.cget("text") == "Routing…")
+
+        def settings():
+            button.invoke()
+            root.update_idletasks()
+            panel = editor.routing_settings
+            assert not panel.winfo_ismapped()
+            return panel
+
+        def click(panel, text):
+            action, = (b for row in panel.winfo_children() for b in row.winfo_children()
+                       if isinstance(b, ttk.Button) and b.cget("text") == text)
+            action.invoke()
+            root.update_idletasks()
+
+        panel = settings()
+        panel.width_mm.set("0.50")
+        click(panel, "Cancel")
+        assert editor.rules == DEFAULT_RULES and not editor.show_copper.get()
+        layout = BoardLayout(placements=(
+            Placement(ref="J1", x_mm=2, y_mm=2),
+            Placement(ref="R1", x_mm=4, y_mm=10),
+            Placement(ref="C1", x_mm=7, y_mm=1.5, rotation_deg=180),
+        ))
+        editor._set_layout(layout)
+        panel = settings()
+        panel.allow_via.set(False)
+        assert panel.via_selector.instate(["disabled"])
+        click(panel, "Apply")
+        assert "Allow one via" in editor.geometry_notice.get()
+        assert not editor.canvas.find_withtag("trace") and "Copper hidden" in preview.net_notice.get()
+        target = tmp_path / "settings.zip"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(target))
+        editor.export_routed_project()
+        assert not target.exists()
+        panel = settings()
+        assert not panel.allow_via.get()
+        panel.allow_via.set(True)
+        panel.width_mm.set("0.20")
+        panel.via_mm.set("1.20")
+        click(panel, "Apply")
+        assert preview.rules == editor.rules == RoutingRules(.2, .25, 1.2)
+        assert editor.canvas.find_withtag("via:GND") and "B.Cu" in preview.net_notice.get()
+        editor.export_routed_project()
+        with ZipFile(target) as bundle:
+            pcb = bundle.read("rc-lowpass.kicad_pcb")
+            assert b"(width 0.2)" in pcb and b"(size 1.2) (drill 0.4)" in pcb
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            assert target.read_bytes() == (Path(evidence) / "rerouted-settings-via.zip").read_bytes()
+        panel = settings()
+        click(panel, "Defaults")
+        assert editor.rules != DEFAULT_RULES
+        click(panel, "Apply")
+        assert editor.rules == preview.rules == DEFAULT_RULES
+        assert editor.layout == layout and not root.winfo_ismapped()
+    finally:
+        root.destroy()
+
+
 def test_two_layer_preview_follows_filter_and_undo(monkeypatch):
     root = tk.Tk()
     root.withdraw()

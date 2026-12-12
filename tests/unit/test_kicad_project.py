@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import pytest
 
 from circuforge.domain.board_placement import BoardLayout, Pad, Placement, placed_pads, reference_layout
-from circuforge.domain.board_routing import Trace, Via
+from circuforge.domain.board_routing import CLEARANCES, TRACK_WIDTHS, RoutingRules, Trace, Via
 from circuforge.domain.trace_shortcuts import shorten_traces
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.domain.rc_router import route_layout
@@ -90,6 +90,53 @@ def _segment_distance(a, b, c, d):
         return 0
     return min(_point_distance(a, c, d), _point_distance(b, c, d),
                _point_distance(c, a, b), _point_distance(d, a, b))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("width_mm", 0), ("width_mm", .251), ("clearance_mm", float("nan")),
+    ("clearance_mm", -.1), ("via_mm", True), ("via_mm", .4), ("allow_via", 1),
+])
+def test_invalid_routing_settings(field, value):
+    with pytest.raises(ValueError):
+        RoutingRules(**{field: value})
+
+
+@pytest.mark.parametrize("width", TRACK_WIDTHS)
+@pytest.mark.parametrize("clearance", CLEARANCES)
+def test_custom_rules_respect_copper_gaps(width, clearance):
+    layout = reference_layout()
+    rules = RoutingRules(width, clearance, allow_via=False)
+    route = route_layout(layout, rules=rules)
+    assert not route.vias
+    for t in route.require_traces():
+        assert t.width_mm == width and t.layer == "F.Cu"
+        for other in route.traces:
+            if t.net != other.net:
+                assert _segment_distance(t.start, t.end, other.start, other.end) >= width + clearance - 1e-9
+        for part in layout.placements:
+            for pad in placed_pads(part):
+                if pad.net == t.net:
+                    continue
+                corners = [(pad.x_mm + i * pad.width_mm / 2, pad.y_mm + j * pad.height_mm / 2)
+                           for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+                for a, b in zip(corners, corners[1:] + corners[:1]):
+                    assert _segment_distance(t.start, t.end, a, b) >= width / 2 + clearance - 1e-9
+
+
+def test_routing_settings_never_fall_back_to_default_copper(tmp_path):
+    layout = BoardLayout(placements=(
+        Placement(ref="J1", x_mm=2, y_mm=2),
+        Placement(ref="R1", x_mm=4, y_mm=10),
+        Placement(ref="C1", x_mm=7, y_mm=1.5, rotation_deg=180),
+    ))
+    target = tmp_path / "blocked.zip"
+    for rules in (RoutingRules(allow_via=False), RoutingRules(.5, .4, 1.2)):
+        blocked = route_layout(layout, rules=rules)
+        assert blocked.error and not blocked.traces and not blocked.vias
+        with pytest.raises(ValueError, match="No complete route"):
+            export_reference_project(load_reference_rc_passives(), layout, target, routed=True, rules=rules)
+        assert not target.exists()
+    assert route_layout(layout).vias
 
 
 def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):

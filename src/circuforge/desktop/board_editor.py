@@ -8,12 +8,14 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from circuforge.desktop.placement_comparison import show_placement_comparison
+from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
-from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
+from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
+from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
@@ -52,6 +54,8 @@ class BoardEditor(ttk.Frame):
         self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
         self._redo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
         self.preview = None
+        self.rules = DEFAULT_RULES
+        self.routing_settings = None
 
         self.file_actions = ttk.Frame(self)
         self.file_actions.pack(fill="x")
@@ -59,6 +63,7 @@ class BoardEditor(ttk.Frame):
                               ("Save layout as…", self.save_layout)):
             ttk.Button(self.file_actions, text=label, command=action).pack(side="left", padx=(0, 6))
         ttk.Button(self.file_actions, text="3D preview…", command=self.open_preview).pack(side="left")
+        ttk.Button(self.file_actions, text="Routing…", width=9, command=self.open_routing_settings).pack(side="right")
 
         exports = ttk.Frame(self)
         exports.pack(fill="x", pady=(6, 0))
@@ -205,10 +210,10 @@ class BoardEditor(ttk.Frame):
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
-        route = route_layout(self.layout) if self.copper_enabled else None
+        route = route_layout(self.layout, rules=self.rules) if self.copper_enabled else None
         copper = route.traces if route else ()
         if selected_net is None:
-            layers = "F.Cu + B.Cu · 1 via" if route and route.vias else "F.Cu · 0.25 mm"
+            layers = "F.Cu + B.Cu · 1 via" if route and route.vias else f"F.Cu · {self.rules.width_mm:.2f} mm"
             self.net_notice.set(layers if copper else "Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
@@ -374,6 +379,23 @@ class BoardEditor(ttk.Frame):
             self.notice.set("")
             self._set_layout(self._redo.pop())
 
+    def open_routing_settings(self):
+        if self.routing_settings is not None and self.routing_settings.winfo_exists():
+            self.routing_settings.winfo_toplevel().lift()
+            return
+        window = tk.Toplevel(self)
+        self.routing_settings = RoutingSettings(window, self.rules, self.apply_routing_settings)
+        self.routing_settings.pack(fill="both", expand=True)
+
+    def apply_routing_settings(self, rules: RoutingRules):
+        self._end_drag()
+        self.rules = rules
+        self.show_copper.set(True)
+        self.notice.set("")
+        if self.preview is not None and self.preview.winfo_exists():
+            self.preview.rules = rules
+        self._refresh_net()
+
     def open_preview(self):
         from circuforge.desktop.board_preview import BoardPreview
 
@@ -384,7 +406,8 @@ class BoardEditor(ttk.Frame):
         window.title("CircuForge · RC board 3D preview")
         window.geometry("760x580")
         window.minsize(480, 400)
-        self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled)
+        self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled,
+                                    rules=self.rules)
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):
@@ -482,7 +505,7 @@ class BoardEditor(ttk.Frame):
         self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
 
     def export_routed_project(self):
-        if error := route_layout(self.layout).error:
+        if error := route_layout(self.layout, rules=self.rules).error:
             self.notice.set(error)
             return
         self.export_project(routed=True)
@@ -491,7 +514,8 @@ class BoardEditor(ttk.Frame):
         self._export_board(
             "KiCad project", "rc-lowpass-routed-project.zip" if routed else "rc-lowpass.zip",
             "KiCad project archive",
-            lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path, routed=routed),
+            lambda layout, path: export_reference_project(load_reference_rc_passives(), layout, path,
+                                                          routed=routed, rules=self.rules),
         )
 
     def export_report(self):

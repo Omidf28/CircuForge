@@ -11,7 +11,7 @@ from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, geometry_findings, placed_pads,
 )
-from circuforge.domain.board_routing import Trace
+from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import route_layout
 
 BOARD_THICKNESS_MM = 1.6
@@ -89,9 +89,11 @@ def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: 
 
 
 class BoardPreview(ttk.Frame):
-    def __init__(self, parent, layout: BoardLayout, *, net: str | None = None, copper=False):
+    def __init__(self, parent, layout: BoardLayout, *, net: str | None = None, copper=False,
+                 rules: RoutingRules = DEFAULT_RULES):
         super().__init__(parent, padding=10)
         self.layout = layout
+        self.rules = rules
         self.net = net
         self.copper = copper
         self.net_notice = StringVar(self)
@@ -140,7 +142,7 @@ class BoardPreview(ttk.Frame):
         flagged = {ref for finding in findings for ref in finding.refs}
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
-        route = route_layout(self.layout) if self.copper else None
+        route = route_layout(self.layout, rules=self.rules) if self.copper else None
         traces = route.traces if route else ()
         for trace in traces:
             if self.net is None or self.net == trace.net:

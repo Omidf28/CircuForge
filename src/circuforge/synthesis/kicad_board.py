@@ -8,6 +8,7 @@ from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
 )
+from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
@@ -80,8 +81,8 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     return "\n".join((*lines, "  )"))
 
 
-def _reference_tracks(layout: BoardLayout) -> list[str]:
-    route = route_layout(layout)
+def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
+    route = route_layout(layout, rules=rules)
     lines = [
         f'  (segment (start {_mm(trace.start[0])} {_mm(trace.start[1])})'
         f' (end {_mm(trace.end[0])} {_mm(trace.end[1])})'
@@ -100,7 +101,8 @@ def _reference_tracks(layout: BoardLayout) -> list[str]:
 
 
 def export_reference_board(layout: BoardLayout, path: Path, *,
-                           symbol_ids: Mapping[Ref, UUID] | None = None, routed: bool = False) -> None:
+                           symbol_ids: Mapping[Ref, UUID] | None = None, routed: bool = False,
+                           rules: RoutingRules = DEFAULT_RULES) -> None:
     """Write a new .kicad_pcb at one nanometre coordinate resolution."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
@@ -120,7 +122,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         f'  (gr_rect (start 0 0) (end {_mm(BOARD_WIDTH_MM)} {_mm(BOARD_HEIGHT_MM)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',
-        *(_reference_tracks(layout) if routed else ()),
+        *(_reference_tracks(layout, rules) if routed else ()),
         ')',
     ]
     write_new_text(path.parent.resolve() / path.name, "\n".join(lines) + "\n",
