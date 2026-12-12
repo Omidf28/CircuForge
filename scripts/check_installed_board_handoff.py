@@ -203,6 +203,9 @@ def verify_project(root, args, work):
         window, = windows
         editor, = (child for child in window.winfo_children() if isinstance(child, BoardEditor))
         sample_hash = export_and_compare(editor, work / "default project.zip", args.sample)
+        editor.copper_toggle.invoke()
+        assert len(editor.canvas.find_withtag("trace")) == 7
+        assert not editor.canvas.find_withtag("net-guide")
         routed_hash = None
         if args.kicad_evidence:
             routed_hash = export_and_compare(
@@ -219,6 +222,10 @@ def verify_project(root, args, work):
             assert editor.notice.get() == f"Opened {args.layout.name}"
             assert editor.layout == load_layout(args.layout)
         check_header(editor)
+        assert not editor.canvas.find_withtag("trace")
+        assert len(editor.canvas.find_withtag("net-guide")) == 4
+        editor.copper_toggle.invoke()
+        assert not editor.show_copper.get()
         verify_grid(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
         report_hash = comparison_hash = kicad_comparison_hash = None
@@ -271,6 +278,7 @@ def verify_project(root, args, work):
         "prior_layout_sha256": prior_hash,
         "default_project_sha256": sample_hash,
         "routed_project_sha256": routed_hash,
+        "copper_overlay_checked": True,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,
         "placement_report_reopened": report_hash is not None,

@@ -13,7 +13,8 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
-from circuforge.synthesis.kicad_board import export_reference_board, supports_reference_route
+from circuforge.domain.board_routing import reference_traces, supports_reference_route
+from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
 )
@@ -125,7 +126,11 @@ class BoardEditor(ttk.Frame):
         )
         self.net_selector.pack(side="left", padx=(5, 8))
         ttk.Label(board_info, textvariable=self.net_notice).pack(side="left")
-        ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS} layers · top side").pack(side="right")
+        self.show_copper = tk.BooleanVar(self)
+        self.copper_toggle = ttk.Checkbutton(board_info, text="Show copper", variable=self.show_copper,
+                                             command=self._refresh_net)
+        self.copper_toggle.pack(side="right")
+        ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS}L").pack(side="right", padx=6)
         self.selected_net.trace_add("write", self._refresh_net)
         self.grid_choice.trace_add("write", lambda *_: self._draw())
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
@@ -144,7 +149,7 @@ class BoardEditor(ttk.Frame):
     def _refresh_net(self, *_):
         self._draw()
         if self.preview is not None and self.preview.winfo_exists():
-            self.preview.set_net(self.active_net)
+            self.preview.set_display(self.active_net, self.show_copper.get())
 
     def _refresh(self, event=None):
         part = self.active_part
@@ -196,13 +201,24 @@ class BoardEditor(ttk.Frame):
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
+        available = supports_reference_route(self.layout)
+        self.copper_toggle.state(("!disabled" if available or self.show_copper.get() else "disabled",))
+        copper = available and self.show_copper.get()
         if selected_net is None:
-            self.net_notice.set("Dashed lines show connections.")
+            self.net_notice.set("F.Cu · 0.25 mm" if copper else "Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
             pins = endpoints.get(selected_net, [])
             self.net_notice.set(", ".join(pin for pin, _ in pins))
             visible_nets = [(selected_net, pins)]
+        if copper:
+            for trace in reference_traces(self.layout):
+                if selected_net is None or trace.net == selected_net:
+                    canvas.create_line(*xy(*trace.start), *xy(*trace.end), capstyle=tk.ROUND,
+                                       width=max(1, scale * trace.width_mm),
+                                       fill=NET_HIGHLIGHT if selected_net else "#ffb060",
+                                       tags=("trace", f"trace:{trace.net}"))
+            visible_nets = ()
         for net, pins in visible_nets:
             if not pins:
                 continue
@@ -213,7 +229,10 @@ class BoardEditor(ttk.Frame):
                                    dash=(4, 4), width=2 if highlighted else 1, tags=("net-guide", f"net-guide:{net}"))
 
         findings = geometry_findings(self.layout)
-        self.geometry_notice.set(" · ".join(finding.message for finding in findings) or "Placement geometry fits the board.")
+        status = " · ".join(finding.message for finding in findings) or "Placement geometry fits the board."
+        if self.show_copper.get() and not available:
+            status += " Copper hidden until the original layout is restored."
+        self.geometry_notice.set(status)
         flagged = {ref for finding in findings for ref in finding.refs}
         for part, pads, (x1, y1, x2, y2) in parts:
             active = part.ref == self.selected.get()
@@ -221,7 +240,7 @@ class BoardEditor(ttk.Frame):
             outline = "#fde68a" if active else "#bac7c3"
             canvas.create_rectangle(
                 *xy(x1, y1), *xy(x2, y2), outline=GEOMETRY_HIGHLIGHT if warning else outline,
-                fill="#2c5e50", width=1 + int(active) + int(warning),
+                fill="" if copper else "#2c5e50", width=1 + int(active) + int(warning),
                 tags=(f"courtyard:{part.ref}", "geometry-warning" if warning else "courtyard"),
             )
             for index, pad in enumerate(pads, 1):
@@ -344,7 +363,7 @@ class BoardEditor(ttk.Frame):
         window.title("CircuForge · RC board 3D preview")
         window.geometry("760x580")
         window.minsize(480, 400)
-        self.preview = BoardPreview(window, self.layout, net=self.active_net)
+        self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.show_copper.get())
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):

@@ -1,6 +1,7 @@
 """Read-only, millimetre-scale Matplotlib preview of the placement draft."""
 
 from dataclasses import dataclass
+from math import atan2, cos, pi, sin
 from tkinter import StringVar, ttk
 
 from matplotlib.figure import Figure
@@ -10,6 +11,7 @@ from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, geometry_findings, placed_pads,
 )
+from circuforge.domain.board_routing import Trace, reference_traces, supports_reference_route
 
 BOARD_THICKNESS_MM = 1.6
 _HEIGHTS = {"R1": .65, "C1": 1.0, "J1": 2.5}
@@ -30,21 +32,44 @@ def preview_parts(layout: BoardLayout) -> tuple[PreviewPart, ...]:
                  for part in layout.placements)
 
 
-def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: float = 1):
+class _Substrate(Poly3DCollection):
+    def do_3d_projection(self):
+        # The nearest board corner would otherwise occlude copper on the top face.
+        super().do_3d_projection()
+        return float("inf") if self.axes.elev % 360 < 180 else float("-inf")
+
+
+def _trace_face(trace: Trace):
+    """Round-ended copper strip at the front pad surface, in board coordinates."""
+    x1, y1 = trace.start
+    x2, y2 = trace.end
+    heading = atan2(y2 - y1, x2 - x1)
+    radius = trace.width_mm / 2
+    points = []
+    for (x, y), angle in ((trace.start, heading + pi / 2), (trace.end, heading - pi / 2)):
+        for step in range(9):
+            theta = angle + step * pi / 8
+            points.append((x + radius * cos(theta), y + radius * sin(theta), .04))
+    return points
+
+
+def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: float = 1, substrate=False):
     x1, y1, x2, y2 = bounds
     footprint = ((x1, y1), (x2, y1), (x2, y2), (x1, y2))
     bottom = [(x, y, low) for x, y in footprint]
     top = [(x, y, high) for x, y in footprint]
     sides = [[bottom[i], bottom[(i + 1) % 4], top[(i + 1) % 4], top[i]] for i in range(4)]
-    axes.add_collection3d(Poly3DCollection([bottom, *sides, top], facecolors=color, edgecolors="#192a35",
-                                          linewidths=.35, alpha=alpha))
+    collection = _Substrate if substrate else Poly3DCollection
+    axes.add_collection3d(collection([bottom, *sides, top], facecolors=color, edgecolors="#192a35",
+                                     linewidths=.35, alpha=alpha))
 
 
 class BoardPreview(ttk.Frame):
-    def __init__(self, parent, layout: BoardLayout, *, net: str | None = None):
+    def __init__(self, parent, layout: BoardLayout, *, net: str | None = None, copper=False):
         super().__init__(parent, padding=10)
         self.layout = layout
         self.net = net
+        self.copper = copper
         self.net_notice = StringVar(self)
         self.geometry_notice = StringVar(self)
         self.redraw_id = None
@@ -69,8 +94,9 @@ class BoardPreview(ttk.Frame):
         self.layout = layout
         self._schedule_redraw()
 
-    def set_net(self, net: str | None):
+    def set_display(self, net: str | None, copper: bool):
         self.net = net
+        self.copper = copper
         self._schedule_redraw()
 
     def _schedule_redraw(self):
@@ -88,7 +114,16 @@ class BoardPreview(ttk.Frame):
         findings = geometry_findings(self.layout)
         self.geometry_notice.set(" · ".join(finding.message for finding in findings))
         flagged = {ref for finding in findings for ref in finding.refs}
-        _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b")
+        _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
+               substrate=True)
+        routed = self.copper and supports_reference_route(self.layout)
+        if routed:
+            for trace in reference_traces(self.layout):
+                if self.net is None or self.net == trace.net:
+                    axes.add_collection3d(Poly3DCollection(
+                        [_trace_face(trace)], facecolors="#a5f3fc" if self.net else "#ffb060",
+                        edgecolors="none", label=f"F.Cu {trace.net}",
+                    ))
         marked_pads = []
         pin_ids = []
         for part in self.parts:
@@ -112,7 +147,10 @@ class BoardPreview(ttk.Frame):
             x, y, z = zip(*marked_pads, strict=True)
             axes.scatter(x, y, z, color="#a5f3fc", edgecolors="#164e63", depthshade=False,
                          label="Highlighted net pads")
-        self.net_notice.set(f"{self.net} · {', '.join(pin_ids)}" if pin_ids else "")
+        label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
+        if self.copper:
+            label = " · ".join(filter(None, (label, "F.Cu" if routed else "Copper hidden")))
+        self.net_notice.set(label)
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")
         axes.view_init(*view)
         if have_view:

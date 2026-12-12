@@ -2,6 +2,7 @@ import csv
 import json
 import os
 from pathlib import Path
+import re
 from types import SimpleNamespace
 import tkinter as tk
 from tkinter import ttk
@@ -649,6 +650,84 @@ def test_net_inspector_highlights_pins_and_tracks_restored_placement(tmp_path, m
         assert canvas.coords(canvas.find_withtag("net-guide:VOUT")[0]) == moved_guide
         select("All nets")
         assert len(canvas.find_withtag("net-guide")) == 4 and not canvas.find_withtag("highlighted-pad")
+    finally:
+        root.destroy()
+
+
+def test_copper_matches_kicad_in_both_views_and_follows_edits(tmp_path, monkeypatch):
+    from circuforge.desktop import board_preview
+
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+    faces = []
+    make_face = board_preview._trace_face
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    def capture(trace):
+        points = make_face(trace)
+        faces.append(points)
+        return points
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    monkeypatch.setattr(board_preview, "_trace_face", capture)
+    try:
+        editor = build_editor(root)
+        canvas = editor.canvas
+        monkeypatch.setattr(editor, "_transform", lambda: (12, 5, 8))
+        board = tmp_path / "reference.kicad_pcb"
+        export_reference_board(editor.layout, board, routed=True)
+        segments = re.findall(
+            r'\(segment \(start ([\d.]+) ([\d.]+)\) \(end ([\d.]+) ([\d.]+)\)'
+            r' \(width ([\d.]+)\) \(layer "F.Cu"\) \(net (\d+)\)', board.read_text(encoding="utf-8"),
+        )
+        assert len(segments) == 7
+        editor.copper_toggle.invoke()
+        editor.open_preview()
+        preview = editor.preview
+        root.update_idletasks()
+        assert not root.winfo_ismapped() and not preview.winfo_ismapped()
+        assert not canvas.find_withtag("net-guide")
+        assert editor.net_selector.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        for item, face, segment in zip(canvas.find_withtag("trace"), faces, segments, strict=True):
+            x1, y1, x2, y2, width = map(float, segment[:5])
+            net = {"1": "VIN", "2": "VOUT", "3": "GND"}[segment[5]]
+            assert f"trace:{net}" in canvas.gettags(item)
+            assert canvas.coords(item) == pytest.approx((5 + 12*x1, 8 + 12*y1, 5 + 12*x2, 8 + 12*y2))
+            assert float(canvas.itemcget(item, "width")) == pytest.approx(12 * width)
+            for arc, x, y in ((face[:9], x1, y1), (face[9:], x2, y2)):
+                assert len(arc) == 9
+                for px, py, pz in arc:
+                    assert (px - x)**2 + (py - y)**2 == pytest.approx((width / 2)**2)
+                    assert pz == .04
+
+        def copper_labels():
+            root.update_idletasks()
+            return [artist.get_label() for artist in preview.axes.collections
+                    if artist.get_label().startswith("F.Cu ")]
+
+        preview.axes.view_init(elev=37, azim=75)
+        for net, count in (("VIN", 1), ("GND", 2), ("VOUT", 4)):
+            editor.selected_net.set(net)
+            assert copper_labels() == [f"F.Cu {net}"] * count
+            assert len(canvas.find_withtag("trace")) == count
+            assert canvas.find_withtag("trace") == canvas.find_withtag(f"trace:{net}")
+        for edit in (editor.rotate, lambda: editor._nudge(SimpleNamespace(keysym="Left"))):
+            edit()
+            assert not copper_labels() and not canvas.find_withtag("trace")
+            assert len(canvas.find_withtag("net-guide:VOUT")) == 2
+            assert "Copper hidden" in preview.net_notice.get()
+            editor.undo()
+            assert copper_labels() == ["F.Cu VOUT"] * 4
+            assert len(canvas.find_withtag("trace")) == 4
+        editor.copper_toggle.invoke()
+        assert not copper_labels() and not canvas.find_withtag("trace")
+        assert (preview.axes.elev, preview.axes.azim) == (37, 75)
+        assert editor.layout == reference_layout()
     finally:
         root.destroy()
 
