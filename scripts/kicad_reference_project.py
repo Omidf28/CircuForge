@@ -17,7 +17,7 @@ def main(argv=None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--routed-reference", action="store_true",
                       help="include the verified trace layout for the default footprint positions")
-    mode.add_argument("--autoroute", action="store_true", help="route the current RC placement on F.Cu")
+    mode.add_argument("--autoroute", action="store_true", help="route the RC placement, allowing one via if needed")
     parser.add_argument("--output", type=Path, required=True, help="new KiCad project ZIP path")
     args = parser.parse_args(argv)
     try:

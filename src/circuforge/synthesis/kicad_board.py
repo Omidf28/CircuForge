@@ -81,13 +81,22 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
 
 
 def _reference_tracks(layout: BoardLayout) -> list[str]:
-    return [
+    route = route_layout(layout)
+    lines = [
         f'  (segment (start {_mm(trace.start[0])} {_mm(trace.start[1])})'
         f' (end {_mm(trace.end[0])} {_mm(trace.end[1])})'
-        f' (width {_mm(trace.width_mm)}) (layer "F.Cu")'
+        f' (width {_mm(trace.width_mm)}) (layer "{trace.layer}")'
         f' (net {_NET_IDS[trace.net]}) (uuid "{_uuid(trace.key)}"))'
-        for trace in route_layout(layout).require_traces()
+        for trace in route.require_traces()
     ]
+    for via in route.vias:
+        identifier = _uuid(f"via:{via.net}:{via.centre}")
+        lines.append(
+            f'  (via (at {_mm(via.centre[0])} {_mm(via.centre[1])})'
+            f' (size {_mm(via.diameter_mm)}) (drill {_mm(via.drill_mm)})'
+            f' (layers "F.Cu" "B.Cu") (net {_NET_IDS[via.net]}) (uuid "{identifier}"))'
+        )
+    return lines
 
 
 def export_reference_board(layout: BoardLayout, path: Path, *,

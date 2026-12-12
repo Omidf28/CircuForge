@@ -13,7 +13,8 @@ from zipfile import ZipFile
 
 import pytest
 
-from circuforge.domain.board_placement import Placement, reference_layout, save_layout
+from circuforge.domain.board_placement import BoardLayout, Placement, reference_layout, save_layout
+from circuforge.domain.rc_router import route_layout
 from circuforge.synthesis.kicad_board import reference_pad_uuid
 
 pytestmark = pytest.mark.integration
@@ -177,6 +178,61 @@ def test_rerouted_project_under_native_kicad(cli, tmp_path, ref, x, y, angle):
                    for item in report["violations"]), report["violations"]
         if stage == "generated":
             assert pcbnew.SaveBoard(str(board_path), board)
+
+
+@pytest.mark.parametrize("rx,ry,rotation,cx", [(4, 10, 0, 7), (3, 12, 270, 8)])
+def test_rc_via_fallback_under_native_kicad(cli, tmp_path, rx, ry, rotation, cx):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = BoardLayout(placements=(
+        Placement(ref="J1", x_mm=2, y_mm=2),
+        Placement(ref="R1", x_mm=rx, y_mm=ry, rotation_deg=rotation),
+        Placement(ref="C1", x_mm=cx, y_mm=1.5, rotation_deg=180),
+    ))
+    assert route_layout(layout, allow_via=False).error
+    via, = route_layout(layout).vias
+    stem = f"rerouted-via-{rx}"
+    archive = tmp_path / f"{stem}.zip"
+    saved = tmp_path / f"{stem}.json"
+    save_layout(layout, saved)
+    assert _EXPORT(["--registry", str(_REGISTRY), "--layout", str(saved),
+                    "--autoroute", "--output", str(archive)]) == 0
+    with ZipFile(archive) as bundle:
+        for suffix in ("pro", "sch", "pcb"):
+            name = f"rc-lowpass.kicad_{suffix}"
+            (tmp_path / name).write_bytes(bundle.read(name))
+    path = tmp_path / "rc-lowpass.kicad_pcb"
+    original = path.read_text(encoding="utf-8")
+
+    def check(stage, opens):
+        report = _parity(cli, tmp_path)
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            destination = Path(evidence)
+            shutil.copyfile(tmp_path / "parity.json", destination / f"{stem}-{stage}.json")
+            if stage == "generated":
+                for source in (archive, saved):
+                    shutil.copyfile(source, destination / source.name)
+        assert not report["schematic_parity"]
+        assert len(report["unconnected_items"]) == opens, report["unconnected_items"]
+        if not opens:
+            assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
+                       for item in report["violations"]), report["violations"]
+
+    for stage in ("generated", "resaved"):
+        board = pcbnew.LoadBoard(str(path))
+        tracks = list(board.GetTracks())
+        hole, = (t for t in tracks if t.GetClass() == "PCB_VIA")
+        assert hole.GetNetname() == "/GND"
+        assert hole.GetWidth() == pcbnew.FromMM(.8) and hole.GetDrillValue() == pcbnew.FromMM(.4)
+        pos = hole.GetPosition()
+        assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == via.centre
+        assert {t.GetLayer() for t in tracks if t.GetClass() == "PCB_TRACK"
+                and t.GetNetname() == "/GND"} == {pcbnew.F_Cu, pcbnew.B_Cu}
+        check(stage, 0)
+        if stage == "generated":
+            assert pcbnew.SaveBoard(str(path), board)
+    line, = (line for line in original.splitlines(keepends=True) if "(via " in line)
+    path.write_text(original.replace(line, "", 1), encoding="utf-8")
+    check("without-via", 1)
 
 
 def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli, tmp_path):

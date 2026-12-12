@@ -14,7 +14,7 @@ from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
 from circuforge.desktop.model import RunEvent
 from circuforge.desktop.placement_comparison import _draw_overlay
-from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import BoardLayout, Placement, load_layout, reference_layout, save_layout
 from circuforge.evaluation.placement_comparison import compare_placements
 from circuforge.evaluation.placement_report import export_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
@@ -750,6 +750,54 @@ def test_copper_matches_kicad_in_both_views_and_follows_edits(tmp_path, monkeypa
         assert not copper_labels() and not canvas.find_withtag("trace")
         assert (preview.axes.elev, preview.axes.azim) == (37, 75)
         assert editor.layout == reference_layout()
+    finally:
+        root.destroy()
+
+
+def test_two_layer_preview_follows_filter_and_undo(monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    try:
+        editor = build_editor(root)
+        editor._set_layout(BoardLayout(placements=(
+            Placement(ref="J1", x_mm=2, y_mm=2),
+            Placement(ref="R1", x_mm=4, y_mm=10),
+            Placement(ref="C1", x_mm=7, y_mm=1.5, rotation_deg=180),
+        )))
+        editor.copper_toggle.invoke()
+        editor.open_preview()
+        preview = editor.preview
+
+        def labels():
+            root.update_idletasks()
+            return {artist.get_label() for artist in preview.axes.collections}
+
+        assert {"Via F.Cu GND", "Via B.Cu GND", "B.Cu GND"} <= labels()
+        assert editor.canvas.find_withtag("B.Cu") and editor.canvas.find_withtag("via:GND")
+        assert editor.net_selector.master.winfo_reqwidth() <= root.minsize()[0] - 24
+        for elevation in (35, -35):
+            preview.axes.view_init(elev=elevation, azim=60)
+            preview.canvas.draw()
+            substrate = preview.axes.collections[0]
+            back = next(a for a in preview.axes.collections if a.get_label() == "B.Cu GND")
+            assert (back.zorder < substrate.zorder) == (elevation > 0)
+        editor.selected_net.set("VIN")
+        assert "B.Cu GND" not in labels() and not editor.canvas.find_withtag("via")
+        editor.selected_net.set("GND")
+        editor.x.set("20")
+        editor.apply_position()
+        assert "B.Cu GND" not in labels() and not editor.canvas.find_withtag("via")
+        editor.undo()
+        assert "B.Cu GND" in labels() and editor.canvas.find_withtag("via")
+        assert not preview.winfo_ismapped() and not root.winfo_ismapped()
     finally:
         root.destroy()
 

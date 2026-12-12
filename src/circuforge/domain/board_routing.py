@@ -1,6 +1,7 @@
-"""Fixed front-copper geometry for the reference RC placement, in mm."""
+"""Copper geometry and the original reference route, in mm."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from circuforge.domain.board_placement import BoardLayout, placed_pads, reference_layout
 
@@ -14,6 +15,15 @@ class Trace:
     start: Point
     end: Point
     width_mm: float = 0.25
+    layer: Literal["F.Cu", "B.Cu"] = "F.Cu"
+
+
+@dataclass(frozen=True)
+class Via:
+    net: str
+    centre: Point
+    diameter_mm: float = 0.8
+    drill_mm: float = 0.4
 
 
 # Each path connects numbered pads through zero or more fixed bends.

@@ -7,6 +7,7 @@ import pytest
 
 from circuforge.domain.board_placement import BoardLayout, Placement, reference_layout
 from circuforge.domain.component_registry import read_passive_registry
+from circuforge.domain.rc_router import route_layout
 from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
@@ -72,7 +73,6 @@ def test_routed_project_is_reproducible_and_rejects_edge_clearance_failure(tmp_p
 
 def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):
     from circuforge.domain.board_placement import placed_pads
-    from circuforge.domain.rc_router import route_layout
 
     layout = reference_layout().place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
     reordered = BoardLayout(placements=tuple(reversed(layout.placements)))
@@ -99,6 +99,37 @@ def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):
                     dx = max(pad.x_mm - x2, x1 - pad.x_mm) - pad.width_mm / 2
                     dy = max(pad.y_mm - y2, y1 - pad.y_mm) - pad.height_mm / 2
                     assert max(dx, dy) >= .375
+
+
+def test_via_is_only_used_after_front_search_and_clears_pads_and_tracks():
+    from circuforge.domain.board_placement import placed_pads
+
+    layout = BoardLayout(placements=(
+        Placement(ref="J1", x_mm=2, y_mm=2),
+        Placement(ref="R1", x_mm=4, y_mm=10),
+        Placement(ref="C1", x_mm=7, y_mm=1.5, rotation_deg=180),
+    ))
+    front = route_layout(layout, allow_via=False)
+    assert front.error and not front.traces and not front.vias
+    result = route_layout(layout)
+    assert result == route_layout(BoardLayout(placements=tuple(reversed(layout.placements))))
+    via, = result.vias
+    assert via.net == "GND" and via.diameter_mm == .8 and via.drill_mm == .4
+    x, y = via.centre
+    assert .9 <= x <= 39.1 and .9 <= y <= 24.1
+    assert {t.layer for t in result.traces if via.centre in (t.start, t.end)
+            and t.net == via.net} == {"F.Cu", "B.Cu"}
+    for part in layout.placements:
+        for pad in placed_pads(part):
+            assert max(abs(pad.x_mm-x) - pad.width_mm/2, abs(pad.y_mm-y) - pad.height_mm/2) >= .65
+    for track in result.traces:
+        if track.net != via.net:
+            x1, x2 = sorted((track.start[0], track.end[0]))
+            y1, y2 = sorted((track.start[1], track.end[1]))
+            assert max(x1-x, x-x2, y1-y, y-y2) >= .775
+    ordinary = reference_layout().place(Placement(ref="R1", x_mm=18, y_mm=8, rotation_deg=180))
+    assert route_layout(ordinary) == route_layout(ordinary, allow_via=False)
+    assert not route_layout(ordinary).vias
 
 
 def test_project_reexports_identical_bytes_until_the_layout_changes(tmp_path):

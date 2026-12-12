@@ -37,20 +37,43 @@ class _Substrate(Poly3DCollection):
     def do_3d_projection(self):
         # The nearest board corner would otherwise occlude copper on the top face.
         super().do_3d_projection()
+        return 1e6 if self.axes.elev % 360 < 180 else -1e6
+
+
+class _BackCopper(Poly3DCollection):
+    def do_3d_projection(self):
+        super().do_3d_projection()
+        # Draw behind the substrate from above, in front of it from below.
         return float("inf") if self.axes.elev % 360 < 180 else float("-inf")
 
 
+def _ring(axes, centre, diameter, drill, layer, label):
+    """Annular copper around a plated hole on one side of the board."""
+    back = layer == "B.Cu"
+    z = -BOARD_THICKNESS_MM - .05 if back else .05
+    x, y = centre
+
+    def circle(radius):
+        return [(x + radius * cos(i * pi / 12), y + radius * sin(i * pi / 12), z) for i in range(25)]
+
+    outer, inner = circle(diameter / 2), circle(drill / 2)
+    faces = [[outer[i], outer[i + 1], inner[i + 1], inner[i]] for i in range(24)]
+    collection = _BackCopper if back else Poly3DCollection
+    axes.add_collection3d(collection(faces, facecolors="#ffe19a", edgecolors="none", label=label))
+
+
 def _trace_face(trace: Trace):
-    """Round-ended copper strip at the front pad surface, in board coordinates."""
+    """Round-ended strip on the corresponding face, in board coordinates."""
     x1, y1 = trace.start
     x2, y2 = trace.end
     heading = atan2(y2 - y1, x2 - x1)
     radius = trace.width_mm / 2
+    z = .04 if trace.layer == "F.Cu" else -BOARD_THICKNESS_MM - .04
     points = []
     for (x, y), angle in ((trace.start, heading + pi / 2), (trace.end, heading - pi / 2)):
         for step in range(9):
             theta = angle + step * pi / 8
-            points.append((x + radius * cos(theta), y + radius * sin(theta), .04))
+            points.append((x + radius * cos(theta), y + radius * sin(theta), z))
     return points
 
 
@@ -117,13 +140,26 @@ class BoardPreview(ttk.Frame):
         flagged = {ref for finding in findings for ref in finding.refs}
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
-        traces = route_layout(self.layout).traces if self.copper else ()
+        route = route_layout(self.layout) if self.copper else None
+        traces = route.traces if route else ()
         for trace in traces:
             if self.net is None or self.net == trace.net:
-                axes.add_collection3d(Poly3DCollection(
-                    [_trace_face(trace)], facecolors="#a5f3fc" if self.net else "#ffb060",
-                    edgecolors="none", label=f"F.Cu {trace.net}",
+                back = trace.layer == "B.Cu"
+                collection = _BackCopper if back else Poly3DCollection
+                color = "#72baff" if back else ("#a5f3fc" if self.net else "#ffb060")
+                axes.add_collection3d(collection(
+                    [_trace_face(trace)], facecolors=color,
+                    edgecolors="none", label=f"{trace.layer} {trace.net}",
                 ))
+        if route and route.vias:
+            for via in route.vias:
+                if self.net is None or self.net == via.net:
+                    for layer in ("F.Cu", "B.Cu"):
+                        _ring(axes, via.centre, via.diameter_mm, via.drill_mm, layer, f"Via {layer} {via.net}")
+            for part in self.parts:
+                for pad in part.pads:
+                    if pad.drill_mm:
+                        _ring(axes, (pad.x_mm, pad.y_mm), pad.width_mm, pad.drill_mm, "B.Cu", f"Pin {pad.net}")
         marked_pads = []
         pin_ids = []
         for part in self.parts:
@@ -149,7 +185,8 @@ class BoardPreview(ttk.Frame):
                          label="Highlighted net pads")
         label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
         if self.copper:
-            label = " · ".join(filter(None, (label, "F.Cu" if traces else "Copper hidden")))
+            layers = "F.Cu + B.Cu" if route.vias and self.net in (None, route.vias[0].net) else "F.Cu"
+            label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
         self.net_notice.set(label)
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")
         axes.view_init(*view)

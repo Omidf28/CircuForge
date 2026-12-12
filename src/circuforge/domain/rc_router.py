@@ -1,6 +1,7 @@
-"""Bounded single-layer routing for the seven pads of the RC board."""
+"""Front-first routing with a single through-via fallback for the RC board."""
 
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from heapq import heappop, heappush
 from itertools import permutations
@@ -9,7 +10,7 @@ from math import ceil, floor
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Pad, geometry_issues, placed_pads,
 )
-from circuforge.domain.board_routing import Trace, reference_traces, supports_reference_route
+from circuforge.domain.board_routing import Trace, Via, reference_traces, supports_reference_route
 
 Cell = tuple[int, int]
 _STEP = 0.25
@@ -26,6 +27,7 @@ _DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 class Route:
     traces: tuple[Trace, ...] = ()
     error: str = ""
+    vias: tuple[Via, ...] = ()
 
     def require_traces(self) -> tuple[Trace, ...]:
         if self.error:
@@ -33,9 +35,9 @@ class Route:
         return self.traces
 
 
-def _pad_obstacle(pad: Pad) -> set[Cell]:
+def _pad_obstacle(pad: Pad, radius: float = _WIDTH / 2) -> set[Cell]:
     # Block the complete bounding box, including rounded pad corners.
-    margin = _CLEARANCE + _WIDTH / 2
+    margin = _CLEARANCE + radius
     dx, dy = pad.width_mm / 2 + margin, pad.height_mm / 2 + margin
     return {(x, y)
             for x in range(ceil((pad.x_mm - dx) / _STEP), floor((pad.x_mm + dx) / _STEP) + 1)
@@ -95,8 +97,62 @@ def _segments(net: str, paths: list[list[Cell]]) -> list[Trace]:
     return traces
 
 
+def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
+                foreign: set[Cell]) -> Route | None:
+    """Connect the SMD tree to J1 through a free via and its plated header pin."""
+    header, first, *rest = pins
+    tree = {first}
+    paths = []
+    for target in rest:
+        path = _connect(tree, target, blocked)
+        if not path:
+            return None
+        paths.append(path)
+        tree.update(path)
+
+    # Vias must clear every pad (including the same net) on both faces.
+    radius = Via.diameter_mm / 2
+    inset = ceil((_EDGE + radius) / _STEP)
+    forbidden = set().union(*(_pad_obstacle(pad, radius) for pad in pads))
+    reach = ceil((radius + _WIDTH / 2 + _CLEARANCE) / _STEP) - 1
+    offsets = range(-reach, reach + 1)
+    forbidden.update((x + dx, y + dy) for x, y in foreign for dx in offsets for dy in offsets)
+    bottom = set().union(*(_pad_obstacle(p) for p in pads if p.drill_mm and p.net != net))
+
+    # Walk outwards from the SMD tree. Only through-hole pads block B.Cu.
+    queue = deque(sorted(tree))
+    parent: dict[Cell, Cell | None] = dict.fromkeys(tree)
+    while queue:
+        cell = queue.popleft()
+        x, y = cell
+        if (cell not in forbidden and inset <= x <= BOARD_WIDTH_MM / _STEP - inset
+                and inset <= y <= BOARD_HEIGHT_MM / _STEP - inset):
+            back = _connect({header}, cell, bottom)
+            if not back:
+                return None
+            branch = []
+            while cell is not None:
+                branch.append(cell)
+                cell = parent[cell]
+            front = _segments(net, [*paths, branch])
+            rear = [replace(t, layer="B.Cu", key="back:" + t.key) for t in _segments(net, [back])]
+            return Route(tuple(front + rear), vias=(Via(net, (x * _STEP, y * _STEP)),))
+        for dx, dy in _DIRECTIONS:
+            nxt = (x + dx, y + dy)
+            if (_INSET <= nxt[0] <= _X_MAX and _INSET <= nxt[1] <= _Y_MAX
+                    and nxt not in blocked and nxt not in parent):
+                parent[nxt] = cell
+                queue.append(nxt)
+    return None
+
+
+def _score(route: Route) -> float:
+    length = sum(abs(t.end[0] - t.start[0]) + abs(t.end[1] - t.start[1]) for t in route.traces)
+    return length + _STEP * len(route.traces)
+
+
 @lru_cache(maxsize=32)
-def route_layout(layout: BoardLayout) -> Route:
+def route_layout(layout: BoardLayout, *, allow_via: bool = True) -> Route:
     """Return a complete route or an explanation. Never expose a partial net."""
     if supports_reference_route(layout):
         return Route(reference_traces(layout))
@@ -104,8 +160,10 @@ def route_layout(layout: BoardLayout) -> Route:
         return Route(error="Resolve placement geometry before routing. " + ". ".join(issues))
     terminals: dict[str, list[Cell]] = {}
     obstacles: dict[str, set[Cell]] = {}
+    pads = []
     for part in sorted(layout.placements, key=lambda item: ("J1", "R1", "C1").index(item.ref)):
         for number, pad in enumerate(placed_pads(part), 1):
+            pads.append(pad)
             if (min(pad.x_mm, BOARD_WIDTH_MM - pad.x_mm) < _EDGE + pad.width_mm / 2
                     or min(pad.y_mm, BOARD_HEIGHT_MM - pad.y_mm) < _EDGE + pad.height_mm / 2):
                 return Route(error=f"Move {part.ref}.{number} at least 0.5 mm from the board edge.")
@@ -115,9 +173,11 @@ def route_layout(layout: BoardLayout) -> Route:
 
     # Try each of the six net orders. Later nets cannot cross existing copper.
     candidates = []
+    fallback = []
     for order in permutations(("VOUT", "VIN", "GND")):
         tracks = []
         occupied: set[Cell] = set()
+        foreign: set[Cell] = set()
         for net in order:
             blocked = occupied.union(*(cells for name, cells in obstacles.items() if name != net))
             source, *targets = terminals[net]
@@ -130,17 +190,22 @@ def route_layout(layout: BoardLayout) -> Route:
                 paths.append(path)
                 tree.update(path)
             if len(paths) != len(targets):
+                if allow_via and net == order[-1] and not candidates:
+                    fallback.append((tuple(tracks), net, blocked, foreign))
                 break
             tracks.extend(_segments(net, paths))
+            foreign.update(tree)
             # One empty grid row gives 0.50 mm between trace centre lines.
             occupied.update((x + dx, y + dy) for x, y in tree
                             for dx in (-1, 0, 1) for dy in (-1, 0, 1))
         else:
-            candidates.append(tuple(tracks))
+            candidates.append(Route(tuple(tracks)))
     if candidates:
-        def score(traces):
-            length = sum(abs(t.end[0] - t.start[0]) + abs(t.end[1] - t.start[1]) for t in traces)
-            return length + _STEP * len(traces)
-
-        return Route(min(candidates, key=score))
-    return Route(error="No complete front-layer route found. Move or rotate a part and retry.")
+        return min(candidates, key=_score)
+    for prefix, net, blocked, foreign in fallback:
+        branch = _via_branch(net, terminals[net], pads, blocked, foreign)
+        if branch:
+            candidates.append(Route(prefix + branch.traces, vias=branch.vias))
+    if candidates:
+        return min(candidates, key=_score)
+    return Route(error="No complete route found. Move or rotate a part and retry.")

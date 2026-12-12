@@ -208,19 +208,29 @@ class BoardEditor(ttk.Frame):
         route = route_layout(self.layout) if self.copper_enabled else None
         copper = route.traces if route else ()
         if selected_net is None:
-            self.net_notice.set("F.Cu · 0.25 mm" if copper else "Dashed lines show connections.")
+            layers = "F.Cu + B.Cu · 1 via" if route and route.vias else "F.Cu · 0.25 mm"
+            self.net_notice.set(layers if copper else "Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
             pins = endpoints.get(selected_net, [])
             self.net_notice.set(", ".join(pin for pin, _ in pins))
             visible_nets = [(selected_net, pins)]
         if copper:
-            for trace in copper:
+            for trace in sorted(copper, key=lambda t: t.layer):
                 if selected_net is None or trace.net == selected_net:
+                    back = trace.layer == "B.Cu"
+                    color = "#72baff" if back else "#ffb060"
                     canvas.create_line(*xy(*trace.start), *xy(*trace.end), capstyle=tk.ROUND,
                                        width=max(1, scale * trace.width_mm),
-                                       fill=NET_HIGHLIGHT if selected_net else "#ffb060",
-                                       tags=("trace", f"trace:{trace.net}"))
+                                       fill=NET_HIGHLIGHT if selected_net and not back else color,
+                                       tags=("trace", f"trace:{trace.net}", trace.layer))
+            for via in route.vias:
+                if selected_net is None or via.net == selected_net:
+                    x, y = xy(*via.centre)
+                    for diameter, color in ((via.diameter_mm, "#ffe19a"), (via.drill_mm, "#102823")):
+                        radius = scale * diameter / 2
+                        canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="", fill=color,
+                                           tags=("via", f"via:{via.net}"))
             visible_nets = ()
         for net, pins in visible_nets:
             if not pins:
@@ -235,6 +245,8 @@ class BoardEditor(ttk.Frame):
         status = " · ".join(finding.message for finding in findings) or "Placement geometry fits the board."
         if route and route.error:
             status = route.error
+        elif route and route.vias and selected_net in (None, route.vias[0].net):
+            status = f"Blue tracks are on B.Cu. The ring marks the {route.vias[0].net} through via."
         elif self.show_copper.get() and self._drag_start is not None:
             status = "Release to recalculate copper."
         self.geometry_notice.set(status)
