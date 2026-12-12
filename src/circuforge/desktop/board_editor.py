@@ -13,7 +13,7 @@ from circuforge.domain.board_placement import (
     courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
-from circuforge.domain.board_routing import reference_traces, supports_reference_route
+from circuforge.domain.rc_router import route_layout
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
@@ -146,10 +146,14 @@ class BoardEditor(ttk.Frame):
         selected = self.selected_net.get()
         return selected if selected != ALL_NETS else None
 
+    @property
+    def copper_enabled(self):
+        return self.show_copper.get() and self._drag_start is None
+
     def _refresh_net(self, *_):
         self._draw()
         if self.preview is not None and self.preview.winfo_exists():
-            self.preview.set_display(self.active_net, self.show_copper.get())
+            self.preview.set_display(self.active_net, self.copper_enabled)
 
     def _refresh(self, event=None):
         part = self.active_part
@@ -201,9 +205,8 @@ class BoardEditor(ttk.Frame):
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
-        available = supports_reference_route(self.layout)
-        self.copper_toggle.state(("!disabled" if available or self.show_copper.get() else "disabled",))
-        copper = available and self.show_copper.get()
+        route = route_layout(self.layout) if self.copper_enabled else None
+        copper = route.traces if route else ()
         if selected_net is None:
             self.net_notice.set("F.Cu · 0.25 mm" if copper else "Dashed lines show connections.")
             visible_nets = endpoints.items()
@@ -212,7 +215,7 @@ class BoardEditor(ttk.Frame):
             self.net_notice.set(", ".join(pin for pin, _ in pins))
             visible_nets = [(selected_net, pins)]
         if copper:
-            for trace in reference_traces(self.layout):
+            for trace in copper:
                 if selected_net is None or trace.net == selected_net:
                     canvas.create_line(*xy(*trace.start), *xy(*trace.end), capstyle=tk.ROUND,
                                        width=max(1, scale * trace.width_mm),
@@ -230,8 +233,10 @@ class BoardEditor(ttk.Frame):
 
         findings = geometry_findings(self.layout)
         status = " · ".join(finding.message for finding in findings) or "Placement geometry fits the board."
-        if self.show_copper.get() and not available:
-            status += " Copper hidden until the original layout is restored."
+        if route and route.error:
+            status = route.error
+        elif self.show_copper.get() and self._drag_start is not None:
+            status = "Release to recalculate copper."
         self.geometry_notice.set(status)
         flagged = {ref for finding in findings for ref in finding.refs}
         for part, pads, (x1, y1, x2, y2) in parts:
@@ -286,6 +291,8 @@ class BoardEditor(ttk.Frame):
                 self.drag_offset = part.x_mm - x, part.y_mm - y
                 self._drag_start = self.layout
                 self._refresh()
+                if self.preview is not None and self.preview.winfo_exists():
+                    self.preview.set_display(self.active_net, False)
                 break
 
     def _drag(self, event):
@@ -306,6 +313,8 @@ class BoardEditor(ttk.Frame):
         if start is not None and start != self.layout:
             self._remember(start)
             self._refresh_history_buttons()
+        if start is not None and self.show_copper.get():
+            self._refresh_net()
 
     def _remember(self, previous: BoardLayout):
         self._undo.append(previous)
@@ -363,7 +372,7 @@ class BoardEditor(ttk.Frame):
         window.title("CircuForge · RC board 3D preview")
         window.geometry("760x580")
         window.minsize(480, 400)
-        self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.show_copper.get())
+        self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled)
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):
@@ -461,11 +470,8 @@ class BoardEditor(ttk.Frame):
         self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
 
     def export_routed_project(self):
-        if not supports_reference_route(self.layout):
-            self.notice.set(
-                "Routing needs the original part positions and angles. "
-                "Undo changes or use Export KiCad project for an unrouted board."
-            )
+        if error := route_layout(self.layout).error:
+            self.notice.set(error)
             return
         self.export_project(routed=True)
 

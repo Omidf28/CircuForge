@@ -1,0 +1,146 @@
+"""Bounded single-layer routing for the seven pads of the RC board."""
+
+from dataclasses import dataclass
+from functools import lru_cache
+from heapq import heappop, heappush
+from itertools import permutations
+from math import ceil, floor
+
+from circuforge.domain.board_placement import (
+    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Pad, geometry_issues, placed_pads,
+)
+from circuforge.domain.board_routing import Trace, reference_traces, supports_reference_route
+
+Cell = tuple[int, int]
+_STEP = 0.25
+_EDGE = 0.5
+_WIDTH = 0.25
+_CLEARANCE = 0.25
+_INSET = ceil((_EDGE + _WIDTH / 2) / _STEP)
+_X_MAX = int(BOARD_WIDTH_MM / _STEP) - _INSET
+_Y_MAX = int(BOARD_HEIGHT_MM / _STEP) - _INSET
+_DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+
+
+@dataclass(frozen=True)
+class Route:
+    traces: tuple[Trace, ...] = ()
+    error: str = ""
+
+    def require_traces(self) -> tuple[Trace, ...]:
+        if self.error:
+            raise ValueError(self.error)
+        return self.traces
+
+
+def _pad_obstacle(pad: Pad) -> set[Cell]:
+    # Block the complete bounding box, including rounded pad corners.
+    margin = _CLEARANCE + _WIDTH / 2
+    dx, dy = pad.width_mm / 2 + margin, pad.height_mm / 2 + margin
+    return {(x, y)
+            for x in range(ceil((pad.x_mm - dx) / _STEP), floor((pad.x_mm + dx) / _STEP) + 1)
+            for y in range(ceil((pad.y_mm - dy) / _STEP), floor((pad.y_mm + dy) / _STEP) + 1)}
+
+
+def _connect(tree: set[Cell], target: Cell, blocked: set[Cell]) -> list[Cell]:
+    """Multi-source A* with Manhattan distance and a tie preference for straight runs."""
+    def distance(cell):
+        return abs(cell[0] - target[0]) + abs(cell[1] - target[1])
+
+    queue = []
+    cost = {}
+    parent: dict[Cell, Cell | None] = {}
+    for cell in tree:
+        cost[cell] = 0
+        parent[cell] = None
+        heappush(queue, (distance(cell), 0, 0, cell, (0, 0)))
+    while queue:
+        _, negative_steps, bends, cell, previous = heappop(queue)
+        steps = -negative_steps
+        if steps != cost[cell]:
+            continue
+        if cell == target:
+            path = []
+            while cell is not None:
+                path.append(cell)
+                cell = parent[cell]
+            return path
+        for direction in _DIRECTIONS:
+            x, y = cell[0] + direction[0], cell[1] + direction[1]
+            if not (_INSET <= x <= _X_MAX and _INSET <= y <= _Y_MAX):
+                continue
+            nxt = (x, y)
+            if nxt in blocked or cost.get(nxt, steps + 2) <= steps + 1:
+                continue
+            parent[nxt] = cell
+            cost[nxt] = steps + 1
+            turns = bends + int(steps > 0 and direction != previous)
+            heappush(queue, (steps + 1 + distance(nxt), -steps - 1, turns, nxt, direction))
+    return []
+
+
+def _segments(net: str, paths: list[list[Cell]]) -> list[Trace]:
+    # Keep branch junctions as explicit endpoints even on straight runs.
+    junctions = {p for path in paths for p in (path[0], path[-1])}
+    traces = []
+    for path in paths:
+        start = path[0]
+        for i, end in enumerate(path[1:], 1):
+            if end not in junctions and (path[i - 1][0] == path[i + 1][0] or path[i - 1][1] == path[i + 1][1]):
+                continue
+            traces.append(Trace(f"auto:{net}:{start}:{end}", net,
+                                (start[0] * _STEP, start[1] * _STEP),
+                                (end[0] * _STEP, end[1] * _STEP), _WIDTH))
+            start = end
+    return traces
+
+
+@lru_cache(maxsize=32)
+def route_layout(layout: BoardLayout) -> Route:
+    """Return a complete route or an explanation. Never expose a partial net."""
+    if supports_reference_route(layout):
+        return Route(reference_traces(layout))
+    if issues := geometry_issues(layout):
+        return Route(error="Resolve placement geometry before routing. " + ". ".join(issues))
+    terminals: dict[str, list[Cell]] = {}
+    obstacles: dict[str, set[Cell]] = {}
+    for part in sorted(layout.placements, key=lambda item: ("J1", "R1", "C1").index(item.ref)):
+        for number, pad in enumerate(placed_pads(part), 1):
+            if (min(pad.x_mm, BOARD_WIDTH_MM - pad.x_mm) < _EDGE + pad.width_mm / 2
+                    or min(pad.y_mm, BOARD_HEIGHT_MM - pad.y_mm) < _EDGE + pad.height_mm / 2):
+                return Route(error=f"Move {part.ref}.{number} at least 0.5 mm from the board edge.")
+            # All RC pads contain the nearest grid point, even after a quarter turn.
+            terminals.setdefault(pad.net, []).append((round(pad.x_mm / _STEP), round(pad.y_mm / _STEP)))
+            obstacles.setdefault(pad.net, set()).update(_pad_obstacle(pad))
+
+    # Try each of the six net orders. Later nets cannot cross existing copper.
+    candidates = []
+    for order in permutations(("VOUT", "VIN", "GND")):
+        tracks = []
+        occupied: set[Cell] = set()
+        for net in order:
+            blocked = occupied.union(*(cells for name, cells in obstacles.items() if name != net))
+            source, *targets = terminals[net]
+            tree = {source}
+            paths = []
+            for target in targets:
+                path = _connect(tree, target, blocked)
+                if not path:
+                    break
+                paths.append(path)
+                tree.update(path)
+            if len(paths) != len(targets):
+                break
+            tracks.extend(_segments(net, paths))
+            # One empty grid row gives 0.50 mm between trace centre lines.
+            occupied.update((x + dx, y + dy) for x, y in tree
+                            for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+        else:
+            candidates.append(tuple(tracks))
+    if candidates:
+        def score(traces):
+            length = sum(abs(t.end[0] - t.start[0]) + abs(t.end[1] - t.start[1]) for t in traces)
+            return length + _STEP * len(traces)
+
+        return Route(min(candidates, key=score))
+    return Route(error="No complete front-layer route found. Move or rotate a part and retry.")

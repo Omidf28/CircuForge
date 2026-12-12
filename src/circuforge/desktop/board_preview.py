@@ -11,7 +11,8 @@ from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, geometry_findings, placed_pads,
 )
-from circuforge.domain.board_routing import Trace, reference_traces, supports_reference_route
+from circuforge.domain.board_routing import Trace
+from circuforge.domain.rc_router import route_layout
 
 BOARD_THICKNESS_MM = 1.6
 _HEIGHTS = {"R1": .65, "C1": 1.0, "J1": 2.5}
@@ -116,14 +117,13 @@ class BoardPreview(ttk.Frame):
         flagged = {ref for finding in findings for ref in finding.refs}
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
-        routed = self.copper and supports_reference_route(self.layout)
-        if routed:
-            for trace in reference_traces(self.layout):
-                if self.net is None or self.net == trace.net:
-                    axes.add_collection3d(Poly3DCollection(
-                        [_trace_face(trace)], facecolors="#a5f3fc" if self.net else "#ffb060",
-                        edgecolors="none", label=f"F.Cu {trace.net}",
-                    ))
+        traces = route_layout(self.layout).traces if self.copper else ()
+        for trace in traces:
+            if self.net is None or self.net == trace.net:
+                axes.add_collection3d(Poly3DCollection(
+                    [_trace_face(trace)], facecolors="#a5f3fc" if self.net else "#ffb060",
+                    edgecolors="none", label=f"F.Cu {trace.net}",
+                ))
         marked_pads = []
         pin_ids = []
         for part in self.parts:
@@ -149,7 +149,7 @@ class BoardPreview(ttk.Frame):
                          label="Highlighted net pads")
         label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
         if self.copper:
-            label = " · ".join(filter(None, (label, "F.Cu" if routed else "Copper hidden")))
+            label = " · ".join(filter(None, (label, "F.Cu" if traces else "Copper hidden")))
         self.net_notice.set(label)
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")
         axes.view_init(*view)

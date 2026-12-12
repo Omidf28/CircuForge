@@ -131,6 +131,54 @@ def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
             shutil.copyfile(archive, destination / "rc-lowpass-kicad-project.zip")
 
 
+@pytest.mark.parametrize("ref,x,y,angle", [
+    ("J1", 12.25, 11.5, 90),
+    ("R1", 18, 8, 180),
+    ("C1", 4, 19, 270),
+    ("J1", 9.125, 11.25, 90),
+])
+def test_rerouted_project_under_native_kicad(cli, tmp_path, ref, x, y, angle):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = reference_layout().place(Placement(ref=ref, x_mm=x, y_mm=y, rotation_deg=angle))
+    saved = tmp_path / "edited.json"
+    save_layout(layout, saved)
+    stem = f"rerouted-{ref}-{x}"
+    archive = tmp_path / f"{stem}.zip"
+    args = ["--registry", str(_REGISTRY), "--layout", str(saved), "--output", str(archive)]
+    assert _EXPORT([*args, "--routed-reference"]) == 2 and not archive.exists()
+    assert _EXPORT([*args, "--autoroute"]) == 0
+    with ZipFile(archive) as bundle:
+        for suffix in ("pro", "sch", "pcb"):
+            name = f"rc-lowpass.kicad_{suffix}"
+            (tmp_path / name).write_bytes(bundle.read(name))
+    board_path = tmp_path / "rc-lowpass.kicad_pcb"
+    for stage in ("generated", "resaved"):
+        board = pcbnew.LoadBoard(str(board_path))
+        footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
+        for part in layout.placements:
+            footprint = footprints[part.ref]
+            pos = footprint.GetPosition()
+            assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == (part.x_mm, part.y_mm)
+            assert footprint.GetOrientationDegrees() % 360 == -part.rotation_deg % 360
+        assert {t.GetNetname() for t in board.GetTracks()} == {"/VIN", "/VOUT", "/GND"}
+        for track in board.GetTracks():
+            assert track.GetClass() == "PCB_TRACK" and track.GetLayer() == pcbnew.F_Cu
+            assert track.GetWidth() == pcbnew.FromMM(0.25)
+            start, end = track.GetStart(), track.GetEnd()
+            assert (start.x == end.x) != (start.y == end.y)
+        report = _parity(cli, tmp_path)
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            destination = Path(evidence)
+            shutil.copyfile(tmp_path / "parity.json", destination / f"{stem}-{stage}.json")
+            if stage == "generated":
+                shutil.copyfile(archive, destination / archive.name)
+        assert not report["unconnected_items"] and not report["schematic_parity"]
+        assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
+                   for item in report["violations"]), report["violations"]
+        if stage == "generated":
+            assert pcbnew.SaveBoard(str(board_path), board)
+
+
 def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli, tmp_path):
     pcbnew = pytest.importorskip("pcbnew")
     archive = tmp_path / "Routed reference.zip"

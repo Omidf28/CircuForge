@@ -222,8 +222,15 @@ def verify_project(root, args, work):
             assert editor.notice.get() == f"Opened {args.layout.name}"
             assert editor.layout == load_layout(args.layout)
         check_header(editor)
-        assert not editor.canvas.find_withtag("trace")
-        assert len(editor.canvas.find_withtag("net-guide")) == 4
+        assert editor.canvas.find_withtag("trace")
+        assert not editor.canvas.find_withtag("net-guide")
+        rerouted_hash = None
+        if args.kicad_evidence:
+            rerouted_hash = export_and_compare(
+                editor, work / "rerouted project.zip", args.kicad_evidence / "rerouted-J1-12.25.zip",
+                routed=True,
+            )
+            assert rerouted_hash != routed_hash
         editor.copper_toggle.invoke()
         assert not editor.show_copper.get()
         verify_grid(editor)
@@ -278,6 +285,7 @@ def verify_project(root, args, work):
         "prior_layout_sha256": prior_hash,
         "default_project_sha256": sample_hash,
         "routed_project_sha256": routed_hash,
+        "rerouted_project_sha256": rerouted_hash,
         "copper_overlay_checked": True,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,

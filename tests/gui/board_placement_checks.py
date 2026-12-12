@@ -63,7 +63,7 @@ def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
             root.destroy()
 
 
-def test_export_routed_project_only_from_reference_placement(tmp_path, monkeypatch):
+def test_export_routed_project_after_edit_and_reject_invalid_geometry(tmp_path, monkeypatch):
     root = tk.Tk()
     root.withdraw()
     try:
@@ -80,17 +80,17 @@ def test_export_routed_project_only_from_reference_placement(tmp_path, monkeypat
             return "" if len(dialogs) == 1 else str(target)
 
         monkeypatch.setattr(filedialog, "asksaveasfilename", choose)
-        editor.rotate()
+        editor.x.set("0")
+        editor.apply_position()
         export.invoke()
-        assert "original part positions and angles" in editor.notice.get()
-        assert editor.active_part.rotation_deg == 90
+        assert "outside the board" in editor.notice.get()
+        assert not dialogs and editor.active_part.x_mm == 0
         editor.undo()
         editor._nudge(SimpleNamespace(keysym="Right"))
         moved = editor.layout
         export.invoke()
-        assert not dialogs and editor.layout == moved
+        assert len(dialogs) == 1 and editor.layout == moved
         editor.undo()
-        export.invoke()
         assert dialogs[0]["initialfile"] == "rc-lowpass-routed-project.zip"
         assert not target.exists()
         export.invoke()
@@ -106,6 +106,13 @@ def test_export_routed_project_only_from_reference_placement(tmp_path, monkeypat
         assert target.read_bytes() == original
         editor.redo()
         assert editor.layout == moved
+        edited = tmp_path / "rerouted.zip"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(edited))
+        export.invoke()
+        with ZipFile(edited) as bundle:
+            pcb = bundle.read("rc-lowpass.kicad_pcb")
+            assert b"(segment " in pcb and b"(at 7.1 9 0)" in pcb
+        assert edited.read_bytes() != original and editor.layout == moved
         assert root.state() == "withdrawn" and not root.winfo_ismapped()
     finally:
         root.destroy()
@@ -716,14 +723,29 @@ def test_copper_matches_kicad_in_both_views_and_follows_edits(tmp_path, monkeypa
             assert copper_labels() == [f"F.Cu {net}"] * count
             assert len(canvas.find_withtag("trace")) == count
             assert canvas.find_withtag("trace") == canvas.find_withtag(f"trace:{net}")
+        baseline = [canvas.coords(item) for item in canvas.find_withtag("trace")]
         for edit in (editor.rotate, lambda: editor._nudge(SimpleNamespace(keysym="Left"))):
             edit()
-            assert not copper_labels() and not canvas.find_withtag("trace")
-            assert len(canvas.find_withtag("net-guide:VOUT")) == 2
-            assert "Copper hidden" in preview.net_notice.get()
+            labels = copper_labels()
+            assert labels and set(labels) == {"F.Cu VOUT"}
+            assert len(canvas.find_withtag("trace")) == len(labels)
+            assert [canvas.coords(item) for item in canvas.find_withtag("trace")] != baseline
+            assert not canvas.find_withtag("net-guide")
             editor.undo()
             assert copper_labels() == ["F.Cu VOUT"] * 4
             assert len(canvas.find_withtag("trace")) == 4
+        editor._start_drag(SimpleNamespace(x=89, y=116))
+        editor._drag(SimpleNamespace(x=101, y=128))
+        assert not copper_labels() and not canvas.find_withtag("trace")
+        editor._end_drag()
+        assert copper_labels() and canvas.find_withtag("trace")
+        editor.x.set("0")
+        editor.apply_position()
+        assert not copper_labels() and not canvas.find_withtag("trace")
+        assert "Copper hidden" in preview.net_notice.get()
+        assert len(canvas.find_withtag("net-guide:VOUT")) == 2
+        editor.undo()
+        editor.undo()
         editor.copper_toggle.invoke()
         assert not copper_labels() and not canvas.find_withtag("trace")
         assert (preview.axes.elev, preview.axes.azim) == (37, 75)

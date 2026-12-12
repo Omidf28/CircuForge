@@ -78,6 +78,8 @@ jobs:
           path: |
             evidence/rc-lowpass-routed-project.zip
             evidence/project-routed*-parity.json
+            evidence/rerouted-*.zip
+            evidence/rerouted-*.json
           if-no-files-found: error
       - name: Run the grouped withdrawn desktop checks and validate the exported project
         env:

@@ -48,7 +48,7 @@ def test_project_export_with_invalid_geometry_leaves_no_archive(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-def test_routed_project_is_reproducible_and_requires_default_placement(tmp_path):
+def test_routed_project_is_reproducible_and_rejects_edge_clearance_failure(tmp_path):
     registry = load_reference_rc_passives()
     layout = reference_layout()
     routed = tmp_path / "routed.zip"
@@ -63,11 +63,42 @@ def test_routed_project_is_reproducible_and_requires_default_placement(tmp_path)
         assert closed.read("rc-lowpass.kicad_sch") == open_board.read("rc-lowpass.kicad_sch")
         assert closed.read("rc-lowpass.kicad_pcb").count(b"(segment ") == 7
         assert b"(segment " not in open_board.read("rc-lowpass.kicad_pcb")
-    edited = layout.place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
+    edited = layout.place(Placement(ref="R1", x_mm=19, y_mm=1))
     rejected = tmp_path / "edited routed.zip"
-    with pytest.raises(ValueError, match="default reference footprint"):
+    with pytest.raises(ValueError, match="0.5 mm from the board edge"):
         export_reference_project(registry, edited, rejected, routed=True)
     assert not rejected.exists()
+
+
+def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):
+    from circuforge.domain.board_placement import placed_pads
+    from circuforge.domain.rc_router import route_layout
+
+    layout = reference_layout().place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
+    reordered = BoardLayout(placements=tuple(reversed(layout.placements)))
+    traces = route_layout(layout).require_traces()
+    assert traces == route_layout(reordered).require_traces()
+    registry = load_reference_rc_passives()
+    for name, current in (("edited", layout), ("replay", reordered)):
+        export_reference_project(registry, current, tmp_path / f"{name}.zip", routed=True)
+    assert (tmp_path / "edited.zip").read_bytes() == (tmp_path / "replay.zip").read_bytes()
+    for trace in traces:
+        assert trace.width_mm == 0.25
+        x1, x2 = sorted((trace.start[0], trace.end[0]))
+        y1, y2 = sorted((trace.start[1], trace.end[1]))
+        assert (x1 == x2) != (y1 == y2)
+        assert .625 <= x1 <= x2 <= 39.375 and .625 <= y1 <= y2 <= 24.375
+        for other in traces:
+            if trace.net != other.net:
+                a, b = sorted((other.start[0], other.end[0]))
+                c, d = sorted((other.start[1], other.end[1]))
+                assert max(a - x2, x1 - b, c - y2, y1 - d) >= .5
+        for part in layout.placements:
+            for pad in placed_pads(part):
+                if pad.net != trace.net:
+                    dx = max(pad.x_mm - x2, x1 - pad.x_mm) - pad.width_mm / 2
+                    dy = max(pad.y_mm - y2, y1 - pad.y_mm) - pad.height_mm / 2
+                    assert max(dx, dy) >= .375
 
 
 def test_project_reexports_identical_bytes_until_the_layout_changes(tmp_path):

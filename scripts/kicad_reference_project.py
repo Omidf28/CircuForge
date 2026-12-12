@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from circuforge.domain.board_placement import load_layout, reference_layout
+from circuforge.domain.board_routing import supports_reference_route
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.synthesis.kicad_project import export_reference_project
 
@@ -13,14 +14,18 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--layout", type=Path, help="saved placement JSON (default: reference placement)")
-    parser.add_argument("--routed-reference", action="store_true",
-                        help="include the verified trace layout for the default footprint positions")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--routed-reference", action="store_true",
+                      help="include the verified trace layout for the default footprint positions")
+    mode.add_argument("--autoroute", action="store_true", help="route the current RC placement on F.Cu")
     parser.add_argument("--output", type=Path, required=True, help="new KiCad project ZIP path")
     args = parser.parse_args(argv)
     try:
         registry, _ = read_passive_registry(args.registry)
         layout = load_layout(args.layout) if args.layout is not None else reference_layout()
-        export_reference_project(registry, layout, args.output, routed=args.routed_reference)
+        if args.routed_reference and not supports_reference_route(layout):
+            raise ValueError("Use --autoroute for edited placements")
+        export_reference_project(registry, layout, args.output, routed=args.routed_reference or args.autoroute)
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2

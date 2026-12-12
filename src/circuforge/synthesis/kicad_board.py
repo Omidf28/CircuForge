@@ -8,7 +8,7 @@ from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
 )
-from circuforge.domain.board_routing import reference_traces
+from circuforge.domain.rc_router import route_layout
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
@@ -86,7 +86,7 @@ def _reference_tracks(layout: BoardLayout) -> list[str]:
         f' (end {_mm(trace.end[0])} {_mm(trace.end[1])})'
         f' (width {_mm(trace.width_mm)}) (layer "F.Cu")'
         f' (net {_NET_IDS[trace.net]}) (uuid "{_uuid(trace.key)}"))'
-        for trace in reference_traces(layout)
+        for trace in route_layout(layout).require_traces()
     ]
 
 
