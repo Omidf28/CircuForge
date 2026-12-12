@@ -1,5 +1,37 @@
 # CircuForge — portable handoff
 
+## Edited RC routing — 2026-12-12
+
+P8-C39 supersedes the fixed-placement limit for **Show copper** and
+**Export routed RC…**. The original board keeps its verified route.
+The CLI retains the strict `--routed-reference` switch and adds
+[`--autoroute` for saved layouts](../docs/KICAD_REFERENCE.md#reroute-an-edited-rc-layout).
+Only the RC front layer is routed. The grid search can fail and leaves
+the ordinary placement exports available for geometrically valid layouts.
+
+[Build 32caa2d](https://github.com/Omidf28/CircuForge/actions/runs/49013986492)
+passed 21 project checks and 21 withdrawn board checks. KiCad 9.0.9
+verified pad connectivity, schematic parity and design rules before and
+after a native save. Each report retained the three known missing
+library warnings. The [four edited projects and reports](https://github.com/Omidf28/CircuForge/actions/runs/49013986492/artifacts/16633363885)
+cover J1 at (12.25, 11.5) and (9.125, 11.25) rotated 90°, R1 at
+(18, 8) rotated 180° and C1 at (4, 19) rotated 270°. Each fixture
+changes one part. All four local CLI ZIPs matched the native inputs.
+
+Using the local pytest setup below, 810 core tests passed with two
+warnings, along with 43 withdrawn GUI tests. A separate local geometry
+probe (seed 39, 150 placements) found 76 connected routes, 64 invalid
+placements and 10 pad-edge rejections. Only the four selected edits
+were checked by native KiCad. No visual inspection was performed.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49013986492/artifacts/16633208450)
+retains version 0.4.52. Archive SHA-256
+`24e555f2ed9448eb55c73a8f6f8a3428b29dc5c7c24fa294cc0246e6b2f2ad6c`
+and all seven member hashes matched. Fresh installation and upgrade
+from 0.4.51 reproduced the edited J1 (12.25, 11.5) project with SHA-256
+`b55b6f51339b6d5e6033c6fbd1176ffcacdeaf7af23c4b24c1664726ed6e3d04`.
+All 21 board checks passed with the downloaded wheel and native fixtures.
+
 ## Reference copper in both board views — 2026-12-12
 
 P8-C38 adds **Show copper** to the original RC layout. The two views and

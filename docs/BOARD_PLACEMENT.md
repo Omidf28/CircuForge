@@ -105,9 +105,11 @@ editor. The dashed guides give way to solid orange traces. Open
 layer (F.Cu). Select a net to show just its traces and pads in cyan.
 VIN has one segment, VOUT has four and GND has two.
 
-Moving or rotating a part hides the fixed copper in both views. The
-editor returns to dashed connection guides. Undo the edit or reopen the
-original layout to restore the traces while **Show copper** is selected.
+Move or rotate a part to recalculate the route. During a drag the editor
+shows dashed guides until you release the part. Both views then show
+the new traces. If routing fails, the editor gives a reason and keeps
+the guides. Try moving the part farther from the edge or rotating it.
+Undo restores the previous layout and route.
 The option changes only the view. Use **Export routed RC…** to save
 the copper. **Export KiCad project…** and **Export PCB…** still save
 the placement without tracks.
@@ -132,11 +134,10 @@ supports geometry review of the reference circuit.
 
 ## Export the layout to KiCad
 
-For the original RC layout, choose **Export routed RC…** in the
+For the original or edited RC layout, choose **Export routed RC…** in the
 development desktop. Save the ZIP under a new name, extract it and open
-`rc-lowpass.kicad_pro` in KiCad. If you moved or rotated a part,
-restore the original positions and angles or use the unrouted exports
-below. The editor keeps your changes when routed export is unavailable.
+`rc-lowpass.kicad_pro` in KiCad. Run KiCad DRC on your specific edit.
+The editor keeps your changes when routed export is unavailable.
 Use KiCad to edit the copper. CircuForge placement import rejects tracks.
 [Routed RC verification](KICAD_REFERENCE.md#routed-reference-rc-project).
 

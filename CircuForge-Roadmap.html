@@ -2834,6 +2834,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 79e337a. GitHub Actions 49013134159 passed 21 board checks, 16 KiCad project checks and both Windows install paths. Routed ZIP SHA-256 stayed unchanged. Local Windows runs passed 809 core and 43 withdrawn GUI checks. All 21 board checks passed with the downloaded wheel."
+        },
+        {
+          "id": "P8-C39",
+          "owner": "Codex",
+          "title": "Reroute edited RC placements on front copper",
+          "action": "Recompute complete front-layer connections for J1, R1 and C1 after placement edits. Keep the original route for the default board.",
+          "deliverable": "Bounded RC router shared by both views, routed desktop export and the project CLI.",
+          "acceptance": "Verify four edited layouts before and after a native save, reject invalid placements without partial output and reproduce the edited J1 project on both Windows install paths.",
+          "effort": 6,
+          "dependsOn": [
+            "P8-C38"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 32caa2d. Run 49013986492 passed 21 project and 21 desktop board checks. Eight KiCad 9.0.9 reports had zero opens, parity findings and design violations. The four edited ZIPs matched local replay. Windows fresh install and upgrade reproduced the edited header project. Local checks passed 810 core, 43 withdrawn GUI and 21 downloaded-wheel board tests."
         }
       ]
     }

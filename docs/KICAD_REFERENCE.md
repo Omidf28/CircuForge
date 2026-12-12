@@ -88,8 +88,8 @@ changed pad assignments and resistor values.
 Choose **RC board… → Export routed RC…** in the current checkout or
 use `--routed-reference` to export the default 40 × 25 mm two-layer
 board with copper connecting VIN, VOUT and GND. The route uses seven
-0.25 mm segments on the front copper layer. The routed export requires
-the reference footprint positions and orientations.
+0.25 mm segments on the front copper layer. The `--routed-reference`
+flag requires the reference footprint positions and orientations.
 
 The editor and the exporter use the same pad centres and bends.
 [Show copper](BOARD_PLACEMENT.md#inspect-the-reference-copper) follows
@@ -113,6 +113,30 @@ The three footprint-library availability warnings from the CI runner
 are retained in the reports.
 [Routed project and DRC reports](https://github.com/Omidf28/CircuForge/actions/runs/48952207356/artifacts/16607631236) ·
 [Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48952207356).
+
+### Reroute an edited RC layout
+
+Save the placement JSON in the editor, then run the following from the checkout.
+
+```powershell
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --layout edited.json --autoroute --output edited.zip
+Expand-Archive -LiteralPath edited.zip -DestinationPath edited
+kicad-cli pcb drc --schematic-parity --severity-all --format json --output edited-drc.json edited/rc-lowpass.kicad_pcb
+```
+
+The desktop **Export routed RC…** action uses the same algorithm.
+The original placement retains the seven verified segments. Edited
+layouts use orthogonal 0.25 mm tracks on a 0.25 mm F.Cu grid. Endpoints
+snap inside pads. A* connects each next pad to the existing tree for
+its net, avoiding other pads and routes. The search tries all six net
+orders and scores complete candidates by length plus 0.25 mm per
+segment. The model reserves 0.25 mm between different nets and
+0.5 mm from copper to the board edge, using rectangular pad bounds.
+
+The search covers only J1, R1 and C1 on this board. There are no vias
+or bottom-layer tracks. Some placements can require a different routing
+strategy. A failed search leaves no partial archive. Run KiCad DRC for
+each new layout before relying on it. The desktop does not run native DRC.
 
 ### Check schematic and PCB parity
 
