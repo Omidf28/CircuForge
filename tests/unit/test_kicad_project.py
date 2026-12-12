@@ -1,11 +1,15 @@
+from collections import defaultdict
 import json
+from math import dist
 from pathlib import Path
 from stat import S_IFLNK
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import pytest
 
-from circuforge.domain.board_placement import BoardLayout, Placement, reference_layout
+from circuforge.domain.board_placement import BoardLayout, Pad, Placement, placed_pads, reference_layout
+from circuforge.domain.board_routing import Trace, Via
+from circuforge.domain.trace_shortcuts import shorten_traces
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.domain.rc_router import route_layout
 from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES
@@ -71,8 +75,24 @@ def test_routed_project_is_reproducible_and_rejects_edge_clearance_failure(tmp_p
     assert not rejected.exists()
 
 
+def _point_distance(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    fraction = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
+    t = max(0, min(1, fraction))
+    return dist(p, (a[0] + t * dx, a[1] + t * dy))
+
+
+def _segment_distance(a, b, c, d):
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+        return 0
+    return min(_point_distance(a, c, d), _point_distance(b, c, d),
+               _point_distance(c, a, b), _point_distance(d, a, b))
+
+
 def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):
-    from circuforge.domain.board_placement import placed_pads
 
     layout = reference_layout().place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
     reordered = BoardLayout(placements=tuple(reversed(layout.placements)))
@@ -86,24 +106,21 @@ def test_reroute_is_deterministic_and_avoids_foreign_copper(tmp_path):
         assert trace.width_mm == 0.25
         x1, x2 = sorted((trace.start[0], trace.end[0]))
         y1, y2 = sorted((trace.start[1], trace.end[1]))
-        assert (x1 == x2) != (y1 == y2)
+        assert trace.start != trace.end and (x1 == x2 or y1 == y2 or x2 - x1 == y2 - y1)
         assert .625 <= x1 <= x2 <= 39.375 and .625 <= y1 <= y2 <= 24.375
         for other in traces:
             if trace.net != other.net:
-                a, b = sorted((other.start[0], other.end[0]))
-                c, d = sorted((other.start[1], other.end[1]))
-                assert max(a - x2, x1 - b, c - y2, y1 - d) >= .5
+                assert _segment_distance(trace.start, trace.end, other.start, other.end) >= .5
         for part in layout.placements:
             for pad in placed_pads(part):
                 if pad.net != trace.net:
-                    dx = max(pad.x_mm - x2, x1 - pad.x_mm) - pad.width_mm / 2
-                    dy = max(pad.y_mm - y2, y1 - pad.y_mm) - pad.height_mm / 2
-                    assert max(dx, dy) >= .375
+                    corners = [(pad.x_mm + i * pad.width_mm / 2, pad.y_mm + j * pad.height_mm / 2)
+                               for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+                    for a, b in zip(corners, corners[1:] + corners[:1]):
+                        assert _segment_distance(trace.start, trace.end, a, b) >= .375
 
 
 def test_via_is_only_used_after_front_search_and_clears_pads_and_tracks():
-    from circuforge.domain.board_placement import placed_pads
-
     layout = BoardLayout(placements=(
         Placement(ref="J1", x_mm=2, y_mm=2),
         Placement(ref="R1", x_mm=4, y_mm=10),
@@ -124,12 +141,47 @@ def test_via_is_only_used_after_front_search_and_clears_pads_and_tracks():
             assert max(abs(pad.x_mm-x) - pad.width_mm/2, abs(pad.y_mm-y) - pad.height_mm/2) >= .65
     for track in result.traces:
         if track.net != via.net:
-            x1, x2 = sorted((track.start[0], track.end[0]))
-            y1, y2 = sorted((track.start[1], track.end[1]))
-            assert max(x1-x, x-x2, y1-y, y-y2) >= .775
+            assert _point_distance(via.centre, track.start, track.end) >= .775
     ordinary = reference_layout().place(Placement(ref="R1", x_mm=18, y_mm=8, rotation_deg=180))
     assert route_layout(ordinary) == route_layout(ordinary, allow_via=False)
     assert not route_layout(ordinary).vias
+
+
+def test_diagonal_preserves_junctions_and_rejects_midspan_obstacles():
+    corner = (Trace("a", "VIN", (2, 2), (10, 2)), Trace("b", "VIN", (10, 2), (10, 10)))
+    direct, = shorten_traces(corner, [], (), set(), .25)
+    assert (direct.start, direct.end) == ((2, 2), (10, 10))
+    assert shorten_traces(corner, [], (), {(10, 2)}, .25) == corner
+    assert shorten_traces(corner, [Pad("GND", 6, 6, 1, 1)], (), set(), .25) == corner
+    assert shorten_traces(corner, [], (Via("GND", (6, 6)),), set(), .25) == corner
+    cross = Trace("c", "GND", (5, 7), (7, 5))
+    assert shorten_traces((*corner, cross), [], (), set(), .25) == (*corner, cross)
+    branch = Trace("d", "VIN", (10, 2), (12, 2))
+    assert shorten_traces((*corner, branch), [], (), set(), .25) == (*corner, branch)
+
+
+@pytest.mark.parametrize("ref,x,y,angle,previous_length,previous_bends", [
+    ("J1", 12.25, 11.5, 90, 57.75, 9), ("J1", 9.125, 11.25, 90, 67.25, 9),
+    ("R1", 18, 8, 180, 62.75, 7), ("C1", 4, 19, 270, 47.5, 10),
+    ("via", 3, 12, 270, 43, 12), ("via", 4, 10, 0, 36.75, 8),
+])
+def test_shortcuts_improve_p8_c40_fixtures(ref, x, y, angle, previous_length, previous_bends):
+    if ref == "via":
+        layout = BoardLayout(placements=(
+            Placement(ref="J1", x_mm=2, y_mm=2),
+            Placement(ref="R1", x_mm=x, y_mm=y, rotation_deg=angle),
+            Placement(ref="C1", x_mm=11-x, y_mm=1.5, rotation_deg=180),
+        ))
+    else:
+        layout = reference_layout().place(Placement(ref=ref, x_mm=x, y_mm=y, rotation_deg=angle))
+    traces = route_layout(layout).require_traces()
+    directions = defaultdict(list)
+    for t in traces:
+        for p, q in ((t.start, t.end), (t.end, t.start)):
+            directions[t.net, t.layer, p].append((q[0] - p[0], q[1] - p[1]))
+    bends = sum(len(d) == 2 and d[0][0] * d[1][1] != d[1][0] * d[0][1] for d in directions.values())
+    assert sum(dist(t.start, t.end) for t in traces) < previous_length
+    assert bends < previous_bends
 
 
 def test_project_reexports_identical_bytes_until_the_layout_changes(tmp_path):

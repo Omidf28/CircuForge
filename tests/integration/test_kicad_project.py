@@ -132,6 +132,18 @@ def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
             shutil.copyfile(archive, destination / "rc-lowpass-kicad-project.zip")
 
 
+def _check_angles(board, layer):
+    diagonals = 0
+    for track in board.GetTracks():
+        if track.GetClass() != "PCB_TRACK" or track.GetLayer() != layer:
+            continue
+        start, end = track.GetStart(), track.GetEnd()
+        dx, dy = abs(start.x - end.x), abs(start.y - end.y)
+        assert (dx or dy) and (not dx or not dy or dx == dy)
+        diagonals += dx == dy
+    assert diagonals > 0
+
+
 @pytest.mark.parametrize("ref,x,y,angle", [
     ("J1", 12.25, 11.5, 90),
     ("R1", 18, 8, 180),
@@ -165,8 +177,7 @@ def test_rerouted_project_under_native_kicad(cli, tmp_path, ref, x, y, angle):
         for track in board.GetTracks():
             assert track.GetClass() == "PCB_TRACK" and track.GetLayer() == pcbnew.F_Cu
             assert track.GetWidth() == pcbnew.FromMM(0.25)
-            start, end = track.GetStart(), track.GetEnd()
-            assert (start.x == end.x) != (start.y == end.y)
+        _check_angles(board, pcbnew.F_Cu)
         report = _parity(cli, tmp_path)
         if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
             destination = Path(evidence)
@@ -227,6 +238,8 @@ def test_rc_via_fallback_under_native_kicad(cli, tmp_path, rx, ry, rotation, cx)
         assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == via.centre
         assert {t.GetLayer() for t in tracks if t.GetClass() == "PCB_TRACK"
                 and t.GetNetname() == "/GND"} == {pcbnew.F_Cu, pcbnew.B_Cu}
+        _check_angles(board, pcbnew.F_Cu)
+        _check_angles(board, pcbnew.B_Cu)
         check(stage, 0)
         if stage == "generated":
             assert pcbnew.SaveBoard(str(path), board)

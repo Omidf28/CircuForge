@@ -11,6 +11,7 @@ from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Pad, geometry_issues, placed_pads,
 )
 from circuforge.domain.board_routing import Trace, Via, reference_traces, supports_reference_route
+from circuforge.domain.trace_shortcuts import shorten_traces
 
 Cell = tuple[int, int]
 _STEP = 0.25
@@ -200,12 +201,13 @@ def route_layout(layout: BoardLayout, *, allow_via: bool = True) -> Route:
                             for dx in (-1, 0, 1) for dy in (-1, 0, 1))
         else:
             candidates.append(Route(tuple(tracks)))
-    if candidates:
-        return min(candidates, key=_score)
-    for prefix, net, blocked, foreign in fallback:
-        branch = _via_branch(net, terminals[net], pads, blocked, foreign)
-        if branch:
-            candidates.append(Route(prefix + branch.traces, vias=branch.vias))
-    if candidates:
-        return min(candidates, key=_score)
-    return Route(error="No complete route found. Move or rotate a part and retry.")
+    if not candidates:
+        for prefix, net, blocked, foreign in fallback:
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign)
+            if branch:
+                candidates.append(Route(prefix + branch.traces, vias=branch.vias))
+    if not candidates:
+        return Route(error="No complete route found. Move or rotate a part and retry.")
+    route = min(candidates, key=_score)
+    fixed = {(x * _STEP, y * _STEP) for cells in terminals.values() for x, y in cells}
+    return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed, _CLEARANCE))
