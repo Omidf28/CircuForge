@@ -75,6 +75,9 @@ baseline position and a solid outline marks its snapshot position. Arrows
 point from the old origin to the new one. Pad 1 markers make a half-turn
 visible even when the footprint outline is symmetric. The map includes
 footprints that extend past the board outline.
+The **Placement geometry** panel lists new, resolved and remaining
+out-of-bounds or courtyard overlap findings. An overlap between the
+same two footprints remains a finding even when the overlap area changes.
 Use **Save CSV…** in the comparison window to save that snapshot with one
 row per footprint and numeric columns for both poses and their differences.
 Choose a new filename to keep existing exports intact.

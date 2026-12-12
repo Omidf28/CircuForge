@@ -1,13 +1,14 @@
-"""Compare component origins and orientations on the reference board."""
+"""Compare placements and geometry findings on the reference board."""
 
 import csv
 from dataclasses import dataclass
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
+from typing import Literal
 
 from circuforge.artifacts import write_new_text
-from circuforge.domain.board_placement import BoardLayout, Placement
+from circuforge.domain.board_placement import BoardLayout, GeometryFinding, Placement, geometry_findings
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,23 @@ def compare_placements(baseline: BoardLayout, current: BoardLayout) -> tuple[Pla
     """Match the fixed reference parts by ID regardless of file order."""
     saved = {part.ref: part for part in baseline.placements}
     return tuple(PlacementChange(saved[part.ref], part) for part in current.placements)
+
+
+@dataclass(frozen=True)
+class GeometryChange:
+    status: Literal["new", "resolved", "still present"]
+    finding: GeometryFinding
+
+
+def compare_geometry(baseline: BoardLayout, current: BoardLayout) -> tuple[GeometryChange, ...]:
+    """Match findings by footprint IDs. A pair can still overlap after moving."""
+    before = {tuple(sorted(finding.refs)): finding for finding in geometry_findings(baseline)}
+    after = {tuple(sorted(finding.refs)): finding for finding in geometry_findings(current)}
+    return (
+        *(GeometryChange("new", after[key]) for key in sorted(after.keys() - before.keys())),
+        *(GeometryChange("resolved", before[key]) for key in sorted(before.keys() - after.keys())),
+        *(GeometryChange("still present", after[key]) for key in sorted(before.keys() & after.keys())),
+    )
 
 
 def export_placement_comparison(changes: tuple[PlacementChange, ...], output: Path) -> None:

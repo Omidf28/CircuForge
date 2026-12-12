@@ -1058,8 +1058,14 @@ def test_comparison_overlay_shows_rotation_and_off_board_footprints(tmp_path, mo
         frame, = window.winfo_children()
         overlay, = (widget for widget in frame.winfo_children() if isinstance(widget, tk.Canvas))
         assert not window.winfo_ismapped() and editor.layout == reference_layout()
+        geometry, = frame.nametowidget("geometry").winfo_children()
+        assert geometry.cget("text") == "Resolved — J1 extends outside the board"
+        editor.x.set("0")
+        editor.apply_position()
+        assert editor.geometry_notice.get() == "J1 extends outside the board"
+        assert geometry.cget("text") == "Resolved — J1 extends outside the board"
         assert overlay.find_withtag("baseline:J1")
-        changes = compare_placements(baseline, editor.layout)
+        changes = compare_placements(baseline, reference_layout())
         for width, height in ((600, 236), (250, 160)):
             _draw_overlay(overlay, changes, width, height)
             left, top, right, bottom = overlay.coords("board")

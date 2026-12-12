@@ -8,7 +8,7 @@ from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Placement, courtyard, placed_pads,
 )
 from circuforge.evaluation.placement_comparison import (
-    PlacementChange, compare_placements, export_placement_comparison,
+    PlacementChange, compare_geometry, compare_placements, export_placement_comparison,
 )
 
 
@@ -98,6 +98,13 @@ def show_placement_comparison(parent, baseline_name: str, baseline: BoardLayout,
                      values=(item.current.ref, _pose(item.baseline), _pose(item.current), f"{dx}, {dy}, {angle}"))
     table.pack(fill="both", expand=True)
     ttk.Label(frame, text="Coordinates in mm. Positive turns are clockwise.").pack(anchor="w", pady=(6, 0))
+
+    findings = ttk.LabelFrame(frame, text="Placement geometry", padding=(8, 4), name="geometry")
+    findings.pack(fill="x", pady=(8, 0))
+    issues = compare_geometry(baseline, current)
+    summary = "\n".join(f"{issue.status.capitalize()} — {issue.finding.message}" for issue in issues)
+    ttk.Label(findings, text=summary or "Both placements fit without courtyard overlaps.",
+              wraplength=560, justify="left").pack(anchor="w")
 
     notice = tk.StringVar(frame)
 

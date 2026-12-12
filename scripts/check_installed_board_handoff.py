@@ -16,7 +16,7 @@ from unittest.mock import patch
 import circuforge
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
-from circuforge.domain.board_placement import load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
 
 
 MOVED_HEADER = ("J1", 12.25, 11.5, 90)
@@ -128,12 +128,15 @@ def verify_placement_report(editor, reference, work):
 def verify_placement_comparison(editor, report_path, evidence, work):
     baseline = work / "reference layout.json"
     save_layout(reference_layout(), baseline)
+    warning_layout = work / "outside layout.json"
+    save_layout(reference_layout().place(Placement(ref="R1", x_mm=19, y_mm=0)), warning_layout)
     current = editor.layout
     reference_csv = (evidence / "desktop-placement-comparison.csv").read_bytes()
     kicad_csv = (evidence / "desktop-kicad-placement-comparison.csv").read_bytes()
     kicad_menu = editor.comparison_menu.index("With KiCad file…")
     for index, source, delta, expected, expected_bytes in (
         (0, baseline, "+5.25, +2.5, +90°", ("5.25", "2.5", "90"), reference_csv),
+        (0, warning_layout, "+5.25, +2.5, +90°", ("5.25", "2.5", "90"), None),
         (1, report_path, "0, 0, 0°", ("0", "0", "0"), None),
         (kicad_menu, evidence / "placement-return-native.kicad_pcb", "+3.125, +2.75, 0°", ("3.125", "2.75", "0"), kicad_csv),
         (kicad_menu, evidence / "placement-return-project.zip", "+3.125, +2.75, 0°", ("3.125", "2.75", "0"), kicad_csv),
@@ -149,13 +152,18 @@ def verify_placement_comparison(editor, report_path, evidence, work):
         frame, = comparison.winfo_children()
         table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
         assert table.item("J1", "values")[-1] == delta
+        geometry, = frame.nametowidget("geometry").winfo_children()
+        expected_geometry = ("Resolved — R1 extends outside the board" if source == warning_layout
+                             else "Both placements fit without courtyard overlaps.")
+        assert geometry.cget("text") == expected_geometry
         overlay, = (widget for widget in frame.winfo_children() if isinstance(widget, tk.Canvas))
         left, top, right, bottom = overlay.coords("board")
         scale = (right - left) / 40
         assert abs(bottom - top - 25 * scale) < 1e-6
         assert overlay.find_withtag("current:C1") and overlay.find_withtag("current-pin1:R1")
-        assert bool(overlay.find_withtag("baseline:J1")) == (expected_bytes is not None)
-        assert bool(overlay.find_withtag("movement:J1")) == (expected_bytes is not None)
+        moved = delta != "0, 0, 0°"
+        assert bool(overlay.find_withtag("baseline:J1")) == moved
+        assert bool(overlay.find_withtag("movement:J1")) == moved
         save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
         destination = work / f"Comparison with {source.name}.csv"
         with patch.object(filedialog, "asksaveasfilename", return_value=str(destination)):
@@ -260,6 +268,7 @@ def verify_project(root, args, work):
         "placement_report_reopened": report_hash is not None,
         "placement_comparison_checked": args.kicad_evidence is not None,
         "placement_comparison_overlay_checked": args.kicad_evidence is not None,
+        "placement_comparison_geometry_checked": args.kicad_evidence is not None,
         "placement_comparison_csv_sha256": comparison_hash,
         "kicad_placement_comparison_csv_sha256": kicad_comparison_hash,
         "direct_import_pcb_sha256": import_hash,

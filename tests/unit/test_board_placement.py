@@ -7,7 +7,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Placement, courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout,
     save_layout,
 )
-from circuforge.evaluation.placement_comparison import compare_placements, export_placement_comparison
+from circuforge.evaluation.placement_comparison import compare_geometry, compare_placements, export_placement_comparison
 from circuforge.evaluation.placement_report import (
     MAX_PLACEMENT_REPORT_BYTES, export_placement_report, load_placement_report,
 )
@@ -44,6 +44,22 @@ def test_geometry_reports_rotated_bounds_and_overlap():
     assert geometry_issues(combined) == (outside.message, overlap.message)
     touching = layout.place(Placement(ref="R1", x_mm=1.68, y_mm=3))
     assert not geometry_issues(touching)
+
+
+def test_compare_geometry_tracks_issue_identity_when_bounds_and_order_change():
+    clean = reference_layout()
+    assert compare_geometry(clean, clean) == ()
+    overlap = clean.place(Placement(ref="R1", x_mm=26, y_mm=15))
+    baseline = overlap.place(Placement(ref="J1", x_mm=0, y_mm=9))
+    # Keep the overlap while moving it beyond the boundary in the current snapshot.
+    edited = overlap.place(Placement(ref="C1", x_mm=26, y_mm=0))
+    edited = edited.place(Placement(ref="R1", x_mm=26.5, y_mm=1))
+    current = BoardLayout(placements=tuple(reversed(edited.placements)))
+    new, resolved, present = compare_geometry(baseline, current)
+    assert new.status == "new" and new.finding.refs == ("C1",)
+    assert resolved.status == "resolved" and resolved.finding.refs == ("J1",)
+    assert present.status == "still present" and present.finding.refs == ("C1", "R1")
+    assert present.finding.overlap != geometry_findings(baseline)[1].overlap
 
 
 def test_placement_report_reproduces_snapshot_and_warning_bounds(tmp_path):
