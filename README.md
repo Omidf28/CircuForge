@@ -14,6 +14,9 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
+The command-line exporter also generates a routed KiCad project for
+the default RC placement. [Routed reference and verification](docs/KICAD_REFERENCE.md#routed-reference-rc-project).
+
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the
 saved evidence behind failed simulator calls. See the [comparison guide](docs/COMPARISON_REPORT.md),
 the [Windows handoff](docs/LOCAL_RELEASE.md), and the [merged source](https://github.com/Omidf28/CircuForge/pull/5).

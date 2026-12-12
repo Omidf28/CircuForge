@@ -83,6 +83,32 @@ expected opens on the native samples. The tests still detected deliberately
 changed pad assignments and resistor values.
 [Native verification and sample files](https://github.com/Omidf28/CircuForge/actions/runs/48768119631).
 
+## Routed reference RC project
+
+Use `--routed-reference` to export the default 40 × 25 mm two-layer
+board with copper connecting VIN, VOUT and GND. The route uses seven
+0.25 mm segments on the front copper layer. The routed export requires
+the reference footprint positions and orientations.
+
+```powershell
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --routed-reference --output rc-lowpass-routed-project.zip
+Expand-Archive -LiteralPath rc-lowpass-routed-project.zip -DestinationPath rc-lowpass-routed-project
+kicad-cli pcb drc --schematic-parity --severity-all --format json --output routed-drc.json rc-lowpass-routed-project/rc-lowpass.kicad_pcb
+```
+
+Open `rc-lowpass.kicad_pro` in the extracted folder to inspect or edit
+the copper. The native test checks connectivity, parity and design rules
+both before and after a KiCad save. It also removes the VIN
+track from a test copy and checks that KiCad reports the missing link
+between J1.1 and R1.1.
+
+KiCad 9.0.9 reported zero open connections, zero schematic-parity
+findings and zero design-rule violations on both complete boards.
+The three footprint-library availability warnings from the CI runner
+are retained in the reports.
+[Routed project and DRC reports](https://github.com/Omidf28/CircuForge/actions/runs/48952207356/artifacts/16607631236) ·
+[Native verification](https://github.com/Omidf28/CircuForge/actions/runs/48952207356).
+
 ### Check schematic and PCB parity
 
 Run the native parity check with the board and schematic in the same folder.

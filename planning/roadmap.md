@@ -1822,7 +1822,7 @@ Status: deferred · Estimate: 4 active hours
 
 **Window:** After validated core · Optional after launch
 
-**Outcome:** KiCad export feasibility, with manual component placement, a linked 3D preview and editable unrouted PCB export for the reference design.
+**Outcome:** KiCad export feasibility, with manual component placement, a linked 3D preview, editable placement exports and separately verified routing for the default RC reference design.
 
 **Phase dependencies:** P7
 
@@ -2335,6 +2335,20 @@ Status: done · Estimate: 4 active hours
 **Depends on:** P8-C34, P8-C13
 
 **Evidence:** Accepted 829b72d. GitHub Actions 48951118075 passed 19 native board checks, rebuilt the 0.4.52 ZIP twice and verified fresh install and upgrade from 0.4.51. Local replay matched the ZIP and seven payload hashes. The downloaded wheel reproduced both installation receipts, retained the 0.4.51 saved layout byte for byte and passed 41 withdrawn GUI checks. All 808 Windows core tests and two actual installed ngspice simulations passed.
+
+#### P8-C36 · Codex · Route and verify the default RC reference board
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Apply the owner's approved route to the default two-layer RC layout, with fixed copper connecting the three schematic nets.
+
+**Deliverable:** Editable routed KiCad project and native connectivity and DRC reports.
+
+**Acceptance:** Verify zero open connections, zero schematic-parity findings and no design violations before and after a native KiCad save. Verify removal of the VIN track creates the expected open. Reject a changed placement for routed export.
+
+**Depends on:** P8-C35, P8-C8
+
+**Evidence:** Accepted eaac368 after owner authorization. KiCad 9.0.9 run 48952207356 passed sixteen project checks and nineteen desktop board checks. The routed board had zero open connections, schematic parity findings or design violations before and after a native save. Removing VIN opened J1.1 to R1.1. Three footprint-library availability warnings remain. The local export matched the downloaded routed ZIP. All 809 Windows core tests and 41 withdrawn GUI tests passed.
 
 ## Codex and Freebuff collaboration
 

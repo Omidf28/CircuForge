@@ -1,5 +1,31 @@
 # CircuForge — portable handoff
 
+## Routed RC reference board — 2026-12-12
+
+P8-C36 implements the owner's explicit approval to route the default
+40 × 25 mm two-layer RC board. The optional `--routed-reference`
+project export writes seven 0.25 mm front-copper segments across VIN,
+VOUT and GND. It requires the original footprint positions and angles.
+
+KiCad 9.0.9 found zero open connections, schematic-parity findings and
+design-rule violations before and after a native save. Removing the VIN
+track from a test copy opened exactly the J1.1–R1.1 connection. The
+three runner footprint-library availability warnings remain in the raw
+reports. The first run produced the routing reports but exited with a
+native crash during test shutdown. The fixture now removes the net's
+segment from its generated file. The final run passed all sixteen
+project checks and nineteen desktop board checks. All 809 Windows core
+and 41 withdrawn GUI tests passed.
+
+The downloaded routed ZIP matched the checkout and installed Windows
+wheel exports byte for byte. The Windows handoff passed a fresh install
+and upgrade from 0.4.51, and its seven payload hashes matched.
+Routed ZIP SHA-256 is
+`0c91d3989cfbb4ba3d151dd8c328953df38974f5a8e2a7fe3735b90707baea4b`.
+[Routed project and reports](https://github.com/Omidf28/CircuForge/actions/runs/48952207356/artifacts/16607631236) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48952207356) ·
+[Export instructions](../docs/KICAD_REFERENCE.md#routed-reference-rc-project).
+
 ## CircuForge 0.4.52 Windows handoff — 2026-12-12
 
 P8-C35 packages the reference board comparison map, placement geometry

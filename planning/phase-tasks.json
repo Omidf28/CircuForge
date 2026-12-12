@@ -1702,7 +1702,7 @@
       "gateStatus": "passed",
       "gateEvidence": "Owner approved the constrained two-layer placement and linked 3D prototype on 2026-12-10 after P8-C2 verified the reference schematic. P8-C3 and P8-C4 passed automated geometry and round-trip checks. See docs/BOARD_PLACEMENT.md.",
       "window": "After validated core",
-      "outcome": "KiCad export feasibility, with manual component placement, a linked 3D preview and editable unrouted PCB export for the reference design.",
+      "outcome": "KiCad export feasibility, with manual component placement, a linked 3D preview, editable placement exports and separately verified routing for the default RC reference design.",
       "gate": "Record an explicit feasibility decision based on a validated model and a tested KiCad export. A go decision is required before prototyping the placement editor or 3D preview.",
       "dependsOn": [
         "P7"
@@ -2184,6 +2184,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 829b72d. GitHub Actions 48951118075 passed 19 native board checks, rebuilt the 0.4.52 ZIP twice and verified fresh install and upgrade from 0.4.51. Local replay matched the ZIP and seven payload hashes. The downloaded wheel reproduced both installation receipts, retained the 0.4.51 saved layout byte for byte and passed 41 withdrawn GUI checks. All 808 Windows core tests and two actual installed ngspice simulations passed."
+        },
+        {
+          "id": "P8-C36",
+          "owner": "Codex",
+          "title": "Route and verify the default RC reference board",
+          "action": "Apply the owner's approved route to the default two-layer RC layout, with fixed copper connecting the three schematic nets.",
+          "deliverable": "Editable routed KiCad project and native connectivity and DRC reports.",
+          "acceptance": "Verify zero open connections, zero schematic-parity findings and no design violations before and after a native KiCad save. Verify removal of the VIN track creates the expected open. Reject a changed placement for routed export.",
+          "effort": 6,
+          "dependsOn": ["P8-C35", "P8-C8"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted eaac368 after owner authorization. KiCad 9.0.9 run 48952207356 passed sixteen project checks and nineteen desktop board checks. The routed board had zero open connections, schematic parity findings or design violations before and after a native save. Removing VIN opened J1.1 to R1.1. Three footprint-library availability warnings remain. The local export matched the downloaded routed ZIP. All 809 Windows core tests and 41 withdrawn GUI tests passed."
         }
       ]
     }

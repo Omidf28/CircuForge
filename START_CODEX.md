@@ -8,6 +8,11 @@ or from the command line. KiCad 9.0.9 verified schematic
 parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
+The checkout also exports a routed project for the default RC board.
+Use `--routed-reference` with `scripts/kicad_reference_project.py`.
+KiCad verified all copper connections in this layout and detected a
+missing VIN trace in the control. See docs/KICAD_REFERENCE.md.
+
 After moving or rotating the reference components in KiCad 9, use
 **RC board… → Import KiCad…** to open a saved board or linked project ZIP. The
 desktop marks it as an unsaved layout. The checkout command
