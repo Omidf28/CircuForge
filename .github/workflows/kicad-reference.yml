@@ -66,11 +66,19 @@ jobs:
         run: |
           kicad-cli version
           .venv/bin/python -m pytest -q -ra --junitxml evidence/placement-drc-tests.xml tests/unit/test_kicad_placement_check.py tests/integration/test_kicad_placement_check.py
-      - name: Check linked KiCad project and detect parity mismatches
+      - name: Check linked KiCad projects, routing and parity mismatches
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence
         run: |
           .venv/bin/python -m pytest -q -ra --junitxml evidence/project-tests.xml tests/unit/test_kicad_project.py tests/integration/test_kicad_project.py
+      - name: Upload the routed RC project and DRC reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rc-lowpass-routed
+          path: |
+            evidence/rc-lowpass-routed-project.zip
+            evidence/project-routed*-parity.json
+          if-no-files-found: error
       - name: Run the grouped withdrawn desktop checks and validate the exported project
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence

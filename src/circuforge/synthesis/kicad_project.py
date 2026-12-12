@@ -1,4 +1,4 @@
-"""Package the reference RC schematic and unrouted PCB as a linked KiCad project."""
+"""Package the reference RC schematic and PCB as a linked KiCad project."""
 
 from importlib.resources import files
 from io import BytesIO
@@ -63,7 +63,9 @@ def load_reference_rc_passives() -> PassiveRegistry:
     return PassiveRegistry.model_validate_json(resource.read_bytes())
 
 
-def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, output: Path) -> None:
+def export_reference_project(
+    registry: PassiveRegistry, layout: BoardLayout, output: Path, *, routed: bool = False,
+) -> None:
     """Write a reproducible ZIP with the descriptor and both editable documents."""
     if output.suffix.lower() != ".zip":
         raise ValueError("Choose a .zip project filename")
@@ -77,7 +79,7 @@ def export_reference_project(registry: PassiveRegistry, layout: BoardLayout, out
         schematic = root / _SCHEMATIC
         board = root / _BOARD
         export_reference_rc(registry, schematic, symbol_ids=symbol_ids)
-        export_reference_board(layout, board, symbol_ids=symbol_ids)
+        export_reference_board(layout, board, symbol_ids=symbol_ids, routed=routed)
         descriptor = {"meta": {"filename": _PROJECT, "version": 1}}
         members = (
             (_PROJECT, (json.dumps(descriptor, indent=2) + "\n").encode("utf-8")),

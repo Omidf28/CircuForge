@@ -5,7 +5,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import pytest
 
-from circuforge.domain.board_placement import Placement, reference_layout
+from circuforge.domain.board_placement import BoardLayout, Placement, reference_layout
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES
 from circuforge.synthesis.kicad_project import (
@@ -46,6 +46,28 @@ def test_project_export_with_invalid_geometry_leaves_no_archive(tmp_path):
     with pytest.raises(ValueError, match="extends outside"):
         export_reference_project(registry, bad, tmp_path / "invalid.zip")
     assert not list(tmp_path.iterdir())
+
+
+def test_routed_project_is_reproducible_and_requires_default_placement(tmp_path):
+    registry = load_reference_rc_passives()
+    layout = reference_layout()
+    routed = tmp_path / "routed.zip"
+    replay = tmp_path / "replay.zip"
+    unrouted = tmp_path / "placement.zip"
+    export_reference_project(registry, layout, routed, routed=True)
+    reordered = BoardLayout(placements=tuple(reversed(layout.placements)))
+    export_reference_project(registry, reordered, replay, routed=True)
+    export_reference_project(registry, layout, unrouted)
+    assert routed.read_bytes() == replay.read_bytes()
+    with ZipFile(routed) as closed, ZipFile(unrouted) as open_board:
+        assert closed.read("rc-lowpass.kicad_sch") == open_board.read("rc-lowpass.kicad_sch")
+        assert closed.read("rc-lowpass.kicad_pcb").count(b"(segment ") == 7
+        assert b"(segment " not in open_board.read("rc-lowpass.kicad_pcb")
+    edited = layout.place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
+    rejected = tmp_path / "edited routed.zip"
+    with pytest.raises(ValueError, match="default reference footprint"):
+        export_reference_project(registry, edited, rejected, routed=True)
+    assert not rejected.exists()
 
 
 def test_project_reexports_identical_bytes_until_the_layout_changes(tmp_path):

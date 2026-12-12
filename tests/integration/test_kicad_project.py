@@ -1,5 +1,6 @@
 """Use the KiCad netlist exporter, board reader and native schematic parity check."""
 
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from zipfile import ZipFile
 import pytest
 
 from circuforge.domain.board_placement import Placement, reference_layout, save_layout
+from circuforge.synthesis.kicad_board import reference_pad_uuid
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -127,3 +129,56 @@ def test_linked_project_under_native_kicad(cli, tmp_path, scenario):
             (destination / f"project-{scenario}-resaved-parity.json").write_bytes((work / "parity.json").read_bytes())
         if scenario == "reference":
             shutil.copyfile(archive, destination / "rc-lowpass-kicad-project.zip")
+
+
+def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli, tmp_path):
+    pcbnew = pytest.importorskip("pcbnew")
+    archive = tmp_path / "Routed reference.zip"
+    assert _EXPORT(["--registry", str(_REGISTRY), "--routed-reference", "--output", str(archive)]) == 0
+    with ZipFile(archive) as bundle:
+        for suffix in ("pro", "sch", "pcb"):
+            name = f"rc-lowpass.kicad_{suffix}"
+            (tmp_path / name).write_bytes(bundle.read(name))
+    board_path = tmp_path / "rc-lowpass.kicad_pcb"
+    reports = {}
+
+    def check_routed_report(label, expected_opens):
+        report = _parity(cli, tmp_path)
+        assert not report["schematic_parity"]
+        assert len(report["unconnected_items"]) == expected_opens
+        assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
+                   for item in report["violations"])
+        reports[label] = (tmp_path / "parity.json").read_bytes()
+        return report
+
+    def check_tracks(board):
+        tracks = list(board.GetTracks())
+        assert board.GetCopperLayerCount() == 2 and not list(board.Zones())
+        assert Counter(track.GetNetname() for track in tracks) == {"/VIN": 1, "/VOUT": 4, "/GND": 2}
+        assert all(track.GetClass() == "PCB_TRACK" and track.GetLayer() == pcbnew.F_Cu
+                   and track.GetWidth() == pcbnew.FromMM(0.25) for track in tracks)
+        for track in tracks:
+            start, end = track.GetStart(), track.GetEnd()
+            dx, dy = abs(end.x - start.x), abs(end.y - start.y)
+            assert (dx or dy) and (not dx or not dy or dx == dy)
+        return tracks
+
+    check_routed_report("routed", expected_opens=0)
+    board = pcbnew.LoadBoard(str(board_path))
+    check_tracks(board)
+    assert pcbnew.SaveBoard(str(board_path), board)
+    reopened = pcbnew.LoadBoard(str(board_path))
+    tracks = check_tracks(reopened)
+    check_routed_report("routed-resaved", expected_opens=0)
+
+    vin, = (track for track in tracks if track.GetNetname() == "/VIN")
+    reopened.Remove(vin)
+    assert pcbnew.SaveBoard(str(board_path), reopened)
+    broken = check_routed_report("routed-without-vin", expected_opens=1)
+    missing, = broken["unconnected_items"]
+    assert {item["uuid"] for item in missing["items"]} == {reference_pad_uuid("J1", 1), reference_pad_uuid("R1", 1)}
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        destination = Path(evidence)
+        shutil.copyfile(archive, destination / "rc-lowpass-routed-project.zip")
+        for label, report in reports.items():
+            (destination / f"project-{label}-parity.json").write_bytes(report)

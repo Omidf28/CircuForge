@@ -1,4 +1,4 @@
-"""Export an editable, unrouted KiCad board from the typed RC placement."""
+"""Export an editable KiCad board from the typed RC placement."""
 
 from collections.abc import Mapping
 from pathlib import Path
@@ -7,9 +7,18 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
+    placed_pads, reference_layout,
 )
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
+_TRACE_WIDTH_MM = 0.25
+# Each path starts and ends on a numbered pad. Interior points are 45° bends.
+_REFERENCE_PATHS = (
+    (("J1", 1), (), ("R1", 1)),
+    (("J1", 2), ((17.3725, 11.54),), ("R1", 2)),
+    (("R1", 2), ((20.95, 9.0),), ("C1", 1)),
+    (("J1", 3), ((8.87, 15.95),), ("C1", 2)),
+)
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
 _LAYER_TABLE = """  (layers
     (0 "F.Cu" signal)
@@ -79,8 +88,29 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     return "\n".join((*lines, "  )"))
 
 
+def _reference_tracks(layout: BoardLayout) -> list[str]:
+    reference = reference_layout()
+    if set(layout.placements) != set(reference.placements):
+        raise ValueError("Routed export requires the default reference footprint positions and angles")
+
+    pads = {(part.ref, number): pad for part in reference.placements
+            for number, pad in enumerate(placed_pads(part), 1)}
+    tracks = []
+    for start_pin, bends, end_pin in _REFERENCE_PATHS:
+        start, end = pads[start_pin], pads[end_pin]
+        points = ((start.x_mm, start.y_mm), *bends, (end.x_mm, end.y_mm))
+        for index, ((x1, y1), (x2, y2)) in enumerate(zip(points, points[1:])):
+            segment_id = _uuid(f"track:{start_pin}:{end_pin}:{index}")
+            tracks.append(
+                f'  (segment (start {_mm(x1)} {_mm(y1)}) (end {_mm(x2)} {_mm(y2)})'
+                f' (width {_mm(_TRACE_WIDTH_MM)}) (layer "F.Cu")'
+                f' (net {_NET_IDS[start.net]}) (uuid "{segment_id}"))'
+            )
+    return tracks
+
+
 def export_reference_board(layout: BoardLayout, path: Path, *,
-                           symbol_ids: Mapping[Ref, UUID] | None = None) -> None:
+                           symbol_ids: Mapping[Ref, UUID] | None = None, routed: bool = False) -> None:
     """Write a new .kicad_pcb at one nanometre coordinate resolution."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
@@ -100,6 +130,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         f'  (gr_rect (start 0 0) (end {_mm(BOARD_WIDTH_MM)} {_mm(BOARD_HEIGHT_MM)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',
+        *(_reference_tracks(layout) if routed else ()),
         ')',
     ]
     write_new_text(path.parent.resolve() / path.name, "\n".join(lines) + "\n",

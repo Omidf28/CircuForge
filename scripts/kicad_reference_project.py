@@ -13,12 +13,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--layout", type=Path, help="saved placement JSON (default: reference placement)")
+    parser.add_argument("--routed-reference", action="store_true",
+                        help="include the verified trace layout for the default footprint positions")
     parser.add_argument("--output", type=Path, required=True, help="new KiCad project ZIP path")
     args = parser.parse_args(argv)
     try:
         registry, _ = read_passive_registry(args.registry)
         layout = load_layout(args.layout) if args.layout is not None else reference_layout()
-        export_reference_project(registry, layout, args.output)
+        export_reference_project(registry, layout, args.output, routed=args.routed_reference)
     except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
