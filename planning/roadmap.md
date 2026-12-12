@@ -2280,6 +2280,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted 77598f1. All 807 Windows core and 40 withdrawn GUI tests passed. GitHub Actions 48947673982 passed 18 board checks and KiCad parity. All 18 board checks also passed from the downloaded Windows wheel. Fresh installation and upgrade from 0.4.50 produced identical CSVs from the native PCB and project ZIP. All three placements matched the native evidence. The ZIP, both receipts and seven payload hashes were independently verified.
 
+#### P8-C32 · Codex · Show both placement snapshots on the reference board map
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Draw baseline and snapshot courtyard outlines, origin movement arrows and pad-one markers from the existing comparison.
+
+**Deliverable:** Read-only two-dimensional map in the placement comparison window.
+
+**Acceptance:** Verify the board scale, translated and rotation-only footprints, off-board fit and preservation of the snapshot after editor changes. Check the displayed geometry against the CSV on fresh and upgraded Windows installs.
+
+**Depends on:** P8-C31
+
+**Evidence:** Accepted d524d98. All 807 Windows core and 41 withdrawn GUI tests passed. GitHub Actions 48948395157 passed 19 board checks and KiCad parity. The downloaded Windows wheel also passed all 19 board checks. Fresh installation and upgrade from 0.4.50 verified movement geometry against CSV, and both receipts and all seven archive payload hashes matched.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

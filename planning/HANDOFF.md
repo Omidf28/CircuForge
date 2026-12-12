@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Show both reference placements on the board map — 2026-12-12
+
+P8-C32 adds a two-dimensional map above the comparison table. It shows
+dashed baseline courtyards for changed parts, solid snapshot courtyards,
+arrows for moved origins and pad-one markers. The map fits placements
+that extend outside the board. Tests checked both scales and a
+rotation-only change with coincident courtyard outlines.
+
+All 807 Windows core and 41 withdrawn GUI tests passed. The KiCad job
+and the downloaded Windows wheel each passed all 19 board checks.
+KiCad reported zero schematic parity findings and four expected open
+connections. Both fresh installation and upgrade from 0.4.50 checked
+the movement arrows against the CSV. Both receipts and all seven
+payload hashes matched after download. The 0.4.51 CI ZIP for
+`d524d98` has SHA-256
+`5009bcd008c80466a11bb1f111d6e64a780ac6a2e477896cec2bf4b5d8708f47`.
+[Placement comparison instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48948395157) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48948395157/artifacts/16605528139).
+
 ## Compare reference board placements directly with KiCad — 2026-12-12
 
 P8-C31 adds **Compare… → With KiCad file…** for a compatible standalone
