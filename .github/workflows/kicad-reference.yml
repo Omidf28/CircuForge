@@ -144,8 +144,8 @@ jobs:
       run:
         shell: pwsh
     env:
-      UPGRADE_SOURCE: 954bb5c8abbe9cd626ce2c9397ce3aff9381fee3
-      UPGRADE_VERSION: '0.4.50'
+      UPGRADE_SOURCE: aa13166c95cc515bac46134e50884c38274e8e66
+      UPGRADE_VERSION: '0.4.51'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -210,7 +210,7 @@ jobs:
           "$hash  $name" | Set-Content -Encoding ascii "$output.sha256"
           $receipt | Set-Content -Encoding utf8 dist/verified/assembly.json
           "Windows ZIP SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
-      - name: Build the upgrade baseline from accepted 0.4.50 source
+      - name: Build the upgrade baseline from accepted source
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           git archive --format=zip -o dist/upgrade-source.zip $env:UPGRADE_SOURCE
