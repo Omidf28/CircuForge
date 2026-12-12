@@ -1045,6 +1045,8 @@ def test_comparison_overlay_shows_rotation_and_off_board_footprints(tmp_path, mo
     monkeypatch.setattr(tk, "Toplevel", withdrawn)
     try:
         editor = build_editor(root)
+        # Deliver Tk's initial theme notification while the root is live.
+        root.update_idletasks()
         source = tmp_path / "Layout outside the board.json"
         baseline = reference_layout().place(Placement(ref="J1", x_mm=-5, y_mm=9))
         baseline = baseline.place(Placement(ref="R1", x_mm=19, y_mm=9, rotation_deg=180))
@@ -1090,6 +1092,7 @@ def test_compare_kicad_pcb_and_project_without_replacing_draft(tmp_path, monkeyp
                         lambda *args, **kwargs: pytest.fail("Comparing KiCad asked to replace the draft"))
     try:
         editor = build_editor(root)
+        root.update_idletasks()
         editor.x.set("12.25")
         editor.y.set("11.5")
         editor.apply_position()
