@@ -16,8 +16,9 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 
 In the current checkout, choose **RC board… → Show copper** to inspect
 the copper in 2D and **3D preview…**. Move or rotate a part to reroute
-the RC board. If the front-layer search fails, the router can use one
-through via and the rear layer. Use **Net** to isolate one connection and
+the RC board. The router shortens paths with 45° segments where clearances
+allow. If the front-layer search fails, it can use one through via and
+the rear layer. Use **Net** to isolate one connection and
 **Export routed RC…** to save the routed KiCad project.
 [Routed reference and verification](docs/KICAD_REFERENCE.md#routed-reference-rc-project).
 

@@ -112,7 +112,10 @@ Rotate the 3D view below the board to inspect the rear route to J1.
 The layer colors distinguish crossings from electrical connections.
 The net selector filters both layers together.
 
-Move or rotate a part to recalculate the route. During a drag the editor
+Move or rotate a part to recalculate the route. The editor automatically
+uses shorter 45° connections where the pads and nearby copper leave room.
+Some right angles can remain. Both views and **Export routed RC…** use
+the same final route. During a drag the editor
 shows dashed guides until you release the part. Both views then show
 the new traces. If routing fails, the editor gives a reason and keeps
 the guides. Try moving the part farther from the edge or rotating it.

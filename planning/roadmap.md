@@ -2406,6 +2406,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** Accepted 97e0ef4 in run 49015158089. Both via fixtures passed native KiCad 9.0.9 checks and both removal controls opened GND. Five front-only samples stayed byte-identical. Windows install and upgrade reproduced the via ZIP. Local tests passed 811 core, 44 withdrawn GUI and 22 downloaded-wheel board checks.
 
+#### P8-C41 · Codex · Shorten edited RC routes with 45-degree segments
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Try clearance-checked shortcuts between fixed endpoints on each routed layer while preserving branches and vias.
+
+**Deliverable:** Automatic route shortening and a comparison against the six P8-C40 PCB fixtures.
+
+**Acceptance:** Reduce length and bends on each fixture, preserve the original reference ZIP and verify angles, connectivity, parity and DRC before and after native saves. Exercise both Windows install paths.
+
+**Depends on:** P8-C40
+
+**Evidence:** Accepted 0149578 in run 49016088865. Six edited fixtures fell from 315.00 to 270.92 mm and 55 to 35 bends. Twelve native reports passed with known library warnings. Both Windows install paths passed. Local runs passed 818 core, 44 withdrawn GUI and 22 downloaded-wheel board checks.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

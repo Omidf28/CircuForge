@@ -126,7 +126,7 @@ kicad-cli pcb drc --schematic-parity --severity-all --format json --output edite
 
 The desktop **Export routed RC…** action uses the same algorithm.
 The original placement retains the seven verified segments. Edited
-layouts use orthogonal 0.25 mm tracks on a 0.25 mm grid. Endpoints
+layouts start with orthogonal 0.25 mm tracks on a 0.25 mm grid. Endpoints
 snap inside pads. A* connects each next pad to the existing tree for
 its net, avoiding other pads and routes. The search tries all six net
 orders and scores complete candidates by length plus 0.25 mm per
@@ -144,6 +144,37 @@ take priority over every two-layer candidate.
 The fallback permits at most one via. Search failure does not prove a
 layout is impossible. A failed search leaves no partial archive. Run KiCad DRC for
 each new layout before relying on it. The desktop does not run native DRC.
+
+### Shortening edited routes
+
+After selecting the grid route, the router tries direct or one-bend
+connections using horizontal, vertical and 45° segments on the same
+layer. It preserves pad terminals, branches and vias. It checks the
+entire proposed segment against nearby copper using projections on the
+horizontal, vertical and two diagonal axes. A proposal must shorten the
+run without adding segments. The checks are conservative and some right
+angles can remain. The original reference board bypasses this step.
+
+The following measurements compare P8-C40 and P8-C41 exported PCB files.
+Lengths sum the straight segment centre lines in millimetres and exclude
+vertical travel through vias. A bend is a non-collinear pair of tracks at
+a two-track endpoint on the same net and layer. Branches are excluded.
+
+| Edited placement | Length before | Length after | Bends before | Bends after |
+| --- | ---: | ---: | ---: | ---: |
+| J1 (12.25, 11.5), 90° | 57.75 | 47.79 | 9 | 6 |
+| J1 (9.125, 11.25), 90° | 67.25 | 57.44 | 9 | 6 |
+| R1 (18, 8), 180° | 62.75 | 56.60 | 7 | 5 |
+| C1 (4, 19), 270° | 47.50 | 41.06 | 10 | 5 |
+| rerouted-via-3 | 43.00 | 36.12 | 12 | 8 |
+| rerouted-via-4 | 36.75 | 31.92 | 8 | 5 |
+| **Total from unrounded lengths** | **315.00** | **270.92** | **55** | **35** |
+
+KiCad 9.0.9 checked all six edited layouts before and after saving.
+Each board contained diagonal segments on every routed layer and
+passed connectivity, schematic parity and design checks. Three missing
+library warnings remain per board. These results concern layout geometry
+only. They do not establish better electrical performance.
 
 ### Check schematic and PCB parity
 

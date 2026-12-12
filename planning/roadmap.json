@@ -2863,6 +2863,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 97e0ef4 in run 49015158089. Both via fixtures passed native KiCad 9.0.9 checks and both removal controls opened GND. Five front-only samples stayed byte-identical. Windows install and upgrade reproduced the via ZIP. Local tests passed 811 core, 44 withdrawn GUI and 22 downloaded-wheel board checks."
+        },
+        {
+          "id": "P8-C41",
+          "owner": "Codex",
+          "title": "Shorten edited RC routes with 45-degree segments",
+          "action": "Try clearance-checked shortcuts between fixed endpoints on each routed layer while preserving branches and vias.",
+          "deliverable": "Automatic route shortening and a comparison against the six P8-C40 PCB fixtures.",
+          "acceptance": "Reduce length and bends on each fixture, preserve the original reference ZIP and verify angles, connectivity, parity and DRC before and after native saves. Exercise both Windows install paths.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C40"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 0149578 in run 49016088865. Six edited fixtures fell from 315.00 to 270.92 mm and 55 to 35 bends. Twelve native reports passed with known library warnings. Both Windows install paths passed. Local runs passed 818 core, 44 withdrawn GUI and 22 downloaded-wheel board checks."
         }
       ]
     }

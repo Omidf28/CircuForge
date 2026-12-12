@@ -1,5 +1,34 @@
 # CircuForge — portable handoff
 
+## RC 45° shortcuts — 2026-12-12
+
+P8-C41 checks for shorter connections after selecting the grid route.
+No change to the default reference ZIP, vias, or layer selection was
+required. The [six edited project comparisons](../docs/KICAD_REFERENCE.md#shortening-edited-routes)
+measure 315.00 → 270.92 mm and 55 → 35 bends across the P8-C40 and
+P8-C41 PCB files. These are geometry measurements only.
+
+[Build 0149578](https://github.com/Omidf28/CircuForge/actions/runs/49016088865)
+passed 31 project checks and 22 withdrawn board checks. KiCad 9.0.9
+verified diagonals on each routed layer. All twelve generated and
+resaved reports for the six edited boards had zero opens, parity
+findings and design violations. Three library warnings remain per
+report. Both missing-via controls opened GND. The local ZIPs matched
+all seven [native inputs](https://github.com/Omidf28/CircuForge/actions/runs/49016088865/artifacts/16633863437).
+
+Replaying the seed-40 local probe against the earlier wheel and current
+source produced shorter paths for 223 of 223 placements, fewer bends
+in 198, ties in 25 and unchanged via counts. Segment distance checks
+passed on these layouts. This probe did not run KiCad on every layout.
+
+Local pytest using the P8-C37 setup passed 818 core tests with two
+warnings and 44 withdrawn GUI tests. The downloaded 0.4.52
+[Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49016088865/artifacts/16634183789)
+matched SHA-256 `13d45ba7f5ceeafa7ea8159934c806047b84f4a41800e5c410346799f0c6c565`
+and all seven payload checksums. Both fresh installation and upgrade
+from 0.4.51 reproduced the edited header and via projects. All 22 board
+checks passed with the downloaded wheel. No visual QA was performed.
+
 ## RC through-via fallback — 2026-12-12
 
 P8-C40 extends P8-C39 to the back layer for the same seven pads. If the
