@@ -2322,6 +2322,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted 4d24c06. All 808 Windows core and 41 withdrawn GUI tests passed. GitHub Actions 48950204997 passed 19 board checks and native KiCad parity. The downloaded wheel also passed all 19 board checks. Both Windows installation paths displayed the clean result and a resolved board-edge finding. The ZIP, seven payload hashes and both receipts were independently verified.
 
+#### P8-C35 · Codex · Package the Phase 8 board editor as Windows 0.4.52
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Version the Windows handoff and verify fresh installation and an in-place upgrade from the accepted 0.4.51 release.
+
+**Deliverable:** Verified Windows ZIP with source, wheel, quickstart, editable unrouted KiCad reference and checksums.
+
+**Acceptance:** Reproduce the Windows ZIP in CI, verify every payload hash and install the downloaded wheel. Keep a 0.4.51 layout byte for byte after upgrade and exercise placement comparison, CSV and KiCad export.
+
+**Depends on:** P8-C34, P8-C13
+
+**Evidence:** Accepted 829b72d. GitHub Actions 48951118075 passed 19 native board checks, rebuilt the 0.4.52 ZIP twice and verified fresh install and upgrade from 0.4.51. Local replay matched the ZIP and seven payload hashes. The downloaded wheel reproduced both installation receipts, retained the 0.4.51 saved layout byte for byte and passed 41 withdrawn GUI checks. All 808 Windows core tests and two actual installed ngspice simulations passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

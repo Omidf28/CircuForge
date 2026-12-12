@@ -1,6 +1,6 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-11)
+## Current continuation (2026-12-12)
 
 Phase 8 can export a linked KiCad project ZIP for the reference RC
 schematic and current placement from **RC board… → Export KiCad project…**
@@ -13,10 +13,10 @@ After moving or rotating the reference components in KiCad 9, use
 desktop marks it as an unsaved layout. The checkout command
 `scripts/import_kicad_placement.py` also accepts a PCB through `pcbnew`.
 
-The local 0.4.51 Windows handoff produces byte-identical KiCad ZIPs for
-the same placement. Closing the preview or desktop cancels its pending
-callbacks. Both a fresh install and an upgrade from 0.4.50 verified these
-behaviors. See docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
+The Windows 0.4.52 handoff includes the 2D comparison map, placement
+geometry comparison and CSV export. A fresh install and an upgrade from
+0.4.51 verified these behaviors and produced byte-identical KiCad ZIPs
+for the same placement. See docs/LOCAL_RELEASE.md and docs/BOARD_PLACEMENT.md.
 
 Use `scripts/build_windows_handoff.py` to assemble the Windows handoff
 from accepted inputs. The command and the byte-identical 0.4.51 replay

@@ -1,5 +1,28 @@
 # Local handoff bundles
 
+## CircuForge 0.4.52 Windows handoff
+
+Download `circuforge-0.4.52-windows-829b72d.zip` and follow its
+`QUICKSTART.md` to install with Python 3.12 or upgrade an existing
+environment from 0.4.51. The ZIP includes the wheel, source and an
+editable, unrouted KiCad project. In the desktop, use **RC board… →
+Compare…** to inspect two placements on the map, check courtyard and
+board-edge findings and export the comparison CSV.
+
+GitHub Actions built the package twice and verified both hashes. A
+local replay from the downloaded inputs reproduced the 995,168-byte
+ZIP, and all seven payload hashes matched. SHA-256 is
+`0f1c64ee389dc9ce413200449f205d5de4a8dd33ce853b2bd8f51ed8528090d2`.
+Fresh installation and upgrade from the accepted 0.4.51 source
+(`aa13166`) also passed locally using the downloaded wheel. The upgraded
+environment reopened its saved 0.4.51 layout, whose SHA-256 matched
+before and after installation. Both local runs of the RC low-pass
+example passed with ngspice 47, measuring 1,591.4877 Hz against a
+1,591.5494 Hz target. KiCad reported zero schematic parity findings and
+four expected open connections.
+[Windows artifact](https://github.com/Omidf28/CircuForge/actions/runs/48951118075/artifacts/16606712763) ·
+[Workflow run](https://github.com/Omidf28/CircuForge/actions/runs/48951118075).
+
 ## Windows build on GitHub Actions
 
 The **KiCad reference and Windows handoff** workflow runs on pushes that
@@ -11,8 +34,8 @@ extracts the first ZIP and rehashes every payload file against
 
 The Windows job uses the wheel from that ZIP in two isolated Python 3.12
 environments. The fresh installation moves and rotates J1 in the board editor.
-The upgrade first saves a layout using a wheel rebuilt from the accepted 0.4.50
-source (`954bb5c`), then upgrades the same environment and reopens the saved
+The upgrade first saves a layout using a wheel rebuilt from the accepted
+predecessor source, then upgrades the same environment and reopens the saved
 layout. Both paths reproduce the default and edited KiCad archives verified
 earlier in the run. The checker also exercises existing-file protection and
 3D preview cleanup with withdrawn Tk windows.

@@ -1,5 +1,26 @@
 # CircuForge — portable handoff
 
+## CircuForge 0.4.52 Windows handoff — 2026-12-12
+
+P8-C35 packages the reference board comparison map, placement geometry
+findings and CSV export together with the Python 3.12 wheel, source,
+quickstart and editable unrouted KiCad project.
+
+CI verified fresh installation and upgrade from 0.4.51 source
+`aa13166`. The two local runs with the downloaded wheel reproduced
+both receipts. The upgraded environment reopened a layout saved with the
+accepted 0.4.51 wheel and its bytes matched before and after upgrade.
+All 808 Windows core tests, 41 installed withdrawn GUI tests and 19
+native-job board checks passed. Two installed ngspice 47 simulations
+passed and each measured 1,591.4877 Hz for the RC low-pass example.
+
+Local replay reproduced the CI ZIP for `829b72d` and all seven payload
+hashes matched. ZIP SHA-256 is
+`0f1c64ee389dc9ce413200449f205d5de4a8dd33ce853b2bd8f51ed8528090d2`.
+[Installation and upgrade](../docs/LOCAL_RELEASE.md#circuforge-0452-windows-handoff) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48951118075) ·
+[Windows package](https://github.com/Omidf28/CircuForge/actions/runs/48951118075/artifacts/16606712763).
+
 ## Compare reference board placement findings — 2026-12-12
 
 P8-C34 lists new, resolved and remaining board-edge and courtyard

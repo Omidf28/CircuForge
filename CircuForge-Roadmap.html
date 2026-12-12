@@ -2772,6 +2772,22 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 4d24c06. All 808 Windows core and 41 withdrawn GUI tests passed. GitHub Actions 48950204997 passed 19 board checks and native KiCad parity. The downloaded wheel also passed all 19 board checks. Both Windows installation paths displayed the clean result and a resolved board-edge finding. The ZIP, seven payload hashes and both receipts were independently verified."
+        },
+        {
+          "id": "P8-C35",
+          "owner": "Codex",
+          "title": "Package the Phase 8 board editor as Windows 0.4.52",
+          "action": "Version the Windows handoff and verify fresh installation and an in-place upgrade from the accepted 0.4.51 release.",
+          "deliverable": "Verified Windows ZIP with source, wheel, quickstart, editable unrouted KiCad reference and checksums.",
+          "acceptance": "Reproduce the Windows ZIP in CI, verify every payload hash and install the downloaded wheel. Keep a 0.4.51 layout byte for byte after upgrade and exercise placement comparison, CSV and KiCad export.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C34",
+            "P8-C13"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 829b72d. GitHub Actions 48951118075 passed 19 native board checks, rebuilt the 0.4.52 ZIP twice and verified fresh install and upgrade from 0.4.51. Local replay matched the ZIP and seven payload hashes. The downloaded wheel reproduced both installation receipts, retained the 0.4.51 saved layout byte for byte and passed 41 withdrawn GUI checks. All 808 Windows core tests and two actual installed ngspice simulations passed."
         }
       ]
     }

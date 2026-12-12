@@ -1,10 +1,10 @@
 # CircuForge — Wave2Circuit Research Edition
 
-The **local Windows 0.4.51 handoff** includes reproducible KiCad project
-exports and fixes pending desktop callbacks during window close. Open
-**RC board…** in the desktop, load the bundled reference layout and choose
-**Export KiCad project…**.
-[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0451-windows-handoff--2026-12-11) ·
+The **Windows 0.4.52 handoff** includes the reference board editor with
+direct KiCad placement comparison, a two-dimensional comparison map,
+geometry findings and CSV export. Open **RC board…** and choose **Compare…**
+to compare your draft with a saved layout, placement report or KiCad file.
+[Installation and verification](docs/LOCAL_RELEASE.md#circuforge-0452-windows-handoff) ·
 [Board placement](docs/BOARD_PLACEMENT.md) ·
 [Desktop instructions](docs/DESKTOP.md#explore-the-comparison-plots) ·
 [CLI instructions](docs/OPERATIONS.md#export-a-csv-sub-band).
