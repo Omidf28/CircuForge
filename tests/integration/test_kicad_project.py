@@ -140,6 +140,7 @@ def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli
             name = f"rc-lowpass.kicad_{suffix}"
             (tmp_path / name).write_bytes(bundle.read(name))
     board_path = tmp_path / "rc-lowpass.kicad_pcb"
+    generated = board_path.read_text(encoding="utf-8")
     reports = {}
 
     def check_routed_report(label, expected_opens):
@@ -161,19 +162,16 @@ def test_routed_reference_closes_all_connections_and_detects_a_removed_track(cli
             start, end = track.GetStart(), track.GetEnd()
             dx, dy = abs(end.x - start.x), abs(end.y - start.y)
             assert (dx or dy) and (not dx or not dy or dx == dy)
-        return tracks
-
     check_routed_report("routed", expected_opens=0)
     board = pcbnew.LoadBoard(str(board_path))
     check_tracks(board)
     assert pcbnew.SaveBoard(str(board_path), board)
     reopened = pcbnew.LoadBoard(str(board_path))
-    tracks = check_tracks(reopened)
+    check_tracks(reopened)
     check_routed_report("routed-resaved", expected_opens=0)
 
-    vin, = (track for track in tracks if track.GetNetname() == "/VIN")
-    reopened.Remove(vin)
-    assert pcbnew.SaveBoard(str(board_path), reopened)
+    vin, = (line for line in generated.splitlines(keepends=True) if "(segment " in line and "(net 1)" in line)
+    board_path.write_text(generated.replace(vin, "", 1), encoding="utf-8")
     broken = check_routed_report("routed-without-vin", expected_opens=1)
     missing, = broken["unconnected_items"]
     assert {item["uuid"] for item in missing["items"]} == {reference_pad_uuid("J1", 1), reference_pad_uuid("R1", 1)}
