@@ -1016,3 +1016,82 @@ def test_compare_saved_layout_and_report_preserves_current_draft(tmp_path, monke
             (Path(evidence) / "desktop-placement-comparison.csv").write_bytes(original)
     finally:
         root.destroy()
+
+
+def test_compare_kicad_pcb_and_project_without_replacing_draft(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    monkeypatch.setattr(messagebox, "askyesnocancel",
+                        lambda *args, **kwargs: pytest.fail("Comparing KiCad asked to replace the draft"))
+    try:
+        editor = build_editor(root)
+        editor.x.set("12.25")
+        editor.y.set("11.5")
+        editor.apply_position()
+        editor.rotate()
+        draft = editor.layout
+        editor.undo()
+        editor.redo()
+        title = root.title()
+        comparison = editor.comparison_menu
+        command = comparison.index("With KiCad file…")
+        evidence = os.environ.get("CIRCUFORGE_KICAD_EVIDENCE")
+        if evidence:
+            pcb = Path(evidence) / "placement-return-native.kicad_pcb"
+            project = Path(evidence) / "placement-return-project.zip"
+        else:
+            baseline = reference_layout()
+            for ref, x, y, angle in (("J1", 9.125, 8.75, 90), ("R1", 14.5, 7.25, 180), ("C1", 25.125, 18.375, 270)):
+                baseline = baseline.place(Placement(ref=ref, x_mm=x, y_mm=y, rotation_deg=angle))
+            pcb = tmp_path / "Returned board.kicad_pcb"
+            project = tmp_path / "Returned project.zip"
+            export_reference_board(baseline, pcb)
+            export_reference_project(load_reference_rc_passives(), baseline, project)
+        invalid = tmp_path / "Invalid board.kicad_pcb"
+        invalid.write_bytes(b"(kicad_pcb")
+        before = set(editor.winfo_children())
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: "")
+        comparison.invoke(command)
+        assert set(editor.winfo_children()) == before
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(invalid))
+        comparison.invoke(command)
+        assert set(editor.winfo_children()) == before
+        assert editor.notice.get().startswith("Could not compare placement.")
+
+        exports = []
+        for source in (pcb, project):
+            source_data = source.read_bytes()
+            monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(source))
+            comparison.invoke(command)
+            window, = set(editor.winfo_children()) - before
+            assert not window.winfo_ismapped()
+            frame, = window.winfo_children()
+            table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
+            assert table.item("J1", "values") == ("J1", "9.125, 8.75, 90°", "12.25, 11.5, 90°", "+3.125, +2.75, 0°")
+            assert table.item("R1", "values")[-1] == "+4.5, +1.75, +180°"
+            assert table.item("C1", "values")[-1] == "+0.875, -3.375, +180°"
+            save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
+            output = tmp_path / f"Compared {source.name}.csv"
+            monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(output))
+            save.invoke()
+            exports.append(output.read_bytes())
+            assert source.read_bytes() == source_data and editor.layout == draft and root.title() == title
+            window.destroy()
+
+        assert exports[0] == exports[1]
+        editor.undo()
+        assert editor.layout != draft
+        editor.redo()
+        assert editor.layout == draft
+        if evidence:
+            (Path(evidence) / "desktop-kicad-placement-comparison.csv").write_bytes(exports[0])
+    finally:
+        root.destroy()

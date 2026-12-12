@@ -62,7 +62,10 @@ any unsaved edits. A consistent report can restore a draft that has
 placement warnings.
 
 Choose **Compare… → With saved layout…** or **With placement report…**
-to compare the current draft with a JSON baseline. The table shows the
+to compare the current draft with a JSON baseline. Use **With KiCad file…**
+to compare directly with a supported `.kicad_pcb` or a CircuForge KiCad
+project ZIP. The same reference-board validation used for import applies.
+The table shows the
 baseline, a snapshot of the current placement, and their differences for
 each footprint. Positive X and Y differences point right and down.
 The angle is the shortest signed turn from baseline to current, with

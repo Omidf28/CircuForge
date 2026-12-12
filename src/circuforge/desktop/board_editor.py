@@ -27,6 +27,9 @@ NET_HIGHLIGHT = "#a5f3fc"
 GEOMETRY_HIGHLIGHT = "#fda4af"
 GRID_STEPS = {"Off": 0.0, "0.25": .25, "0.5": .5, "1": 1.0}
 NUDGE_DIRECTIONS = {"Left": (-1, 0), "Right": (1, 0), "Up": (0, -1), "Down": (0, 1)}
+KICAD_FILE_TYPES = (
+    ("KiCad files", ("*.kicad_pcb", "*.zip")), ("KiCad PCB", "*.kicad_pcb"), ("Project ZIP", "*.zip"),
+)
 
 
 class BoardEditor(ttk.Frame):
@@ -76,8 +79,14 @@ class BoardEditor(ttk.Frame):
         self.grid_selector.pack(side="left")
         compare = ttk.Menubutton(edit_actions, text="Compare…")
         self.comparison_menu = tk.Menu(compare, tearoff=False)
-        for label, loader in (("With saved layout…", load_layout), ("With placement report…", load_placement_report)):
-            self.comparison_menu.add_command(label=label, command=lambda read=loader: self._compare_layout(read))
+        for label, loader, filetypes in (
+            ("With saved layout…", load_layout, (("CircuForge layout", "*.json"),)),
+            ("With placement report…", load_placement_report, (("Placement report", "*.json"),)),
+            ("With KiCad file…", load_kicad_project_placement, KICAD_FILE_TYPES),
+        ):
+            self.comparison_menu.add_command(
+                label=label, command=lambda read=loader, types=filetypes: self._compare_layout(read, types),
+            )
         compare.configure(menu=self.comparison_menu)
         compare.pack(side="left", padx=(12, 0))
 
@@ -357,15 +366,15 @@ class BoardEditor(ttk.Frame):
     def import_pcb(self):
         self._open_layout(
             load_kicad_project_placement,
-            (("KiCad files", ("*.kicad_pcb", "*.zip")), ("KiCad PCB", "*.kicad_pcb"), ("Project ZIP", "*.zip")),
+            KICAD_FILE_TYPES,
             imported="KiCad file",
         )
 
     def open_report(self):
         self._open_layout(load_placement_report, (("Placement report", "*.json"),), imported="placement report")
 
-    def _compare_layout(self, loader):
-        filename = filedialog.askopenfilename(parent=self, filetypes=(("CircuForge JSON", "*.json"),))
+    def _compare_layout(self, loader, filetypes):
+        filename = filedialog.askopenfilename(parent=self, filetypes=filetypes)
         if not filename:
             return
         source = Path(filename)

@@ -125,23 +125,32 @@ def verify_placement_report(editor, reference, work):
     return sha256(report_data).hexdigest()
 
 
-def verify_placement_comparison(editor, report_path, expected_csv, work):
+def verify_placement_comparison(editor, report_path, evidence, work):
     baseline = work / "reference layout.json"
     save_layout(reference_layout(), baseline)
     current = editor.layout
-    for index, source, delta, expected in (
-        (0, baseline, "+5.25, +2.5, +90°", ("5.25", "2.5", "90")),
-        (1, report_path, "0, 0, 0°", ("0", "0", "0")),
+    reference_csv = (evidence / "desktop-placement-comparison.csv").read_bytes()
+    kicad_csv = (evidence / "desktop-kicad-placement-comparison.csv").read_bytes()
+    kicad_menu = editor.comparison_menu.index("With KiCad file…")
+    for index, source, delta, expected, expected_bytes in (
+        (0, baseline, "+5.25, +2.5, +90°", ("5.25", "2.5", "90"), reference_csv),
+        (1, report_path, "0, 0, 0°", ("0", "0", "0"), None),
+        (kicad_menu, evidence / "placement-return-native.kicad_pcb", "+3.125, +2.75, 0°", ("3.125", "2.75", "0"), kicad_csv),
+        (kicad_menu, evidence / "placement-return-project.zip", "+3.125, +2.75, 0°", ("3.125", "2.75", "0"), kicad_csv),
     ):
+        original = source.read_bytes()
         existing = set(editor.winfo_children())
-        with patch.object(filedialog, "askopenfilename", return_value=str(source)):
+        with (
+            patch.object(filedialog, "askopenfilename", return_value=str(source)),
+            patch.object(messagebox, "askyesnocancel", side_effect=AssertionError("Comparing requested to alter the draft")),
+        ):
             editor.comparison_menu.invoke(index)
         comparison, = set(editor.winfo_children()) - existing
         frame, = comparison.winfo_children()
         table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
         assert table.item("J1", "values")[-1] == delta
         save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
-        destination = work / f"Placement comparison {index}.csv"
+        destination = work / f"Comparison with {source.name}.csv"
         with patch.object(filedialog, "asksaveasfilename", return_value=str(destination)):
             save.invoke()
         with destination.open(encoding="utf-8", newline="") as stream:
@@ -149,12 +158,11 @@ def verify_placement_comparison(editor, report_path, expected_csv, work):
         assert rows.keys() == {"J1", "R1", "C1"}
         header = rows["J1"]
         assert (header["dx_mm"], header["dy_mm"], header["delta_rotation_deg"]) == expected
-        if index == 0:
-            data = destination.read_bytes()
-            assert data == expected_csv.read_bytes()
-            reference_hash = sha256(data).hexdigest()
+        if expected_bytes is not None:
+            assert destination.read_bytes() == expected_bytes
+        assert source.read_bytes() == original
         assert editor.layout == current and "Unsaved changes" in editor.winfo_toplevel().title()
-    return reference_hash
+    return sha256(reference_csv).hexdigest(), sha256(kicad_csv).hexdigest()
 
 
 def verify_project(root, args, work):
@@ -188,14 +196,12 @@ def verify_project(root, args, work):
         check_header(editor)
         verify_grid(editor)
         edited_hash = export_and_compare(editor, work / "edited project.zip", args.edited_sample)
-        report_hash = comparison_hash = None
+        report_hash = comparison_hash = kicad_comparison_hash = None
         import_hash = zip_import_hash = None
         if evidence := args.kicad_evidence:
             placement_report = evidence / "desktop-placement-report.json"
             report_hash = verify_placement_report(editor, placement_report, work)
-            comparison_hash = verify_placement_comparison(
-                editor, placement_report, evidence / "desktop-placement-comparison.csv", work,
-            )
+            comparison_hash, kicad_comparison_hash = verify_placement_comparison(editor, placement_report, evidence, work)
             layout = load_layout(evidence / "placement-return.json")
             reference = evidence / "placement-return-reexport.kicad_pcb"
             import_hash = verify_direct_import(editor, evidence / "placement-return-native.kicad_pcb",
@@ -244,6 +250,7 @@ def verify_project(root, args, work):
         "placement_report_reopened": report_hash is not None,
         "placement_comparison_checked": args.kicad_evidence is not None,
         "placement_comparison_csv_sha256": comparison_hash,
+        "kicad_placement_comparison_csv_sha256": kicad_comparison_hash,
         "direct_import_pcb_sha256": import_hash,
         "zip_import_pcb_sha256": zip_import_hash,
         "net_inspection_checked": args.kicad_evidence is not None,
