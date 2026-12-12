@@ -1,5 +1,39 @@
 # CircuForge — portable handoff
 
+## RC through-via fallback — 2026-12-12
+
+P8-C40 extends P8-C39 to the back layer for the same seven pads. If the
+front-only search fails, the last net can reach the plated header on
+B.Cu through one 0.8 mm via with a 0.4 mm drill. Keep using **Show
+copper**, **Export routed RC…** and the CLI `--autoroute` switch.
+See [routing limits](../docs/KICAD_REFERENCE.md#reroute-an-edited-rc-layout).
+
+[Build 97e0ef4](https://github.com/Omidf28/CircuForge/actions/runs/49015158089)
+passed 24 project checks and 22 withdrawn board checks. The
+[routed artifact](https://github.com/Omidf28/CircuForge/actions/runs/49015158089/artifacts/16634391822)
+includes two placement JSONs, their editable ZIPs and DRC reports.
+Both layouts failed the front-only search. KiCad 9.0.9 verified each
+generated board and native resave with zero opens, parity findings or
+design violations. Three library warnings remain per report. Removing
+the via in each control produced one GND open and two dangling tracks.
+
+All seven routed ZIPs matched local replay. The five earlier front-only
+ZIPs also matched P8-C39 byte for byte. A local seed-40 geometry probe of
+223 distinct layouts that passed courtyard checks retained all 221
+front-only solutions and routed the other two with one via each.
+Only these two new fixtures received native two-layer checks.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49015158089/artifacts/16634251957)
+retains 0.4.52. The archive SHA-256 is
+`0f6da688b380a30b3a0008a0c4b32f1b45379367c7c72b992b4ca50c6e5f756c`.
+All seven payload checksums matched. Fresh install and upgrade from
+0.4.51 reproduced `rerouted-via-4.zip` with SHA-256
+`a5869498ca102f126185c81d832096ec69d3e4c15ba93a578f238b0a1c702679`.
+Local pytest passed 811 core tests with two warnings using the P8-C37
+commands below. All 44 withdrawn GUI tests passed and all 22 board checks passed
+with the downloaded wheel. No visual inspection or fabrication check
+was performed.
+
 ## Edited RC routing — 2026-12-12
 
 P8-C39 supersedes the fixed-placement limit for **Show copper** and

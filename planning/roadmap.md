@@ -2392,6 +2392,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** Accepted 32caa2d. Run 49013986492 passed 21 project and 21 desktop board checks. Eight KiCad 9.0.9 reports had zero opens, parity findings and design violations. The four edited ZIPs matched local replay. Windows fresh install and upgrade reproduced the edited header project. Local checks passed 810 core, 43 withdrawn GUI and 21 downloaded-wheel board tests.
 
+#### P8-C40 · Codex · Route a blocked RC net through one via and the rear layer
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Keep successful front routes unchanged and try a plated through via to J1 when each front-only order fails.
+
+**Deliverable:** Layer-aware KiCad project, synchronized board views and two reproducible via fixtures.
+
+**Acceptance:** Verify two layouts that fail front-only search before and after a KiCad save. Removing each via must open the net. Preserve existing ZIPs and verify Windows fresh installation and upgrade.
+
+**Depends on:** P8-C39
+
+**Evidence:** Accepted 97e0ef4 in run 49015158089. Both via fixtures passed native KiCad 9.0.9 checks and both removal controls opened GND. Five front-only samples stayed byte-identical. Windows install and upgrade reproduced the via ZIP. Local tests passed 811 core, 44 withdrawn GUI and 22 downloaded-wheel board checks.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

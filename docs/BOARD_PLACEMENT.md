@@ -105,6 +105,13 @@ editor. The dashed guides give way to solid orange traces. Open
 layer (F.Cu). Select a net to show just its traces and pads in cyan.
 VIN has one segment, VOUT has four and GND has two.
 
+For edited placements, the router tries front copper first. If the
+front search fails, a blue line shows the route on the rear layer
+(B.Cu) when the fallback succeeds. A gold ring marks the through via.
+Rotate the 3D view below the board to inspect the rear route to J1.
+The layer colors distinguish crossings from electrical connections.
+The net selector filters both layers together.
+
 Move or rotate a part to recalculate the route. During a drag the editor
 shows dashed guides until you release the part. Both views then show
 the new traces. If routing fails, the editor gives a reason and keeps

@@ -10,7 +10,8 @@ See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
 The checkout exports a routed project for the default and edited RC boards.
 Use **Show copper** to inspect routes in both board views. Moving or rotating
-a part runs a bounded front-layer search. Use `--autoroute` with an edited
+a part runs a bounded front-layer search followed by a single-via
+fallback if needed. Use `--autoroute` with an edited
 layout. For the original layout the verified fixed route is preserved.
 Choose **RC board… → Export routed RC…** in the development desktop
 or use `--routed-reference` with `scripts/kicad_reference_project.py`.

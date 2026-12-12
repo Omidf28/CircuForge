@@ -126,16 +126,23 @@ kicad-cli pcb drc --schematic-parity --severity-all --format json --output edite
 
 The desktop **Export routed RC…** action uses the same algorithm.
 The original placement retains the seven verified segments. Edited
-layouts use orthogonal 0.25 mm tracks on a 0.25 mm F.Cu grid. Endpoints
+layouts use orthogonal 0.25 mm tracks on a 0.25 mm grid. Endpoints
 snap inside pads. A* connects each next pad to the existing tree for
 its net, avoiding other pads and routes. The search tries all six net
 orders and scores complete candidates by length plus 0.25 mm per
 segment. The model reserves 0.25 mm between different nets and
 0.5 mm from copper to the board edge, using rectangular pad bounds.
 
-The search covers only J1, R1 and C1 on this board. There are no vias
-or bottom-layer tracks. Some placements can require a different routing
-strategy. A failed search leaves no partial archive. Run KiCad DRC for
+The search covers only J1, R1 and C1 on this board. If all six front
+orders fail, the router revisits orders that completed two nets on F.Cu.
+It connects the remaining surface pads on F.Cu, searches outward for a
+free through via and routes from the via to the matching plated J1 pin
+on B.Cu. The via has a 0.8 mm diameter and a 0.4 mm drill. It must clear
+all pads, other nets and the board edge. Existing front-only solutions
+take priority over every two-layer candidate.
+
+The fallback permits at most one via. Search failure does not prove a
+layout is impossible. A failed search leaves no partial archive. Run KiCad DRC for
 each new layout before relying on it. The desktop does not run native DRC.
 
 ### Check schematic and PCB parity
