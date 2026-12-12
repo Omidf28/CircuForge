@@ -1,5 +1,26 @@
 # CircuForge — portable handoff
 
+## Compare reference board placements directly with KiCad — 2026-12-12
+
+P8-C31 adds **Compare… → With KiCad file…** for a compatible standalone
+PCB or a CircuForge KiCad project ZIP. The comparison validates the
+reference board and preserves the draft, file contents and undo history.
+The board tests also covered cancellation and malformed input.
+
+All 807 Windows core and 40 withdrawn GUI tests passed. The KiCad job
+and the downloaded Windows wheel each passed all 18 board checks.
+KiCad reported zero schematic parity findings and four expected open
+connections. Fresh installation and upgrade from 0.4.50 produced the
+same CSV for both inputs. All three footprints and their differences
+matched the native evidence. CSV SHA-256 is
+`dfb585b531965ac1dd45e57e7d0c04faf49200595b4f7c466f93c58fa112b6ae`.
+Both receipts and all seven payload hashes matched after download.
+The 0.4.51 CI ZIP for `77598f1` has SHA-256
+`ba5de51f2d5f101fed1224988ac821236d5146521f4b1c17bc1c7675a2308999`.
+[Placement comparison instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48947673982) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48947673982/artifacts/16605308689).
+
 ## Save reference board placement comparisons as CSV — 2026-12-12
 
 P8-C30 adds **Save CSV…** to the placement comparison window. The CSV

@@ -2266,6 +2266,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted 8aee749. All 807 Windows core and 39 withdrawn GUI tests passed. GitHub Actions 48882087584 passed 17 board checks and KiCad parity. The 17 board checks also passed from the downloaded Windows wheel. Fresh install and upgrade from 0.4.50 produced the same CSV bytes as the KiCad job and local GUI. The ZIP, both installation receipts and seven payload hashes were independently verified.
 
+#### P8-C31 · Codex · Compare editor placement directly with KiCad files
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Use a compatible KiCad PCB or CircuForge KiCad project ZIP as the comparison baseline with the existing board import validation.
+
+**Deliverable:** With KiCad file action and CSV export in the board comparison.
+
+**Acceptance:** Verify both file types, cancelled selection, invalid board rejection, unchanged draft and undo history. Check all three footprints against the native KiCad evidence and reproduce identical CSVs on fresh and upgraded Windows installations.
+
+**Depends on:** P8-C19, P8-C30
+
+**Evidence:** Accepted 77598f1. All 807 Windows core and 40 withdrawn GUI tests passed. GitHub Actions 48947673982 passed 18 board checks and KiCad parity. All 18 board checks also passed from the downloaded Windows wheel. Fresh installation and upgrade from 0.4.50 produced identical CSVs from the native PCB and project ZIP. All three placements matched the native evidence. The ZIP, both receipts and seven payload hashes were independently verified.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
