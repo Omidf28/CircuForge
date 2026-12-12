@@ -68,9 +68,9 @@ class BoardEditor(ttk.Frame):
 
         edit_actions = ttk.Frame(self)
         edit_actions.pack(fill="x", pady=(6, 0))
-        self.undo_button = ttk.Button(edit_actions, text="Undo", command=self.undo)
+        self.undo_button = ttk.Button(edit_actions, text="Undo", width=6, command=self.undo)
         self.undo_button.pack(side="left", padx=(0, 6))
-        self.redo_button = ttk.Button(edit_actions, text="Redo", command=self.redo)
+        self.redo_button = ttk.Button(edit_actions, text="Redo", width=6, command=self.redo)
         self.redo_button.pack(side="left")
         ttk.Label(edit_actions, text="Grid (mm)").pack(side="left", padx=(14, 4))
         self.grid_selector = ttk.Combobox(
