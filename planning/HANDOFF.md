@@ -1,5 +1,41 @@
 # CircuForge — portable handoff
 
+## Desktop routed RC export — 2026-12-12
+
+P8-C37 adds **RC board… → Export routed RC…** to the development
+desktop. This exports the fixed reference route only. After a move or
+rotation, the action explains how to recover the original layout before
+asking for a destination. The normal project and PCB actions still export
+the current placement without copper. Routed files remain editable in KiCad.
+
+Build `5ce0430` passed [GitHub Actions](https://github.com/Omidf28/CircuForge/actions/runs/49012049608).
+The first Linux run detected a 632 px toolbar in 606 px of usable width.
+Sizing Undo and Redo explicitly preserved the minimum window size.
+All 20 withdrawn board tests and 16 KiCad project tests passed on the
+corrected build. KiCad 9.0.9 reported no open connections, parity issues
+or design violations before and after saving. Three missing footprint
+library warnings remain. The missing VIN control produced one open.
+
+Fresh install and upgrade from 0.4.51 both reproduced the
+[routed project](https://github.com/Omidf28/CircuForge/actions/runs/49012049608/artifacts/16633201141)
+with SHA-256 `0c91d3989cfbb4ba3d151dd8c328953df38974f5a8e2a7fe3735b90707baea4b`.
+The downloaded [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49012049608/artifacts/16633435679)
+has ZIP SHA-256 `df6cb0b36576d394414d8a5917ec58154d0f4d2bc8e7a8f96426164901588e2b`.
+The archive and seven payload hashes matched, as did both changed runtime
+modules in the wheel. The build retains version 0.4.52. The earlier handoff
+is unchanged. Widget checks ran without visual inspection.
+
+Local verification used `python -B -m pytest -q -p no:cacheprovider`
+with the four native KiCad integration modules handled in CI. All 809
+core tests passed with two serializer warnings. The withdrawn Tk run
+of `tests/gui` passed all 42 tests. Running `pytest -q -o pythonpath=
+tests/gui/board_placement_checks.py` against the downloaded wheel and a
+copy of the native fixtures passed all 20 checks. Set
+`CIRCUFORGE_NGSPICE` to the installed executable and point TEMP and TMP
+at the physical test directory. The redirected path caused Windows rename
+errors in response bundle tests. A routed ZIP alone also lacks the native
+placement fixtures needed when setting `CIRCUFORGE_KICAD_EVIDENCE`.
+
 ## Routed RC reference board — 2026-12-12
 
 P8-C36 implements the owner's explicit approval to route the default

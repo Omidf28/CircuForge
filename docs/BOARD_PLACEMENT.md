@@ -117,6 +117,14 @@ supports geometry review of the reference circuit.
 
 ## Export the layout to KiCad
 
+For the original RC layout, choose **Export routed RC…** in the
+development desktop. Save the ZIP under a new name, extract it and open
+`rc-lowpass.kicad_pro` in KiCad. If you moved or rotated a part,
+restore the original positions and angles or use the unrouted exports
+below. The editor keeps your changes when routed export is unavailable.
+Use KiCad to edit the copper. CircuForge placement import rejects tracks.
+[Routed RC verification](KICAD_REFERENCE.md#routed-reference-rc-project).
+
 Choose **Export KiCad project…** to save the schematic and the current
 board in a single ZIP. Extract all three files and open
 `rc-lowpass.kicad_pro` in KiCad. The export uses the positions and

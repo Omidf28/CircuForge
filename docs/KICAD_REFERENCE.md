@@ -85,7 +85,8 @@ changed pad assignments and resistor values.
 
 ## Routed reference RC project
 
-Use `--routed-reference` to export the default 40 × 25 mm two-layer
+Choose **RC board… → Export routed RC…** in the current checkout or
+use `--routed-reference` to export the default 40 × 25 mm two-layer
 board with copper connecting VIN, VOUT and GND. The route uses seven
 0.25 mm segments on the front copper layer. The routed export requires
 the reference footprint positions and orientations.

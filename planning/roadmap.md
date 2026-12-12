@@ -2350,6 +2350,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** Accepted eaac368 after owner authorization. KiCad 9.0.9 run 48952207356 passed sixteen project checks and nineteen desktop board checks. The routed board had zero open connections, schematic parity findings or design violations before and after a native save. Removing VIN opened J1.1 to R1.1. Three footprint-library availability warnings remain. The local export matched the downloaded routed ZIP. All 809 Windows core tests and 41 withdrawn GUI tests passed.
 
+#### P8-C37 · Codex · Export the routed reference from the desktop board editor
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Offer a separate routed KiCad project action for the default RC placement. Preserve the current layout and existing unrouted export actions.
+
+**Deliverable:** Desktop routed project ZIP and installed Windows checks against the KiCad-tested archive.
+
+**Acceptance:** Reject moves and rotations before the file dialog. Verify undo, redo, cancellation, overwrite protection, compact toolbar width and exact routed ZIP equality on fresh install and upgrade.
+
+**Depends on:** P8-C36
+
+**Evidence:** Accepted 5ce0430. GitHub Actions 49012049608 passed 16 KiCad project and 20 desktop board tests. Fresh install and upgrade from 0.4.51 reproduced the native routed archive byte for byte. The downloaded Windows build passed all seven payload hashes and 20 board tests. Local Windows checks passed 809 core and 42 withdrawn GUI tests.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
