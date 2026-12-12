@@ -1,5 +1,25 @@
 # CircuForge — portable handoff
 
+## Compare reference board placement findings — 2026-12-12
+
+P8-C34 lists new, resolved and remaining board-edge and courtyard
+findings in the **Placement geometry** panel of the comparison window.
+The overlap identity follows the footprint pair when the overlap bounds
+or file order change. The panel stays with the opened snapshot when
+the editor is changed.
+
+All 808 Windows core and 41 withdrawn GUI tests passed. The KiCad job
+and the downloaded Windows wheel each passed all 19 board checks.
+KiCad reported zero schematic parity findings and four expected open
+connections. Fresh installation and upgrade from 0.4.50 checked the
+clean result and a resolved board-edge finding. The install receipts
+and all seven payload hashes matched after download. The 0.4.51 CI ZIP
+for `4d24c06` has SHA-256
+`b9c5428a84401195075d0bfbee5feb69d319faef83dc862851796cce2033415f`.
+[Placement comparison instructions](../docs/BOARD_PLACEMENT.md) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48950204997) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48950204997/artifacts/16606158797).
+
 ## Finish Tk theme initialization in comparison checks — 2026-12-12
 
 P8-C33 processes Tk idle work in the two short placement comparison

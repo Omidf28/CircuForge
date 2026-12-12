@@ -2755,6 +2755,22 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 6495014. Tcl tracing attributed two stale theme notifications to the overlay and KiCad comparison checks before repair. All 41 withdrawn Windows GUI tests passed with no stale theme notifications, and five board-group repeats passed 95 checks in one process. GitHub Actions 48949510199 passed 19 board checks, native parity, fresh installation and upgrade from 0.4.50. The downloaded wheel had identical contents to the previous accepted build across all 64 entries."
+        },
+        {
+          "id": "P8-C34",
+          "owner": "Codex",
+          "title": "Compare reference board placement findings",
+          "action": "Compare existing courtyard and board-edge findings between the two placement snapshots using footprint IDs.",
+          "deliverable": "Placement geometry panel with new, resolved and remaining findings.",
+          "acceptance": "Verify a clean comparison, a resolved board-edge finding, a new finding and overlap identity after changes in footprint order and overlap area. Check snapshot stability and exercise the panel on both Windows install paths.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C32",
+            "P8-C33"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 4d24c06. All 808 Windows core and 41 withdrawn GUI tests passed. GitHub Actions 48950204997 passed 19 board checks and native KiCad parity. The downloaded wheel also passed all 19 board checks. Both Windows installation paths displayed the clean result and a resolved board-edge finding. The ZIP, seven payload hashes and both receipts were independently verified."
         }
       ]
     }
