@@ -17,7 +17,6 @@ import circuforge
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog
 from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
-from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 
 
 MOVED_HEADER = ("J1", 12.25, 11.5, 90)
@@ -186,6 +185,9 @@ def verify_placement_comparison(editor, report_path, evidence, work):
 
 
 def verify_project(root, args, work):
+    # The pre-upgrade save-layout command also runs this script under 0.4.51.
+    from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
+
     real_toplevel = tk.Toplevel
     windows = []
 
