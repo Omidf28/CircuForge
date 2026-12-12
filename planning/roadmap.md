@@ -2294,6 +2294,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted d524d98. All 807 Windows core and 41 withdrawn GUI tests passed. GitHub Actions 48948395157 passed 19 board checks and KiCad parity. The downloaded Windows wheel also passed all 19 board checks. Fresh installation and upgrade from 0.4.50 verified movement geometry against CSV, and both receipts and all seven archive payload hashes matched.
 
+#### P8-C33 · Codex · Finish Tk theme initialization in grouped placement checks
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Process the initial theme notification while the editor root is live in both short comparison checks.
+
+**Deliverable:** Grouped UI tests that close the two comparison roots without stale theme callbacks.
+
+**Acceptance:** Trace the callback warnings to the original checks, run the entire withdrawn Windows UI suite and repeat the board group in one process without a callback from a destroyed interpreter.
+
+**Depends on:** P8-C32, P8-C12
+
+**Evidence:** Accepted 6495014. Tcl tracing attributed two stale theme notifications to the overlay and KiCad comparison checks before repair. All 41 withdrawn Windows GUI tests passed with no stale theme notifications, and five board-group repeats passed 95 checks in one process. GitHub Actions 48949510199 passed 19 board checks, native parity, fresh installation and upgrade from 0.4.50. The downloaded wheel had identical contents to the previous accepted build across all 64 entries.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

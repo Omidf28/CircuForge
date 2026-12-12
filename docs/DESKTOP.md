@@ -31,6 +31,12 @@ board checks from an installed Windows wheel. No stale Tcl callbacks
 appeared in those logs. The earlier native Windows exit `0xc0000008`
 did not recur, so its direct cause remains unconfirmed.
 
+When adding withdrawn widget checks, process Tk's initial theme
+notification with `root.update_idletasks()` after building the editor.
+The short comparison checks otherwise leave the initial notification
+queued when they destroy the root. A later test that processes events
+can then log `ttk::ThemeChanged` against the destroyed interpreter.
+
 ## Export a saved comparison
 
 In the [local Windows handoff](LOCAL_RELEASE.md), choose **Export saved

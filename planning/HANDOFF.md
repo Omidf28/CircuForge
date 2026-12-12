@@ -1,5 +1,24 @@
 # CircuForge — portable handoff
 
+## Finish Tk theme initialization in comparison checks — 2026-12-12
+
+P8-C33 processes Tk idle work in the two short placement comparison
+tests while their roots are live. Tcl tracing identified two initial
+theme notifications that previously ran after those roots closed.
+The repaired Windows suite passed all 41 withdrawn UI checks with no
+stale theme notifications. Five board-group repetitions in one process
+passed all 95 checks and produced no stale callbacks.
+
+CI passed the 19 board checks, native KiCad parity, fresh installation
+and upgrade from 0.4.50. The download matched both install receipts and
+all seven payload hashes. Across builds, all 64 wheel entries had
+identical contents and the ZIP entries carried the new source timestamp.
+The CI ZIP for `6495014` has SHA-256
+`0270ef715b0c101cbd056bb10a434064d5c0919f25e1934a2f19946eedffc28c`.
+[Desktop cleanup guide](../docs/DESKTOP.md#verify-desktop-window-cleanup) ·
+[Verification run](https://github.com/Omidf28/CircuForge/actions/runs/48949510199) ·
+[Windows CI package](https://github.com/Omidf28/CircuForge/actions/runs/48949510199/artifacts/16605379940).
+
 ## Show both reference placements on the board map — 2026-12-12
 
 P8-C32 adds a two-dimensional map above the comparison table. It shows
