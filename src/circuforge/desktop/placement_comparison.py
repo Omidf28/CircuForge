@@ -1,17 +1,68 @@
-"""Read-only desktop table for two reference board placement snapshots."""
+"""Read-only desktop comparison of two reference board placement snapshots."""
 
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from circuforge.domain.board_placement import BoardLayout, Placement
-from circuforge.evaluation.placement_comparison import compare_placements, export_placement_comparison
+from circuforge.domain.board_placement import (
+    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Placement, courtyard, placed_pads,
+)
+from circuforge.evaluation.placement_comparison import (
+    PlacementChange, compare_placements, export_placement_comparison,
+)
 
 
 def _pose(part: Placement) -> str:
     x = str(part.x_mm).removesuffix(".0")
     y = str(part.y_mm).removesuffix(".0")
     return f"{x}, {y}, {part.rotation_deg}°"
+
+
+def _draw_overlay(
+    canvas: tk.Canvas, changes: tuple[PlacementChange, ...], width: int, height: int,
+) -> None:
+    board = (0.0, 0.0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM)
+    shapes = [(item.baseline, "baseline", courtyard(item.baseline))
+              for item in changes if item.baseline != item.current]
+    shapes.extend((item.current, "current", courtyard(item.current)) for item in changes)
+    bounds = [board, *(box for _, _, box in shapes)]
+    left = min(box[0] for box in bounds)
+    top = min(box[1] for box in bounds)
+    span_x = max(box[2] for box in bounds) - left
+    span_y = max(box[3] for box in bounds) - top
+    scale = min(max(width - 44, 1) / span_x, max(height - 44, 1) / span_y)
+    offset_x, offset_y = (width - span_x * scale) / 2, (height - span_y * scale) / 2
+
+    def xy(x, y):
+        return offset_x + (x - left) * scale, offset_y + (y - top) * scale
+
+    canvas.delete("all")
+    canvas.create_rectangle(*xy(*board[:2]), *xy(*board[2:]), fill="#ffffff", outline="#64748b", tags=("board",))
+    for item in changes:
+        before, after = item.baseline, item.current
+        if item.dx_mm or item.dy_mm:
+            canvas.create_line(
+                *xy(before.x_mm, before.y_mm), *xy(after.x_mm, after.y_mm),
+                arrow=tk.LAST, fill="#475569", tags=(f"movement:{after.ref}",),
+            )
+
+    for part, kind, (x1, y1, x2, y2) in shapes:
+        baseline = kind == "baseline"
+        color = "#9a3412" if baseline else "#0e7490"
+        canvas.create_rectangle(
+            *xy(x1, y1), *xy(x2, y2), outline=color,
+            dash=(4, 3) if baseline else (), width=2, tags=(f"{kind}:{part.ref}",),
+        )
+        pin_one = placed_pads(part)[0]
+        x, y = xy(pin_one.x_mm, pin_one.y_mm)
+        radius = 4 if baseline else 2.5
+        canvas.create_oval(
+            x - radius, y - radius, x + radius, y + radius,
+            outline=color, fill="" if baseline else color, tags=(f"{kind}-pin1:{part.ref}",),
+        )
+        if not baseline:
+            x, y = xy((x1 + x2) / 2, y1)
+            canvas.create_text(x, y - 4, text=part.ref, anchor="s", fill="#0f172a")
 
 
 def show_placement_comparison(parent, baseline_name: str, baseline: BoardLayout, current: BoardLayout):
@@ -23,6 +74,13 @@ def show_placement_comparison(parent, baseline_name: str, baseline: BoardLayout,
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text=f"Baseline: {baseline_name}", wraplength=520).pack(anchor="w")
     ttk.Label(frame, text=f"{changed} of {len(changes)} footprints changed").pack(anchor="w", pady=(3, 8))
+
+    overlay = tk.Canvas(frame, width=600, height=236, background="#f1f5f9", highlightthickness=0)
+    overlay.pack(fill="x")
+    _draw_overlay(overlay, changes, overlay.winfo_reqwidth(), overlay.winfo_reqheight())
+    overlay.bind("<Configure>", lambda event: _draw_overlay(overlay, changes, event.width, event.height))
+    ttk.Label(frame, text="Dashed baseline for changed parts · Solid snapshot · Pad 1 markers",
+              wraplength=520).pack(anchor="w", pady=(4, 8))
 
     table = ttk.Treeview(frame, columns=("part", "baseline", "current", "delta"), show="headings",
                          height=len(changes), selectmode="none")

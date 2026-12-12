@@ -70,6 +70,11 @@ baseline, a snapshot of the current placement, and their differences for
 each footprint. Positive X and Y differences point right and down.
 The angle is the shortest signed turn from baseline to current, with
 clockwise positive and a half-turn shown as +180°.
+In the map above the table, a dashed outline marks a changed footprint's
+baseline position and a solid outline marks its snapshot position. Arrows
+point from the old origin to the new one. Pad 1 markers make a half-turn
+visible even when the footprint outline is symmetric. The map includes
+footprints that extend past the board outline.
 Use **Save CSV…** in the comparison window to save that snapshot with one
 row per footprint and numeric columns for both poses and their differences.
 Choose a new filename to keep existing exports intact.

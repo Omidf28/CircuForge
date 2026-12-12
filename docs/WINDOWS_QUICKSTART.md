@@ -41,6 +41,7 @@ as an unsaved draft.
 Use **Compare…** to inspect the current footprint positions and angles
 against a saved layout, verified placement report, or supported KiCad
 PCB or project ZIP.
+The comparison map shows both placements, with arrows for moved footprints.
 Choose **Save CSV…** in the comparison window to export the displayed snapshot.
 
 Compare the ZIP's SHA-256 with the adjacent `.zip.sha256` file from the

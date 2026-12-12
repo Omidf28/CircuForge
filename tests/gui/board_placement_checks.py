@@ -12,7 +12,9 @@ import pytest
 from circuforge.desktop.app import DesktopApp
 from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialog, messagebox
 from circuforge.desktop.model import RunEvent
+from circuforge.desktop.placement_comparison import _draw_overlay
 from circuforge.domain.board_placement import Placement, load_layout, reference_layout, save_layout
+from circuforge.evaluation.placement_comparison import compare_placements
 from circuforge.evaluation.placement_report import export_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import export_reference_project, load_reference_rc_passives
@@ -988,6 +990,18 @@ def test_compare_saved_layout_and_report_preserves_current_draft(tmp_path, monke
         assert editor.layout == current
         editor.undo()
         assert table.item("J1", "values")[2] == "12.25, 11.5, 90°"
+        overlay, = (widget for widget in frame.winfo_children() if isinstance(widget, tk.Canvas))
+        left, top, right, bottom = overlay.coords("board")
+        scale = (right - left) / 40
+        assert bottom - top == pytest.approx(25 * scale)
+        assert overlay.coords("movement:J1") == pytest.approx(
+            (left + 7 * scale, top + 9 * scale, left + 12.25 * scale, top + 11.5 * scale),
+        )
+        assert overlay.coords("current:J1") == pytest.approx(
+            (left + 5.4 * scale, top + 9.7 * scale, left + 14.05 * scale, top + 13.3 * scale),
+        )
+        assert overlay.itemcget("baseline:J1", "dash") and not overlay.itemcget("current:J1", "dash")
+        assert not overlay.find_withtag("baseline:C1") and not overlay.find_withtag("movement:C1")
         snapshot = editor.layout
         path = tmp_path / "Placement comparison.csv"
         save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
@@ -1014,6 +1028,49 @@ def test_compare_saved_layout_and_report_preserves_current_draft(tmp_path, monke
         assert path.read_bytes() == original and editor.layout == snapshot
         if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
             (Path(evidence) / "desktop-placement-comparison.csv").write_bytes(original)
+    finally:
+        root.destroy()
+
+
+def test_comparison_overlay_shows_rotation_and_off_board_footprints(tmp_path, monkeypatch):
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    try:
+        editor = build_editor(root)
+        source = tmp_path / "Layout outside the board.json"
+        baseline = reference_layout().place(Placement(ref="J1", x_mm=-5, y_mm=9))
+        baseline = baseline.place(Placement(ref="R1", x_mm=19, y_mm=9, rotation_deg=180))
+        save_layout(baseline, source)
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(source))
+        before = set(editor.winfo_children())
+        editor.comparison_menu.invoke(0)
+        window, = set(editor.winfo_children()) - before
+        frame, = window.winfo_children()
+        overlay, = (widget for widget in frame.winfo_children() if isinstance(widget, tk.Canvas))
+        assert not window.winfo_ismapped() and editor.layout == reference_layout()
+        assert overlay.find_withtag("baseline:J1")
+        changes = compare_placements(baseline, editor.layout)
+        for width, height in ((600, 236), (250, 160)):
+            _draw_overlay(overlay, changes, width, height)
+            left, top, right, bottom = overlay.coords("board")
+            scale = (right - left) / 40
+            assert bottom - top == pytest.approx(25 * scale)
+            outside = overlay.coords("baseline:J1")[0]
+            assert 0 < outside < left < right < width
+            assert not overlay.find_withtag("movement:R1")
+            assert overlay.coords("baseline:R1") == pytest.approx(overlay.coords("current:R1"))
+            bx1, _, bx2, _ = overlay.coords("baseline-pin1:R1")
+            cx1, _, cx2, _ = overlay.coords("current-pin1:R1")
+            assert ((bx1 + bx2) - (cx1 + cx2)) / 2 == pytest.approx(1.825 * scale)
+            assert bottom < height
     finally:
         root.destroy()
 

@@ -149,6 +149,13 @@ def verify_placement_comparison(editor, report_path, evidence, work):
         frame, = comparison.winfo_children()
         table, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Treeview))
         assert table.item("J1", "values")[-1] == delta
+        overlay, = (widget for widget in frame.winfo_children() if isinstance(widget, tk.Canvas))
+        left, top, right, bottom = overlay.coords("board")
+        scale = (right - left) / 40
+        assert abs(bottom - top - 25 * scale) < 1e-6
+        assert overlay.find_withtag("current:C1") and overlay.find_withtag("current-pin1:R1")
+        assert bool(overlay.find_withtag("baseline:J1")) == (expected_bytes is not None)
+        assert bool(overlay.find_withtag("movement:J1")) == (expected_bytes is not None)
         save, = (widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
         destination = work / f"Comparison with {source.name}.csv"
         with patch.object(filedialog, "asksaveasfilename", return_value=str(destination)):
@@ -159,6 +166,9 @@ def verify_placement_comparison(editor, report_path, evidence, work):
         header = rows["J1"]
         assert (header["dx_mm"], header["dy_mm"], header["delta_rotation_deg"]) == expected
         if expected_bytes is not None:
+            x1, y1, x2, y2 = overlay.coords("movement:J1")
+            assert abs(x2 - x1 - float(header["dx_mm"]) * scale) < 1e-6
+            assert abs(y2 - y1 - float(header["dy_mm"]) * scale) < 1e-6
             assert destination.read_bytes() == expected_bytes
         assert source.read_bytes() == original
         assert editor.layout == current and "Unsaved changes" in editor.winfo_toplevel().title()
@@ -249,6 +259,7 @@ def verify_project(root, args, work):
         "placement_report_sha256": report_hash,
         "placement_report_reopened": report_hash is not None,
         "placement_comparison_checked": args.kicad_evidence is not None,
+        "placement_comparison_overlay_checked": args.kicad_evidence is not None,
         "placement_comparison_csv_sha256": comparison_hash,
         "kicad_placement_comparison_csv_sha256": kicad_comparison_hash,
         "direct_import_pcb_sha256": import_hash,
