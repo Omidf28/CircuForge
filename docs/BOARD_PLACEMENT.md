@@ -97,6 +97,21 @@ pad-to-net assignments matched the accepted P8-C2 XML netlist.
 [C1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod) ·
 [J1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Vertical.kicad_mod).
 
+## Inspect the reference copper
+
+With the original RC layout open, select **Show copper** in the board
+editor. The dashed guides give way to solid orange traces. Open
+**3D preview…** to inspect the same seven 0.25 mm segments on the front
+layer (F.Cu). Select a net to show just its traces and pads in cyan.
+VIN has one segment, VOUT has four and GND has two.
+
+Moving or rotating a part hides the fixed copper in both views. The
+editor returns to dashed connection guides. Undo the edit or reopen the
+original layout to restore the traces while **Show copper** is selected.
+The option changes only the view. Use **Export routed RC…** to save
+the copper. **Export KiCad project…** and **Export PCB…** still save
+the placement without tracks.
+
 ## Preview the same layout in 3D
 
 Choose **3D preview…** in the board editor. Drag in the preview to

@@ -1,5 +1,32 @@
 # CircuForge — portable handoff
 
+## Reference copper in both board views — 2026-12-12
+
+P8-C38 adds **Show copper** to the original RC layout. The two views and
+KiCad writer share one set of millimetre coordinates. The net selector
+isolates one VIN, four VOUT or two GND segments. A change to a footprint
+hides the copper until the original placement returns. Export mode
+remains independent of the overlay.
+
+[Build 79e337a](https://github.com/Omidf28/CircuForge/actions/runs/49013134159)
+passed 21 withdrawn board and 16 KiCad project tests. KiCad 9.0.9 found
+no open connections, parity findings or design violations before or after
+saving. Three footprint-library warnings remain. Removing VIN produced
+one open. The routed archive matched P8-C37 byte for byte.
+
+Using the local P8-C37 pytest commands below, 809 core tests passed with
+two warnings and all 43 withdrawn GUI tests passed. The new check compares
+Tk segment coordinates and widths and 3D end caps against the PCB file.
+A separate withdrawn draw-order check covered ±10°, ±45° and ±90° elevation
+at ±45° and ±135° azimuth. No screen or visual inspection was used.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49013134159/artifacts/16633501736)
+retains version 0.4.52. Fresh installation and upgrade from 0.4.51
+exercised the overlay and reproduced the routed ZIP. Local verification
+matched archive SHA-256 `d21759cd560877501b650b746c57c580ce5103ca7ab8a773cf004fb95eee44f2`,
+all seven payload checksums and the four changed runtime modules. All 21
+board tests passed against the downloaded wheel with the native fixtures.
+
 ## Desktop routed RC export — 2026-12-12
 
 P8-C37 adds **RC board… → Export routed RC…** to the development

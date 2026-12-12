@@ -9,6 +9,8 @@ parity before and after saving the board. The layout is unrouted.
 See docs/KICAD_REFERENCE.md for the project exporter and native check.
 
 The checkout also exports a routed project for the default RC board.
+Use **Show copper** to inspect its routes in both board views. Moving
+or rotating a part hides the fixed traces until the original layout returns.
 Choose **RC board… → Export routed RC…** in the development desktop
 or use `--routed-reference` with `scripts/kicad_reference_project.py`.
 KiCad verified all copper connections in this layout and detected a

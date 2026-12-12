@@ -2819,6 +2819,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 5ce0430. GitHub Actions 49012049608 passed 16 KiCad project and 20 desktop board tests. Fresh install and upgrade from 0.4.51 reproduced the native routed archive byte for byte. The downloaded Windows build passed all seven payload hashes and 20 board tests. Local Windows checks passed 809 core and 42 withdrawn GUI tests."
+        },
+        {
+          "id": "P8-C38",
+          "owner": "Codex",
+          "title": "Inspect the routed RC copper in the editor and 3D preview",
+          "action": "Share the fixed reference geometry between KiCad export and the optional front-copper overlay. Filter traces by net and hide them when the reference placement changes.",
+          "deliverable": "Show copper control for the two board views, with synchronized net selection and placement history.",
+          "acceptance": "Compare the seven segment endpoints and widths with KiCad output. Check per-net counts, movement, rotation, undo, camera preservation and return to guides. Verify the routed ZIP stays byte-identical and both Windows installation paths exercise the overlay.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C37"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 79e337a. GitHub Actions 49013134159 passed 21 board checks, 16 KiCad project checks and both Windows install paths. Routed ZIP SHA-256 stayed unchanged. Local Windows runs passed 809 core and 43 withdrawn GUI checks. All 21 board checks passed with the downloaded wheel."
         }
       ]
     }

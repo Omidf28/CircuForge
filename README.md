@@ -14,8 +14,10 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
-In the current checkout, choose **RC board… → Export routed RC…** to
-save a routed KiCad project for the original RC placement.
+In the current checkout, choose **RC board… → Show copper** to inspect
+the fixed front-layer traces in 2D and **3D preview…**. Use **Net** to
+isolate one connection and **Export routed RC…** to save the routed
+KiCad project for the original RC placement.
 [Routed reference and verification](docs/KICAD_REFERENCE.md#routed-reference-rc-project).
 
 **v0.4.0** adds audited HTML reports for baseline comparisons, including the

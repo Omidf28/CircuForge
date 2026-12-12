@@ -91,6 +91,10 @@ board with copper connecting VIN, VOUT and GND. The route uses seven
 0.25 mm segments on the front copper layer. The routed export requires
 the reference footprint positions and orientations.
 
+The editor and the exporter use the same pad centres and bends.
+[Show copper](BOARD_PLACEMENT.md#inspect-the-reference-copper) follows
+the net selection in both views. Routed export always includes all three nets.
+
 ```powershell
 python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --routed-reference --output rc-lowpass-routed-project.zip
 Expand-Archive -LiteralPath rc-lowpass-routed-project.zip -DestinationPath rc-lowpass-routed-project
