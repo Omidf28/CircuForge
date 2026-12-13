@@ -127,18 +127,22 @@ class BoardEditor(ttk.Frame):
         self.keepout_button = ttk.Button(locks, text="Keep-outs…", command=self.open_keepouts)
         self.keepout_button.pack(side="right", padx=6)
         self.keepout_panel = ttk.Frame(self)
-        self.area_choice = ttk.Combobox(self.keepout_panel, state="readonly", width=5)
-        self.area_choice.pack(side="left")
+        actions = ttk.Frame(self.keepout_panel)
+        actions.pack(fill="x", pady=(0, 3))
+        ttk.Label(actions, text="Keep-out").pack(side="left")
+        self.area_choice = ttk.Combobox(actions, state="readonly", width=5)
+        self.area_choice.pack(side="left", padx=5)
         self.area_choice.bind("<<ComboboxSelected>>", self._select_area)
         self.area_fields = {}
         for edge in ("left", "top", "right", "bottom"):
             value = tk.StringVar(self)
             self.area_fields[edge] = value
             ttk.Label(self.keepout_panel, text=edge.title()).pack(side="left", padx=(5, 2))
-            ttk.Entry(self.keepout_panel, textvariable=value, width=6).pack(side="left")
+            ttk.Entry(self.keepout_panel, textvariable=value, width=7).pack(side="left")
+        ttk.Label(self.keepout_panel, text="mm").pack(side="left", padx=4)
         for label, action in (("Apply", self.apply_keepout), ("Delete", self.delete_keepout),
-                              ("Close", self.keepout_panel.pack_forget)):
-            ttk.Button(self.keepout_panel, text=label, width=-1, command=action).pack(side="left", padx=3)
+                              ("Close", self.close_keepouts)):
+            ttk.Button(actions, text=label, width=-1, command=action).pack(side="left", padx=3)
 
         self.canvas = tk.Canvas(
             self, width=630, height=100, background="#eef1f4", takefocus=True,
@@ -480,6 +484,10 @@ class BoardEditor(ttk.Frame):
         self._select_area()
         self.keepout_panel.pack(before=self.canvas, fill="x", pady=4)
 
+    def close_keepouts(self):
+        self.keepout_panel.pack_forget()
+        self.notice.set("")
+
     def _select_area(self, event=None):
         index = self.area_choice.current()
         for name, field in self.area_fields.items():
@@ -527,7 +535,7 @@ class BoardEditor(ttk.Frame):
 
     def open_size(self):
         self._end_drag()
-        self.keepout_panel.pack_forget()
+        self.close_keepouts()
         self.width_mm.set(f"{self.layout.size.width_mm:g}")
         self.height_mm.set(f"{self.layout.size.height_mm:g}")
         self.scale_centres.set(False)

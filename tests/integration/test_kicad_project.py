@@ -20,7 +20,8 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import PROFILES
-from circuforge.synthesis.kicad_board import reference_pad_uuid
+from circuforge.synthesis.kicad_board import export_reference_board, reference_pad_uuid
+from circuforge.synthesis.kicad_placement import load_kicad_placement
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -188,6 +189,16 @@ def test_locked_placement_under_native_kicad(cli, tmp_path, locked):
 def test_keepout_under_native_kicad(cli, tmp_path):
     area = Keepout(left=12, top=7, right=14, bottom=13)
     _verify_reroute(cli, tmp_path, reference_layout().with_keepouts((area,)), "rerouted-keepout")
+
+
+def test_unrouted_keepout_import_after_native_save(tmp_path):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = reference_layout().with_keepouts((Keepout(left=12, top=7, right=14, bottom=13),))
+    path = tmp_path / "unrouted.kicad_pcb"
+    export_reference_board(layout, path)
+    board = pcbnew.LoadBoard(str(path))
+    assert pcbnew.SaveBoard(str(path), board)
+    assert load_kicad_placement(path) == layout
 
 
 def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
