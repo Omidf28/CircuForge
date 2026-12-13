@@ -1,15 +1,18 @@
-"""Read-only, millimetre-scale Matplotlib preview of the placement draft."""
+"""Orthographic preview and direct editing of the placement draft."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from math import atan2, cos, pi, sin
-from tkinter import StringVar, ttk
+from math import atan2, cos, hypot, pi, radians, sin
+from tkinter import BooleanVar, StringVar, ttk
 
+import numpy as np
+from matplotlib.backend_bases import MouseButton
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, courtyard, geometry_findings, placed_pads,
+    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, Placement, courtyard, geometry_findings, placed_pads,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import route_layout
@@ -18,6 +21,43 @@ BOARD_THICKNESS_MM = 1.6
 _HEIGHTS = {"R1": .65, "C1": 1.0, "J1": 2.5}
 _COLORS = {"R1": "#304252", "C1": "#a77949", "J1": "#405369"}
 _WARNING_COLOR = "#9f1239"
+_NAVIGATION = "Drag to orbit. Component bodies are placeholders."
+_EDIT = "Drag a part to move · Right-click to rotate 90° · Esc cancels"
+
+
+@dataclass(frozen=True)
+class _Drag:
+    part: Placement
+    pixel: tuple[int, int]
+    # Freeze the screen-to-board transform so a redraw cannot shift the grab point.
+    inverse: np.ndarray
+
+
+def _pick(axes, pixel, layout: BoardLayout) -> _Drag | None:
+    """Intersect the orthographic viewing ray with each body, including its sides."""
+    matrix = axes.get_proj()
+    # In orthographic projection w is constant. Convert XY and Z to display pixels.
+    projection = axes.transData.get_affine().get_matrix()[:2] @ matrix[[0, 1, 3]] / matrix[3, 3]
+    inverse = np.linalg.inv(projection[:, :2])
+    origin = inverse @ (pixel - projection[:, 3])
+    slope = -inverse @ projection[:, 2]
+    nearest = None
+    highest = 0.
+    for part in layout.placements:
+        bounds = courtyard(part)
+        low, high = .04, _HEIGHTS[part.ref]
+        for p, delta, left, right in zip(origin, slope, bounds[:2], bounds[2:], strict=True):
+            if abs(delta) < 1e-12:
+                if not left <= p <= right:
+                    break
+                continue
+            a, b = (left - p) / delta, (right - p) / delta
+            low, high = max(low, min(a, b)), min(high, max(a, b))
+        else:
+            if low <= high and high >= highest:
+                highest = high
+                nearest = _Drag(part, pixel, inverse)
+    return nearest
 
 
 @dataclass(frozen=True)
@@ -90,9 +130,16 @@ def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: 
 
 class BoardPreview(ttk.Frame):
     def __init__(self, parent, layout: BoardLayout, *, net: str | None = None, copper=False,
-                 rules: RoutingRules = DEFAULT_RULES):
+                 rules: RoutingRules = DEFAULT_RULES, snap: Callable[[float, float], tuple[float, float]],
+                 place: Callable[[Placement], None]):
         super().__init__(parent, padding=10)
         self.layout = layout
+        self._snap = snap
+        self._place = place
+        self._drag: _Drag | None = None
+        self._draft: Placement | None = None
+        self.editing = BooleanVar(self)
+        self.hint = StringVar(self, value=_NAVIGATION)
         self.rules = rules
         self.net = net
         self.copper = copper
@@ -105,18 +152,27 @@ class BoardPreview(ttk.Frame):
         for label, action in (("Zoom in", lambda: self._zoom(.8)), ("Zoom out", lambda: self._zoom(1.25)),
                               ("Reset view", self.reset_view)):
             ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 6))
-        ttk.Label(toolbar, textvariable=self.net_notice).pack(side="left", padx=(6, 0))
-        ttk.Label(self, text="Drag to orbit. Component bodies are placeholders.").pack(anchor="w", pady=6)
+        self.edit_button = ttk.Checkbutton(toolbar, text="Edit parts", variable=self.editing,
+                                           command=self._change_mode)
+        self.edit_button.pack(side="left")
+        ttk.Label(self, textvariable=self.hint, wraplength=445).pack(anchor="w", pady=4)
+        ttk.Label(self, textvariable=self.net_notice).pack(anchor="w")
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=420).pack(anchor="w")
         figure = Figure(figsize=(7, 5), layout="constrained")
         self.axes = figure.add_subplot(projection="3d", proj_type="ortho")
         self.canvas = EmbeddedFigureCanvas(figure, master=self)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
         self.canvas.mpl_connect("scroll_event", lambda event: self._zoom(.8 if event.step > 0 else 1.25))
+        self.canvas.mpl_connect("button_press_event", self._press)
+        self.canvas.mpl_connect("motion_notify_event", self._motion)
+        self.canvas.mpl_connect("button_release_event", self._release)
+        self.canvas.get_tk_widget().bind("<Escape>", self._cancel, add="+")
+        self.canvas.get_tk_widget().bind("<FocusOut>", self._cancel, add="+")
         self._draw()
         self.reset_view()
 
     def set_layout(self, layout: BoardLayout):
+        self._cancel()
         self.layout = layout
         self._schedule_redraw()
 
@@ -124,6 +180,69 @@ class BoardPreview(ttk.Frame):
         self.net = net
         self.copper = copper
         self._schedule_redraw()
+
+    def _change_mode(self):
+        self._cancel()
+        if self.editing.get():
+            self.axes.disable_mouse_rotation()
+            if sin(radians(self.axes.elev)) < .15:
+                self.reset_view()
+            self.hint.set(_EDIT)
+        else:
+            self.axes.mouse_init()
+            self.hint.set(_NAVIGATION)
+
+    def _press(self, event):
+        if not self.editing.get() or event.inaxes is not self.axes or self._drag:
+            return
+        if event.button not in (MouseButton.LEFT, MouseButton.RIGHT) or sin(radians(self.axes.elev)) < .15:
+            return
+        hit = _pick(self.axes, (event.x, event.y), self.layout)
+        if hit is None:
+            return
+        part = hit.part
+        if event.button == MouseButton.RIGHT:
+            self._place(Placement(ref=part.ref, x_mm=part.x_mm, y_mm=part.y_mm,
+                                  rotation_deg=(part.rotation_deg + 90) % 360))
+        else:
+            self._drag = hit
+            self.hint.set(f"{part.ref} · Drag to move · Esc cancels")
+
+    def _motion(self, event):
+        drag = self._drag
+        if drag is None:
+            return
+        delta = np.array((event.x, event.y)) - drag.pixel
+        draft = None
+        if event.inaxes is self.axes and hypot(*delta) >= 3:
+            dx, dy = drag.inverse @ delta
+            x, y = self._snap(drag.part.x_mm + dx, drag.part.y_mm + dy)
+            try:
+                draft = Placement(ref=drag.part.ref, x_mm=x, y_mm=y, rotation_deg=drag.part.rotation_deg)
+            except ValueError:
+                self.hint.set("Outside coordinate range · Release to cancel")
+            else:
+                self.hint.set(f"{draft.ref} · X {x:g} mm · Y {y:g} mm · Esc cancels")
+        else:
+            self.hint.set("Release to cancel")
+        if draft != self._draft:
+            self._draft = draft
+            self._schedule_redraw()
+
+    def _release(self, event):
+        if self._drag is None or event.button != MouseButton.LEFT:
+            return
+        self._motion(event)
+        draft = self._draft
+        self._cancel()
+        if draft is not None:
+            self._place(draft)
+
+    def _cancel(self, event=None):
+        if self._drag is not None:
+            self._drag = self._draft = None
+            self.hint.set(_EDIT)
+            self._schedule_redraw()
 
     def _schedule_redraw(self):
         if self.redraw_id is None:
@@ -136,13 +255,14 @@ class BoardPreview(ttk.Frame):
         have_view = bool(self.parts)
         view = axes.elev, axes.azim, axes.roll
         axes.clear()
-        self.parts = preview_parts(self.layout)
-        findings = geometry_findings(self.layout)
+        layout = self.layout.place(self._draft) if self._draft else self.layout
+        self.parts = preview_parts(layout)
+        findings = geometry_findings(layout)
         self.geometry_notice.set(" · ".join(finding.message for finding in findings))
         flagged = {ref for finding in findings for ref in finding.refs}
         _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
-        route = route_layout(self.layout, rules=self.rules) if self.copper else None
+        route = route_layout(layout, rules=self.rules) if self.copper and not self._draft else None
         traces = route.traces if route else ()
         for trace in traces:
             if self.net is None or self.net == trace.net:
@@ -186,7 +306,7 @@ class BoardPreview(ttk.Frame):
             axes.scatter(x, y, z, color="#a5f3fc", edgecolors="#164e63", depthshade=False,
                          label="Highlighted net pads")
         label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
-        if self.copper:
+        if route is not None:
             layers = "F.Cu + B.Cu" if route.vias and self.net in (None, route.vias[0].net) else "F.Cu"
             label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
         self.net_notice.set(label)
@@ -201,6 +321,7 @@ class BoardPreview(ttk.Frame):
         self.axes.set_box_aspect(tuple(abs(b - a) for a, b in limits))
 
     def reset_view(self):
+        self._cancel()
         bounds = [part.bounds for part in preview_parts(self.layout)]
         x1 = min(0, *(box[0] for box in bounds))
         y1 = min(0, *(box[1] for box in bounds))
@@ -211,6 +332,8 @@ class BoardPreview(ttk.Frame):
         self.canvas.draw_idle()
 
     def _zoom(self, factor: float):
+        if self._drag is not None:
+            return
         limits = self.axes.get_xlim(), self.axes.get_ylim(), self.axes.get_zlim()
         span = abs(limits[0][1] - limits[0][0]) * factor
         if 1 <= span <= 4000:

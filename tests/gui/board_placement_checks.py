@@ -245,6 +245,127 @@ def test_placement_editor_move_rotate_save_and_open(tmp_path, monkeypatch):
         root.destroy()
 
 
+@pytest.fixture
+def board_scene(monkeypatch):
+    from matplotlib.backend_bases import MouseEvent
+    from mpl_toolkits.mplot3d import proj3d
+
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def hidden(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    try:
+        editor = build_editor(root)
+        editor.open_preview()
+        view = editor.preview
+        root.update_idletasks()
+        assert not root.winfo_ismapped() and not view.winfo_ismapped()
+
+        def mouse(name, point, button=1):
+            axes = view.axes
+            x, y, _ = proj3d.proj_transform(*point, axes.get_proj())
+            px, py = axes.transData.transform((x, y))
+            event = MouseEvent(name, view.canvas, round(px), round(py), button=button)
+            view.canvas.callbacks.process(name, event)
+            root.update_idletasks()
+
+        yield editor, view, mouse
+    finally:
+        root.destroy()
+
+
+def test_3d_drag_rotate_and_restore_copper(board_scene, tmp_path):
+    editor, view, mouse = board_scene
+    original = editor.layout
+    editor.grid_choice.set("1")
+    editor.show_copper.set(True)
+    editor._refresh_net()
+    view.axes.view_init(elev=53, azim=117, roll=21)
+    view._zoom(.8)
+    view.update_idletasks()
+    camera = view.axes.get_xlim()
+    original_bounds = view.parts[1].bounds
+    grab = (19.6, 9, .65)
+    mouse("button_press_event", grab, 3)
+    mouse("button_release_event", grab, 3)
+    assert not editor.has_changes
+    view.edit_button.invoke()
+    mouse("button_press_event", grab)
+    mouse("motion_notify_event", (20.6, 10, .65))
+    mouse("motion_notify_event", (21.6, 11, .65))
+    assert editor.layout == original and "F.Cu" not in view.net_notice.get()
+    assert view.parts[1].bounds != original_bounds and "R1" in view.hint.get()
+    mouse("button_release_event", (21.6, 11, .65))
+    moved = editor.layout
+    assert editor.active_part == Placement(ref="R1", x_mm=21, y_mm=11)
+    assert editor.has_changes and "F.Cu" in view.net_notice.get()
+    mouse("button_press_event", (21, 11, .65), 3)
+    mouse("button_release_event", (21, 11, .65), 3)
+    assert editor.active_part.rotation_deg == 90
+    assert (view.axes.elev, view.axes.azim, view.axes.roll, view.axes.get_xlim()) == (53, 117, 21, camera)
+    path = tmp_path / "edited.json"
+    save_layout(editor.layout, path)
+    assert load_layout(path) == view.layout
+    editor.undo()
+    assert editor.layout == moved
+    editor.undo()
+    assert not editor.has_changes and editor.layout == original
+    editor.redo()
+    assert view.layout == moved
+
+
+def test_3d_pick_side_and_nearest_body_and_interrupt_drag(board_scene):
+    editor, view, mouse = board_scene
+    view.edit_button.invoke()
+    view.axes.view_init(elev=20, azim=0)
+    view.canvas.draw()
+    # The point is on J1's +X wall, below the projected top face.
+    mouse("button_press_event", (8.8, 11, 1))
+    assert view._drag.part.ref == "J1"
+    mouse("motion_notify_event", (11.8, 11, 1))
+    editor._move(19, 9, 0)
+    mouse("button_release_event", (11.8, 11, 1))
+    assert editor.active_part == Placement(ref="J1", x_mm=19, y_mm=9)
+    view.axes.view_init(elev=90, azim=-90)
+    view.canvas.draw()
+    mouse("button_press_event", (19, 9, 2.5), 3)
+    mouse("button_release_event", (19, 9, 2.5), 3)
+    assert editor.active_part == Placement(ref="J1", x_mm=19, y_mm=9, rotation_deg=90)
+    assert editor.layout.placements[1].rotation_deg == 0
+
+
+def test_3d_cancel_and_recover_from_under_board(board_scene):
+    editor, view, mouse = board_scene
+    view.axes.view_init(elev=-30, azim=90)
+    view.edit_button.invoke()
+    assert view.axes.elev == 31
+    original = view.parts
+    mouse("button_press_event", (35, 20, 0))
+    assert view._drag is None
+    for cancel in ("escape", "outside", "mode"):
+        mouse("button_press_event", (7, 9, 2.5))
+        mouse("motion_notify_event", (19, 9, 2.5))
+        assert view.geometry_notice.get() and view.parts != original
+        if cancel == "escape":
+            view._cancel()
+        elif cancel == "mode":
+            view.edit_button.invoke()
+        mouse("button_release_event", (500 if cancel == "outside" else 19, 9, 2.5))
+        assert not editor.has_changes and view.parts == original and not view.geometry_notice.get()
+    assert editor.undo_button.instate(["disabled"])
+    angle = view.axes.azim
+    mouse("button_press_event", (19, 9, .65))
+    mouse("motion_notify_event", (24, 9, .65))
+    mouse("button_release_event", (24, 9, .65))
+    assert view.axes.azim != angle and not editor.has_changes
+
+
 def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
     from circuforge.desktop import board_preview
 

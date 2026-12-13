@@ -321,12 +321,18 @@ class BoardEditor(ttk.Frame):
         if self.drag_offset is not None:
             x, y = self._board_point(event)
             dx, dy = self.drag_offset
-            x, y = x + dx, y + dy
-            if step := GRID_STEPS[self.grid_choice.get()]:
-                x, y = floor(x / step + .5) * step, floor(y / step + .5) * step
-            else:
-                x, y = round(x, 2), round(y, 2)
+            x, y = self._snap(x + dx, y + dy)
             self._move(x, y, self.active_part.rotation_deg)
+
+    def _snap(self, x: float, y: float) -> tuple[float, float]:
+        if step := GRID_STEPS[self.grid_choice.get()]:
+            return floor(x / step + .5) * step, floor(y / step + .5) * step
+        return round(x, 2), round(y, 2)
+
+    def _place_from_preview(self, part: Placement):
+        self._end_drag()
+        self.selected.set(part.ref)
+        self._move(part.x_mm, part.y_mm, part.rotation_deg)
 
     def _end_drag(self, event=None):
         start = self._drag_start
@@ -413,7 +419,7 @@ class BoardEditor(ttk.Frame):
         window.geometry("760x580")
         window.minsize(480, 400)
         self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled,
-                                    rules=self.rules)
+                                    rules=self.rules, snap=self._snap, place=self._place_from_preview)
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):
