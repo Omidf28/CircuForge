@@ -186,6 +186,27 @@ with a 1.6 mm thickness. The translucent component bodies are
 footprint-based placeholders with illustrative heights. The preview
 supports geometry review of the reference circuit.
 
+### Move and rotate in 3D
+
+1. Choose the grid in the board editor. In **3D preview…**, orbit to
+   a clear view from above and enable **Edit parts**. A view from below
+   or within about 9° of the board plane resets to the default camera.
+2. Drag the body of J1, R1 or C1 with the left mouse button. The nearest
+   body under the pointer wins, including its sides. The point you
+   grabbed stays under the pointer subject to grid rounding. Check the
+   proposed X and Y values and any geometry warnings in the preview.
+3. Release inside the plot to apply the move. Copper disappears while
+   moving and updates on release if **Show copper** is active. Press
+   **Esc** or release outside the plot to discard the move.
+4. Right-click a body to rotate it 90° around its placement origin.
+   **Undo** in the board editor reverses one drag or rotation at a time.
+   Turn **Edit parts** off to orbit again. Save or export from the editor.
+
+Pixel rounding can shift a drop by a grid cell in a small or oblique
+view. Enlarge the window or use a view closer to overhead. Enter X and Y
+in the board editor for exact placement. With the grid off, drags round
+to 0.01 mm in both views.
+
 ## Export the layout to KiCad
 
 For the original or edited RC layout, choose **Export routed RC…** in the

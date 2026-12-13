@@ -1,6 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-12)
+## Current continuation (2026-12-13)
+
+In **RC board… → 3D preview…**, enable **Edit parts** to move J1, R1
+or C1 by dragging, or right-click a body to rotate it by 90°. The
+editor's grid applies to moves. Esc cancels a drag. See
+docs/BOARD_PLACEMENT.md for precision limits and the shared undo history.
 
 Phase 8 can export a linked KiCad project ZIP for the reference RC
 schematic and current placement from **RC board… → Export KiCad project…**

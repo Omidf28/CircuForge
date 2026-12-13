@@ -15,8 +15,10 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
 In the current checkout, choose **RC board… → Show copper** to inspect
-the copper in 2D and **3D preview…**. Move or rotate a part to reroute
-the RC board. The router shortens paths with 45° segments where clearances
+the copper in 2D and **3D preview…**. In the preview, turn on
+[**Edit parts**](docs/BOARD_PLACEMENT.md#move-and-rotate-in-3d)
+to drag a component or right-click it to rotate 90°. Each completed
+edit updates the RC route. The router shortens paths with 45° segments where clearances
 allow. If the front-layer search fails, it can use one through via and
 the rear layer. Choose [**Routing…**](docs/BOARD_PLACEMENT.md#routing-settings)
 to select a profile or change track width, clearance, via diameter or

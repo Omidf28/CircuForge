@@ -2448,6 +2448,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted e19e325 in run 49086175173. Both profile replays matched their native KiCad projects. Fresh install and upgrade reproduced identical v2 JSON. Local tests passed 857 core, 46 withdrawn GUI and 24 downloaded-wheel board checks. All 120 settings combinations round-tripped on the via-4 layout.
 
+#### P8-C44 · Codex · Move and rotate reference RC components in the 3D preview
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Separate orbit from editing, pick visible bodies and preview grid moves before applying them to the shared board.
+
+**Deliverable:** Opt-in mouse editing with cancellation, quarter turns, shared undo and refreshed copper.
+
+**Acceptance:** Verify projected drags, side and overlap picking, cancellation, camera preservation, undo, rotation and routed KiCad output.
+
+**Depends on:** P8-C43
+
+**Evidence:** Accepted 8961edd in run 49087071753. Local checks passed 857 core, 49 withdrawn GUI and 27 downloaded-wheel board tests. Four large-view edits matched the KiCad-verified J1 ZIP. Small-view pixel rounding is documented. Windows fresh installation and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

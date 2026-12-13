@@ -1,5 +1,40 @@
 # CircuForge — portable handoff
 
+## Direct 3D placement — 2026-12-13
+
+P8-C44 adds [Edit parts](../docs/BOARD_PLACEMENT.md#move-and-rotate-in-3d)
+to the RC preview. Orbit remains the default. A left drag previews a
+snapped position until release. Right-click rotates by 90°. Both use the
+editor's existing history and route refresh. The bodies remain illustrative.
+
+[Build 8961edd](https://github.com/Omidf28/CircuForge/actions/runs/49087071753)
+passed both jobs, including 72 project tests and 27 board checks. Local
+core tests passed 857 checks with two warnings using the P8-C37 setup.
+Withdrawn Tk tests passed 49 checks and a repeat against the downloaded
+wheel passed 27 board checks. Run `python -m pytest -q tests/gui/board_placement_checks.py -k 3d_`
+for the three new synthetic mouse tests. No visible-window inspection.
+
+In a separate local check, drag J1 from (7, 9) to (12.25, 11.5) mm on
+the 0.25 mm grid and right-click once. With a 14 × 10 inch figure,
+elevation/azimuth/roll triples (90, −90, 0), (45, 70, 0), (57, −115, 23)
+and (31, −67, 0) all reproduced
+[`rerouted-J1-12.25.zip`](https://github.com/Omidf28/CircuForge/actions/runs/49087071753/artifacts/16664573508)
+byte for byte. KiCad 9.0.9 reported only three library warnings both
+before and after saving, with no opens or parity issues. The third pose
+on a 7 × 5 inch figure dropped at (12.5, 11.25) due to integer pointer
+coordinates. Zooming around the board centre can also move J1 offscreen.
+Use the numeric fields for exact coordinates. A separate projection probe
+passed 1,728 rounded centre picks and continuous displacement inversions
+across three parts, four part rotations, four elevations, 12 azimuths and
+three camera rolls.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49087071753/artifacts/16664379166)
+retains version 0.4.52. ZIP SHA-256
+`dc5759dc6956b0409319a19dcdb61bef6955dee94993c69ffe73fc2a3656266f`,
+seven payload hashes and 64 runtime files matched. Fresh install and
+upgrade from 0.4.51 reproduced the saved routing profile and four routed
+archives. The upgrade retained the earlier layout hash.
+
 ## Saved RC routing profiles — 2026-12-13
 
 P8-C43 supersedes P8-C42's session-only settings. Choose a profile in
