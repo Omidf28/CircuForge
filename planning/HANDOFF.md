@@ -1,5 +1,37 @@
 # CircuForge — portable handoff
 
+## RC routing settings — 2026-12-13
+
+P8-C42 adds [Routing…](../docs/BOARD_PLACEMENT.md#routing-settings) to
+the RC editor. Track width, copper clearance, via diameter and front-only
+routing apply to the current editor, both previews and routed export.
+Placement JSON remains unchanged. Custom routed projects include the
+KiCad Default net class. The drill stays at 0.40 mm and the board edge
+clearance at 0.50 mm.
+
+[Build 60eda2b](https://github.com/Omidf28/CircuForge/actions/runs/49017568882)
+passed 61 project checks and 23 withdrawn board checks. KiCad 9.0.9
+checked the [custom projects](https://github.com/Omidf28/CircuForge/actions/runs/49017568882/artifacts/16634609784)
+before and after saving. The front-only case used 0.50 mm tracks and
+0.40 mm clearance. The second case used 0.20 mm tracks and a 1.20 mm
+via. All four reports showed zero opens, parity findings and design
+violations, with three library availability warnings each. Setting the
+clearance to 1 mm in test copies produced six and ten clearance findings.
+Nine local exports matched native inputs. The seven default exports also
+matched P8-C41 byte for byte.
+
+The first upgrade check imported the new rules before 0.4.51 could
+save its layout. The checker now imports them only during verification.
+Fresh installation and upgrade from 0.4.51 passed and reproduced the
+custom via project. The saved layout matched its earlier SHA-256.
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49017568882/artifacts/16635112730)
+retains version 0.4.52. ZIP SHA-256
+`a0bda15b44c11fc0e67f5cb1407b6032419073c67145ba06ed7d38a764e4cef9`,
+seven member hashes and 63 runtime files matched locally. The P8-C37
+pytest setup passed 846 core and 45 withdrawn GUI checks. All 23 board
+checks also passed against the downloaded wheel. No visual inspection
+or fabrication validation was performed.
+
 ## RC 45° shortcuts — 2026-12-12
 
 P8-C41 checks for shorter connections after selecting the grid route.

@@ -2420,6 +2420,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 0149578 in run 49016088865. Six edited fixtures fell from 315.00 to 270.92 mm and 55 to 35 bends. Twelve native reports passed with known library warnings. Both Windows install paths passed. Local runs passed 818 core, 44 withdrawn GUI and 22 downloaded-wheel board checks.
 
+#### P8-C42 · Codex · Configure RC track width, clearance, via diameter and layer use
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Apply bounded routing settings consistently to the desktop, previews, command line and routed KiCad project.
+
+**Deliverable:** Session-local settings dialog, CLI flags and custom KiCad net class.
+
+**Acceptance:** Exercise all width and clearance pairs, reject impossible routes, preserve default exports and verify custom copper and clearance controls with native KiCad and both Windows install paths.
+
+**Depends on:** P8-C41
+
+**Evidence:** Accepted 60eda2b in run 49017568882. Four custom native reports passed with known library warnings. Stricter controls produced 6 and 10 clearance findings. Both Windows install paths reproduced the custom via project. Local checks passed 846 core, 45 withdrawn GUI and 23 downloaded-wheel board tests.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

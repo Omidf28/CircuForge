@@ -13,7 +13,9 @@ Use **Show copper** to inspect routes in both board views. Moving or rotating
 a part runs a bounded front-layer search followed by a single-via
 fallback if needed. The router then checks for shorter 45° connections
 on each layer while preserving branches, pads and vias. Use `--autoroute` with an edited
-layout. For the original layout the verified fixed route is preserved.
+layout. The original layout retains its verified fixed route at the
+default width and clearance. **RC board… → Routing…** controls the
+editor's session-local settings. See docs/BOARD_PLACEMENT.md.
 Choose **RC board… → Export routed RC…** in the development desktop
 or use `--routed-reference` with `scripts/kicad_reference_project.py`.
 KiCad verified all copper connections in this layout and detected a

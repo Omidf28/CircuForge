@@ -97,9 +97,33 @@ pad-to-net assignments matched the accepted P8-C2 XML netlist.
 [C1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod) ·
 [J1 footprint](https://github.com/KiCad/kicad-footprints/blob/7ebfa6b23cc292a56f751b7b5f4a0e12eeef69dd/Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Vertical.kicad_mod).
 
+## Routing settings
+
+Choose **RC board… → Routing…** in the development desktop. Select
+values in millimetres and click **Apply** to show the updated copper in
+the editor and any open 3D preview. **Cancel** discards the pending
+changes. **Defaults** fills in the original values for you to apply.
+
+| Control | Choices | Default |
+| --- | --- | --- |
+| Track width | 0.20, 0.25, 0.30, 0.40, 0.50 | 0.25 |
+| Copper clearance between nets | 0.20, 0.25, 0.30, 0.40 | 0.25 |
+| Via diameter | 0.80, 1.00, 1.20 | 0.80 |
+| Allow one via to the back layer | On or off | On |
+
+Clear the checkbox to keep all traces on F.Cu. This disables the via
+diameter selector. The drill stays at 0.40 mm and the edge clearance at
+0.50 mm. If no complete route fits, the editor displays guides and
+blocks routed export. Try a different placement or change the settings.
+
+Settings remain active in this editor when you open a layout. Closing
+the editor resets them. Layout JSON stores placement only. Use
+**Export routed RC…** to keep the resulting copper and custom net class
+in a KiCad project. The layer limit applies to CircuForge routing only.
+
 ## Inspect the reference copper
 
-With the original RC layout open, select **Show copper** in the board
+With the original RC layout and default settings, select **Show copper** in the board
 editor. The dashed guides give way to solid orange traces. Open
 **3D preview…** to inspect the same seven 0.25 mm segments on the front
 layer (F.Cu). Select a net to show just its traces and pads in cyan.

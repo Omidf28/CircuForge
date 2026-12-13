@@ -125,7 +125,7 @@ kicad-cli pcb drc --schematic-parity --severity-all --format json --output edite
 ```
 
 The desktop **Export routed RC…** action uses the same algorithm.
-The original placement retains the seven verified segments. Edited
+With default settings the original placement retains the seven verified segments. Edited
 layouts start with orthogonal 0.25 mm tracks on a 0.25 mm grid. Endpoints
 snap inside pads. A* connects each next pad to the existing tree for
 its net, avoiding other pads and routes. The search tries all six net
@@ -137,13 +137,30 @@ The search covers only J1, R1 and C1 on this board. If all six front
 orders fail, the router revisits orders that completed two nets on F.Cu.
 It connects the remaining surface pads on F.Cu, searches outward for a
 free through via and routes from the via to the matching plated J1 pin
-on B.Cu. The via has a 0.8 mm diameter and a 0.4 mm drill. It must clear
+on B.Cu. The default via has a 0.8 mm diameter and a 0.4 mm drill. It must clear
 all pads, other nets and the board edge. Existing front-only solutions
 take priority over every two-layer candidate.
 
 The fallback permits at most one via. Search failure does not prove a
 layout is impossible. A failed search leaves no partial archive. Run KiCad DRC for
 each new layout before relying on it. The desktop does not run native DRC.
+
+### Configure routing from the CLI
+
+The [routing settings](BOARD_PLACEMENT.md#routing-settings) also work with
+`--autoroute`. For example, route the original placement with wide tracks
+and no back-layer fallback, or set the via diameter for an edited layout.
+
+```powershell
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --width-mm 0.50 --clearance-mm 0.40 --front-only --output wide.zip
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --layout edited.json --width-mm 0.20 --via-mm 1.20 --output narrow.zip
+```
+
+Changing width or clearance runs the grid search even on the original
+placement. Custom routed projects include the width, clearance, via
+diameter and drill in KiCad's Default net class. The front-only option
+limits the generated copper. It does not lock the rear layer in KiCad.
+Unrouted exports and default routed archives retain their original format.
 
 ### Shortening edited routes
 
