@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
+from circuforge.domain.auto_placement import auto_place
 from circuforge.domain.board_placement import (
     BOARD_LAYERS, FOOTPRINTS, BoardDocument, BoardLayout, BoardSize, Placement,
     courtyard, geometry_findings, geometry_issues, load_board_document, load_layout, placed_pads,
@@ -101,17 +102,19 @@ class BoardEditor(ttk.Frame):
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=6)
         ttk.Label(controls, text="Part").pack(side="left")
-        selector = ttk.Combobox(controls, textvariable=self.selected, values=tuple(FOOTPRINTS), width=4, state="readonly")
-        selector.pack(side="left", padx=5)
+        selector = ttk.Combobox(controls, textvariable=self.selected, values=tuple(FOOTPRINTS), width=3, state="readonly")
+        selector.pack(side="left", padx=3)
         selector.bind("<<ComboboxSelected>>", self._refresh)
-        for label, value in (("X (mm)", self.x), ("Y (mm)", self.y)):
-            ttk.Label(controls, text=label).pack(side="left", padx=(6, 2))
+        for label, value in (("X mm", self.x), ("Y mm", self.y)):
+            ttk.Label(controls, text=label).pack(side="left", padx=(4, 2))
             entry = ttk.Entry(controls, textvariable=value, width=8)
             entry.pack(side="left")
             entry.bind("<Return>", self.apply_position)
-        ttk.Button(controls, text="Move", command=self.apply_position).pack(side="left", padx=5)
-        ttk.Button(controls, text="Rotate 90°", command=self.rotate).pack(side="left")
+        ttk.Button(controls, text="Move", width=-1, command=self.apply_position).pack(side="left", padx=4)
+        ttk.Button(controls, text="Rotate 90°", width=-1, command=self.rotate).pack(side="left")
         ttk.Label(controls, textvariable=self.angle).pack(side="left", padx=5)
+        self.auto_button = ttk.Button(controls, text="Auto place", width=-1, command=self.auto_place)
+        self.auto_button.pack(side="right")
 
         self.canvas = tk.Canvas(
             self, width=630, height=390, background="#eef1f4", takefocus=True,
@@ -405,6 +408,22 @@ class BoardEditor(ttk.Frame):
             self._undo.append(self.layout)
             self.notice.set("")
             self._set_layout(self._redo.pop())
+
+    def auto_place(self):
+        self._end_drag()
+        result = auto_place(self.layout, self.rules)
+        if not result.changed:
+            if result.before_mm is None:
+                self.notice.set("No valid routed placement found. Layout unchanged.")
+            else:
+                self.notice.set(f"No shorter route found. Kept {result.before_mm:.2f} mm of copper.")
+            return
+        self._remember(self.layout)
+        self.show_copper.set(True)
+        self._set_layout(result.layout)
+        self._refresh_net()
+        before = "unrouted" if result.before_mm is None else f"{result.before_mm:.2f} mm"
+        self.notice.set(f"Auto place · Copper {before} → {result.after_mm:.2f} mm · Undo restores the layout.")
 
     def open_size(self):
         self._end_drag()

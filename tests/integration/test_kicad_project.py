@@ -2,6 +2,7 @@
 
 from collections import Counter
 import json
+from math import dist
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from circuforge.domain.auto_placement import auto_place
 from circuforge.domain.board_placement import BoardLayout, BoardSize, Placement, load_layout, reference_layout, save_layout
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import PROFILES
@@ -162,7 +164,15 @@ def test_resized_board_under_native_kicad(cli, tmp_path, width, height):
     _verify_reroute(cli, tmp_path, layout, f"rerouted-size-{width}x{height}")
 
 
-def _verify_reroute(cli, tmp_path, layout, stem):
+@pytest.mark.parametrize("width,height", [(40, 25), (32, 20), (70, 45)])
+def test_auto_placement_under_native_kicad(cli, tmp_path, width, height):
+    original = reference_layout().resized(BoardSize(width_mm=width, height_mm=height), scale_centres=True)
+    result = auto_place(original)
+    assert result.changed and result.after_mm < result.before_mm
+    _verify_reroute(cli, tmp_path, result.layout, f"rerouted-auto-{width}x{height}", result.after_mm)
+
+
+def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     pcbnew = pytest.importorskip("pcbnew")
     saved = tmp_path / "edited.json"
     save_layout(layout, saved)
@@ -192,6 +202,10 @@ def _verify_reroute(cli, tmp_path, layout, stem):
             assert track.GetClass() == "PCB_TRACK" and track.GetLayer() == pcbnew.F_Cu
             assert track.GetWidth() == pcbnew.FromMM(0.25)
         _check_angles(board, pcbnew.F_Cu)
+        if expected_length is not None:
+            total = sum(dist((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y))
+                        for t in board.GetTracks())
+            assert total / pcbnew.FromMM(1) == pytest.approx(expected_length)
         report = _parity(cli, tmp_path)
         if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
             destination = Path(evidence)

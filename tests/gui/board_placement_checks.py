@@ -281,6 +281,32 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_auto_place_updates_preview_export_and_single_undo(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    original = editor.layout
+    editor.auto_button.invoke()
+    view.update_idletasks()
+    assert editor.auto_button.master.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+    placed = editor.layout
+    assert placed == view.layout and placed != original and editor.has_changes
+    assert view.collision_notice.get() == "No 3D body contact" and not view.geometry_notice.get()
+    assert "F.Cu" in view.net_notice.get() and editor.canvas.find_withtag("trace")
+    assert "53.01 mm" in editor.notice.get() and "11.27 mm" in editor.notice.get()
+    archive = tmp_path / "auto.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert b"(segment " in bundle.read("rc-lowpass.kicad_pcb")
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / "rerouted-auto-40x25.zip").read_bytes()
+    editor.auto_button.invoke()
+    assert "No shorter route" in editor.notice.get()
+    editor.undo()
+    assert editor.layout == view.layout == original and not editor.has_changes
+    editor.redo()
+    assert editor.layout == view.layout == placed
+
+
 def test_board_resize_preview_route_and_undo(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     original = editor.layout
