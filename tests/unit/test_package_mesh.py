@@ -1,0 +1,48 @@
+"""Board-space geometry checks independent of Tk and Matplotlib."""
+
+import numpy as np
+import pytest
+
+from circuforge.desktop.package_mesh import BOARD_THICKNESS_MM, PIN_BOTTOM, PIN_TOP, hit_height, package_surfaces
+from circuforge.domain.board_placement import Placement, courtyard, placed_pads
+
+
+def extents(surface):
+    points = np.array([p for face in surface.faces for p in face])
+    return points.min(axis=0), points.max(axis=0)
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+@pytest.mark.parametrize("ref", ["J1", "C1", "R1"])
+def test_packages_follow_rotated_pads(ref, angle):
+    part = Placement(ref=ref, x_mm=12.25, y_mm=11.5, rotation_deg=angle)
+    front = {s.name: s for s in package_surfaces(part)}
+    rear = {s.name: s for s in package_surfaces(part, rear=True)}
+    left, top, right, bottom = courtyard(part)
+    for surface in front.values():
+        low, high = extents(surface)
+        assert left <= low[0] < high[0] <= right and top <= low[1] < high[1] <= bottom
+        assert .04 <= low[2] < high[2]
+    for i, pad in enumerate(placed_pads(part), 1):
+        xy = np.array([pad.x_mm, pad.y_mm])
+        if ref == "J1":
+            for surface in (front[f"post {i}"], front[f"insulator {i}"], rear[f"tail {i}"], rear[f"solder {i}"]):
+                low, high = extents(surface)
+                assert (low[:2] + high[:2]) / 2 == pytest.approx(xy)
+            assert extents(rear[f"solder {i}"])[1][2] < -BOARD_THICKNESS_MM
+            assert extents(rear[f"tail {i}"])[0][2] == PIN_BOTTOM
+            assert hit_height(part, xy, np.zeros(2)) == pytest.approx(PIN_TOP)
+        else:
+            assert not rear
+            low, high = extents(front[f"termination {i}"])
+            assert np.all(low[:2] < xy) and np.all(xy < high[:2])
+            assert low[2] == .04
+            assert hit_height(part, xy, np.zeros(2)) == pytest.approx(.65 if ref == "R1" else 1.)
+    # A courtyard corner is empty, even though a box-based hit test would accept it.
+    assert hit_height(part, np.array([left + .05, top + .05]), np.zeros(2)) == 0
+
+
+def test_oblique_pick_header_post_above_insulator():
+    part = Placement(ref="J1", x_mm=7, y_mm=9)
+    assert hit_height(part, np.array([12., 9.]), np.array([-1., 0.])) == pytest.approx(5.32)
+    assert hit_height(part, np.array([8., 9.]), np.zeros(2)) == pytest.approx(2.5)

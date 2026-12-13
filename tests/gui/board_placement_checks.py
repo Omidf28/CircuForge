@@ -326,11 +326,11 @@ def test_3d_pick_side_and_nearest_body_and_interrupt_drag(board_scene):
     view.axes.view_init(elev=20, azim=0)
     view.canvas.draw()
     # The point is on J1's +X wall, below the projected top face.
-    mouse("button_press_event", (8.8, 11, 1))
+    mouse("button_press_event", (8.27, 11, 1))
     assert view._drag.part.ref == "J1"
-    mouse("motion_notify_event", (11.8, 11, 1))
+    mouse("motion_notify_event", (11.27, 11, 1))
     editor._move(19, 9, 0)
-    mouse("button_release_event", (11.8, 11, 1))
+    mouse("button_release_event", (11.27, 11, 1))
     assert editor.active_part == Placement(ref="J1", x_mm=19, y_mm=9)
     view.axes.view_init(elev=90, azim=-90)
     view.canvas.draw()
@@ -395,7 +395,9 @@ def test_preview_tracks_placement_and_reopened_layout(tmp_path, monkeypatch):
         root.update_idletasks()
         assert preview.winfo_toplevel().state() == "withdrawn" and not preview.winfo_ismapped()
         assert drawn[0] == ((0, 0, 40, 25), -1.6, 0)
-        assert len(preview.axes.collections) == 11
+        assert {"R1 package", "C1 package", "J1 package", "J1 tails"} <= {
+            artist.get_label() for artist in preview.axes.collections
+        }
         assert [part.ref for part in preview.parts] == ["J1", "R1", "C1"]
 
         preview.axes.view_init(elev=27, azim=112, roll=0)
@@ -1041,6 +1043,8 @@ def test_two_layer_preview_follows_filter_and_undo(monkeypatch):
             substrate = preview.axes.collections[0]
             back = next(a for a in preview.axes.collections if a.get_label() == "B.Cu GND")
             assert (back.zorder < substrate.zorder) == (elevation > 0)
+            tails = next(a for a in preview.axes.collections if a.get_label() == "J1 tails")
+            assert (tails.zorder < substrate.zorder) == (elevation > 0)
         editor.selected_net.set("VIN")
         assert "B.Cu GND" not in labels() and not editor.canvas.find_withtag("via")
         editor.selected_net.set("GND")
@@ -1107,7 +1111,8 @@ def test_preview_uses_current_net_and_tracks_pin_centres(monkeypatch):
 
         editor.selected_net.set("All nets")
         root.update_idletasks()
-        assert not preview.net_notice.get() and len(preview.axes.collections) == 11
+        assert not preview.net_notice.get()
+        assert all(a.get_label() != "Highlighted net pads" for a in preview.axes.collections)
         editor.selected_net.set("VIN")
         assert preview.redraw_id is not None
         preview.winfo_toplevel().destroy()

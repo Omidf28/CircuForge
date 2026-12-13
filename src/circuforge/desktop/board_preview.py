@@ -7,21 +7,22 @@ from tkinter import BooleanVar, StringVar, ttk
 
 import numpy as np
 from matplotlib.backend_bases import MouseButton
+from matplotlib.colors import LightSource
 from matplotlib.figure import Figure
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Text3D
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.desktop.package_mesh import (
+    BOARD_THICKNESS_MM, PIN_BOTTOM, PIN_TOP, hit_height, package_surfaces,
+)
 from circuforge.domain.board_placement import (
     BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, Placement, courtyard, geometry_findings, placed_pads,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import route_layout
 
-BOARD_THICKNESS_MM = 1.6
-_HEIGHTS = {"R1": .65, "C1": 1.0, "J1": 2.5}
-_COLORS = {"R1": "#304252", "C1": "#a77949", "J1": "#405369"}
 _WARNING_COLOR = "#9f1239"
-_NAVIGATION = "Drag to orbit. Component bodies are placeholders."
+_NAVIGATION = "Drag to orbit · Illustrative 0805 parts and 2.54 mm header"
 _EDIT = "Drag a part to move · Right-click to rotate 90° · Esc cancels"
 
 
@@ -44,19 +45,10 @@ def _pick(axes, pixel, layout: BoardLayout) -> _Drag | None:
     nearest = None
     highest = 0.
     for part in layout.placements:
-        bounds = courtyard(part)
-        low, high = .04, _HEIGHTS[part.ref]
-        for p, delta, left, right in zip(origin, slope, bounds[:2], bounds[2:], strict=True):
-            if abs(delta) < 1e-12:
-                if not left <= p <= right:
-                    break
-                continue
-            a, b = (left - p) / delta, (right - p) / delta
-            low, high = max(low, min(a, b)), min(high, max(a, b))
-        else:
-            if low <= high and high >= highest:
-                highest = high
-                nearest = _Drag(part, pixel, inverse)
+        height = hit_height(part, origin, slope)
+        if height > highest:
+            highest = height
+            nearest = _Drag(part, pixel, inverse)
     return nearest
 
 
@@ -69,7 +61,10 @@ class PreviewPart:
 
 
 def preview_parts(layout: BoardLayout) -> tuple[PreviewPart, ...]:
-    return tuple(PreviewPart(part.ref, courtyard(part), _HEIGHTS[part.ref], placed_pads(part))
+    def height(part):
+        return max(z for surface in package_surfaces(part) for face in surface.faces for _, _, z in face)
+
+    return tuple(PreviewPart(part.ref, courtyard(part), height(part), placed_pads(part))
                  for part in layout.placements)
 
 
@@ -80,11 +75,32 @@ class _Substrate(Poly3DCollection):
         return 1e6 if self.axes.elev % 360 < 180 else -1e6
 
 
+class _FrontLabel(Text3D):
+    def draw(self, renderer):
+        if self.axes.elev % 360 < 180:
+            super().draw(renderer)
+
+
 class _BackCopper(Poly3DCollection):
     def do_3d_projection(self):
         super().do_3d_projection()
         # Draw behind the substrate from above, in front of it from below.
         return float("inf") if self.axes.elev % 360 < 180 else float("-inf")
+
+
+def _draw_package(axes, part: Placement, warning: bool):
+    for rear in (False, True):
+        surfaces = package_surfaces(part, rear=rear)
+        if not surfaces:
+            continue
+        faces = [face for surface in surfaces for face in surface.faces]
+        colors = [_WARNING_COLOR if warning else surface.color
+                  for surface in surfaces for _ in surface.faces]
+        collection = _BackCopper if rear else Poly3DCollection
+        label = f"{part.ref} tails" if rear else f"{part.ref} package"
+        light = LightSource(azdeg=70, altdeg=-45 if rear else 45)
+        axes.add_collection3d(collection(faces, facecolors=colors, shade=True, lightsource=light, linewidths=0,
+                                         label=label, antialiased=False))
 
 
 def _ring(axes, centre, diameter, drill, layer, label):
@@ -278,29 +294,32 @@ class BoardPreview(ttk.Frame):
                 if self.net is None or self.net == via.net:
                     for layer in ("F.Cu", "B.Cu"):
                         _ring(axes, via.centre, via.diameter_mm, via.drill_mm, layer, f"Via {layer} {via.net}")
-            for part in self.parts:
-                for pad in part.pads:
-                    if pad.drill_mm:
-                        _ring(axes, (pad.x_mm, pad.y_mm), pad.width_mm, pad.drill_mm, "B.Cu", f"Pin {pad.net}")
+        for part in self.parts:
+            for pad in part.pads:
+                if pad.drill_mm:
+                    _ring(axes, (pad.x_mm, pad.y_mm), pad.width_mm, pad.drill_mm, "B.Cu", f"Pin {pad.net}")
         marked_pads = []
         pin_ids = []
-        for part in self.parts:
+        for placement, part in zip(layout.placements, self.parts, strict=True):
             warning = part.ref in flagged
-            _prism(axes, part.bounds, .04, part.height, _WARNING_COLOR if warning else _COLORS[part.ref], alpha=.65)
+            _draw_package(axes, placement, warning)
             for index, pad in enumerate(part.pads, 1):
                 half_w, half_h = pad.width_mm / 2, pad.height_mm / 2
                 color = "#f7de8a" if index == 1 else "#d7a648"
                 if pad.net == self.net:
                     color = "#a5f3fc"
                     pin_ids.append(f"{part.ref}.{index}")
-                    # Keep the marker visible above the translucent footprint body.
+                    # Keep markers above the terminals and post tips.
                     marked_pads.append((pad.x_mm, pad.y_mm, part.height + .15))
                 _prism(axes, (pad.x_mm - half_w, pad.y_mm - half_h, pad.x_mm + half_w, pad.y_mm + half_h),
                        0, .04, color)
             x1, y1, x2, y2 = part.bounds
-            axes.text((x1 + x2) / 2, (y1 + y2) / 2, part.height + .35,
-                      f"{part.ref} !" if warning else part.ref, ha="center",
-                      color=_WARNING_COLOR if warning else "#18232c")
+            axes.add_artist(_FrontLabel(
+                (x1 + x2) / 2, (y1 + y2) / 2, part.height + .55,
+                f"{part.ref} !" if warning else part.ref, zdir=None, ha="center", va="bottom",
+                color=_WARNING_COLOR if warning else "#18232c", fontsize=9, zorder=1000,
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=.88),
+            ))
         if marked_pads:
             x, y, z = zip(*marked_pads, strict=True)
             axes.scatter(x, y, z, color="#a5f3fc", edgecolors="#164e63", depthshade=False,
@@ -328,7 +347,7 @@ class BoardPreview(ttk.Frame):
         x2 = max(BOARD_WIDTH_MM, *(box[2] for box in bounds))
         y2 = max(BOARD_HEIGHT_MM, *(box[3] for box in bounds))
         self.axes.view_init(elev=31, azim=-67, roll=0)
-        self._set_limits(((x1 - 2, x2 + 2), (y2 + 2, y1 - 2), (-BOARD_THICKNESS_MM - 1, 5)))
+        self._set_limits(((x1 - 2, x2 + 2), (y2 + 2, y1 - 2), (PIN_BOTTOM - 1, PIN_TOP + 1)))
         self.canvas.draw_idle()
 
     def _zoom(self, factor: float):
