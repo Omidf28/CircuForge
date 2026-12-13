@@ -13,8 +13,9 @@ from zipfile import ZipFile
 
 import pytest
 
-from circuforge.domain.board_placement import BoardLayout, Placement, reference_layout, save_layout
+from circuforge.domain.board_placement import BoardLayout, Placement, load_layout, reference_layout, save_layout
 from circuforge.domain.rc_router import route_layout
+from circuforge.domain.routing_rules import PROFILES
 from circuforge.synthesis.kicad_board import reference_pad_uuid
 
 pytestmark = pytest.mark.integration
@@ -269,6 +270,16 @@ def test_custom_routing_settings_under_native_kicad(cli, tmp_path, mode, width, 
     else:
         args.append("--front-only")
     assert _EXPORT(args) == 0
+    profile = "Narrow with via" if mode == "via" else "Wide front only"
+    layout = load_layout(saved) if mode == "via" else reference_layout()
+    document = tmp_path / f"{stem}-layout.json"
+    save_layout(layout, document, rules=PROFILES[profile])
+    replay = tmp_path / "reopened.zip"
+    assert _EXPORT(["--registry", str(_REGISTRY), "--layout", str(document),
+                    "--autoroute", "--output", str(replay)]) == 0
+    assert replay.read_bytes() == archive.read_bytes()
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        shutil.copyfile(document, Path(evidence) / document.name)
     with ZipFile(archive) as bundle:
         for suffix in ("pro", "sch", "pcb"):
             name = f"rc-lowpass.kicad_{suffix}"

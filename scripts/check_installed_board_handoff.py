@@ -230,6 +230,7 @@ def verify_project(root, args, work):
         rerouted_hash = None
         via_hash = None
         settings_hash = None
+        saved_rules_hash = None
         if args.kicad_evidence:
             rerouted_hash = export_and_compare(
                 editor, work / "rerouted project.zip", args.kicad_evidence / "rerouted-J1-12.25.zip",
@@ -244,6 +245,19 @@ def verify_project(root, args, work):
                 routed=True,
             )
             editor.apply_routing_settings(RoutingRules(.2, .25, 1.2))
+            saved_rules = work / "saved routing.json"
+            with patch.object(filedialog, "asksaveasfilename", return_value=str(saved_rules)):
+                assert editor.save_layout()
+            assert saved_rules.read_bytes() == (args.kicad_evidence / "rerouted-settings-via-layout.json").read_bytes()
+            saved_rules_hash = sha256(saved_rules.read_bytes()).hexdigest()
+            editor.apply_routing_settings(DEFAULT_RULES)
+            assert editor.has_changes
+            with (
+                patch.object(filedialog, "askopenfilename", return_value=str(saved_rules)),
+                patch.object(messagebox, "askyesnocancel", return_value=False),
+            ):
+                editor.open_layout()
+            assert editor.rules == RoutingRules(.2, .25, 1.2) and not editor.has_changes
             settings_hash = export_and_compare(
                 editor, work / "custom settings.zip", args.kicad_evidence / "rerouted-settings-via.zip",
                 routed=True,
@@ -308,6 +322,7 @@ def verify_project(root, args, work):
         "rerouted_project_sha256": rerouted_hash,
         "via_project_sha256": via_hash,
         "settings_project_sha256": settings_hash,
+        "saved_routing_sha256": saved_rules_hash,
         "copper_overlay_checked": True,
         "edited_project_sha256": edited_hash,
         "placement_report_sha256": report_hash,

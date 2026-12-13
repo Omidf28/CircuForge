@@ -2,22 +2,82 @@ from collections import defaultdict
 import json
 from math import dist
 from pathlib import Path
+import runpy
 from stat import S_IFLNK
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import pytest
 
-from circuforge.domain.board_placement import BoardLayout, Pad, Placement, placed_pads, reference_layout
+from circuforge.domain.board_placement import (
+    BoardLayout, Pad, Placement, load_board_document, load_layout, placed_pads, reference_layout, save_layout,
+)
 from circuforge.domain.board_routing import CLEARANCES, TRACK_WIDTHS, RoutingRules, Trace, Via
 from circuforge.domain.trace_shortcuts import shorten_traces
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.domain.rc_router import route_layout
+from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
 from circuforge.synthesis.kicad_placement import MAX_PCB_BYTES
 from circuforge.synthesis.kicad_project import (
     export_reference_project, load_kicad_project_placement, load_reference_rc_passives,
 )
 
 _REGISTRY = Path(__file__).resolve().parents[2] / "examples/passive-registry-v1.json"
+
+
+@pytest.mark.parametrize("rules", [*PROFILES.values(), RoutingRules(.3, .2, 1., False)])
+def test_saved_rules_round_trip_and_preserve_default_bytes(tmp_path, rules):
+    layout = reference_layout()
+    target = tmp_path / "saved board.json"
+    save_layout(layout, target, rules=rules)
+    raw = target.read_bytes()
+    if rules == DEFAULT_RULES:
+        assert raw == (layout.model_dump_json(indent=2) + "\n").encode()
+    else:
+        assert json.loads(raw)["schema_version"] == "circuforge-rc-board-v2"
+    assert load_layout(target) == layout
+    assert load_board_document(target).rules == rules
+    with pytest.raises(FileExistsError):
+        save_layout(layout, target)
+    assert target.read_bytes() == raw
+
+
+@pytest.mark.parametrize("bad", ["missing", "unknown", "invalid", "duplicate", "version", "bool"])
+def test_bad_saved_rules_do_not_fall_back_to_defaults(tmp_path, bad):
+    path = tmp_path / "bad.json"
+    save_layout(reference_layout(), path, rules=PROFILES["Wide front only"])
+    raw = json.loads(path.read_bytes())
+    if bad == "missing":
+        del raw["routing"]["clearance_mm"]
+    elif bad == "unknown":
+        raw["routing"]["extra"] = 1
+    elif bad == "invalid":
+        raw["routing"]["width_mm"] = .123
+    elif bad == "version":
+        raw["schema_version"] = "circuforge-rc-board-v1"
+    elif bad == "bool":
+        raw["routing"]["allow_via"] = 1
+    text = json.dumps(raw)
+    if bad == "duplicate":
+        text = text.replace('"routing":', '"routing": {}, "routing":')
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_layout(path)
+
+
+def test_cli_rules_precedence_and_reference_guard(tmp_path):
+    export = runpy.run_path(str(_REGISTRY.parents[1] / "scripts/kicad_reference_project.py"))["main"]
+    saved = tmp_path / "saved.json"
+    save_layout(reference_layout(), saved, rules=PROFILES["Wide front only"])
+    original = saved.read_bytes()
+    output = tmp_path / "test.zip"
+    common = ["--registry", str(_REGISTRY), "--layout", str(saved), "--output", str(output)]
+    assert export([*common, "--routed-reference"]) == 2 and not output.exists()
+    assert export([*common, "--profile", "Default"]) == 2 and not output.exists()
+    assert export([*common, "--autoroute", "--profile", "Narrow with via", "--width-mm", ".30"]) == 0
+    with ZipFile(output) as bundle:
+        settings, = json.loads(bundle.read("rc-lowpass.kicad_pro"))["net_settings"]["classes"]
+        assert settings["track_width"] == .3 and settings["clearance"] == .25 and settings["via_diameter"] == 1.2
+    assert saved.read_bytes() == original
 
 
 def test_bundled_reference_passives_match_the_verified_registry():

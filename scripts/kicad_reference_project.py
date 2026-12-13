@@ -4,9 +4,10 @@ import argparse
 from pathlib import Path
 import sys
 
-from circuforge.domain.board_placement import load_layout, reference_layout
-from circuforge.domain.board_routing import (
-    CLEARANCES, DEFAULT_RULES, TRACK_WIDTHS, VIA_DIAMETERS, RoutingRules, supports_reference_route,
+from circuforge.domain.board_placement import BoardDocument, load_board_document, reference_layout
+from circuforge.domain.board_routing import supports_reference_route
+from circuforge.domain.routing_rules import (
+    CLEARANCES, DEFAULT_RULES, PROFILES, TRACK_WIDTHS, VIA_DIAMETERS, RoutingRules,
 )
 from circuforge.domain.component_registry import read_passive_registry
 from circuforge.synthesis.kicad_project import export_reference_project
@@ -20,6 +21,7 @@ def main(argv=None) -> int:
     mode.add_argument("--routed-reference", action="store_true",
                       help="include the verified trace layout for the default footprint positions")
     mode.add_argument("--autoroute", action="store_true", help="route the RC placement, allowing one via if needed")
+    parser.add_argument("--profile", choices=tuple(PROFILES), help="replace the saved routing settings")
     parser.add_argument("--width-mm", type=float, choices=TRACK_WIDTHS)
     parser.add_argument("--clearance-mm", type=float, choices=CLEARANCES)
     parser.add_argument("--via-mm", type=float, choices=VIA_DIAMETERS)
@@ -28,14 +30,15 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         registry, _ = read_passive_registry(args.registry)
-        layout = load_layout(args.layout) if args.layout is not None else reference_layout()
-        if args.routed_reference and not supports_reference_route(layout):
-            raise ValueError("Use --autoroute for edited placements")
-        if not args.autoroute and (args.front_only or args.width_mm or args.clearance_mm or args.via_mm):
+        document = load_board_document(args.layout) if args.layout else BoardDocument(reference_layout())
+        layout = document.layout
+        if args.routed_reference and (not supports_reference_route(layout) or document.rules != DEFAULT_RULES):
+            raise ValueError("Use --autoroute for edited placements or routing settings")
+        if not args.autoroute and (args.profile or args.front_only or args.width_mm or args.clearance_mm or args.via_mm):
             raise ValueError("Routing settings require --autoroute")
-        rules = RoutingRules(args.width_mm or DEFAULT_RULES.width_mm,
-                             args.clearance_mm or DEFAULT_RULES.clearance_mm,
-                             args.via_mm or DEFAULT_RULES.via_mm, not args.front_only)
+        base = PROFILES[args.profile] if args.profile else document.rules
+        rules = RoutingRules(args.width_mm or base.width_mm, args.clearance_mm or base.clearance_mm,
+                             args.via_mm or base.via_mm, base.allow_via and not args.front_only)
         export_reference_project(registry, layout, args.output, routed=args.routed_reference or args.autoroute,
                                  rules=rules)
     except (OSError, ValueError) as exc:

@@ -1,7 +1,8 @@
 """Geometry and persistence for the two-layer reference RC placement."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from itertools import combinations
+import json
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal
@@ -9,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from circuforge.artifacts import write_new_text
+from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
 from circuforge.domain.specs import Model
 
 BOARD_WIDTH_MM, BOARD_HEIGHT_MM = 40.0, 25.0
@@ -95,18 +97,52 @@ def reference_layout() -> BoardLayout:
     ))
 
 
-def load_layout(path: Path) -> BoardLayout:
+@dataclass(frozen=True)
+class BoardDocument:
+    layout: BoardLayout
+    rules: RoutingRules = DEFAULT_RULES
+
+
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate field in board layout")
+    return result
+
+
+def load_board_document(path: Path) -> BoardDocument:
+    """Read placement-only v1 or a v2 layout with all four explicit routing values."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
         raise ValueError("Board layout exceeds the input size limit")
-    return BoardLayout.model_validate_json(data)
+    try:
+        raw = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_fields)
+    except RecursionError as exc:
+        raise ValueError("Board layout is nested too deeply") from exc
+    rules = DEFAULT_RULES
+    if isinstance(raw, dict) and raw.get("schema_version") == "circuforge-rc-board-v2":
+        values = raw.pop("routing", None)
+        if not isinstance(values, dict) or values.keys() != asdict(DEFAULT_RULES).keys():
+            raise ValueError("Expected exactly four routing settings in the v2 layout")
+        rules = RoutingRules(**values)
+        raw["schema_version"] = "circuforge-rc-board-v1"
+    return BoardDocument(BoardLayout.model_validate(raw), rules)
 
 
-def save_layout(layout: BoardLayout, path: Path) -> None:
+def load_layout(path: Path) -> BoardLayout:
+    return load_board_document(path).layout
+
+
+def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    write_new_text(destination, layout.model_dump_json(indent=2) + "\n",
-                   temporary_prefix=".circuforge-placement-")
+    if rules == DEFAULT_RULES:
+        content = layout.model_dump_json(indent=2)
+    else:
+        document = layout.model_dump(mode="json")
+        document.update(schema_version="circuforge-rc-board-v2", routing=asdict(rules))
+        content = json.dumps(document, indent=2, allow_nan=False)
+    write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")
 
 
 def _point(part: Placement, x: float, y: float) -> tuple[float, float]:

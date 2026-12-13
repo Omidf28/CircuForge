@@ -10,8 +10,9 @@ from tkinter import filedialog, messagebox, ttk
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
-    courtyard, geometry_findings, geometry_issues, load_layout, placed_pads, reference_layout, save_layout,
+    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardDocument, BoardLayout, Placement,
+    courtyard, geometry_findings, geometry_issues, load_board_document, load_layout, placed_pads,
+    reference_layout, save_layout,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
@@ -39,7 +40,7 @@ class BoardEditor(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent, padding=12)
         self.layout = reference_layout()
-        self._saved_layout: BoardLayout | None = self.layout
+        self._saved_document: BoardDocument | None = BoardDocument(self.layout)
         self.selected = tk.StringVar(self, value="J1")
         self.x = tk.StringVar(self)
         self.y = tk.StringVar(self)
@@ -169,8 +170,12 @@ class BoardEditor(ttk.Frame):
         self._refresh_history_buttons()
         self._draw()
 
+    @property
+    def has_changes(self):
+        return BoardDocument(self.layout, self.rules) != self._saved_document
+
     def _refresh_title(self):
-        suffix = " · Unsaved changes" if self.layout != self._saved_layout else ""
+        suffix = " · Unsaved changes" if self.has_changes else ""
         self.winfo_toplevel().title(BOARD_TITLE + suffix)
 
     def _refresh_history_buttons(self):
@@ -390,6 +395,7 @@ class BoardEditor(ttk.Frame):
     def apply_routing_settings(self, rules: RoutingRules):
         self._end_drag()
         self.rules = rules
+        self._refresh_title()
         self.show_copper.set(True)
         self.notice.set("")
         if self.preview is not None and self.preview.winfo_exists():
@@ -425,7 +431,7 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, (part.rotation_deg + 90) % 360)
 
     def open_layout(self):
-        self._open_layout(load_layout, (("CircuForge layout", "*.json"),))
+        self._open_layout(load_board_document, (("CircuForge layout", "*.json"),))
 
     def import_pcb(self):
         self._open_layout(
@@ -454,7 +460,7 @@ class BoardEditor(ttk.Frame):
         if not path:
             return
         try:
-            layout = loader(Path(path))
+            loaded = loader(Path(path))
         except (OSError, ValueError) as exc:
             action = f"import {imported}" if imported else "open layout"
             self.notice.set(f"Could not {action}. {exc}")
@@ -464,8 +470,14 @@ class BoardEditor(ttk.Frame):
             self._drag_start = None
             self._undo.clear()
             self._redo.clear()
-            self._saved_layout = None if imported else layout
-            self._set_layout(layout)
+            if self.routing_settings is not None and self.routing_settings.winfo_exists():
+                self.routing_settings.winfo_toplevel().destroy()
+            document = loaded if isinstance(loaded, BoardDocument) else BoardDocument(loaded, self.rules)
+            self._saved_document = None if imported else document
+            self.rules = document.rules
+            if self.preview is not None and self.preview.winfo_exists():
+                self.preview.rules = self.rules
+            self._set_layout(document.layout)
             if imported:
                 self.notice.set(f"Imported {Path(path).name}. Save the layout as JSON to keep editing later.")
             else:
@@ -477,21 +489,21 @@ class BoardEditor(ttk.Frame):
         if not path:
             return False
         try:
-            save_layout(self.layout, Path(path))
+            save_layout(self.layout, Path(path), rules=self.rules)
         except OSError as exc:
             self.notice.set(f"Could not save layout. {exc}")
             return False
-        self._saved_layout = self.layout
+        self._saved_document = BoardDocument(self.layout, self.rules)
         self._refresh_title()
         self.notice.set(f"Saved {Path(path).name}")
         return True
 
     def confirm_leave(self) -> bool:
-        if self.layout == self._saved_layout:
+        if not self.has_changes:
             return True
         save = messagebox.askyesnocancel(
             "Unsaved board layout",
-            "Save the layout changes before leaving?",
+            "Save changes to placement and routing settings before leaving?",
             parent=self.winfo_toplevel(),
             default=messagebox.CANCEL,
         )

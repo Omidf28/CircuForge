@@ -830,6 +830,61 @@ def test_routing_settings_cancel_apply_block_and_reset(tmp_path, monkeypatch):
         root.destroy()
 
 
+def test_saved_profiles_restore_rules_preview_and_unsaved_guard(tmp_path, monkeypatch):
+    from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
+
+    root = tk.Tk()
+    root.withdraw()
+    real_toplevel = tk.Toplevel
+
+    def withdrawn(parent):
+        window = real_toplevel(parent)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", withdrawn)
+    try:
+        editor = build_editor(root)
+        editor.open_preview()
+        editor.open_routing_settings()
+        root.update_idletasks()
+        panel = editor.routing_settings
+        assert panel.profile.get() == "Default"
+        panel.profile.set("Wide front only")
+        panel.profile.event_generate("<<ComboboxSelected>>")
+        assert panel.via_selector.instate(["disabled"])
+        panel.width_mm.set("0.30")
+        assert panel.profile.get() == "Custom"
+        panel.width_mm.set("0.50")
+        assert panel.profile.get() == "Wide front only"
+        panel.apply()
+        assert editor.has_changes and "Unsaved changes" in root.title()
+        assert editor.rules == PROFILES["Wide front only"]
+        legacy, saved = tmp_path / "old.json", tmp_path / "new.json"
+        save_layout(editor.layout, legacy)
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **_: str(saved))
+        assert editor.save_layout() and not editor.has_changes
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(legacy))
+        editor.open_layout()
+        assert editor.rules == DEFAULT_RULES and not editor.has_changes
+        editor.apply_routing_settings(PROFILES["Narrow with via"])
+        editor.open_routing_settings()
+        pending = editor.routing_settings
+        monkeypatch.setattr(filedialog, "askopenfilename", lambda **_: str(saved))
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: None)
+        editor.open_layout()
+        assert editor.has_changes and pending.winfo_exists() and editor.rules == PROFILES["Narrow with via"]
+        monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+        editor.open_layout()
+        root.update_idletasks()
+        assert not editor.has_changes and not pending.winfo_exists()
+        assert editor.preview.rules == editor.rules == PROFILES["Wide front only"]
+        assert editor.net_notice.get() == "F.Cu · 0.50 mm"
+        assert not root.winfo_ismapped() and not editor.preview.winfo_ismapped()
+    finally:
+        root.destroy()
+
+
 def test_two_layer_preview_follows_filter_and_undo(monkeypatch):
     root = tk.Tk()
     root.withdraw()
