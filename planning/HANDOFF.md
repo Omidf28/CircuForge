@@ -1,5 +1,46 @@
 # CircuForge — portable handoff
 
+## Resizable RC outline — 2026-12-13
+
+P8-C48 adds [Size…](../docs/BOARD_PLACEMENT.md#resize-the-board)
+to the editor. Each rectangular side accepts 10–100 mm with up to
+three decimals. Absolute placement is the default. **Scale centres**
+moves pad centroids proportionally and limits courtyard extents to a
+0.5 mm inset. Components retain their physical dimensions. A single
+undo restores the outline and placements. The original 40 × 25 mm
+board retains v1 and v2 persistence. Custom sizes use v3.
+
+Run `python -m pytest -q tests/unit/test_board_size.py` for 13 checks.
+The local core run passed 908 tests with two warnings. The first CI
+run exposed a 652 px net row exceeding the Linux 606 px content width.
+Moving dimensions to the window title and shortening the button fixed
+the regression. The full withdrawn GUI suite passed 56 tests after
+the fix with runtime warnings treated as errors.
+
+A local sweep used widths 10, 20, 32, 40, 41.125, 70 and 100 mm and
+heights 10, 16, 20, 25, 32.5, 45 and 100 mm in both placement modes.
+All 98 layouts round-tripped through JSON. Geometry blocked 30 invalid
+drafts without copper. All 68 valid layouts routed within their bounds
+and round-tripped through unrouted PCB exports. This sweep checked local
+geometry and does not extend native KiCad verification to every size.
+
+[Build 806aa67](https://github.com/Omidf28/CircuForge/actions/runs/49114603693)
+passed 75 project checks, 25 board import/export checks and 34 withdrawn
+board tests. The 32 × 20, 50 × 32.5 and 70 × 45 mm scaled desktop
+exports matched the three CI ZIPs byte for byte. KiCad 9.0.9 confirmed
+each outline and footprint pose before and after resaving. All six
+reports had no open connections, parity failures or DRC errors and
+three footprint library warnings each. Both importers restored the
+41 × 25.125 mm native unrouted board. The 11 existing generated ZIPs
+still matched P8-C47. The native return fixture differed only in UUIDs.
+
+Download the [routed examples](https://github.com/Omidf28/CircuForge/actions/runs/49114603693/artifacts/16676955312)
+and [Windows development package](https://github.com/Omidf28/CircuForge/actions/runs/49114603693/artifacts/16676237311).
+Fresh installation and upgrade from 0.4.51 passed. The 0.4.52 development
+ZIP matched SHA-256 `1be11ffd1036e68acbc3904a06e753dea8ad6848827e3cfc8b7c43c9a98b59a6`.
+Seven member hashes and 66 runtime files matched. All 34 board checks
+passed against the downloaded wheel with runtime warnings treated as errors.
+
 ## RC package measurements — 2026-12-13
 
 P8-C47 adds [pair measurements and body interference checks](../docs/BOARD_PLACEMENT.md#measure-spacing-and-check-collisions)

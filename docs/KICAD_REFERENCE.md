@@ -124,6 +124,12 @@ Expand-Archive -LiteralPath edited.zip -DestinationPath edited
 kicad-cli pcb drc --schematic-parity --severity-all --format json --output edited-drc.json edited/rc-lowpass.kicad_pcb
 ```
 
+This command accepts [resized v3 layouts](BOARD_PLACEMENT.md#resize-the-board).
+The board outline, pad-edge checks, trace search and via search use the
+saved dimensions. Use **Export KiCad project…** for an unrouted project
+that you can reimport. Keep one rectangular Edge.Cuts outline starting at
+(0, 0), with positive dimensions from 10 to 100 mm per side.
+
 The desktop **Export routed RC…** action uses the same algorithm.
 With default settings the original placement retains the seven verified segments. Edited
 layouts start with orthogonal 0.25 mm tracks on a 0.25 mm grid. Endpoints

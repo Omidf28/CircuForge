@@ -14,7 +14,9 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
-In the current checkout, choose **RC board… → Show copper** to inspect
+In the current checkout, choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
+to resize the rectangular board. Keep the coordinates or enable
+**Scale centres** to move parts proportionally. Choose **Show copper** to inspect
 the copper in 2D and **3D preview…**. Zoom in to see the 0805 resistor
 and capacitor with metal end caps. Orbit underneath to see the header
 pins and solder. Press **F11** for full screen. Choose a part and

@@ -1,7 +1,7 @@
 # Reference RC placement prototype
 
 The owner approved P8-H1 on 2026-12-10 for the reference 1 kΩ / 100 nF
-RC circuit. The prototype uses a 40 × 25 mm rectangular board with two
+RC circuit. The prototype starts with a 40 × 25 mm rectangular board with two
 copper layers and top-side placement.
 
 Open **RC board…** in the CircuForge desktop, or run
@@ -29,7 +29,7 @@ layout starts a new history. Saving keeps the current history in the editor,
 and the JSON contains the current placement.
 
 **Save layout as…** writes a versioned JSON layout. **Open layout…**
-restores the component identities, pin mapping, positions, rotations
+restores the board size, component identities, pin mapping, positions, rotations
 and applied routing settings.
 The window title marks edits that differ from the last saved or opened
 layout. Before replacing an edited layout or closing the board or desktop,
@@ -134,12 +134,36 @@ unsaved-change indicator includes settings even when no part moved.
 The file records the values, so changing a profile later cannot alter a
 saved design. Open the JSON with **Open layout…** to restore it.
 
-Default settings keep the original v1 file format. Older v1 layouts
-always restore defaults. Other settings use v2, which requires a build
-with saved routing support. Placement reports and imported KiCad files
-carry only placement into the editor and retain its current rules.
+At 40 × 25 mm, default settings keep the original v1 file format.
+Older v1 layouts always restore defaults. Other routing settings use v2.
+Custom dimensions use v3 and preserve all four routing settings.
+Placement reports and imported KiCad files carry size and placement
+into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
 project. The layer limit applies to CircuForge routing only.
+
+## Resize the board
+
+Click **Size…** beside **Show copper**, enter width and height in mm
+and click **Apply**. Each side supports 10 to 100 mm with up to three
+decimal places. These limits bound the routing grid. The two copper
+layers, 1.6 mm illustrated thickness and upper-left origin stay fixed.
+The title shows the applied dimensions.
+
+By default, changing size keeps absolute footprint positions. Enable
+**Scale centres** to move the pad centroids proportionally in X and Y.
+For J1 this moves the middle pin proportionally. Each courtyard stays
+at least 0.5 mm inside the edges in this mode. The packages, pin pitch,
+rotations and copper widths keep their physical dimensions. Scaling
+does not resolve overlaps. Move conflicting parts or undo the resize
+if the editor shows geometry findings.
+
+**Undo** reverses the size change and all resulting moves together.
+An open preview fits the new outline. **Show copper** recomputes the
+route with the current rules. An invalid draft can be saved as JSON.
+Routed export requires valid geometry and a complete route.
+The comparison map shows a dashed previous outline when sizes differ.
+The CSV continues to describe part changes only.
 
 ## Inspect the reference copper
 
@@ -200,7 +224,7 @@ courtyards. KiCad export and routing are unchanged.
 
 ### Measure spacing and check collisions
 
-In **RC board… → 3D preview…**, tick **Board 40 × 25 × 1.6 mm**
+In **RC board… → 3D preview…**, tick the board size (initially **Board 40 × 25 × 1.6 mm**)
 to draw width and height guides at the board edges. The third number
 is board thickness. Select **Top** for a plan view.
 
@@ -327,7 +351,7 @@ in the ZIP.
 
 The desktop accepts the reference formats emitted by CircuForge and
 KiCad 9. It caps the archive at 4 MiB and each input PCB at 1 MiB. It
-checks the outline, copper layers,
+checks for a single supported rectangle from (0, 0) to (width, height), copper layers,
 reference footprints, values, pad geometry and net assignments. Rotation
 must be a quarter turn. The import checks run before the editor asks
 whether to save or discard a previously edited layout.

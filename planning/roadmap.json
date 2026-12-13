@@ -2968,6 +2968,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 0dcb3af in run 49113310446. Passed 895 core, 55 withdrawn GUI and 33 downloaded-wheel board tests. Independent optimization agreed on 48 pair cases including 26 collisions. Fresh installation and upgrade passed."
+        },
+        {
+          "id": "P8-C48",
+          "owner": "Codex",
+          "title": "Resize the rectangular RC board and reroute within its outline",
+          "action": "Support 10–100 mm dimensions with fixed coordinates or proportional centre placement, shared undo, v3 persistence and size-aware preview, reporting and KiCad exchange.",
+          "deliverable": "Board size controls, dynamic router bounds and three resized KiCad projects.",
+          "acceptance": "Preserve old layouts, reject invalid outlines, verify size changes in both views, test undo and round-trip custom dimensions through KiCad with native DRC and parity checks.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C47"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 806aa67 in run 49114603693. Passed 908 core, 56 withdrawn GUI and 34 downloaded-wheel checks. All 98 local layouts round-tripped, 68 routed and 30 invalid drafts were blocked. Three resized boards passed KiCad before and after resave. Windows installation and upgrade passed."
         }
       ]
     }

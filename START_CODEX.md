@@ -2,6 +2,10 @@
 
 ## Current continuation (2026-12-13)
 
+Use **RC board… → Size…** to set each side to 10–100 mm. **Scale centres**
+is optional. Resized layouts use v3 JSON. Use `--layout` and `--autoroute`
+for a routed project with a custom outline. See docs/BOARD_PLACEMENT.md.
+
 The RC preview draws illustrative 0805 bodies, terminations and a
 three-pin header with front posts and soldered rear tails. Picking
 uses the visible front surfaces. Courtyards still govern warnings.
