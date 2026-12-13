@@ -417,9 +417,9 @@ class BoardEditor(ttk.Frame):
         window = tk.Toplevel(self)
         window.title("CircuForge · RC board 3D preview")
         window.geometry("760x580")
-        window.minsize(480, 400)
         self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled,
-                                    rules=self.rules, snap=self._snap, place=self._place_from_preview)
+                                    rules=self.rules, snap=self._snap, place=self._place_from_preview,
+                                    selected=self.selected, on_select=self._refresh)
         self.preview.pack(fill="both", expand=True)
 
     def apply_position(self, event=None):

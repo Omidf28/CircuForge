@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
 
 from circuforge.desktop.app import DesktopApp
@@ -278,6 +279,105 @@ def board_scene(monkeypatch):
         yield editor, view, mouse
     finally:
         root.destroy()
+
+
+def test_3d_standard_views_project_board_and_preserve_edit_history(board_scene):
+    from mpl_toolkits.mplot3d import proj3d
+
+    editor, view, mouse = board_scene
+    axes = view.axes
+    original = editor.layout
+    toolbar = view.fullscreen_button.master
+    buttons = {button.cget("text"): button for button in toolbar.winfo_children()}
+
+    def projected(x, y, z):
+        return np.array(proj3d.proj_transform(x, y, z, axes.get_proj())[:2])
+
+    view.edit_button.invoke()
+    mouse("button_press_event", (7, 9, 2.5))
+    mouse("motion_notify_event", (14, 9, 2.5))
+    assert view._draft is not None
+    for name, direction in (("Bottom", -1), ("Top", 1)):
+        buttons[name].invoke()
+        view.update_idletasks()
+        assert view._draft is None and not view.editing.get()
+        origin = projected(0, 0, 0)
+        assert (projected(1, 0, 0) - origin)[0] * direction > 0
+        assert (projected(0, 1, 0) - origin)[1] < 0
+        assert projected(0, 0, 8) == pytest.approx(origin)
+    buttons["Isometric"].invoke()
+    origin = projected(0, 0, 0)
+    lengths = [np.linalg.norm(projected(*point) - origin) for point in np.eye(3)]
+    assert lengths == pytest.approx([lengths[0]] * 3)
+    assert editor.layout == original and not editor.has_changes and not editor._undo
+
+
+def test_3d_focus_tracks_part_selection_and_rotation(board_scene):
+    editor, view, mouse = board_scene
+    axes = view.axes
+    focus, = (b for b in view.part_selector.master.winfo_children()
+              if isinstance(b, ttk.Button) and b.cget("text") == "Focus")
+    view.set_view("Top")
+    view.edit_button.invoke()
+    mouse("button_press_event", (19, 9, .64))
+    mouse("button_release_event", (19, 9, .64))
+    assert editor.active_part.ref == view.part_selector.get() == "R1"
+    focus.invoke()
+    assert np.mean(axes.get_xlim()) == pytest.approx(19)
+    assert np.mean(axes.get_ylim()) == pytest.approx(9)
+    assert not editor.has_changes
+    view.part_selector.set("C1")
+    view.part_selector.event_generate("<<ComboboxSelected>>")
+    view.update_idletasks()
+    assert editor.x.get() == "26" and editor.y.get() == "15"
+    view.set_view("Bottom")
+    focus.invoke()
+    assert axes.elev == 90 and np.mean(axes.get_ylim()) == pytest.approx(15)
+    editor.selected.set("J1")
+    editor.rotate()
+    view.set_view("Isometric")
+    focus.invoke()
+    view.update_idletasks()
+    limits = axes.get_xlim(), axes.get_ylim(), axes.get_zlim()
+    assert np.mean(limits[0]) == pytest.approx((.15 + 8.8) / 2)
+    assert np.mean(limits[1]) == pytest.approx(9)
+    assert limits[2][0] < -3.2 and limits[2][1] > 8.5
+    view.set_view("Bottom")
+    assert limits == (axes.get_xlim(), axes.get_ylim(), axes.get_zlim())
+    view.reset_view()
+    assert axes.get_xlim()[1] >= 40 and axes.get_ylim()[0] >= 25
+    editor.undo()
+    assert not editor.has_changes
+
+
+def test_3d_fullscreen_is_local_and_escape_cancels_drag_first(board_scene, monkeypatch):
+    editor, view, mouse = board_scene
+    window = view.winfo_toplevel()
+    assert window.bind("<F11>") and window.bind("<Escape>")
+    changes = []
+
+    def attributes(name, *args):
+        assert name == "-fullscreen"
+        if args:
+            changes.append(args[0])
+        return int(changes[-1]) if changes else 0
+
+    # Exercise window-manager requests without ever mapping the test window.
+    monkeypatch.setattr(window, "attributes", attributes)
+    view.fullscreen_button.invoke()
+    assert changes == [True] and "Exit" in view.fullscreen_button.cget("text")
+    view.edit_button.invoke()
+    mouse("button_press_event", (7, 9, 2.5))
+    mouse("motion_notify_event", (12, 9, 2.5))
+    assert view._draft is not None
+    view._escape()
+    assert view._draft is None and changes == [True]
+    view._escape()
+    assert changes == [True, False] and not editor.has_changes
+    view.toggle_fullscreen()
+    view.toggle_fullscreen()
+    assert changes == [True, False, True, False]
+    assert window.state() == "withdrawn" and not view.winfo_ismapped()
 
 
 def test_3d_packages_do_not_autoscale_padded_faces(monkeypatch):

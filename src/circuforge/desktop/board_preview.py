@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from math import atan2, cos, hypot, pi, radians, sin
+from math import asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt
 from tkinter import BooleanVar, StringVar, ttk
 
 import numpy as np
@@ -24,6 +24,11 @@ from circuforge.domain.rc_router import route_layout
 _WARNING_COLOR = "#9f1239"
 _NAVIGATION = "Drag to orbit · Illustrative 0805 parts and 2.54 mm header"
 _EDIT = "Drag a part to move · Right-click to rotate 90° · Esc cancels"
+_VIEWS = {
+    "Top": (90, -90),
+    "Bottom": (-90, 90),  # Flip about the board's Y axis.
+    "Isometric": (degrees(asin(1 / sqrt(3))), -45),
+}
 
 
 @dataclass(frozen=True)
@@ -150,11 +155,13 @@ def _prism(axes, bounds: Bounds, low: float, high: float, color: str, *, alpha: 
 class BoardPreview(ttk.Frame):
     def __init__(self, parent, layout: BoardLayout, *, net: str | None = None, copper=False,
                  rules: RoutingRules = DEFAULT_RULES, snap: Callable[[float, float], tuple[float, float]],
-                 place: Callable[[Placement], None]):
+                 place: Callable[[Placement], None], selected: StringVar, on_select: Callable[[], None]):
         super().__init__(parent, padding=10)
         self.layout = layout
         self._snap = snap
         self._place = place
+        self.selected = selected
+        self._on_select = on_select
         self._drag: _Drag | None = None
         self._draft: Placement | None = None
         self.editing = BooleanVar(self)
@@ -166,18 +173,33 @@ class BoardPreview(ttk.Frame):
         self.geometry_notice = StringVar(self)
         self.redraw_id = None
         self.parts: tuple[PreviewPart, ...] = ()
+        views = ttk.Frame(self)
+        views.pack(fill="x", pady=(0, 4))
+        for name in _VIEWS:
+            ttk.Button(views, text=name, width=len(name) + 2,
+                       command=lambda name=name: self.set_view(name)).pack(side="left", padx=(0, 4))
+        self.fullscreen_button = ttk.Button(views, text="Full screen (F11)", width=21, command=self.toggle_fullscreen)
+        self.fullscreen_button.pack(side="right")
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
         for label, action in (("Zoom in", lambda: self._zoom(.8)), ("Zoom out", lambda: self._zoom(1.25)),
                               ("Reset view", self.reset_view)):
-            ttk.Button(toolbar, text=label, command=action).pack(side="left", padx=(0, 6))
+            ttk.Button(toolbar, text=label, command=action, width=len(label) + 1).pack(side="left", padx=(0, 4))
+        self.part_selector = ttk.Combobox(toolbar, state="readonly", width=3, textvariable=selected,
+                                          values=tuple(p.ref for p in layout.placements))
+        self.part_selector.pack(side="left", padx=(2, 4))
+        self.part_selector.bind("<<ComboboxSelected>>", lambda event: self._on_select())
+        ttk.Button(toolbar, text="Focus", width=6, command=self.focus_part).pack(side="left", padx=(0, 6))
         self.edit_button = ttk.Checkbutton(toolbar, text="Edit parts", variable=self.editing,
                                            command=self._change_mode)
         self.edit_button.pack(side="left")
         ttk.Label(self, textvariable=self.hint, wraplength=445).pack(anchor="w", pady=4)
         ttk.Label(self, textvariable=self.net_notice).pack(anchor="w")
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=420).pack(anchor="w")
-        figure = Figure(figsize=(7, 5), layout="constrained")
+        # Close-ups can put other 3D labels far outside the viewport. Keep
+        # them out of layout calculations so the axes never collapse.
+        figure = Figure(figsize=(7, 5))
+        figure.subplots_adjust(left=.04, bottom=.06, right=.96, top=.98)
         self.axes = figure.add_subplot(projection="3d", proj_type="ortho")
         self.canvas = EmbeddedFigureCanvas(figure, master=self)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
@@ -185,10 +207,51 @@ class BoardPreview(ttk.Frame):
         self.canvas.mpl_connect("button_press_event", self._press)
         self.canvas.mpl_connect("motion_notify_event", self._motion)
         self.canvas.mpl_connect("button_release_event", self._release)
-        self.canvas.get_tk_widget().bind("<Escape>", self._cancel, add="+")
+        parent.bind("<F11>", self.toggle_fullscreen, add="+")
+        parent.bind("<Escape>", self._escape, add="+")
         self.canvas.get_tk_widget().bind("<FocusOut>", self._cancel, add="+")
         self._draw()
         self.reset_view()
+        # The packed rows have not been laid out yet. Include padding at high DPI.
+        row_widths = [sum(widget.winfo_reqwidth() + 6 for widget in row.winfo_children())
+                      for row in (views, toolbar)]
+        parent.minsize(max(480, max(row_widths) + 20), 400)
+
+    def toggle_fullscreen(self, event=None):
+        self._cancel()
+        window = self.winfo_toplevel()
+        enter = not self.tk.getboolean(window.attributes("-fullscreen"))
+        window.attributes("-fullscreen", enter)
+        self.fullscreen_button.configure(text="Exit full screen (F11)" if enter else "Full screen (F11)")
+        return "break"
+
+    def _escape(self, event=None):
+        if self._drag is not None:
+            self._cancel()
+        elif self.tk.getboolean(self.winfo_toplevel().attributes("-fullscreen")):
+            return self.toggle_fullscreen()
+        return "break"
+
+    def set_view(self, name: str):
+        """Keep the current framing when changing the viewing direction."""
+        self._cancel()
+        if name == "Bottom" and self.editing.get():
+            self.edit_button.invoke()
+        elevation, azimuth = _VIEWS[name]
+        self.axes.view_init(elev=elevation, azim=azimuth, roll=0)
+        self._update_axes()
+        self.canvas.draw_idle()
+
+    def focus_part(self):
+        """Frame the rotated courtyard and the full exposed height of the part."""
+        self._cancel()
+        part = next(p for p in preview_parts(self.layout) if p.ref == self.selected.get())
+        if part.ref != "J1" and sin(radians(self.axes.elev)) <= 0:
+            self.set_view("Top")
+        x1, y1, x2, y2 = part.bounds
+        bottom = PIN_BOTTOM if part.ref == "J1" else 0.
+        self._set_limits(((x1 - .5, x2 + .5), (y2 + .5, y1 - .5), (bottom - .5, part.height + 1.)))
+        self.canvas.draw_idle()
 
     def set_layout(self, layout: BoardLayout):
         self._cancel()
@@ -224,6 +287,9 @@ class BoardPreview(ttk.Frame):
             self._place(Placement(ref=part.ref, x_mm=part.x_mm, y_mm=part.y_mm,
                                   rotation_deg=(part.rotation_deg + 90) % 360))
         else:
+            if self.selected.get() != part.ref:
+                self.selected.set(part.ref)
+                self._on_select()
             self._drag = hit
             self.hint.set(f"{part.ref} · Drag to move · Esc cancels")
 
@@ -249,6 +315,10 @@ class BoardPreview(ttk.Frame):
             self._schedule_redraw()
 
     def _release(self, event):
+        if not self.editing.get() and event.button == MouseButton.LEFT:
+            self._update_axes()
+            self.canvas.draw_idle()
+            return
         if self._drag is None or event.button != MouseButton.LEFT:
             return
         self._motion(event)
@@ -319,7 +389,7 @@ class BoardPreview(ttk.Frame):
             x1, y1, x2, y2 = part.bounds
             axes.add_artist(_FrontLabel(
                 (x1 + x2) / 2, (y1 + y2) / 2, part.height + .55,
-                f"{part.ref} !" if warning else part.ref, zdir=None, ha="center", va="bottom",
+                f"{part.ref} !" if warning else part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
                 color=_WARNING_COLOR if warning else "#18232c", fontsize=9, zorder=1000,
                 bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=.88),
             ))
@@ -341,6 +411,16 @@ class BoardPreview(ttk.Frame):
     def _set_limits(self, limits):
         self.axes.set(xlim=limits[0], ylim=limits[1], zlim=limits[2])
         self.axes.set_box_aspect(tuple(abs(b - a) for a, b in limits))
+        self._update_axes()
+
+    def _update_axes(self):
+        # The Z ticks coincide in a plan view. At close range the board
+        # itself covers the tick labels, so leave the plot clear.
+        left, right = self.axes.get_xlim()
+        if abs(cos(radians(self.axes.elev))) < .01 or abs(right - left) < BOARD_WIDTH_MM:
+            self.axes.set_axis_off()
+        else:
+            self.axes.set_axis_on()
 
     def reset_view(self):
         self._cancel()
