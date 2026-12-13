@@ -411,6 +411,12 @@ class BoardPreview(ttk.Frame):
         self.dimension_button.configure(text=f"Board  {layout.size} × {BOARD_THICKNESS_MM:g} mm")
         _prism(axes, (0, 0, layout.size.width_mm, layout.size.height_mm), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
+        for index, area in enumerate(layout.keepouts, 1):
+            for z, collection in ((.01, Poly3DCollection), (-BOARD_THICKNESS_MM - .01, _BackCopper)):
+                axes.add_collection3d(collection(
+                    [[(x, y, z) for x, y in area.corners]], facecolors="#b5513c",
+                    edgecolors="#ffbc83", label=f"Keep-out {index}",
+                ))
         route = route_layout(layout, rules=self.rules) if self.copper and not self._draft else None
         traces = route.traces if route else ()
         for trace in traces:

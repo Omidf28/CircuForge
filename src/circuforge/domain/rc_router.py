@@ -8,7 +8,7 @@ from itertools import permutations
 from math import ceil, floor
 
 from circuforge.domain.board_placement import (
-    BoardLayout, Pad, geometry_issues, placed_pads,
+    BoardLayout, Keepout, Pad, geometry_issues, placed_pads,
 )
 from circuforge.domain.board_routing import (
     DEFAULT_RULES, TRACK_WIDTHS, RoutingRules, Trace, Via, reference_traces, supports_reference_route,
@@ -41,6 +41,14 @@ def _pad_obstacle(pad: Pad, margin: float) -> set[Cell]:
     return {(x, y)
             for x in range(ceil((pad.x_mm - dx) / _STEP), floor((pad.x_mm + dx) / _STEP) + 1)
             for y in range(ceil((pad.y_mm - dy) / _STEP), floor((pad.y_mm + dy) / _STEP) + 1)}
+
+
+def _keepout_cells(areas: tuple[Keepout, ...], margin: float) -> set[Cell]:
+    # Expanded rectangles are wider than a grid step even for the narrowest
+    # supported track. No orthogonal step can jump across one between cells.
+    return {(x, y) for area in areas
+            for x in range(ceil((area.left - margin) / _STEP), floor((area.right + margin) / _STEP) + 1)
+            for y in range(ceil((area.top - margin) / _STEP), floor((area.bottom + margin) / _STEP) + 1)}
 
 
 def _connect(tree: set[Cell], target: Cell, blocked: set[Cell], grid: Cell) -> list[Cell]:
@@ -100,7 +108,8 @@ def _segments(net: str, paths: list[list[Cell]], width: float) -> list[Trace]:
 
 
 def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
-                foreign: set[Cell], rules: RoutingRules, grid: Cell) -> Route | None:
+                foreign: set[Cell], rules: RoutingRules, grid: Cell,
+                keepouts: tuple[Keepout, ...] = ()) -> Route | None:
     """Connect the SMD tree to J1 through a free via and its plated header pin."""
     header, first, *rest = pins
     if first in blocked:
@@ -118,13 +127,15 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
     radius = rules.via_mm / 2
     inset = ceil((_EDGE + radius) / _STEP)
     forbidden = set().union(*(_pad_obstacle(pad, radius + rules.clearance_mm) for pad in pads))
+    forbidden.update(_keepout_cells(keepouts, radius + rules.clearance_mm))
     margin = rules.width_mm / 2 + rules.clearance_mm
     reach = ceil((radius + margin) / _STEP) - 1
     offsets = range(-reach, reach + 1)
     forbidden.update((x + dx, y + dy) for x, y in foreign for dx in offsets for dy in offsets)
     bottom = set().union(*(_pad_obstacle(p, margin) for p in pads if p.drill_mm and p.net != net))
 
-    # Walk outwards from the SMD tree. Only through-hole pads block B.Cu.
+    bottom.update(_keepout_cells(keepouts, margin))
+    # Walk outwards from the SMD tree. B.Cu clears through pads and keep-outs.
     queue = deque(sorted(tree))
     parent: dict[Cell, Cell | None] = dict.fromkeys(tree)
     while queue:
@@ -182,6 +193,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     # Try each of the six net orders. Later nets cannot cross existing copper.
     candidates = []
     fallback = []
+    reserved = _keepout_cells(layout.keepouts, rules.width_mm / 2 + rules.clearance_mm)
     reach = ceil((rules.width_mm + rules.clearance_mm) / _STEP) - 1
     offsets = range(-reach, reach + 1)
     via_enabled = allow_via and rules.allow_via
@@ -190,7 +202,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
         occupied: set[Cell] = set()
         foreign: set[Cell] = set()
         for net in order:
-            blocked = occupied.union(*(cells for name, cells in obstacles.items() if name != net))
+            blocked = occupied.union(reserved, *(cells for name, cells in obstacles.items() if name != net))
             source, *targets = terminals[net]
             tree = {source}
             paths = []
@@ -212,7 +224,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
             candidates.append(Route(tuple(tracks)))
     if not candidates:
         for prefix, net, blocked, foreign in fallback:
-            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid)
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid, layout.keepouts)
             if branch:
                 candidates.append(Route(prefix + branch.traces, vias=branch.vias))
     if not candidates:
@@ -220,4 +232,5 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
         return Route(error=f"No complete route found. {hint}")
     route = min(candidates, key=_score)
     fixed = {(x * _STEP, y * _STEP) for cells in terminals.values() for x, y in cells}
-    return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed, rules.clearance_mm))
+    return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed,
+                                                rules.clearance_mm, layout.keepouts))

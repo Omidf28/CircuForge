@@ -281,6 +281,51 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_keepout_history_preview_and_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    original = editor.layout
+    editor.keepout_button.invoke()
+    view.update_idletasks()
+    assert editor.keepout_panel.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+    editor.apply_keepout()
+    assert editor.layout == original and not editor.has_changes
+    for value, coordinate in zip(editor.area_fields.values(), (12, 7, 14, 13)):
+        value.set(str(coordinate))
+    editor.apply_keepout()
+    view.update_idletasks()
+    saved = editor.layout
+    assert len(saved.keepouts) == 1 and view.layout == saved and editor.has_changes
+    assert len(editor.canvas.find_withtag("keepout")) == 1
+    assert sum(c.get_label() == "Keep-out 1" for c in view.axes.collections) == 2
+    archive = tmp_path / "keepout.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert b"(keepout " in bundle.read("rc-lowpass.kicad_pcb")
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / "rerouted-keepout.zip").read_bytes()
+    editor.open_size()
+    editor.width_mm.set("11")
+    editor.apply_size()
+    assert "cut off" in editor.notice.get() and editor.layout == saved
+    editor.open_keepouts()
+    editor.area_choice.current(1)
+    editor._select_area()
+    assert editor.area_fields["right"].get() == "14"
+    editor.area_fields["right"].set("20")
+    editor.apply_keepout()
+    assert "R1 overlaps keep-out 1" in editor.geometry_notice.get()
+    editor.open_keepouts()
+    editor.area_choice.current(1)
+    editor.delete_keepout()
+    assert editor.layout == original and not editor.canvas.find_withtag("keepout")
+    editor.undo()
+    editor.undo()
+    assert editor.layout == view.layout == saved
+    editor.redo()
+    assert editor.layout.keepouts[0].right == 20
+
+
 def test_placement_lock_history_save_and_reopen(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     original = editor.layout

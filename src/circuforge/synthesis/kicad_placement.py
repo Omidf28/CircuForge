@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, BoardSize, Placement,
+    FOOTPRINTS, BoardLayout, BoardSize, Keepout, Placement,
     geometry_issues, reference_layout,
 )
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -99,7 +99,7 @@ def _board_nets(board):
 def _check_board(board):
     if _field(board, "version", 1)[0] not in _FORMATS:
         raise ValueError("Use a CircuForge PCB export or a board saved in KiCad 9")
-    if any(item[0] in {"segment", "arc", "via", "zone"} for item in _children(board)):
+    if any(item[0] in {"segment", "arc", "via"} for item in _children(board)):
         raise ValueError("Expected an unrouted reference board without copper zones")
     layers = _one(board, "layers")
     layer_names = [values[0] for item in _children(layers) if (values := _atoms(item))]
@@ -121,6 +121,28 @@ def _one(node, name):
     if len(matches) != 1:
         raise ValueError(f"Expected a single KiCad {name} field")
     return matches[0]
+
+
+def _read_keepout(zone):
+    """Accept only full two-face prohibitions with one rectangular outline."""
+    if (_field(zone, "net", 1) != ("0",) or _children(zone, "layer")
+            or _field(zone, "layers", 2) not in (("F.Cu", "B.Cu"), ("B.Cu", "F.Cu"))
+            or _children(zone, "filled_polygon")):
+        raise ValueError("Expected a two-layer keep-out without copper zones")
+    rules = _one(zone, "keepout")
+    for kind in ("tracks", "vias", "pads", "copperpour", "footprints"):
+        if _field(rules, kind, 1) != ("not_allowed",):
+            raise ValueError("Partial keep-outs are unsupported")
+    pts = _one(_one(zone, "polygon"), "pts")
+    if len(pts) != 5 or any(len(p) != 3 or p[0] != "xy" or len(_atoms(p)) != 2 for p in pts[1:]):
+        raise ValueError("Expected four keep-out corners")
+    points = [tuple(map(_number, _atoms(p))) for p in pts[1:]]
+    xs, ys = zip(*points)
+    area = Keepout(left=min(xs), top=min(ys), right=max(xs), bottom=max(ys))
+    if set(points) != set(area.corners) or any(
+            x != u and y != v for (x, y), (u, v) in zip(points, points[1:] + points[:1])):
+        raise ValueError("Expected an axis-aligned rectangular keep-out")
+    return area
 
 
 def _property(footprint, name):
@@ -191,7 +213,8 @@ def read_kicad_placement(data: bytes) -> BoardLayout:
         placements[ref] = part
     if placements.keys() != FOOTPRINTS.keys():
         raise ValueError("Expected exactly the J1, R1 and C1 reference footprints")
-    layout = BoardLayout(size=size, placements=tuple(placements[part.ref] for part in reference_layout().placements))
+    layout = BoardLayout(size=size, keepouts=tuple(map(_read_keepout, _children(board, "zone"))),
+                         placements=tuple(placements[part.ref] for part in reference_layout().placements))
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry before import. " + " ".join(issues))
     return layout

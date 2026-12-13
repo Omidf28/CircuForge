@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import replace
 from math import copysign, dist, sqrt
 
-from circuforge.domain.board_placement import Pad
+from circuforge.domain.board_placement import Keepout, Pad
 from circuforge.domain.board_routing import Point, Trace, Via
 
 
@@ -62,7 +62,7 @@ def _shortcuts(a: Point, b: Point):
 
 
 def shorten_traces(traces: tuple[Trace, ...], pads: list[Pad], vias: tuple[Via, ...],
-                   terminals: set[Point], clearance: float) -> tuple[Trace, ...]:
+                   terminals: set[Point], clearance: float, keepouts: tuple[Keepout, ...] = ()) -> tuple[Trace, ...]:
     """Replace consecutive runs only when shorter and no more complex."""
     degree = Counter((t.net, t.layer, p) for t in traces for p in (t.start, t.end))
     fixed = terminals.union(v.centre for v in vias)
@@ -87,7 +87,9 @@ def shorten_traces(traces: tuple[Trace, ...], pads: list[Pad], vias: tuple[Via, 
                     continue
                 proposal = [replace(first, start=a, end=b, key=f"short:{first.layer}:{first.net}:{a}:{b}")
                             for a, b in zip(points, points[1:])]
-                if all(_clear(t, others, pads, vias, clearance) for t in proposal):
+                if all(_clear(t, others, pads, vias, clearance)
+                       and all(_separated(t, area.corners, t.width_mm / 2 + clearance) for area in keepouts)
+                       for t in proposal):
                     result[i:j] = proposal
                     break
             else:

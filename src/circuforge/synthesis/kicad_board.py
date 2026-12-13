@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
+    FOOTPRINTS, BoardLayout, Keepout, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
@@ -81,6 +81,18 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     return "\n".join((*lines, "  )"))
 
 
+def _rule_area(index: int, area: Keepout) -> str:
+    points = " ".join(f"(xy {_mm(x)} {_mm(y)})" for x, y in area.corners)
+    return "\n".join((
+        '  (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")',
+        f'    (uuid "{_uuid(f"keepout:{index}")}") (name "CircuForge keep-out {index}")',
+        '    (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25)',
+        '    (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed)',
+        '      (copperpour not_allowed) (footprints not_allowed))',
+        f'    (polygon (pts {points})))',
+    ))
+
+
 def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
     route = route_layout(layout, rules=rules)
     lines = [
@@ -122,6 +134,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         f'  (gr_rect (start 0 0) (end {_mm(layout.size.width_mm)} {_mm(layout.size.height_mm)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',
+        *(_rule_area(i, k) for i, k in enumerate(layout.keepouts, 1)),
         *(_reference_tracks(layout, rules) if routed else ()),
         ')',
     ]

@@ -11,7 +11,7 @@ from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.auto_placement import auto_place
 from circuforge.domain.board_placement import (
-    BOARD_LAYERS, FOOTPRINTS, BoardDocument, BoardLayout, BoardSize, Placement,
+    BOARD_LAYERS, FOOTPRINTS, MAX_KEEPOUTS, BoardDocument, BoardLayout, BoardSize, Keepout, Placement,
     courtyard, geometry_findings, geometry_issues, load_board_document, load_layout, placed_pads,
     reference_layout, save_layout,
 )
@@ -124,6 +124,21 @@ class BoardEditor(ttk.Frame):
             self.lock_buttons[ref] = button
         self.auto_button = ttk.Button(locks, text="Auto place", command=self.auto_place)
         self.auto_button.pack(side="right")
+        self.keepout_button = ttk.Button(locks, text="Keep-outs…", command=self.open_keepouts)
+        self.keepout_button.pack(side="right", padx=6)
+        self.keepout_panel = ttk.Frame(self)
+        self.area_choice = ttk.Combobox(self.keepout_panel, state="readonly", width=5)
+        self.area_choice.pack(side="left")
+        self.area_choice.bind("<<ComboboxSelected>>", self._select_area)
+        self.area_fields = {}
+        for edge in ("left", "top", "right", "bottom"):
+            value = tk.StringVar(self)
+            self.area_fields[edge] = value
+            ttk.Label(self.keepout_panel, text=edge.title()).pack(side="left", padx=(5, 2))
+            ttk.Entry(self.keepout_panel, textvariable=value, width=6).pack(side="left")
+        for label, action in (("Apply", self.apply_keepout), ("Delete", self.delete_keepout),
+                              ("Close", self.keepout_panel.pack_forget)):
+            ttk.Button(self.keepout_panel, text=label, width=-1, command=action).pack(side="left", padx=3)
 
         self.canvas = tk.Canvas(
             self, width=630, height=100, background="#eef1f4", takefocus=True,
@@ -236,6 +251,11 @@ class BoardEditor(ttk.Frame):
             for row in range(1, ceil(height / step)):
                 y = row * step
                 canvas.create_line(*xy(0, y), *xy(width, y), fill="#376255", tags=("placement-grid",))
+        for i, k in enumerate(self.layout.keepouts, 1):
+            canvas.create_rectangle(*xy(k.left, k.top), *xy(k.right, k.bottom), outline="#ffbc83",
+                                    fill="#873e36", width=2, tags=("keepout",))
+            canvas.create_text(*xy((k.left + k.right) / 2, (k.top + k.bottom) / 2),
+                               text=f"K{i}", fill="#ffe3c7", tags=("keepout-label",))
         selected_net = self.active_net
         parts = [(part, placed_pads(part), courtyard(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
@@ -399,6 +419,9 @@ class BoardEditor(ttk.Frame):
         self._set_layout(layout)
 
     def _set_layout(self, layout: BoardLayout):
+        if self.layout.keepouts != layout.keepouts or self.layout.size != layout.size:
+            self.keepout_panel.pack_forget()
+        self.keepout_button.configure(text=f"Keep-outs ({len(layout.keepouts)})…" if layout.keepouts else "Keep-outs…")
         if self.layout.size != layout.size:
             self.size_panel.pack_forget()
         self.layout = layout
@@ -448,8 +471,63 @@ class BoardEditor(ttk.Frame):
         before = "unrouted" if result.before_mm is None else f"{result.before_mm:.2f} mm"
         self.notice.set(f"Auto place · Copper {before} → {result.after_mm:.2f} mm · Undo restores the layout.")
 
+    def open_keepouts(self):
+        self._end_drag()
+        self.size_panel.pack_forget()
+        choices = ["New", *(f"K{i+1}" for i in range(len(self.layout.keepouts)))]
+        self.area_choice.configure(values=choices)
+        self.area_choice.current(0)
+        self._select_area()
+        self.keepout_panel.pack(before=self.canvas, fill="x", pady=4)
+
+    def _select_area(self, event=None):
+        index = self.area_choice.current()
+        for name, field in self.area_fields.items():
+            field.set(f"{getattr(self.layout.keepouts[index - 1], name):g}" if index > 0 else "")
+        self.notice.set("Enter opposite corners in mm from the top left. Both layers exclude parts and copper.")
+
+    def apply_keepout(self):
+        areas = list(self.layout.keepouts)
+        index = self.area_choice.current()
+        if index == 0 and len(areas) >= MAX_KEEPOUTS:
+            self.notice.set(f"Up to {MAX_KEEPOUTS} keep-outs. Select one to edit or delete.")
+            return
+        try:
+            area = Keepout(**{name: float(field.get()) for name, field in self.area_fields.items()})
+        except ValueError:
+            self.notice.set("Use mm with up to three decimals. Enter Left < Right and Top < Bottom.")
+            return
+        if index > 0:
+            areas[index - 1] = area
+        else:
+            areas.append(area)
+        self._change_keepouts(areas)
+
+    def delete_keepout(self):
+        index = self.area_choice.current()
+        if index <= 0:
+            self.notice.set("Select a keep-out to delete.")
+            return
+        areas = list(self.layout.keepouts)
+        areas.pop(index - 1)
+        self._change_keepouts(areas)
+
+    def _change_keepouts(self, areas):
+        self._end_drag()
+        try:
+            layout = self.layout.with_keepouts(tuple(areas))
+        except ValueError:
+            self.notice.set("Each keep-out must be unique and inside the board.")
+            return
+        self.keepout_panel.pack_forget()
+        if layout != self.layout:
+            self._remember(self.layout)
+            self._set_layout(layout)
+        self.notice.set("Keep-outs apply to both layers. Save the layout to keep changes.")
+
     def open_size(self):
         self._end_drag()
+        self.keepout_panel.pack_forget()
         self.width_mm.set(f"{self.layout.size.width_mm:g}")
         self.height_mm.set(f"{self.layout.size.height_mm:g}")
         self.scale_centres.set(False)
@@ -462,7 +540,11 @@ class BoardEditor(ttk.Frame):
             self.notice.set("Use 10–100 mm for each side, with up to three decimal places.")
             return
         self._end_drag()
-        updated = self.layout.resized(size, scale_centres=self.scale_centres.get())
+        try:
+            updated = self.layout.resized(size, scale_centres=self.scale_centres.get())
+        except ValueError:
+            self.notice.set("Resize would cut off a keep-out. Edit or delete it first.")
+            return
         self.size_panel.pack_forget()
         self.notice.set("")
         if updated != self.layout:
@@ -552,6 +634,7 @@ class BoardEditor(ttk.Frame):
             return
         if self.confirm_leave():
             self.size_panel.pack_forget()
+            self.keepout_panel.pack_forget()
             self.drag_offset = None
             self._drag_start = None
             self._undo.clear()

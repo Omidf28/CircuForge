@@ -44,8 +44,11 @@ class GeometryChange:
 
 def compare_geometry(baseline: BoardLayout, current: BoardLayout) -> tuple[GeometryChange, ...]:
     """Match findings by footprint IDs. A pair can still overlap after moving."""
-    before = {tuple(sorted(finding.refs)): finding for finding in geometry_findings(baseline)}
-    after = {tuple(sorted(finding.refs)): finding for finding in geometry_findings(current)}
+    def index(layout):
+        return {(tuple(sorted(f.refs)), f.keepout_bounds or ()): f
+                for f in geometry_findings(layout)}
+
+    before, after = index(baseline), index(current)
     return (
         *(GeometryChange("new", after[key]) for key in sorted(after.keys() - before.keys())),
         *(GeometryChange("resolved", before[key]) for key in sorted(before.keys() - after.keys())),

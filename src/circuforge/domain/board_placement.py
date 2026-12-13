@@ -44,6 +44,7 @@ class GeometryFinding:
     refs: tuple[Ref, ...]
     message: str
     overlap: Bounds | None = None
+    keepout_bounds: Bounds | None = None
 
 
 # Courtyard extents and pad coordinates from the pinned KiCad library in docs/BOARD_PLACEMENT.md.
@@ -94,6 +95,28 @@ class BoardSize(Model):
 
 
 DEFAULT_SIZE = BoardSize(width_mm=BOARD_WIDTH_MM, height_mm=BOARD_HEIGHT_MM)
+MAX_KEEPOUTS = 8
+Edge = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=0, le=100, multiple_of=.001)]
+
+
+class Keepout(Model):
+    """Axis-aligned exclusion on both faces, measured from the board origin."""
+
+    left: Edge
+    top: Edge
+    right: Edge
+    bottom: Edge
+
+    @model_validator(mode="after")
+    def positive_area(self):
+        if self.right <= self.left or self.bottom <= self.top:
+            raise ValueError("Keep-out needs positive width and height")
+        return self
+
+    @property
+    def corners(self):
+        return ((self.left, self.top), (self.right, self.top),
+                (self.right, self.bottom), (self.left, self.bottom))
 
 
 class BoardLayout(Model):
@@ -102,6 +125,7 @@ class BoardLayout(Model):
     placements: Annotated[tuple[Placement, ...], Field(min_length=3, max_length=3)]
     size: BoardSize = DEFAULT_SIZE
     locked: Annotated[tuple[Ref, ...], Field(max_length=3)] = ()
+    keepouts: Annotated[tuple[Keepout, ...], Field(max_length=MAX_KEEPOUTS)] = ()
 
     @field_validator("locked")
     @classmethod
@@ -117,25 +141,34 @@ class BoardLayout(Model):
             data.pop("size", None)
         if not self.locked:
             data.pop("locked", None)
+        if not self.keepouts:
+            data.pop("keepouts", None)
         return data
 
     @model_validator(mode="after")
     def complete_design(self):
         if {placement.ref for placement in self.placements} != FOOTPRINTS.keys():
             raise ValueError("The reference board requires exactly one R1, C1 and J1")
+        if len(set(self.keepouts)) != len(self.keepouts):
+            raise ValueError("Duplicate keep-out")
+        if any(k.right > self.size.width_mm or k.bottom > self.size.height_mm for k in self.keepouts):
+            raise ValueError("Keep-outs must fit inside the board")
         return self
 
+    def with_keepouts(self, areas: tuple[Keepout, ...]) -> "BoardLayout":
+        return BoardLayout(size=self.size, placements=self.placements, locked=self.locked, keepouts=areas)
+
     def with_locks(self, refs: tuple[Ref, ...]) -> "BoardLayout":
-        return BoardLayout(size=self.size, placements=self.placements, locked=refs)
+        return BoardLayout(size=self.size, placements=self.placements, locked=refs, keepouts=self.keepouts)
 
     def place(self, replacement: Placement) -> "BoardLayout":
-        return BoardLayout(size=self.size, locked=self.locked, placements=tuple(
+        return BoardLayout(size=self.size, locked=self.locked, keepouts=self.keepouts, placements=tuple(
             replacement if part.ref == replacement.ref else part for part in self.placements
         ))
 
     def resized(self, size: BoardSize, *, scale_centres: bool = False) -> "BoardLayout":
         if size == self.size or not scale_centres:
-            return BoardLayout(size=size, locked=self.locked, placements=self.placements)
+            return BoardLayout(size=size, locked=self.locked, placements=self.placements, keepouts=self.keepouts)
         parts = []
         for part in self.placements:
             if part.ref in self.locked:
@@ -150,7 +183,7 @@ class BoardLayout(Model):
             dy = min(max(cy * (size.height_mm / self.size.height_mm - 1), .5 - y1), size.height_mm - .5 - y2)
             parts.append(Placement(ref=part.ref, x_mm=round(part.x_mm + dx, 6),
                                    y_mm=round(part.y_mm + dy, 6), rotation_deg=part.rotation_deg))
-        return BoardLayout(size=size, placements=tuple(parts), locked=self.locked)
+        return BoardLayout(size=size, placements=tuple(parts), locked=self.locked, keepouts=self.keepouts)
 
 
 def reference_layout() -> BoardLayout:
@@ -175,7 +208,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v4 layouts. Only v4 can include automatic placement locks."""
+    """Read v1–v5 layouts. Keep-outs require v5 and locks require v4 or later."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -186,6 +219,12 @@ def load_board_document(path: Path) -> BoardDocument:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v5":
+        if not isinstance(raw.get("keepouts"), list) or not raw["keepouts"]:
+            raise ValueError("Expected a nonempty list of keep-outs")
+        version = "circuforge-rc-board-v4" if "locked" in raw else "circuforge-rc-board-v3"
+    elif isinstance(raw, dict) and "keepouts" in raw:
+        raise ValueError("Keep-outs require a v5 layout")
     if version == "circuforge-rc-board-v4":
         if not isinstance(raw.get("locked"), list) or not raw["locked"]:
             raise ValueError("Expected a nonempty list of locked components")
@@ -211,13 +250,13 @@ def load_layout(path: Path) -> BoardLayout:
 
 def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked:
+    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.keepouts:
         content = layout.model_dump_json(indent=2)
     else:
         document = layout.model_dump(mode="json")
         version = "v2" if layout.size == DEFAULT_SIZE else "v3"
-        if layout.locked:
-            version = "v4"
+        if layout.locked or layout.keepouts:
+            version = "v5" if layout.keepouts else "v4"
             document["size"] = layout.size.model_dump()
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
@@ -253,6 +292,13 @@ def geometry_findings(layout: BoardLayout) -> tuple[GeometryFinding, ...]:
         for ref, (x1, y1, x2, y2) in boxes
         if not (0 <= x1 <= x2 <= layout.size.width_mm and 0 <= y1 <= y2 <= layout.size.height_mm)
     ]
+    for index, area in enumerate(layout.keepouts, 1):
+        for ref, (left, top, right, bottom) in boxes:
+            x1, y1 = max(left, area.left), max(top, area.top)
+            x2, y2 = min(right, area.right), min(bottom, area.bottom)
+            if x1 < x2 and y1 < y2:
+                findings.append(GeometryFinding((ref,), f"{ref} overlaps keep-out {index}", (x1, y1, x2, y2),
+                                                (area.left, area.top, area.right, area.bottom)))
     for (left, a), (right, b) in combinations(boxes, 2):
         x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
         if x1 < x2 and y1 < y2:

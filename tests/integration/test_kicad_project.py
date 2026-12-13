@@ -15,7 +15,9 @@ from zipfile import ZipFile
 import pytest
 
 from circuforge.domain.auto_placement import auto_place
-from circuforge.domain.board_placement import BoardLayout, BoardSize, Placement, load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import (
+    BoardLayout, BoardSize, Keepout, Placement, load_layout, reference_layout, save_layout,
+)
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import PROFILES
 from circuforge.synthesis.kicad_board import reference_pad_uuid
@@ -183,6 +185,11 @@ def test_locked_placement_under_native_kicad(cli, tmp_path, locked):
     _verify_reroute(cli, tmp_path, result.layout, "rerouted-lock-" + "-".join(locked), result.after_mm)
 
 
+def test_keepout_under_native_kicad(cli, tmp_path):
+    area = Keepout(left=12, top=7, right=14, bottom=13)
+    _verify_reroute(cli, tmp_path, reference_layout().with_keepouts((area,)), "rerouted-keepout")
+
+
 def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     pcbnew = pytest.importorskip("pcbnew")
     saved = tmp_path / "edited.json"
@@ -198,6 +205,11 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     board_path = tmp_path / "rc-lowpass.kicad_pcb"
     for stage in ("generated", "resaved"):
         board = pcbnew.LoadBoard(str(board_path))
+        if layout.keepouts:
+            zone, = board.Zones()
+            assert zone.GetIsRuleArea() and zone.GetDoNotAllowTracks() and zone.GetDoNotAllowVias()
+            assert zone.GetDoNotAllowFootprints() and zone.GetDoNotAllowPads()
+            assert zone.IsOnLayer(pcbnew.F_Cu) and zone.IsOnLayer(pcbnew.B_Cu)
         outline, = board.GetDrawings()
         assert outline.GetLayer() == pcbnew.Edge_Cuts
         end = outline.GetEnd()
