@@ -99,8 +99,11 @@ def _draw_package(axes, part: Placement, warning: bool):
         collection = _BackCopper if rear else Poly3DCollection
         label = f"{part.ref} tails" if rear else f"{part.ref} package"
         light = LightSource(azdeg=70, altdeg=-45 if rear else 45)
-        axes.add_collection3d(collection(faces, facecolors=colors, shade=True, lightsource=light, linewidths=0,
-                                         label=label, antialiased=False))
+        # Already a 3D artist. The camera owns the limits. Matplotlib 3.11
+        # otherwise includes unused padding from mixed-size faces in autoscaling.
+        artist = collection(faces, facecolors=colors, shade=True, lightsource=light,
+                            linewidths=0, label=label, antialiased=False)
+        axes.add_collection(artist, autolim=False)
 
 
 def _ring(axes, centre, diameter, drill, layer, label):

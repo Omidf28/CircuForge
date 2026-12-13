@@ -280,6 +280,17 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_3d_packages_do_not_autoscale_padded_faces(monkeypatch):
+    from matplotlib.figure import Figure
+    from circuforge.desktop.board_preview import _draw_package
+
+    axes = Figure().add_subplot(projection="3d", proj_type="ortho")
+    monkeypatch.setattr(axes, "auto_scale_xyz", lambda *a, **kw: pytest.fail("Unexpected autoscaling"))
+    for part in reference_layout().placements:
+        _draw_package(axes, part, False)
+    assert len(axes.collections) == 4
+
+
 def test_3d_drag_rotate_and_restore_copper(board_scene, tmp_path):
     editor, view, mouse = board_scene
     original = editor.layout
