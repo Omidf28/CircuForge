@@ -2490,6 +2490,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted c659374 in run 49091758808. Passed 870 core, 53 withdrawn GUI, 31 wheel board checks and 108 framing probes. Windows fresh installation and upgrade passed. Full-screen requests used a mock window manager.
 
+#### P8-C47 · Codex · Measure part spacing and board dimensions and check 3D interference
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Measure planar pad-centroid spacing and minimum package gap, draw board dimensions and check every component pair for contact and intersection.
+
+**Deliverable:** Live RC preview ruler, dimension guides and distinct touching and collision notices.
+
+**Acceptance:** Verify contact boundaries, rotated and chamfered bodies, drag cancellation, undo and unchanged KiCad outputs.
+
+**Depends on:** P8-C46
+
+**Evidence:** Accepted 0dcb3af in run 49113310446. Passed 895 core, 55 withdrawn GUI and 33 downloaded-wheel board tests. Independent optimization agreed on 48 pair cases including 26 collisions. Fresh installation and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

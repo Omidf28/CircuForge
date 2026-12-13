@@ -198,6 +198,35 @@ These are local illustrations for placement. Mechanical fit requires
 manufacturer dimensions. Geometry warnings still use the footprint
 courtyards. KiCad export and routing are unchanged.
 
+### Measure spacing and check collisions
+
+In **RC board… → 3D preview…**, tick **Board 40 × 25 × 1.6 mm**
+to draw width and height guides at the board edges. The third number
+is board thickness. Select **Top** for a plan view.
+
+Choose a pair under **Measure**. The dashed line joins the two pad
+centroids in the board plane. For J1 the centre is its middle pin.
+**XY centres** reports the length of this line in millimetres.
+**3D gap** reports the shortest distance between the two illustrated
+front packages. On the reference layout J1 and R1 are 12.266 mm apart
+at their centres and have a 9.730 mm surface gap. Angling the camera
+changes the projected line length on screen only.
+
+All three pairs are checked even with **Measure** set to **Off**.
+**Touching** indicates contact without volume overlap. **3D collision**
+identifies packages whose volumes overlap. Both report zero free gap.
+The preview updates as you drag, cancel, rotate, undo or reopen a layout.
+Measurements and dimension guides do not modify the document.
+
+The check uses the individual convex bodies, metal ends, insulators and
+posts. The numerical contact threshold is 10⁻⁸ mm. The three decimal
+places shown are for comparing model geometry. Actual part dimensions,
+assembly tolerances and minimum safe spacing require separate checks.
+Pads, solder, copper and the board itself are excluded. Only J1 has
+rear geometry in this layout. The existing courtyard and board-edge
+warnings still apply even when the bodies are clear. Export checks
+and KiCad design rules remain unchanged.
+
 ### Inspect a part or change the camera
 
 **Full screen (F11)** expands only the 3D window. Use the same button

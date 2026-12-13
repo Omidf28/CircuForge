@@ -5,6 +5,9 @@
 The RC preview draws illustrative 0805 bodies, terminations and a
 three-pin header with front posts and soldered rear tails. Picking
 uses the visible front surfaces. Courtyards still govern warnings.
+In **3D preview…**, use **Measure** for centre spacing and package gap.
+Tick the board size to show dimension lines. Body contact and overlap
+are separate from courtyard warnings and remain visible with the ruler off.
 Use **F11** in the preview for full screen. Choose a part and click
 **Focus** to frame it. **Top**, **Bottom** and **Isometric** retain
 the current framing. **Reset view** returns to the whole board.

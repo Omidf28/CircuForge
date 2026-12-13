@@ -1,5 +1,45 @@
 # CircuForge — portable handoff
 
+## RC package measurements — 2026-12-13
+
+P8-C47 adds [pair measurements and body interference checks](../docs/BOARD_PLACEMENT.md#measure-spacing-and-check-collisions)
+to the 3D preview. The dimension switch draws the board width and height.
+The ruler reports planar pad-centroid spacing and the minimum 3D distance
+between convex pieces of the illustrative packages. For each piece pair
+the code tests relative translation against their Minkowski difference.
+Contact and positive volume intersection are distinct. Courtyard warnings,
+saved documents and route eligibility remain independent of the ruler.
+
+Run `python -m pytest -q tests/unit/test_package_measure.py` for 25
+analytic tests and `python -m pytest -q -W error::RuntimeWarning tests/gui/board_placement_checks.py -k 3d_`
+for nine 3D checks. A first test assumption aligned the capacitor with
+the recessed ceramic instead of the rotated end cap. The suite now
+checks both the terminal and the 0.025 mm recess. All 55 local GUI
+checks passed with windows withdrawn. Dimension overlays were inspected
+using offscreen figures.
+
+An independent local probe covered three component pairs and all 16
+quarter-turn combinations per pair. With NumPy default_rng(47), keep
+the first part at (12, 10) and offset the second uniformly by ±3 mm in
+each axis. Maximizing the inscribed radius in the combined half-spaces
+using linear programming agreed on 26 collisions. Minimizing squared
+distance between two points subject to each piece's half-spaces with
+SLSQP gave a maximum gap discrepancy below 1e-6 mm. These comparisons
+validate arithmetic on the illustrative models only.
+
+[Build 0dcb3af](https://github.com/Omidf28/CircuForge/actions/runs/49113310446)
+passed 72 project tests and 33 board checks. All 11 exported ZIPs
+matched P8-C46 byte for byte. The separate native placement return
+project matched after normalizing PCB UUIDs.
+
+Local core checks passed 895 tests with two warnings using the P8-C37
+setup. Fresh installation and upgrade from 0.4.51 passed. The
+[Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49113310446/artifacts/16676405111)
+retains version 0.4.52. ZIP SHA-256
+`e797b6e74af8d0ec18b7b954d754711836d264737149c45a91bd4609289bd442`,
+seven member hashes and 66 runtime files matched. All 33 board tests
+passed against the downloaded wheel with runtime warnings treated as errors.
+
 ## 3D camera controls — 2026-12-13
 
 P8-C46 adds [full screen, part focus and three views](../docs/BOARD_PLACEMENT.md#inspect-a-part-or-change-the-camera)
