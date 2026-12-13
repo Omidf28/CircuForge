@@ -12,6 +12,7 @@ from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Text3D
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.desktop.package_measure import measurements
 from circuforge.desktop.package_mesh import (
     BOARD_THICKNESS_MM, PIN_BOTTOM, PIN_TOP, hit_height, package_surfaces,
 )
@@ -22,6 +23,8 @@ from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import route_layout
 
 _WARNING_COLOR = "#9f1239"
+_PAIRS = {"J1 – R1": ("J1", "R1"), "J1 – C1": ("J1", "C1"), "R1 – C1": ("R1", "C1")}
+_SIZE = f"Board  {BOARD_WIDTH_MM:g} × {BOARD_HEIGHT_MM:g} × {BOARD_THICKNESS_MM:g} mm"
 _NAVIGATION = "Drag to orbit · Illustrative 0805 parts and 2.54 mm header"
 _EDIT = "Drag a part to move · Right-click to rotate 90° · Esc cancels"
 _VIEWS = {
@@ -171,6 +174,10 @@ class BoardPreview(ttk.Frame):
         self.copper = copper
         self.net_notice = StringVar(self)
         self.geometry_notice = StringVar(self)
+        self.pair = StringVar(self, value="Off")
+        self.dimensions = BooleanVar(self)
+        self.distance_notice = StringVar(self)
+        self.collision_notice = StringVar(self)
         self.redraw_id = None
         self.parts: tuple[PreviewPart, ...] = ()
         views = ttk.Frame(self)
@@ -193,7 +200,20 @@ class BoardPreview(ttk.Frame):
         self.edit_button = ttk.Checkbutton(toolbar, text="Edit parts", variable=self.editing,
                                            command=self._change_mode)
         self.edit_button.pack(side="left")
+        ruler = ttk.Frame(self)
+        ruler.pack(fill="x", pady=(4, 0))
+        ttk.Label(ruler, text="Measure").pack(side="left")
+        self.pair_selector = ttk.Combobox(ruler, state="readonly", width=10, textvariable=self.pair,
+                                          values=("Off", *_PAIRS))
+        self.pair_selector.pack(side="left", padx=6)
+        self.pair_selector.bind("<<ComboboxSelected>>", lambda event: self._schedule_redraw())
+        self.dimension_button = ttk.Checkbutton(ruler, text=_SIZE, variable=self.dimensions,
+                                                command=self._schedule_redraw)
+        self.dimension_button.pack(side="right")
+        self.distance_label = ttk.Label(self, textvariable=self.distance_notice, foreground="#155e75")
         ttk.Label(self, textvariable=self.hint, wraplength=445).pack(anchor="w", pady=4)
+        self.collision_label = ttk.Label(self, textvariable=self.collision_notice, wraplength=440)
+        self.collision_label.pack(anchor="w")
         ttk.Label(self, textvariable=self.net_notice).pack(anchor="w")
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=420).pack(anchor="w")
         # Close-ups can put other 3D labels far outside the viewport. Keep
@@ -214,7 +234,7 @@ class BoardPreview(ttk.Frame):
         self.reset_view()
         # The packed rows have not been laid out yet. Include padding at high DPI.
         row_widths = [sum(widget.winfo_reqwidth() + 6 for widget in row.winfo_children())
-                      for row in (views, toolbar)]
+                      for row in (views, toolbar, ruler)]
         parent.minsize(max(480, max(row_widths) + 20), 400)
 
     def toggle_fullscreen(self, event=None):
@@ -337,6 +357,43 @@ class BoardPreview(ttk.Frame):
         if self.redraw_id is None:
             self.redraw_id = self.after_idle(self._draw)
 
+    def _measure(self, layout: BoardLayout):
+        results = measurements(layout)
+        collisions = ["–".join(m.refs) for m in results if m.collision]
+        contacts = ["–".join(m.refs) for m in results if not m.collision and m.gap_mm == 0]
+        status = []
+        if collisions:
+            status.append("3D collision  " + ", ".join(collisions))
+        if contacts:
+            status.append("Touching  " + ", ".join(contacts))
+        self.collision_notice.set(" · ".join(status) or "No 3D body contact")
+        color = _WARNING_COLOR if collisions else "#92400e" if contacts else "#21604b"
+        self.collision_label.configure(foreground=color)
+        if self.dimensions.get():
+            self._draw_dimensions()
+        pair = _PAIRS.get(self.pair.get())
+        if pair is None:
+            self.distance_label.pack_forget()
+            self.distance_notice.set("")
+            return
+        result = next(m for m in results if set(m.refs) == set(pair))
+        gap = "<0.001" if 0 < result.gap_mm < .001 else f"{result.gap_mm:.3f}"
+        self.distance_notice.set(f"XY centres  {result.centre_mm:.3f} mm    ·    3D gap  {gap} mm")
+        self.distance_label.pack(anchor="w", before=self.collision_label)
+        x, y = zip(*result.centres, strict=True)
+        self.axes.plot(x, y, [.06, .06], color="#00cfe8", linestyle="--", marker="o",
+                       markeredgecolor="#164e63", linewidth=2, zorder=900, label="XY centre spacing")
+
+    def _draw_dimensions(self):
+        width, height = BOARD_WIDTH_MM, BOARD_HEIGHT_MM
+        for x, y, length in (((0, width), (-1, -1), width), ((-1, -1), (0, height), height)):
+            label = f"{length:g} mm"
+            self.axes.plot(x, y, [0, 0], marker="o", markersize=3, color="#155e75",
+                           linewidth=1, label=label, zorder=901)
+            self.axes.text(sum(x) / 2, sum(y) / 2, 0, label, ha="center", va="center",
+                           fontsize=9, color="#155e75", zorder=902, clip_on=True,
+                           bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="#155e75", lw=.6))
+
     def _draw(self):
         self.redraw_id = None
         axes = self.axes
@@ -402,6 +459,7 @@ class BoardPreview(ttk.Frame):
             layers = "F.Cu + B.Cu" if route.vias and self.net in (None, route.vias[0].net) else "F.Cu"
             label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
         self.net_notice.set(label)
+        self._measure(layout)
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")
         axes.view_init(*view)
         if have_view:

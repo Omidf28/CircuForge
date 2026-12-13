@@ -281,6 +281,56 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_3d_ruler_dimensions_contact_and_history(board_scene):
+    editor, view, mouse = board_scene
+    view.set_view("Top")
+    view.pair_selector.set("J1 – R1")
+    view.pair_selector.event_generate("<<ComboboxSelected>>")
+    view.dimension_button.invoke()
+    view.update_idletasks()
+    assert "40 × 25 × 1.6 mm" in view.dimension_button.cget("text")
+    assert "12.266 mm" in view.distance_notice.get() and "9.730 mm" in view.distance_notice.get()
+    lines = {line.get_label(): line.get_data_3d() for line in view.axes.lines}
+    assert tuple(lines["40 mm"][0]) == (0, 40)
+    assert tuple(lines["25 mm"][1]) == (0, 25)
+    assert tuple(lines["XY centre spacing"][1]) == pytest.approx((11.54, 9))
+    assert not editor.has_changes and not editor._undo
+    editor.selected.set("R1")
+    for x, state in ((9.5, "No 3D body contact"), (9.27, "Touching"), (9.26, "3D collision")):
+        editor._move(x, 9, 0)
+        view.update_idletasks()
+        assert view.geometry_notice.get() and state in view.collision_notice.get()
+    assert "0.000 mm" in view.distance_notice.get()
+    editor.undo()
+    view.update_idletasks()
+    assert "Touching" in view.collision_notice.get()
+    view.pair_selector.set("Off")
+    view.dimension_button.invoke()
+    editor.redo()
+    view.update_idletasks()
+    assert "3D collision" in view.collision_notice.get()
+    assert not view.axes.lines and not view.distance_notice.get()
+    assert view.axes.elev == 90
+
+
+def test_3d_measures_provisional_drag_and_cancels(board_scene):
+    editor, view, mouse = board_scene
+    view.set_view("Top")
+    view.pair_selector.set("R1 – C1")
+    view.pair_selector.event_generate("<<ComboboxSelected>>")
+    view.update_idletasks()
+    before = view.distance_notice.get()
+    assert "6.988 mm" in before
+    view.edit_button.invoke()
+    mouse("button_press_event", (19, 9, .64))
+    mouse("motion_notify_event", (26, 15, .64))
+    assert "3D collision" in view.collision_notice.get() and "0.000 mm" in view.distance_notice.get()
+    view._escape()
+    view.update_idletasks()
+    assert view.distance_notice.get() == before and not editor.has_changes
+    assert "No 3D body contact" in view.collision_notice.get()
+
+
 def test_3d_standard_views_project_board_and_preserve_edit_history(board_scene):
     from mpl_toolkits.mplot3d import proj3d
 
