@@ -2,6 +2,11 @@
 
 ## Current continuation (2026-12-13)
 
+**RC board… → Auto place** evaluates up to 24 compact layouts with
+the active routing rules. A successful placement enables copper preview
+and adds a single undo step. See docs/BOARD_PLACEMENT.md for the search
+limits and J1 anchoring policy.
+
 Use **RC board… → Size…** to set each side to 10–100 mm. **Scale centres**
 is optional. Resized layouts use v3 JSON. Use `--layout` and `--autoroute`
 for a routed project with a custom outline. See docs/BOARD_PLACEMENT.md.

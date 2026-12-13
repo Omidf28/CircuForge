@@ -2518,6 +2518,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 806aa67 in run 49114603693. Passed 908 core, 56 withdrawn GUI and 34 downloaded-wheel checks. All 98 local layouts round-tripped, 68 routed and 30 invalid drafts were blocked. Three resized boards passed KiCad before and after resave. Windows installation and upgrade passed.
 
+#### P8-C49 · Codex · Auto-place the RC components to shorten routed copper
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Compare complete routes for compact candidates, keep the connector anchored where possible and reject overlaps, ties and regressions.
+
+**Deliverable:** Auto place button, length comparison, one-step undo and three KiCad examples.
+
+**Acceptance:** Verify non-overlap, repairs, rule preservation, deterministic replay, unchanged failures and native track lengths before and after resaving.
+
+**Depends on:** P8-C48
+
+**Evidence:** Accepted 1865031 in run 49115913014. Passed 925 core, 57 withdrawn GUI and 35 downloaded-wheel checks. The reference track length fell from 53.006 to 11.268 mm. Three placements passed KiCad DRC and parity before and after resaving. Fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -14,7 +14,12 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
-In the current checkout, choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
+In the current checkout, [**RC board… → Auto place**](docs/BOARD_PLACEMENT.md#auto-place-the-rc-components)
+searches for a shorter complete route with non-overlapping component
+courtyards. The status line shows the change in track length. One
+**Undo** restores the previous placement.
+
+Choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
 to resize the rectangular board. Keep the coordinates or enable
 **Scale centres** to move parts proportionally. Choose **Show copper** to inspect
 the copper in 2D and **3D preview…**. Zoom in to see the 0805 resistor

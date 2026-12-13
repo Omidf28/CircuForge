@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## Automatic RC placement — 2026-12-13
+
+P8-C49 adds [Auto place](../docs/BOARD_PLACEMENT.md#auto-place-the-rc-components).
+The deterministic search checks up to 24 layouts using the active
+board dimensions and routing profile. It prefers candidates anchored
+at J1, rejects overlapping courtyards and accepts only complete routes.
+A shorter route or a repair of an unrouted draft is one undo step.
+Length includes planar copper segments on both layers. The search
+does not guarantee a global minimum or mechanical fit.
+
+| Board in mm | Before in mm | After in mm | Reduction |
+| --- | ---: | ---: | ---: |
+| 40 × 25 | 53.006 | 11.268 | 78.74% |
+| 32 × 20 | 42.571 | 11.371 | 73.29% |
+| 70 × 45 | 95.756 | 11.018 | 88.49% |
+
+Start from the reference layout and use **Scale centres** for the two
+resized cases. With default rules the three resulting desktop ZIPs
+matched the native test archives byte for byte. In
+[build 1865031](https://github.com/Omidf28/CircuForge/actions/runs/49115913014),
+KiCad 9.0.9 independently measured all three new lengths before and
+after saving. Each report contained only three footprint library
+warnings, with no opens or parity issues. All 78 project checks and
+35 withdrawn board checks passed. The previous 14 generated ZIPs
+remained identical. The native return fixture differed only in UUIDs.
+
+Run `python -m pytest -q tests/unit/test_auto_placement.py` for 17 checks.
+A separate local sweep over all 120 routing rule combinations on the
+40 × 25 mm reference layout found shorter complete front routes in
+each case. The smallest illustrated package gap was 1.105 mm. Only
+the default profile received native checks on the three new layouts.
+
+The local core suite passed 925 tests with two warnings. The withdrawn
+GUI suite passed 57 tests. Another probe repaired 48 fully overlapping
+drafts on 10, 40 and 100 mm square boards at four rotations and four
+positions. J1 translated in 33 repairs and kept its angle in every case.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49115913014/artifacts/16676893841)
+retains version 0.4.52. Fresh installation and upgrade from 0.4.51
+passed. ZIP SHA-256 `827790fd630645678d5894d6388b918d775f96d208096480738b2d34542034aa`,
+seven payload hashes and 67 runtime files matched. The downloaded wheel
+passed all 35 board checks with runtime warnings treated as errors.
+Find the three `rerouted-auto-*.zip` projects in the
+[routed samples](https://github.com/Omidf28/CircuForge/actions/runs/49115913014/artifacts/16677191493).
+
 ## Resizable RC outline — 2026-12-13
 
 P8-C48 adds [Size…](../docs/BOARD_PLACEMENT.md#resize-the-board)

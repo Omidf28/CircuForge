@@ -142,6 +142,31 @@ into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
 project. The layer limit applies to CircuForge routing only.
 
+## Auto place the RC components
+
+Choose **RC board… → Auto place** beside the position controls.
+CircuForge compares up to 24 arrangements of R1 and C1 along the pin
+row of J1. It points the two VOUT terminals toward one another, tries
+both sides of the header and checks several offsets. It keeps J1
+fixed whenever candidates fit there. If none fit, the group may slide
+inside the board while keeping the connector angle. The search uses
+the current size and routing rules. The manual drag grid does not
+constrain the generated positions.
+
+Each candidate must fit inside the outline with a 0.5 mm courtyard
+inset, have no overlapping courtyards and route completely. The score
+is the sum of straight and diagonal track lengths in mm across both
+layers. It excludes vertical via barrels. The search compares actual
+routes and can miss a better arrangement outside its candidate set.
+Inspect mechanical clearances separately and run KiCad DRC on your
+export before using a custom layout.
+
+If an improvement is found, **Show copper** turns on and the status
+line reports the original and new lengths. A draft without a route
+can be repaired if a candidate passes. Ties and unsuccessful searches
+keep the original placement. **Undo** restores all three parts in one
+step. Use **Save layout as…** or **Export routed RC…** to keep a result.
+
 ## Resize the board
 
 Click **Size…** beside **Show copper**, enter width and height in mm
