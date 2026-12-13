@@ -137,7 +137,8 @@ saved design. Open the JSON with **Open layout…** to restore it.
 At 40 × 25 mm, default settings keep the original v1 file format.
 Older v1 layouts always restore defaults. Other routing settings use v2.
 Custom dimensions without locks use v3 and preserve all four routing settings.
-Layouts with placement locks use v4, including size and routing settings.
+Layouts with placement locks use v4 unless keep-outs require v5.
+Both formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
@@ -185,10 +186,52 @@ becomes the fixed position for the next automatic operation. **Undo**
 and **Redo** include lock changes as separate steps.
 
 **Save layout as…** preserves the locks. Placement reports also include
-them. Older layouts open with all parts free. Removing the last lock
-restores the applicable v1–v3 save format. KiCad export carries the
+them. Older layouts open with all parts free. With no keep-outs,
+removing the last lock restores the applicable v1–v3 save format. KiCad export carries the
 resulting positions and rotations. The automatic placement checkboxes
 are local to CircuForge and a KiCad import starts with all parts free.
+
+## Reserve space on both layers
+
+For a working example, choose **Open layout…** and select
+[rc-lowpass-keepout.json](../examples/rc-lowpass-keepout.json). Enable
+**Show copper** to inspect the detour. To recreate it from scratch,
+start with the reference placement and follow these steps.
+
+1. Open **RC board… → Keep-outs…** and choose **New**.
+2. Enter **Left**, **Top**, **Right** and **Bottom** in mm from the top
+   left of the board. X increases rightward and Y increases downward.
+   Try **12, 7, 14, 13** on the original board. This reserves a 2 × 6 mm
+   rectangle across the original VIN and VOUT paths.
+3. Press **Apply**, then **Show copper**. The traces bend around the marked
+   area. Check both faces in **3D preview…**. Dashed connection guides
+   can cross a keep-out because they represent connectivity only.
+4. Reopen **Keep-outs…** and choose **K1** to edit it or press **Delete**.
+   Each applied change supports **Undo** and **Redo**.
+
+Use up to eight distinct rectangles with up to three decimal places.
+Include the required mechanical margin in the rectangle. This reserves
+space without drilling a hole or modeling a fastener. The coordinates
+stay fixed during **Scale centres**. A resize cannot clip a keep-out.
+
+The editor flags a component courtyard crossing a keep-out. You can
+save that draft or move the component manually. **Auto place** tries
+legal layouts while respecting locked components. When no candidate
+fits around an unlocked header and no parts are locked, it can try
+moving the group beside a keep-out. A search can still fail. Conflicts
+block PCB export and incomplete routes block routed export.
+
+The router includes the track or via radius and the current clearance
+on both copper layers. It checks diagonal shortcuts against the same
+rectangles. Save the layout as JSON to preserve the rectangles, locks
+and routing settings together. Removing the final keep-out restores
+the applicable v1–v4 save format.
+
+Both PCB and project exports include KiCad rule areas that prohibit
+tracks, vias, pads, copper pours and footprints on F.Cu and B.Cu.
+The desktop can import these rectangles from an unrouted board.
+Partial restrictions, arbitrary polygons, filled copper and routed
+boards are outside the placement import format.
 
 ## Resize the board
 
@@ -404,8 +447,8 @@ reference footprints, values, pad geometry and net assignments. Rotation
 must be a quarter turn. The import checks run before the editor asks
 whether to save or discard a previously edited layout.
 
-The separate command uses KiCad's Python `pcbnew` module and writes the
-same placement JSON from the checkout.
+The separate command uses KiCad's Python `pcbnew` module. It only
+accepts boards without zones. Use the desktop for keep-outs.
 
 ```console
 python scripts/import_kicad_placement.py --pcb "edited reference.kicad_pcb" --output "imported layout.json"

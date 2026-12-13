@@ -2,10 +2,15 @@
 
 ## Current continuation (2026-12-13)
 
+**Keep-outs…** reserves up to eight board-relative rectangles on both
+layers. Preserve them in v5 layouts, reports and KiCad rule areas.
+Run `python -m pytest -q tests/unit/test_board_keepouts.py` for geometry,
+placement, routing and persistence regressions.
+
 **Lock for Auto place** preserves the pose of each checked component
 during automatic placement and **Scale centres**. Manual edits remain
-available. Locked layouts use v4 JSON. Keep v1–v3 compatibility for
-unlocked designs.
+available. Without keep-outs, locked layouts use v4 JSON and unlocked
+designs keep v1–v3 compatibility.
 
 **RC board… → Auto place** evaluates up to 24 compact layouts with
 the active routing rules. A successful placement enables copper preview

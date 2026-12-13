@@ -1,0 +1,42 @@
+{
+  "schema_version": "circuforge-rc-board-v5",
+  "design": "reference-rc-lowpass",
+  "placements": [
+    {
+      "ref": "J1",
+      "x_mm": 7.0,
+      "y_mm": 9.0,
+      "rotation_deg": 0
+    },
+    {
+      "ref": "R1",
+      "x_mm": 19.0,
+      "y_mm": 9.0,
+      "rotation_deg": 0
+    },
+    {
+      "ref": "C1",
+      "x_mm": 26.0,
+      "y_mm": 15.0,
+      "rotation_deg": 90
+    }
+  ],
+  "keepouts": [
+    {
+      "left": 12.0,
+      "top": 7.0,
+      "right": 14.0,
+      "bottom": 13.0
+    }
+  ],
+  "size": {
+    "width_mm": 40.0,
+    "height_mm": 25.0
+  },
+  "routing": {
+    "width_mm": 0.25,
+    "clearance_mm": 0.25,
+    "via_mm": 0.8,
+    "allow_via": true
+  }
+}

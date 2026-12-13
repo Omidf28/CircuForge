@@ -1,5 +1,59 @@
 # CircuForge — portable handoff
 
+## Two-layer keep-outs — 2026-12-13
+
+P8-C51 adds [Keep-outs…](../docs/BOARD_PLACEMENT.md#reserve-space-on-both-layers)
+to the board editor. Up to eight fixed rectangles constrain automatic
+placement, traces on both faces, diagonal shortcuts and via positions.
+Manual edits may leave a flagged draft. Invalid geometry blocks PCB
+exports and failed searches leave no partial copper. Layouts with these
+rectangles use v5 JSON. Older formats remain available without keep-outs.
+Use the desktop to import unrouted keep-out boards. The separate pcbnew
+placement script still rejects boards containing zones.
+
+The [example layout](../examples/rc-lowpass-keepout.json) blocks the
+rectangle from (12, 7) to (14, 13) mm. The default route changes from
+53.006 mm to 57.435 mm across ten front segments. All 120 combinations
+of supported track widths, clearances, via diameters and via permissions
+routed this example on the front. The local probe sampled track centres
+every 0.01 mm or less and checked radius plus clearance against the area.
+Only the default example received native KiCad checks.
+
+An additional 96 automatic placement cases combined all eight lock sets
+and three profiles with four obstacles. All preserved locks and rectangles.
+
+| Obstacle | Repaired | Shorter | Routed unchanged | Still unrouted |
+| --- | ---: | ---: | ---: | ---: |
+| J1 courtyard | 12 | 0 | 0 | 12 |
+| R1 courtyard | 12 | 0 | 0 | 12 |
+| Example | 0 | 21 | 3 | 0 |
+| Full-height strip at X = 12.110–12.111 mm | 15 | 0 | 0 | 9 |
+
+The strip cannot be crossed. Successful repairs moved free parts to
+the same side. Run `python -m pytest -q tests/unit/test_board_keepouts.py`
+for 22 regressions including rear tracks, via relocation and no-route cases.
+
+The initial Linux GUI check measured 649 px for 606 px of available
+width. Commit 536567a split the controls into two rows. The same limit
+passed on the rerun. All 59 local withdrawn GUI tests passed with
+RuntimeWarning treated as an error. No visible window was tested.
+In [run 49144793346](https://github.com/Omidf28/CircuForge/actions/runs/49144793346)
+all 86 project checks and 37 withdrawn board checks passed. KiCad 9.0.9
+retained the two-layer rule area and the unrouted board reimported
+after saving. Both routed reports had three footprint library warnings,
+zero errors, no opens and no schematic parity issues. The desktop ZIP
+matched the native fixture byte for byte. All 23 previous generated
+projects were byte-identical and the native return differed only in UUIDs.
+
+The final local core run passed 976 tests with two warnings. The
+[Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49144793346/artifacts/16688782811)
+passed fresh installation and upgrade from 0.4.51. ZIP SHA-256
+`5dea5eea0058e60b6712785865cffceeb517434bebfe3110fafb7aaf71cb9a55`,
+seven payload hashes and 67 runtime files matched. The wheel passed
+37 withdrawn board tests including export of the
+[routed sample](https://github.com/Omidf28/CircuForge/actions/runs/49144793346/artifacts/16688833901)
+named `rerouted-keepout.zip`.
+
 ## Placement locks — 2026-12-13
 
 P8-C50 adds [Lock for Auto place](../docs/BOARD_PLACEMENT.md#lock-components-for-automatic-placement).

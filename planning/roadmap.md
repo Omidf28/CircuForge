@@ -2546,6 +2546,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** Accepted c7c62c7 in run 49119508554. Passed 954 core, 58 withdrawn GUI and 36 downloaded-wheel checks. All 288 probe cases preserved locks, including 81 unchanged unrouted layouts. Six partial lock combinations passed KiCad DRC and parity before and after resaving. Fresh install and upgrade passed.
 
+#### P8-C51 · Codex · Reserve rectangular areas on both RC board layers
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Exclude component courtyards, tracks and vias from fixed rectangles while respecting placement locks.
+
+**Deliverable:** Editable keep-outs, 2D and 3D overlays, v5 layouts, KiCad rule areas and a sample detour.
+
+**Acceptance:** Check geometry, detours, blocked routes, both copper layers, locked parts, save and undo, native DRC and unrouted reimport.
+
+**Depends on:** P8-C50
+
+**Evidence:** Accepted 536567a in run 49144793346. Passed 976 core, 59 withdrawn GUI and 37 downloaded-wheel checks. All 120 profiles routed the example. In 96 placement cases, 33 remained unrouted. Native KiCad DRC, parity, resave, placement import, Windows installation and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

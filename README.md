@@ -22,6 +22,10 @@ Use [**Lock for Auto place**](docs/BOARD_PLACEMENT.md#lock-components-for-automa
 to keep selected positions and angles fixed. Save the JSON layout to
 restore those choices later.
 
+Choose [**RC board… → Keep-outs…**](docs/BOARD_PLACEMENT.md#reserve-space-on-both-layers)
+to reserve rectangular areas for fasteners or other mechanical constraints.
+Inspect them on both faces in the 3D preview. KiCad exports include rule areas.
+
 Choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
 to resize the rectangular board. Keep the coordinates or enable
 **Scale centres** to move parts proportionally. Choose **Show copper** to inspect
