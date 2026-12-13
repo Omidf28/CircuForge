@@ -1,5 +1,53 @@
 # CircuForge — portable handoff
 
+## Shaded RC packages — 2026-12-13
+
+P8-C45 replaces the P8-C44 boxes with
+[illustrative component surfaces](../docs/BOARD_PLACEMENT.md#preview-the-same-layout-in-3d).
+R1 and C1 have distinct 0805 bodies and metal terminations. J1 has
+three tapered posts and a chamfered base. Its tails and solder appear
+under the board. Selection intersects the rendered front surfaces.
+Courtyards still drive geometry findings. No manufacturer fit or STEP
+export is implied.
+
+Run `python -m pytest -q tests/unit/test_package_mesh.py` for 13 geometry
+checks and `python -m pytest -q tests/gui/board_placement_checks.py`
+for the withdrawn editor. Offscreen renders of both sides and close-ups
+were inspected. No laptop window was captured or mapped.
+
+An additional probe used the P8-C44 camera and rotation counts with
+rounded pointer positions at the post tips and passive centres. At
+700 × 500 pixels, 24 of 1,728 tip clicks missed. At 1,400 × 1,000 all
+1,728 tips were picked. In both runs J1 occluded R1 at 15 of 576 poses.
+The larger run agreed with unrounded picking on all 2,880 targets.
+
+The [first build](https://github.com/Omidf28/CircuForge/actions/runs/49088268487)
+passed CI. A local wheel replay exposed an intermittent Matplotlib 3.11
+overflow while computing axis limits for mixed-size faces. Reusing an
+existing evidence folder also hit the export overwrite guard. Use a
+fresh fixture directory per replay. With fresh fixtures and
+`-W error::RuntimeWarning`, two preview tests reproduced the overflow.
+
+Commit d8f40ce registers the 3D collection with
+automatic limits disabled. The camera sets explicit bounds. A regression
+check rejects package calls to `auto_scale_xyz`. All 50 withdrawn GUI
+checks passed with runtime warnings treated as errors. A further 160
+offscreen renderings passed across four component rotations, five camera
+elevations and eight azimuths. The before and after close-up PNG hashes
+matched.
+
+[Final build d8f40ce](https://github.com/Omidf28/CircuForge/actions/runs/49088805845)
+passed 72 project checks and 28 board checks. All 11 exported ZIPs in
+the [KiCad evidence](https://github.com/Omidf28/CircuForge/actions/runs/49088805845/artifacts/16665936239)
+matched P8-C44 byte for byte. The separate native placement return
+project differed only in PCB UUIDs after KiCad saved it.
+Local core tests passed 870 checks with two warnings using the P8-C37
+setup. Fresh installation and upgrade from 0.4.51 passed. The
+[Windows 0.4.52 development ZIP](https://github.com/Omidf28/CircuForge/actions/runs/49088805845/artifacts/16666090941)
+matched SHA-256 `25810c78ab9bd8d12fdcd7d5f66f4c89ef100b5ddd4c612fdbe6f025a516bd39`.
+Seven payload hashes and all 65 runtime files matched. All 28 board
+checks passed against that wheel with runtime warnings treated as errors.
+
 ## Direct 3D placement — 2026-12-13
 
 P8-C44 adds [Edit parts](../docs/BOARD_PLACEMENT.md#move-and-rotate-in-3d)

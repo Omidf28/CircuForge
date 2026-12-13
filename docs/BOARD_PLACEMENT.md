@@ -177,14 +177,26 @@ layout update the scene while preserving the camera.
 
 The preview follows the editor's **Net** selection. It lists the selected
 pin IDs and shows a marker above each highlighted pad at the pad centre.
-Select **All nets** to clear the markers. Markers sit above the placeholder
-bodies so their positions can be inspected while orbiting the scene.
+Select **All nets** to clear the markers. Markers sit above the component
+tops at the XY positions of the corresponding pads.
 
 The scene uses the same millimetre coordinates, pad centres and
 rotated courtyard extents as the placement editor. The board is drawn
-with a 1.6 mm thickness. The translucent component bodies are
-footprint-based placeholders with illustrative heights. The preview
-supports geometry review of the reference circuit.
+with a 1.6 mm thickness. Zoom in to see the shaded components.
+
+| Part | Appearance in the preview |
+| --- | --- |
+| R1 | 0805 resistor with a ceramic base, dark film and two metal end caps |
+| C1 | 0805 capacitor with a tan ceramic body and two metal end caps |
+| J1 | Three square posts on 2.54 mm centres with tapered tips and individual chamfered insulators |
+
+Orbit underneath to see the header tails, annular pads and solder.
+The model draws the exposed portions of the pins. The 0805 parts span
+2 × 1.25 mm, with illustrative top heights of 0.65 mm and 1 mm.
+The header reaches 8.5 mm above the board and extends 1.6 mm below it.
+These are local illustrations for placement. Mechanical fit requires
+manufacturer dimensions. Geometry warnings still use the footprint
+courtyards. KiCad export and routing are unchanged.
 
 ### Move and rotate in 3D
 
@@ -192,7 +204,11 @@ supports geometry review of the reference circuit.
    a clear view from above and enable **Edit parts**. A view from below
    or within about 9° of the board plane resets to the default camera.
 2. Drag the body of J1, R1 or C1 with the left mouse button. The nearest
-   body under the pointer wins, including its sides. The point you
+   surface under the pointer wins, including the sides and header posts.
+   Empty space within a courtyard does not select the part. For a small
+   header, grab the dark insulator or enlarge the view. A tapered tip
+   can be narrower than one pointer pixel. Orbit before editing if
+   the header hides a smaller part. The point you
    grabbed stays under the pointer subject to grid rounding. Check the
    proposed X and Y values and any geometry warnings in the preview.
 3. Release inside the plot to apply the move. Copper disappears while

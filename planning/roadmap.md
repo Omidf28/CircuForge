@@ -2462,6 +2462,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 8961edd in run 49087071753. Local checks passed 857 core, 49 withdrawn GUI and 27 downloaded-wheel board tests. Four large-view edits matched the KiCad-verified J1 ZIP. Small-view pixel rounding is documented. Windows fresh installation and upgrade passed.
 
+#### P8-C45 · Codex · Render shaded 0805 packages and the three-pin header
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Replace courtyard boxes with illustrative surfaces and select parts by intersecting their visible front geometry.
+
+**Deliverable:** Bevelled bodies, terminations, tapered posts, rear solder and pad-aligned placement.
+
+**Acceptance:** Verify all four rotations, picking, rear visibility, stable camera bounds and unchanged KiCad exports.
+
+**Depends on:** P8-C44
+
+**Evidence:** Accepted d8f40ce in run 49088805845. Passed 870 core, 50 withdrawn GUI, 28 wheel board checks and 160 offscreen renders. All 11 exported KiCad ZIPs matched P8-C44. Windows installation and upgrade passed. Tip picking limits are documented.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -2,6 +2,9 @@
 
 ## Current continuation (2026-12-13)
 
+The RC preview draws illustrative 0805 bodies, terminations and a
+three-pin header with front posts and soldered rear tails. Picking
+uses the visible front surfaces. Courtyards still govern warnings.
 In **RC board… → 3D preview…**, enable **Edit parts** to move J1, R1
 or C1 by dragging, or right-click a body to rotate it by 90°. The
 editor's grid applies to moves. Esc cancels a drag. See
