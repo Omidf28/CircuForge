@@ -6,7 +6,7 @@ from pathlib import Path
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout,
+    BOARD_LAYERS, FOOTPRINTS, BoardLayout,
     courtyard, geometry_findings, placed_pads,
 )
 
@@ -19,7 +19,7 @@ def _placement_report(layout: BoardLayout) -> dict[str, object]:
     findings = geometry_findings(layout)
     return {
         "schema_version": REPORT_SCHEMA,
-        "board": {"width_mm": BOARD_WIDTH_MM, "height_mm": BOARD_HEIGHT_MM, "copper_layers": BOARD_LAYERS},
+        "board": {**layout.size.model_dump(), "copper_layers": BOARD_LAYERS},
         "layout": layout.model_dump(mode="json"),
         "courtyards": {
             part.ref: {"footprint": FOOTPRINTS[part.ref].library_id, "bounds_mm": courtyard(part)}

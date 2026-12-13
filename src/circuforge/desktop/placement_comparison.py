@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Placement, courtyard, placed_pads,
+    DEFAULT_SIZE, BoardLayout, BoardSize, Placement, courtyard, placed_pads,
 )
 from circuforge.evaluation.placement_comparison import (
     PlacementChange, compare_geometry, compare_placements, export_placement_comparison,
@@ -20,12 +20,13 @@ def _pose(part: Placement) -> str:
 
 def _draw_overlay(
     canvas: tk.Canvas, changes: tuple[PlacementChange, ...], width: int, height: int,
+    size: BoardSize = DEFAULT_SIZE, previous: BoardSize = DEFAULT_SIZE,
 ) -> None:
-    board = (0.0, 0.0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM)
+    board = (0.0, 0.0, size.width_mm, size.height_mm)
     shapes = [(item.baseline, "baseline", courtyard(item.baseline))
               for item in changes if item.baseline != item.current]
     shapes.extend((item.current, "current", courtyard(item.current)) for item in changes)
-    bounds = [board, *(box for _, _, box in shapes)]
+    bounds = [board, (0, 0, previous.width_mm, previous.height_mm), *(box for _, _, box in shapes)]
     left = min(box[0] for box in bounds)
     top = min(box[1] for box in bounds)
     span_x = max(box[2] for box in bounds) - left
@@ -38,6 +39,9 @@ def _draw_overlay(
 
     canvas.delete("all")
     canvas.create_rectangle(*xy(*board[:2]), *xy(*board[2:]), fill="#ffffff", outline="#64748b", tags=("board",))
+    if previous != size:
+        canvas.create_rectangle(*xy(0, 0), *xy(previous.width_mm, previous.height_mm),
+                                outline="#9a3412", dash=(4, 3), tags=("previous-board",))
     for item in changes:
         before, after = item.baseline, item.current
         if item.dx_mm or item.dy_mm:
@@ -77,8 +81,11 @@ def show_placement_comparison(parent, baseline_name: str, baseline: BoardLayout,
 
     overlay = tk.Canvas(frame, width=600, height=236, background="#f1f5f9", highlightthickness=0)
     overlay.pack(fill="x")
-    _draw_overlay(overlay, changes, overlay.winfo_reqwidth(), overlay.winfo_reqheight())
-    overlay.bind("<Configure>", lambda event: _draw_overlay(overlay, changes, event.width, event.height))
+    _draw_overlay(overlay, changes, overlay.winfo_reqwidth(), overlay.winfo_reqheight(), current.size, baseline.size)
+    overlay.bind("<Configure>", lambda event: _draw_overlay(
+        overlay, changes, event.width, event.height, current.size, baseline.size))
+    if baseline.size != current.size:
+        ttk.Label(frame, text=f"Board (mm)  {baseline.size} → {current.size}").pack(anchor="w")
     ttk.Label(frame, text="Dashed baseline for changed parts · Solid snapshot · Pad 1 markers",
               wraplength=520).pack(anchor="w", pady=(4, 8))
 

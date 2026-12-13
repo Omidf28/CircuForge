@@ -7,7 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
@@ -72,10 +72,42 @@ class Placement(Model):
         return data
 
 
+Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=100, multiple_of=.001)]
+
+
+class BoardSize(Model):
+    width_mm: Dimension
+    height_mm: Dimension
+
+    def __str__(self):
+        return f"{self.width_mm:g} × {self.height_mm:g}"
+
+    @classmethod
+    def from_corners(cls, corners: set[tuple[float, float]]) -> "BoardSize":
+        if len(corners) != 2 or (0, 0) not in corners:
+            raise ValueError("Expected a rectangular board outline at the origin")
+        (width, height), = corners - {(0, 0)}
+        try:
+            return cls(width_mm=width, height_mm=height)
+        except ValueError as exc:
+            raise ValueError("Expected a board outline of 10–100 mm per side with up to three decimals") from exc
+
+
+DEFAULT_SIZE = BoardSize(width_mm=BOARD_WIDTH_MM, height_mm=BOARD_HEIGHT_MM)
+
+
 class BoardLayout(Model):
     schema_version: Literal["circuforge-rc-board-v1"] = "circuforge-rc-board-v1"
     design: Literal["reference-rc-lowpass"] = "reference-rc-lowpass"
     placements: Annotated[tuple[Placement, ...], Field(min_length=3, max_length=3)]
+    size: BoardSize = DEFAULT_SIZE
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if self.size == DEFAULT_SIZE:
+            data.pop("size", None)
+        return data
 
     @model_validator(mode="after")
     def complete_design(self):
@@ -84,9 +116,25 @@ class BoardLayout(Model):
         return self
 
     def place(self, replacement: Placement) -> "BoardLayout":
-        return BoardLayout(placements=tuple(
+        return BoardLayout(size=self.size, placements=tuple(
             replacement if part.ref == replacement.ref else part for part in self.placements
         ))
+
+    def resized(self, size: BoardSize, *, scale_centres: bool = False) -> "BoardLayout":
+        if size == self.size or not scale_centres:
+            return BoardLayout(size=size, placements=self.placements)
+        parts = []
+        for part in self.placements:
+            pads = placed_pads(part)
+            cx = sum(p.x_mm for p in pads) / len(pads)
+            cy = sum(p.y_mm for p in pads) / len(pads)
+            x1, y1, x2, y2 = courtyard(part)
+            # Keep the footprint intact and leave room for edge clearance.
+            dx = min(max(cx * (size.width_mm / self.size.width_mm - 1), .5 - x1), size.width_mm - .5 - x2)
+            dy = min(max(cy * (size.height_mm / self.size.height_mm - 1), .5 - y1), size.height_mm - .5 - y2)
+            parts.append(Placement(ref=part.ref, x_mm=round(part.x_mm + dx, 6),
+                                   y_mm=round(part.y_mm + dy, 6), rotation_deg=part.rotation_deg))
+        return BoardLayout(size=size, placements=tuple(parts))
 
 
 def reference_layout() -> BoardLayout:
@@ -111,7 +159,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read placement-only v1 or a v2 layout with all four explicit routing values."""
+    """Read legacy placement, routing settings or a sized board document."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -121,10 +169,16 @@ def load_board_document(path: Path) -> BoardDocument:
     except RecursionError as exc:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
-    if isinstance(raw, dict) and raw.get("schema_version") == "circuforge-rc-board-v2":
+    version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v3":
+        if not isinstance(raw.get("size"), dict):
+            raise ValueError("Expected board dimensions in the v3 layout")
+    elif isinstance(raw, dict) and "size" in raw:
+        raise ValueError("Custom board dimensions require a v3 layout")
+    if version in ("circuforge-rc-board-v2", "circuforge-rc-board-v3"):
         values = raw.pop("routing", None)
         if not isinstance(values, dict) or values.keys() != asdict(DEFAULT_RULES).keys():
-            raise ValueError("Expected exactly four routing settings in the v2 layout")
+            raise ValueError("Expected exactly four routing settings in the v2 or v3 layout")
         rules = RoutingRules(**values)
         raw["schema_version"] = "circuforge-rc-board-v1"
     return BoardDocument(BoardLayout.model_validate(raw), rules)
@@ -136,11 +190,12 @@ def load_layout(path: Path) -> BoardLayout:
 
 def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    if rules == DEFAULT_RULES:
+    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE:
         content = layout.model_dump_json(indent=2)
     else:
         document = layout.model_dump(mode="json")
-        document.update(schema_version="circuforge-rc-board-v2", routing=asdict(rules))
+        version = "v2" if layout.size == DEFAULT_SIZE else "v3"
+        document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
     write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")
 
@@ -172,7 +227,7 @@ def geometry_findings(layout: BoardLayout) -> tuple[GeometryFinding, ...]:
     findings = [
         GeometryFinding((ref,), f"{ref} extends outside the board")
         for ref, (x1, y1, x2, y2) in boxes
-        if not (0 <= x1 <= x2 <= BOARD_WIDTH_MM and 0 <= y1 <= y2 <= BOARD_HEIGHT_MM)
+        if not (0 <= x1 <= x2 <= layout.size.width_mm and 0 <= y1 <= y2 <= layout.size.height_mm)
     ]
     for (left, a), (right, b) in combinations(boxes, 2):
         x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])

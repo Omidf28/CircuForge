@@ -8,7 +8,7 @@ from itertools import permutations
 from math import ceil, floor
 
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Pad, geometry_issues, placed_pads,
+    BoardLayout, Pad, geometry_issues, placed_pads,
 )
 from circuforge.domain.board_routing import (
     DEFAULT_RULES, TRACK_WIDTHS, RoutingRules, Trace, Via, reference_traces, supports_reference_route,
@@ -20,8 +20,6 @@ _STEP = 0.25
 _EDGE = 0.5
 # Every supported width needs the same three-cell inset on this grid.
 _INSET = ceil((_EDGE + max(TRACK_WIDTHS) / 2) / _STEP)
-_X_MAX = int(BOARD_WIDTH_MM / _STEP) - _INSET
-_Y_MAX = int(BOARD_HEIGHT_MM / _STEP) - _INSET
 _DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
@@ -45,7 +43,7 @@ def _pad_obstacle(pad: Pad, margin: float) -> set[Cell]:
             for y in range(ceil((pad.y_mm - dy) / _STEP), floor((pad.y_mm + dy) / _STEP) + 1)}
 
 
-def _connect(tree: set[Cell], target: Cell, blocked: set[Cell]) -> list[Cell]:
+def _connect(tree: set[Cell], target: Cell, blocked: set[Cell], grid: Cell) -> list[Cell]:
     """Multi-source A* with Manhattan distance and a tie preference for straight runs."""
     if target in blocked or not tree.isdisjoint(blocked):
         return []
@@ -73,7 +71,7 @@ def _connect(tree: set[Cell], target: Cell, blocked: set[Cell]) -> list[Cell]:
             return path
         for direction in _DIRECTIONS:
             x, y = cell[0] + direction[0], cell[1] + direction[1]
-            if not (_INSET <= x <= _X_MAX and _INSET <= y <= _Y_MAX):
+            if not (_INSET <= x <= grid[0] - _INSET and _INSET <= y <= grid[1] - _INSET):
                 continue
             nxt = (x, y)
             if nxt in blocked or cost.get(nxt, steps + 2) <= steps + 1:
@@ -102,7 +100,7 @@ def _segments(net: str, paths: list[list[Cell]], width: float) -> list[Trace]:
 
 
 def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
-                foreign: set[Cell], rules: RoutingRules) -> Route | None:
+                foreign: set[Cell], rules: RoutingRules, grid: Cell) -> Route | None:
     """Connect the SMD tree to J1 through a free via and its plated header pin."""
     header, first, *rest = pins
     if first in blocked:
@@ -110,7 +108,7 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
     tree = {first}
     paths = []
     for target in rest:
-        path = _connect(tree, target, blocked)
+        path = _connect(tree, target, blocked, grid)
         if not path:
             return None
         paths.append(path)
@@ -132,9 +130,8 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
     while queue:
         cell = queue.popleft()
         x, y = cell
-        if (cell not in forbidden and inset <= x <= BOARD_WIDTH_MM / _STEP - inset
-                and inset <= y <= BOARD_HEIGHT_MM / _STEP - inset):
-            back = _connect({header}, cell, bottom)
+        if (cell not in forbidden and inset <= x <= grid[0] - inset and inset <= y <= grid[1] - inset):
+            back = _connect({header}, cell, bottom, grid)
             if not back:
                 return None
             branch = []
@@ -147,7 +144,7 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
             return Route(tuple(front + rear), vias=(Via(net, (x * _STEP, y * _STEP), rules.via_mm),))
         for dx, dy in _DIRECTIONS:
             nxt = (x + dx, y + dy)
-            if (_INSET <= nxt[0] <= _X_MAX and _INSET <= nxt[1] <= _Y_MAX
+            if (_INSET <= nxt[0] <= grid[0] - _INSET and _INSET <= nxt[1] <= grid[1] - _INSET
                     and nxt not in blocked and nxt not in parent):
                 parent[nxt] = cell
                 queue.append(nxt)
@@ -166,14 +163,16 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
         return Route(reference_traces(layout))
     if issues := geometry_issues(layout):
         return Route(error="Resolve placement geometry before routing. " + ". ".join(issues))
+    width, height = layout.size.width_mm, layout.size.height_mm
+    grid = floor(width / _STEP), floor(height / _STEP)
     terminals: dict[str, list[Cell]] = {}
     obstacles: dict[str, set[Cell]] = {}
     pads = []
     for part in sorted(layout.placements, key=lambda item: ("J1", "R1", "C1").index(item.ref)):
         for number, pad in enumerate(placed_pads(part), 1):
             pads.append(pad)
-            if (min(pad.x_mm, BOARD_WIDTH_MM - pad.x_mm) < _EDGE + pad.width_mm / 2
-                    or min(pad.y_mm, BOARD_HEIGHT_MM - pad.y_mm) < _EDGE + pad.height_mm / 2):
+            if (min(pad.x_mm, width - pad.x_mm) < _EDGE + pad.width_mm / 2
+                    or min(pad.y_mm, height - pad.y_mm) < _EDGE + pad.height_mm / 2):
                 return Route(error=f"Move {part.ref}.{number} at least 0.5 mm from the board edge.")
             # All RC pads contain the nearest grid point, even after a quarter turn.
             terminals.setdefault(pad.net, []).append((round(pad.x_mm / _STEP), round(pad.y_mm / _STEP)))
@@ -196,7 +195,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
             tree = {source}
             paths = []
             for target in targets:
-                path = _connect(tree, target, blocked)
+                path = _connect(tree, target, blocked, grid)
                 if not path:
                     break
                 paths.append(path)
@@ -213,7 +212,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
             candidates.append(Route(tuple(tracks)))
     if not candidates:
         for prefix, net, blocked, foreign in fallback:
-            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules)
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid)
             if branch:
                 candidates.append(Route(prefix + branch.traces, vias=branch.vias))
     if not candidates:

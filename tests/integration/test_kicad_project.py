@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from circuforge.domain.board_placement import BoardLayout, Placement, load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import BoardLayout, BoardSize, Placement, load_layout, reference_layout, save_layout
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import PROFILES
 from circuforge.synthesis.kicad_board import reference_pad_uuid
@@ -152,11 +152,20 @@ def _check_angles(board, layer):
     ("J1", 9.125, 11.25, 90),
 ])
 def test_rerouted_project_under_native_kicad(cli, tmp_path, ref, x, y, angle):
-    pcbnew = pytest.importorskip("pcbnew")
     layout = reference_layout().place(Placement(ref=ref, x_mm=x, y_mm=y, rotation_deg=angle))
+    _verify_reroute(cli, tmp_path, layout, f"rerouted-{ref}-{x}")
+
+
+@pytest.mark.parametrize("width,height", [(32, 20), (50, 32.5), (70, 45)])
+def test_resized_board_under_native_kicad(cli, tmp_path, width, height):
+    layout = reference_layout().resized(BoardSize(width_mm=width, height_mm=height), scale_centres=True)
+    _verify_reroute(cli, tmp_path, layout, f"rerouted-size-{width}x{height}")
+
+
+def _verify_reroute(cli, tmp_path, layout, stem):
+    pcbnew = pytest.importorskip("pcbnew")
     saved = tmp_path / "edited.json"
     save_layout(layout, saved)
-    stem = f"rerouted-{ref}-{x}"
     archive = tmp_path / f"{stem}.zip"
     args = ["--registry", str(_REGISTRY), "--layout", str(saved), "--output", str(archive)]
     assert _EXPORT([*args, "--routed-reference"]) == 2 and not archive.exists()
@@ -168,6 +177,10 @@ def test_rerouted_project_under_native_kicad(cli, tmp_path, ref, x, y, angle):
     board_path = tmp_path / "rc-lowpass.kicad_pcb"
     for stage in ("generated", "resaved"):
         board = pcbnew.LoadBoard(str(board_path))
+        outline, = board.GetDrawings()
+        assert outline.GetLayer() == pcbnew.Edge_Cuts
+        end = outline.GetEnd()
+        assert (pcbnew.ToMM(end.x), pcbnew.ToMM(end.y)) == (layout.size.width_mm, layout.size.height_mm)
         footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
         for part in layout.placements:
             footprint = footprints[part.ref]

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from circuforge.domain.board_placement import BoardLayout, placed_pads, reference_layout
+from circuforge.domain.board_placement import DEFAULT_SIZE, BoardLayout, placed_pads, reference_layout
 from circuforge.domain.routing_rules import (
     CLEARANCES, DEFAULT_RULES, TRACK_WIDTHS, VIA_DIAMETERS, RoutingRules,
 )
@@ -39,7 +39,7 @@ _REFERENCE_PATHS = (
 
 
 def supports_reference_route(layout: BoardLayout) -> bool:
-    return set(layout.placements) == set(reference_layout().placements)
+    return layout.size == DEFAULT_SIZE and set(layout.placements) == set(reference_layout().placements)
 
 
 def reference_traces(layout: BoardLayout) -> tuple[Trace, ...]:

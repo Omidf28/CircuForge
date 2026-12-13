@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
+    BOARD_LAYERS, FOOTPRINTS, BoardLayout, BoardSize, Placement,
     geometry_issues, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -20,13 +20,10 @@ def coordinates(vector):
 
 def check_outline(pcbnew, board):
     outline = [item for item in board.GetDrawings() if item.GetLayer() == pcbnew.Edge_Cuts]
-    if (
-        len(outline) != 1
-        or outline[0].GetShape() != pcbnew.SHAPE_T_RECT
-        or {coordinates(outline[0].GetStart()), coordinates(outline[0].GetEnd())}
-        != {(0, 0), (pcbnew.FromMM(BOARD_WIDTH_MM), pcbnew.FromMM(BOARD_HEIGHT_MM))}
-    ):
-        raise ValueError("Expected the reference 40 × 25 mm rectangular board outline at the origin")
+    if len(outline) != 1 or outline[0].GetShape() != pcbnew.SHAPE_T_RECT:
+        raise ValueError("Expected a single rectangular board outline")
+    return BoardSize.from_corners({(pcbnew.ToMM(p.x), pcbnew.ToMM(p.y))
+                                   for p in (outline[0].GetStart(), outline[0].GetEnd())})
 
 
 def read_footprint(pcbnew, footprint, ref):
@@ -90,7 +87,7 @@ def import_placement(pcbnew, source: Path) -> BoardLayout:
         raise ValueError("KiCad could not read the PCB")
     if board.GetCopperLayerCount() != BOARD_LAYERS or list(board.GetTracks()) or list(board.Zones()):
         raise ValueError("Expected an unrouted two-layer reference board without copper zones")
-    check_outline(pcbnew, board)
+    size = check_outline(pcbnew, board)
     footprints = list(board.GetFootprints())
     by_ref = {footprint.GetReference(): footprint for footprint in footprints}
     if len(footprints) != len(FOOTPRINTS) or by_ref.keys() != FOOTPRINTS.keys():
@@ -106,7 +103,7 @@ def import_placement(pcbnew, source: Path) -> BoardLayout:
         part = read_footprint(pcbnew, footprint, ref)
         check_pads(pcbnew, footprint, part, prefix)
         placements.append(part)
-    layout = BoardLayout(placements=tuple(placements))
+    layout = BoardLayout(size=size, placements=tuple(placements))
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry before import. " + ". ".join(issues))
     return layout

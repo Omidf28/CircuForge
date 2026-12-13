@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement,
+    FOOTPRINTS, BoardLayout, BoardSize, Placement,
     geometry_issues, reference_layout,
 )
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -113,8 +113,7 @@ def _check_board(board):
     if len(outlines) != 1 or outlines[0][0] != "gr_rect":
         raise ValueError("Expected the reference rectangular board outline")
     corners = {tuple(map(_number, _field(outlines[0], end, 2))) for end in ("start", "end")}
-    if corners != {(0, 0), (BOARD_WIDTH_MM, BOARD_HEIGHT_MM)}:
-        raise ValueError("Expected the reference 40 × 25 mm board outline at the origin")
+    return BoardSize.from_corners(corners)
 
 
 def _one(node, name):
@@ -170,7 +169,7 @@ def read_kicad_placement(data: bytes) -> BoardLayout:
     if len(data) > MAX_PCB_BYTES:
         raise ValueError("The PCB file exceeds the reference board size limit")
     board = _parse(data.decode("utf-8-sig"))
-    _check_board(board)
+    size = _check_board(board)
     nets = _board_nets(board)
     placements = {}
     for footprint in _children(board, "footprint"):
@@ -192,7 +191,7 @@ def read_kicad_placement(data: bytes) -> BoardLayout:
         placements[ref] = part
     if placements.keys() != FOOTPRINTS.keys():
         raise ValueError("Expected exactly the J1, R1 and C1 reference footprints")
-    layout = BoardLayout(placements=tuple(placements[part.ref] for part in reference_layout().placements))
+    layout = BoardLayout(size=size, placements=tuple(placements[part.ref] for part in reference_layout().placements))
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry before import. " + " ".join(issues))
     return layout

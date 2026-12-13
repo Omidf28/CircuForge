@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pytest
 
 from circuforge.domain.board_placement import (
-    BoardLayout, Placement, load_layout, placed_pads, reference_layout, save_layout,
+    BoardLayout, BoardSize, Placement, load_layout, placed_pads, reference_layout, save_layout,
 )
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_placement import load_kicad_placement
@@ -117,6 +117,18 @@ def test_kicad_can_edit_a_footprint_and_keep_its_nets(pcbnew, tmp_path):
     _read_board(pcbnew, changed, edited)
 
 
+def test_import_resized_outline_after_native_save(pcbnew, tmp_path):
+    layout = reference_layout().resized(BoardSize(width_mm=41, height_mm=25.125))
+    source = tmp_path / "resized.kicad_pcb"
+    output = tmp_path / "resized.json"
+    export_reference_board(layout, source)
+    board = pcbnew.LoadBoard(str(source))
+    assert pcbnew.SaveBoard(str(source), board)
+    main = runpy.run_path(str(_ROOT / "scripts/import_kicad_placement.py"))["main"]
+    assert main(["--pcb", str(source), "--output", str(output)]) == 0
+    assert load_layout(output) == load_kicad_placement(source) == layout
+
+
 @pytest.mark.parametrize(("before", "after", "message"), [
     ('(net 1 "VIN") (uuid', '(net 2 "VOUT") (uuid', "net membership"),
     ("(at 26 15 -90)", "(at 26 15 90)", "footprint angle"),
@@ -188,7 +200,7 @@ def test_import_kicad_placement_round_trip(pcbnew, tmp_path, linked, capsys):
     ('(net 1 "VIN") (uuid', '(net 2 "VOUT") (uuid', "must be on VIN"),
     ("(at 26 15 -90)", "(at 26 15 -45)", "rotation"),
     ("(at -0.95 0 -90)", "(at -0.75 0 -90)", "pad position"),
-    ("(end 40 25)", "(end 41 25)", "board outline"),
+    ("(end 40 25)", "(end 101 25)", "board outline"),
     ('(property "Value" "1k"', '(property "Value" "2k"', "footprint and value"),
     ("(at 7 9 0)", "(at 0 9 0)", "outside the board"),
 ])

@@ -10,7 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_LAYERS, BOARD_WIDTH_MM, FOOTPRINTS, BoardDocument, BoardLayout, Placement,
+    BOARD_LAYERS, FOOTPRINTS, BoardDocument, BoardLayout, BoardSize, Placement,
     courtyard, geometry_findings, geometry_issues, load_board_document, load_layout, placed_pads,
     reference_layout, save_layout,
 )
@@ -136,7 +136,19 @@ class BoardEditor(ttk.Frame):
         self.copper_toggle = ttk.Checkbutton(board_info, text="Show copper", variable=self.show_copper,
                                              command=self._refresh_net)
         self.copper_toggle.pack(side="right")
-        ttk.Label(board_info, text=f"40 × 25 mm · {BOARD_LAYERS}L").pack(side="right", padx=6)
+        self.size_button = ttk.Button(board_info, command=self.open_size)
+        self.size_button.pack(side="right", padx=6)
+        self.size_panel = ttk.Frame(self)
+        self.width_mm = tk.StringVar(self)
+        self.height_mm = tk.StringVar(self)
+        self.scale_centres = tk.BooleanVar(self)
+        for label, variable in (("Width", self.width_mm), ("Height", self.height_mm)):
+            ttk.Label(self.size_panel, text=label).pack(side="left")
+            ttk.Entry(self.size_panel, textvariable=variable, width=7).pack(side="left", padx=4)
+        ttk.Label(self.size_panel, text="mm").pack(side="left")
+        ttk.Checkbutton(self.size_panel, text="Scale centres", variable=self.scale_centres).pack(side="left", padx=8)
+        ttk.Button(self.size_panel, text="Apply", command=self.apply_size, width=7).pack(side="left")
+        ttk.Button(self.size_panel, text="Cancel", command=self.size_panel.pack_forget, width=7).pack(side="left")
         self.selected_net.trace_add("write", self._refresh_net)
         self.grid_choice.trace_add("write", lambda *_: self._draw())
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
@@ -162,6 +174,7 @@ class BoardEditor(ttk.Frame):
             self.preview.set_display(self.active_net, self.copper_enabled)
 
     def _refresh(self, event=None):
+        self.size_button.configure(text=f"Size {self.layout.size} mm · {BOARD_LAYERS}L…")
         part = self.active_part
         self.x.set(str(part.x_mm).removesuffix(".0"))
         self.y.set(str(part.y_mm).removesuffix(".0"))
@@ -185,10 +198,12 @@ class BoardEditor(ttk.Frame):
     def _transform(self) -> tuple[float, float, float]:
         width = max(self.canvas.winfo_width(), 60)
         height = max(self.canvas.winfo_height(), 60)
-        scale = min((width - 40) / BOARD_WIDTH_MM, (height - 40) / BOARD_HEIGHT_MM)
-        return scale, (width - BOARD_WIDTH_MM * scale) / 2, (height - BOARD_HEIGHT_MM * scale) / 2
+        size = self.layout.size
+        scale = min((width - 40) / size.width_mm, (height - 40) / size.height_mm)
+        return scale, (width - size.width_mm * scale) / 2, (height - size.height_mm * scale) / 2
 
     def _draw(self, event=None):
+        width, height = self.layout.size.width_mm, self.layout.size.height_mm
         canvas = self.canvas
         canvas.delete("all")
         scale, left, top = self._transform()
@@ -196,18 +211,18 @@ class BoardEditor(ttk.Frame):
         def xy(x, y):
             return left + x * scale, top + y * scale
 
-        canvas.create_rectangle(*xy(0, 0), *xy(BOARD_WIDTH_MM, BOARD_HEIGHT_MM),
+        canvas.create_rectangle(*xy(0, 0), *xy(width, height),
                                 fill="#184b3d", outline="#10372c")
         if step := GRID_STEPS[self.grid_choice.get()]:
             # Show a multiple of the snap interval when adjacent lines would be crowded.
             while step * scale < 6:
                 step *= 2
-            for column in range(1, ceil(BOARD_WIDTH_MM / step)):
+            for column in range(1, ceil(width / step)):
                 x = column * step
-                canvas.create_line(*xy(x, 0), *xy(x, BOARD_HEIGHT_MM), fill="#376255", tags=("placement-grid",))
-            for row in range(1, ceil(BOARD_HEIGHT_MM / step)):
+                canvas.create_line(*xy(x, 0), *xy(x, height), fill="#376255", tags=("placement-grid",))
+            for row in range(1, ceil(height / step)):
                 y = row * step
-                canvas.create_line(*xy(0, y), *xy(BOARD_WIDTH_MM, y), fill="#376255", tags=("placement-grid",))
+                canvas.create_line(*xy(0, y), *xy(width, y), fill="#376255", tags=("placement-grid",))
         selected_net = self.active_net
         parts = [(part, placed_pads(part), courtyard(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
@@ -293,8 +308,8 @@ class BoardEditor(ttk.Frame):
             warning = part.ref in flagged
             if warning:
                 # Keep an identifier on the board even when its footprint is off screen.
-                label_x = min(max(label_x, 2), BOARD_WIDTH_MM - 2)
-                label_y = min(max(label_y, 1), BOARD_HEIGHT_MM - 1)
+                label_x = min(max(label_x, 2), width - 2)
+                label_y = min(max(label_y, 1), height - 1)
             canvas.create_text(*xy(label_x, label_y), text=f"{part.ref} !" if warning else part.ref,
                                fill=GEOMETRY_HIGHLIGHT if warning else "#ffffff", tags=(f"part-label:{part.ref}",))
 
@@ -371,6 +386,8 @@ class BoardEditor(ttk.Frame):
         self._set_layout(layout)
 
     def _set_layout(self, layout: BoardLayout):
+        if self.layout.size != layout.size:
+            self.size_panel.pack_forget()
         self.layout = layout
         self._refresh()
         if self.preview is not None and self.preview.winfo_exists():
@@ -389,6 +406,27 @@ class BoardEditor(ttk.Frame):
             self._undo.append(self.layout)
             self.notice.set("")
             self._set_layout(self._redo.pop())
+
+    def open_size(self):
+        self._end_drag()
+        self.width_mm.set(f"{self.layout.size.width_mm:g}")
+        self.height_mm.set(f"{self.layout.size.height_mm:g}")
+        self.scale_centres.set(False)
+        self.size_panel.pack(before=self.canvas, fill="x", pady=4)
+
+    def apply_size(self):
+        try:
+            size = BoardSize(width_mm=float(self.width_mm.get()), height_mm=float(self.height_mm.get()))
+        except ValueError:
+            self.notice.set("Use 10–100 mm for each side, with up to three decimal places.")
+            return
+        self._end_drag()
+        updated = self.layout.resized(size, scale_centres=self.scale_centres.get())
+        self.size_panel.pack_forget()
+        self.notice.set("")
+        if updated != self.layout:
+            self._remember(self.layout)
+            self._set_layout(updated)
 
     def open_routing_settings(self):
         if self.routing_settings is not None and self.routing_settings.winfo_exists():
@@ -472,6 +510,7 @@ class BoardEditor(ttk.Frame):
             self.notice.set(f"Could not {action}. {exc}")
             return
         if self.confirm_leave():
+            self.size_panel.pack_forget()
             self.drag_offset = None
             self._drag_start = None
             self._undo.clear()

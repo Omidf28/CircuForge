@@ -281,6 +281,45 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_board_resize_preview_route_and_undo(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    original = editor.layout
+    editor.copper_toggle.invoke()
+    view.dimension_button.invoke()
+    editor.size_button.invoke()
+    editor.width_mm.set("nan")
+    editor.apply_size()
+    assert not editor.has_changes and "10–100" in editor.notice.get()
+    editor.width_mm.set("70")
+    editor.height_mm.set("45")
+    editor.scale_centres.set(True)
+    editor.apply_size()
+    view.update_idletasks()
+    resized = editor.layout
+    assert editor.has_changes and resized == view.layout
+    assert "70 × 45" in view.dimension_button.cget("text")
+    assert "70 mm" in {line.get_label() for line in view.axes.lines}
+    assert view.axes.get_xlim()[1] > 70 and "F.Cu" in view.net_notice.get()
+    assert resized.placements[2].x_mm == 45.5
+    editor.undo()
+    view.update_idletasks()
+    assert not editor.has_changes and view.layout == original
+    editor.redo()
+    assert view.layout == resized
+    archive = tmp_path / "resized.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        pcb = bundle.read("rc-lowpass.kicad_pcb")
+        assert b"(end 70 45)" in pcb and b"(segment " in pcb
+    editor.open_size()
+    editor.width_mm.set("20")
+    editor.apply_size()
+    view.update_idletasks()
+    assert editor.layout.placements == resized.placements and "Copper hidden" in view.net_notice.get()
+    assert "outside" in view.geometry_notice.get()
+
+
 def test_3d_ruler_dimensions_contact_and_history(board_scene):
     editor, view, mouse = board_scene
     view.set_view("Top")

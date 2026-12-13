@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
+    FOOTPRINTS, BoardLayout, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
@@ -119,7 +119,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         *(f'  (net {number} "{net_prefix}{name}")' for name, number in _NET_IDS.items()),
         *(_footprint(part, net_prefix, None if symbol_ids is None else symbol_ids[part.ref])
           for part in sorted(layout.placements, key=lambda part: part.ref)),
-        f'  (gr_rect (start 0 0) (end {_mm(BOARD_WIDTH_MM)} {_mm(BOARD_HEIGHT_MM)})',
+        f'  (gr_rect (start 0 0) (end {_mm(layout.size.width_mm)} {_mm(layout.size.height_mm)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',
         *(_reference_tracks(layout, rules) if routed else ()),

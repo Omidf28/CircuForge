@@ -17,14 +17,13 @@ from circuforge.desktop.package_mesh import (
     BOARD_THICKNESS_MM, PIN_BOTTOM, PIN_TOP, hit_height, package_surfaces,
 )
 from circuforge.domain.board_placement import (
-    BOARD_HEIGHT_MM, BOARD_WIDTH_MM, BoardLayout, Bounds, Pad, Placement, courtyard, geometry_findings, placed_pads,
+    BoardLayout, Bounds, Pad, Placement, courtyard, geometry_findings, placed_pads,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import route_layout
 
 _WARNING_COLOR = "#9f1239"
 _PAIRS = {"J1 – R1": ("J1", "R1"), "J1 – C1": ("J1", "C1"), "R1 – C1": ("R1", "C1")}
-_SIZE = f"Board  {BOARD_WIDTH_MM:g} × {BOARD_HEIGHT_MM:g} × {BOARD_THICKNESS_MM:g} mm"
 _NAVIGATION = "Drag to orbit · Illustrative 0805 parts and 2.54 mm header"
 _EDIT = "Drag a part to move · Right-click to rotate 90° · Esc cancels"
 _VIEWS = {
@@ -207,7 +206,7 @@ class BoardPreview(ttk.Frame):
                                           values=("Off", *_PAIRS))
         self.pair_selector.pack(side="left", padx=6)
         self.pair_selector.bind("<<ComboboxSelected>>", lambda event: self._schedule_redraw())
-        self.dimension_button = ttk.Checkbutton(ruler, text=_SIZE, variable=self.dimensions,
+        self.dimension_button = ttk.Checkbutton(ruler, variable=self.dimensions,
                                                 command=self._schedule_redraw)
         self.dimension_button.pack(side="right")
         self.distance_label = ttk.Label(self, textvariable=self.distance_notice, foreground="#155e75")
@@ -275,7 +274,10 @@ class BoardPreview(ttk.Frame):
 
     def set_layout(self, layout: BoardLayout):
         self._cancel()
+        resized = layout.size != self.layout.size
         self.layout = layout
+        if resized:
+            self.reset_view()
         self._schedule_redraw()
 
     def set_display(self, net: str | None, copper: bool):
@@ -385,7 +387,7 @@ class BoardPreview(ttk.Frame):
                        markeredgecolor="#164e63", linewidth=2, zorder=900, label="XY centre spacing")
 
     def _draw_dimensions(self):
-        width, height = BOARD_WIDTH_MM, BOARD_HEIGHT_MM
+        width, height = self.layout.size.width_mm, self.layout.size.height_mm
         for x, y, length in (((0, width), (-1, -1), width), ((-1, -1), (0, height), height)):
             label = f"{length:g} mm"
             self.axes.plot(x, y, [0, 0], marker="o", markersize=3, color="#155e75",
@@ -406,7 +408,8 @@ class BoardPreview(ttk.Frame):
         findings = geometry_findings(layout)
         self.geometry_notice.set(" · ".join(finding.message for finding in findings))
         flagged = {ref for finding in findings for ref in finding.refs}
-        _prism(axes, (0, 0, BOARD_WIDTH_MM, BOARD_HEIGHT_MM), -BOARD_THICKNESS_MM, 0, "#21604b",
+        self.dimension_button.configure(text=f"Board  {layout.size} × {BOARD_THICKNESS_MM:g} mm")
+        _prism(axes, (0, 0, layout.size.width_mm, layout.size.height_mm), -BOARD_THICKNESS_MM, 0, "#21604b",
                substrate=True)
         route = route_layout(layout, rules=self.rules) if self.copper and not self._draft else None
         traces = route.traces if route else ()
@@ -475,7 +478,7 @@ class BoardPreview(ttk.Frame):
         # The Z ticks coincide in a plan view. At close range the board
         # itself covers the tick labels, so leave the plot clear.
         left, right = self.axes.get_xlim()
-        if abs(cos(radians(self.axes.elev))) < .01 or abs(right - left) < BOARD_WIDTH_MM:
+        if abs(cos(radians(self.axes.elev))) < .01 or abs(right - left) < self.layout.size.width_mm:
             self.axes.set_axis_off()
         else:
             self.axes.set_axis_on()
@@ -485,8 +488,8 @@ class BoardPreview(ttk.Frame):
         bounds = [part.bounds for part in preview_parts(self.layout)]
         x1 = min(0, *(box[0] for box in bounds))
         y1 = min(0, *(box[1] for box in bounds))
-        x2 = max(BOARD_WIDTH_MM, *(box[2] for box in bounds))
-        y2 = max(BOARD_HEIGHT_MM, *(box[3] for box in bounds))
+        x2 = max(self.layout.size.width_mm, *(box[2] for box in bounds))
+        y2 = max(self.layout.size.height_mm, *(box[3] for box in bounds))
         self.axes.view_init(elev=31, azim=-67, roll=0)
         self._set_limits(((x1 - 2, x2 + 2), (y2 + 2, y1 - 2), (PIN_BOTTOM - 1, PIN_TOP + 1)))
         self.canvas.draw_idle()
