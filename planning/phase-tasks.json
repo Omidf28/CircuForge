@@ -2275,6 +2275,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 60eda2b in run 49017568882. Four custom native reports passed with known library warnings. Stricter controls produced 6 and 10 clearance findings. Both Windows install paths reproduced the custom via project. Local checks passed 846 core, 45 withdrawn GUI and 23 downloaded-wheel board tests."
+        },
+        {
+          "id": "P8-C43",
+          "owner": "Codex",
+          "title": "Save routing values with the RC layout and offer built-in profiles",
+          "action": "Persist applied rules, guard unsaved edits and restore settings in desktop and CLI while preserving legacy layout bytes.",
+          "deliverable": "Versioned layout JSON, three profiles, CLI overrides and reopened KiCad samples.",
+          "acceptance": "Reject malformed settings, exercise cancellation and reopening, preserve default v1 files and reproduce both custom KiCad archives and the saved via layout across Windows installation paths.",
+          "effort": 4,
+          "dependsOn": ["P8-C42"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted e19e325 in run 49086175173. Both profile replays matched their native KiCad projects. Fresh install and upgrade reproduced identical v2 JSON. Local tests passed 857 core, 46 withdrawn GUI and 24 downloaded-wheel board checks. All 120 settings combinations round-tripped on the via-4 layout."
         }
       ]
     }

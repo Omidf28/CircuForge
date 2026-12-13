@@ -1,5 +1,36 @@
 # CircuForge — portable handoff
 
+## Saved RC routing profiles — 2026-12-13
+
+P8-C43 supersedes P8-C42's session-only settings. Choose a profile in
+**Routing…**, adjust any field and click **Apply**. **Save layout as…**
+stores all four routing values in v2 JSON if any differs from its default.
+Default settings retain v1 bytes. Reopening v1 restores defaults.
+Use [the CLI](../docs/KICAD_REFERENCE.md#configure-routing-from-the-cli)
+with `--layout` and `--autoroute` to replay saved values. Comparisons
+still use placement geometry. Existing imports keep the active rules.
+
+[Build e19e325](https://github.com/Omidf28/CircuForge/actions/runs/49086175173)
+passed 72 project checks and 24 board checks. Reopening both
+[profile JSON samples](https://github.com/Omidf28/CircuForge/actions/runs/49086175173/artifacts/16664835912)
+reproduced the prior KiCad archives exactly. KiCad 9.0.9 found no opens,
+parity issues or design violations before or after saving. Three library
+warnings remain per report. The strict controls produced 6 and 10
+clearance findings. In a separate local probe all 120 supported parameter
+combinations round-tripped on the via-4 placement. Fifteen routed and 105
+preserved the original failed route result. Only the two selected profiles
+received the native checks.
+
+Local tests using the P8-C37 setup passed 857 core tests with two warnings
+and 46 withdrawn GUI checks. Fresh install and upgrade from 0.4.51 both
+reproduced the via layout JSON with SHA-256
+`335768ec23f6b00c59f9fc1b7ebf2126e1403229881f852fdc1047d49ccf098e`.
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49086175173/artifacts/16665130435)
+retains version 0.4.52. Archive SHA-256
+`8ab4da11249179f766b2c3783026bcd771dfa5cbb37c2d72208c6ad08b3a2003`,
+seven payload hashes and 64 runtime files matched locally. All 24 board
+checks passed with the downloaded wheel. No visual inspection was performed.
+
 ## RC routing settings — 2026-12-13
 
 P8-C42 adds [Routing…](../docs/BOARD_PLACEMENT.md#routing-settings) to

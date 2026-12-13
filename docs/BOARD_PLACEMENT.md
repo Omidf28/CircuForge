@@ -29,7 +29,8 @@ layout starts a new history. Saving keeps the current history in the editor,
 and the JSON contains the current placement.
 
 **Save layout as…** writes a versioned JSON layout. **Open layout…**
-restores the component identities, pin mapping, positions and rotations.
+restores the component identities, pin mapping, positions, rotations
+and applied routing settings.
 The window title marks edits that differ from the last saved or opened
 layout. Before replacing an edited layout or closing the board or desktop,
 choose **Yes** to save to a new JSON file, **No** to discard the edits, or
@@ -104,6 +105,18 @@ values in millimetres and click **Apply** to show the updated copper in
 the editor and any open 3D preview. **Cancel** discards the pending
 changes. **Defaults** fills in the original values for you to apply.
 
+Use **Profile** to fill in all four fields. Editing a field changes
+the label to **Custom** unless the values match another profile.
+
+| Profile | Track width | Clearance | Via diameter | Back layer |
+| --- | ---: | ---: | ---: | --- |
+| Default | 0.25 | 0.25 | 0.80 | One via if needed |
+| Wide front only | 0.50 | 0.40 | 0.80 | Disabled |
+| Narrow with via | 0.20 | 0.25 | 1.20 | One via if needed |
+
+These are starting values for the RC routing search. Check your board
+manufacturer's design rules separately.
+
 | Control | Choices | Default |
 | --- | --- | --- |
 | Track width | 0.20, 0.25, 0.30, 0.40, 0.50 | 0.25 |
@@ -116,10 +129,17 @@ diameter selector. The drill stays at 0.40 mm and the edge clearance at
 0.50 mm. If no complete route fits, the editor displays guides and
 blocks routed export. Try a different placement or change the settings.
 
-Settings remain active in this editor when you open a layout. Closing
-the editor resets them. Layout JSON stores placement only. Use
-**Export routed RC…** to keep the resulting copper and custom net class
-in a KiCad project. The layer limit applies to CircuForge routing only.
+After **Apply**, use **Save layout as…** to keep the settings. The
+unsaved-change indicator includes settings even when no part moved.
+The file records the values, so changing a profile later cannot alter a
+saved design. Open the JSON with **Open layout…** to restore it.
+
+Default settings keep the original v1 file format. Older v1 layouts
+always restore defaults. Other settings use v2, which requires a build
+with saved routing support. Placement reports and imported KiCad files
+carry only placement into the editor and retain its current rules.
+**Export routed RC…** writes copper and the custom net class to a KiCad
+project. The layer limit applies to CircuForge routing only.
 
 ## Inspect the reference copper
 

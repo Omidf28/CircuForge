@@ -148,10 +148,15 @@ each new layout before relying on it. The desktop does not run native DRC.
 ### Configure routing from the CLI
 
 The [routing settings](BOARD_PLACEMENT.md#routing-settings) also work with
-`--autoroute`. For example, route the original placement with wide tracks
-and no back-layer fallback, or set the via diameter for an edited layout.
+`--autoroute`. By default this uses the values from the layout file.
+`--profile` replaces all four settings for this export. Individual flags
+then override those values. Use `--profile Default` to start from the
+original settings. The source layout is unchanged.
 
 ```powershell
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --layout saved.json --output restored.zip
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --profile "Wide front only" --output front.zip
+python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --layout edited.json --profile "Narrow with via" --width-mm 0.30 --output custom.zip
 python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --width-mm 0.50 --clearance-mm 0.40 --front-only --output wide.zip
 python scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --autoroute --layout edited.json --width-mm 0.20 --via-mm 1.20 --output narrow.zip
 ```

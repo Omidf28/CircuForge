@@ -2434,6 +2434,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 60eda2b in run 49017568882. Four custom native reports passed with known library warnings. Stricter controls produced 6 and 10 clearance findings. Both Windows install paths reproduced the custom via project. Local checks passed 846 core, 45 withdrawn GUI and 23 downloaded-wheel board tests.
 
+#### P8-C43 · Codex · Save routing values with the RC layout and offer built-in profiles
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Persist applied rules, guard unsaved edits and restore settings in desktop and CLI while preserving legacy layout bytes.
+
+**Deliverable:** Versioned layout JSON, three profiles, CLI overrides and reopened KiCad samples.
+
+**Acceptance:** Reject malformed settings, exercise cancellation and reopening, preserve default v1 files and reproduce both custom KiCad archives and the saved via layout across Windows installation paths.
+
+**Depends on:** P8-C42
+
+**Evidence:** Accepted e19e325 in run 49086175173. Both profile replays matched their native KiCad projects. Fresh install and upgrade reproduced identical v2 JSON. Local tests passed 857 core, 46 withdrawn GUI and 24 downloaded-wheel board checks. All 120 settings combinations round-tripped on the via-4 layout.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

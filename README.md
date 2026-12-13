@@ -19,7 +19,9 @@ the copper in 2D and **3D preview…**. Move or rotate a part to reroute
 the RC board. The router shortens paths with 45° segments where clearances
 allow. If the front-layer search fails, it can use one through via and
 the rear layer. Choose [**Routing…**](docs/BOARD_PLACEMENT.md#routing-settings)
-to change track width, clearance, via diameter or front-only routing.
+to select a profile or change track width, clearance, via diameter or
+front-only routing. **Apply** previews the settings and **Save layout as…**
+keeps them with the placement.
 Use **Net** to isolate one connection and
 **Export routed RC…** to save the routed KiCad project.
 [Routed reference and verification](docs/KICAD_REFERENCE.md#routed-reference-rc-project).
