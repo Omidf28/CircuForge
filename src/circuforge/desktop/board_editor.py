@@ -136,7 +136,7 @@ class BoardEditor(ttk.Frame):
         self.copper_toggle = ttk.Checkbutton(board_info, text="Show copper", variable=self.show_copper,
                                              command=self._refresh_net)
         self.copper_toggle.pack(side="right")
-        self.size_button = ttk.Button(board_info, command=self.open_size)
+        self.size_button = ttk.Button(board_info, text="Size…", width=6, command=self.open_size)
         self.size_button.pack(side="right", padx=6)
         self.size_panel = ttk.Frame(self)
         self.width_mm = tk.StringVar(self)
@@ -174,7 +174,6 @@ class BoardEditor(ttk.Frame):
             self.preview.set_display(self.active_net, self.copper_enabled)
 
     def _refresh(self, event=None):
-        self.size_button.configure(text=f"Size {self.layout.size} mm · {BOARD_LAYERS}L…")
         part = self.active_part
         self.x.set(str(part.x_mm).removesuffix(".0"))
         self.y.set(str(part.y_mm).removesuffix(".0"))
@@ -189,7 +188,7 @@ class BoardEditor(ttk.Frame):
 
     def _refresh_title(self):
         suffix = " · Unsaved changes" if self.has_changes else ""
-        self.winfo_toplevel().title(BOARD_TITLE + suffix)
+        self.winfo_toplevel().title(f"{BOARD_TITLE} · {self.layout.size} mm · {BOARD_LAYERS}L{suffix}")
 
     def _refresh_history_buttons(self):
         self.undo_button.state(("!disabled" if self._undo else "disabled",))

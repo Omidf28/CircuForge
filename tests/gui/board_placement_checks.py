@@ -297,6 +297,8 @@ def test_board_resize_preview_route_and_undo(board_scene, tmp_path, monkeypatch)
     view.update_idletasks()
     resized = editor.layout
     assert editor.has_changes and resized == view.layout
+    assert "70 × 45 mm" in editor.winfo_toplevel().title()
+    assert editor.size_panel.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
     assert "70 × 45" in view.dimension_button.cget("text")
     assert "70 mm" in {line.get_label() for line in view.axes.lines}
     assert view.axes.get_xlim()[1] > 70 and "F.Cu" in view.net_notice.get()
