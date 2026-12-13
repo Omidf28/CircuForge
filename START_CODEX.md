@@ -5,6 +5,9 @@
 The RC preview draws illustrative 0805 bodies, terminations and a
 three-pin header with front posts and soldered rear tails. Picking
 uses the visible front surfaces. Courtyards still govern warnings.
+Use **F11** in the preview for full screen. Choose a part and click
+**Focus** to frame it. **Top**, **Bottom** and **Isometric** retain
+the current framing. **Reset view** returns to the whole board.
 In **RC board… → 3D preview…**, enable **Edit parts** to move J1, R1
 or C1 by dragging, or right-click a body to rotate it by 90°. The
 editor's grid applies to moves. Esc cancels a drag. See

@@ -1,5 +1,41 @@
 # CircuForge — portable handoff
 
+## 3D camera controls — 2026-12-13
+
+P8-C46 adds [full screen, part focus and three views](../docs/BOARD_PLACEMENT.md#inspect-a-part-or-change-the-camera)
+to the RC preview. F11 affects the preview alone. Esc cancels a drag
+before exiting full screen. The editor and preview share the same part
+selection. Focus frames the rotated courtyard and height. Bottom flips
+the X direction and disables editing. The isometric projection gives
+equal lengths to the three unit vectors. Reset view fits the board.
+
+Run `python -m pytest -q -W error::RuntimeWarning tests/gui/board_placement_checks.py -k 3d_`
+for the seven focused checks. The local withdrawn suite passed 53 tests.
+The window-manager attribute was mocked for full screen and the key
+bindings were checked without mapping a window. Native full-screen
+appearance and monitor switching were not tested.
+
+Offscreen inspection found overlapping Z ticks in plan views and
+clipped axis labels during focus. The preview now uses fixed margins
+and hides axes in plan views and close-ups. An additional framing probe
+placed each part at (17.5, 12.75) mm in each quarter turn. All mesh
+vertices projected inside the axes after Focus for all 108 combinations
+of three parts, four rotations, three view commands and three canvas
+sizes (480 × 240, 760 × 440 and 1920 × 940).
+
+[Build c659374](https://github.com/Omidf28/CircuForge/actions/runs/49091758808)
+passed 72 KiCad project tests and 31 board tests. All 11 exported ZIPs
+matched P8-C45 byte for byte. The separate native placement return
+project matched after normalizing PCB UUIDs.
+
+Local core checks passed 870 tests with two warnings using the P8-C37
+setup. Fresh installation and upgrade from 0.4.51 passed. The
+[Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49091758808/artifacts/16665919902)
+retains version 0.4.52. ZIP SHA-256
+`5edc27b7e079fa4063154b97999ca5e893f32b1359db81051c1724abd7fd90b3`,
+seven member hashes and 65 runtime files matched. The downloaded wheel
+passed all 31 board tests with runtime warnings treated as errors.
+
 ## Shaded RC packages — 2026-12-13
 
 P8-C45 replaces the P8-C44 boxes with

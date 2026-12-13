@@ -2314,6 +2314,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted d8f40ce in run 49088805845. Passed 870 core, 50 withdrawn GUI, 28 wheel board checks and 160 offscreen renders. All 11 exported KiCad ZIPs matched P8-C44. Windows installation and upgrade passed. Tip picking limits are documented."
+        },
+        {
+          "id": "P8-C46",
+          "owner": "Codex",
+          "title": "Add full screen, part focus and standard 3D board views",
+          "action": "Share the active part with the editor and provide preview-only full screen, part framing, top, bottom and isometric cameras.",
+          "deliverable": "F11 and Escape controls, Focus and view buttons in the RC preview.",
+          "acceptance": "Check full-screen requests on a withdrawn window, projected orientations, rotation-aware focus, drag cancellation and unchanged placement history.",
+          "effort": 3,
+          "dependsOn": ["P8-C45"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted c659374 in run 49091758808. Passed 870 core, 53 withdrawn GUI, 31 wheel board checks and 108 framing probes. Windows fresh installation and upgrade passed. Full-screen requests used a mock window manager."
         }
       ]
     }

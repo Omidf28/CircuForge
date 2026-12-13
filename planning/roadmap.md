@@ -2476,6 +2476,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted d8f40ce in run 49088805845. Passed 870 core, 50 withdrawn GUI, 28 wheel board checks and 160 offscreen renders. All 11 exported KiCad ZIPs matched P8-C44. Windows installation and upgrade passed. Tip picking limits are documented.
 
+#### P8-C46 · Codex · Add full screen, part focus and standard 3D board views
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Share the active part with the editor and provide preview-only full screen, part framing, top, bottom and isometric cameras.
+
+**Deliverable:** F11 and Escape controls, Focus and view buttons in the RC preview.
+
+**Acceptance:** Check full-screen requests on a withdrawn window, projected orientations, rotation-aware focus, drag cancellation and unchanged placement history.
+
+**Depends on:** P8-C45
+
+**Evidence:** Accepted c659374 in run 49091758808. Passed 870 core, 53 withdrawn GUI, 31 wheel board checks and 108 framing probes. Windows fresh installation and upgrade passed. Full-screen requests used a mock window manager.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

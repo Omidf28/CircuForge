@@ -198,6 +198,28 @@ These are local illustrations for placement. Mechanical fit requires
 manufacturer dimensions. Geometry warnings still use the footprint
 courtyards. KiCad export and routing are unchanged.
 
+### Inspect a part or change the camera
+
+**Full screen (F11)** expands only the 3D window. Use the same button
+or F11 to return. Esc leaves full screen unless a drag is active. In
+that case the first Esc cancels the drag and the next one exits.
+
+Choose J1, R1 or C1 beside **Focus** and press **Focus**. The selector
+is shared with the board editor. You can also enable **Edit parts** and
+click a body without dragging to select it. Focus fits the rotated part,
+including the header tails. Use **Reset view** to fit the whole layout.
+
+| View | What to expect |
+| --- | --- |
+| **Top** | The same X and Y directions as the placement editor |
+| **Bottom** | The back of the board with left and right reversed. This switches off editing. |
+| **Isometric** | An orthographic view with equal scale along the three projected axes |
+
+Changing the view keeps the current centre and zoom. Focus from below
+keeps the underside visible for J1 and switches to Top for the two
+front-mounted passives. Camera actions leave the saved layout and undo
+history unchanged. A change of view cancels an uncommitted drag.
+
 ### Move and rotate in 3D
 
 1. Choose the grid in the board editor. In **3D preview…**, orbit to

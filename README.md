@@ -17,7 +17,10 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 In the current checkout, choose **RC board… → Show copper** to inspect
 the copper in 2D and **3D preview…**. Zoom in to see the 0805 resistor
 and capacitor with metal end caps. Orbit underneath to see the header
-pins and solder. In the preview, turn on
+pins and solder. Press **F11** for full screen. Choose a part and
+click **Focus**, then switch between
+[**Top**, **Bottom** and **Isometric**](docs/BOARD_PLACEMENT.md#inspect-a-part-or-change-the-camera).
+In the preview, turn on
 [**Edit parts**](docs/BOARD_PLACEMENT.md#move-and-rotate-in-3d)
 to drag a component or right-click it to rotate 90°. Each completed
 edit updates the RC route. The router shortens paths with 45° segments where clearances
