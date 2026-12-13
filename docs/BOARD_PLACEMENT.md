@@ -136,7 +136,8 @@ saved design. Open the JSON with **Open layout…** to restore it.
 
 At 40 × 25 mm, default settings keep the original v1 file format.
 Older v1 layouts always restore defaults. Other routing settings use v2.
-Custom dimensions use v3 and preserve all four routing settings.
+Custom dimensions without locks use v3 and preserve all four routing settings.
+Layouts with placement locks use v4, including size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
@@ -144,17 +145,18 @@ project. The layer limit applies to CircuForge routing only.
 
 ## Auto place the RC components
 
-Choose **RC board… → Auto place** beside the position controls.
+Choose **RC board… → Auto place** below the position controls.
 CircuForge compares up to 24 arrangements of R1 and C1 along the pin
 row of J1. It points the two VOUT terminals toward one another, tries
-both sides of the header and checks several offsets. It keeps J1
+both sides of the header and checks several offsets. With no locks it keeps J1
 fixed whenever candidates fit there. If none fit, the group may slide
 inside the board while keeping the connector angle. The search uses
 the current size and routing rules. The manual drag grid does not
 constrain the generated positions.
 
-Each candidate must fit inside the outline with a 0.5 mm courtyard
-inset, have no overlapping courtyards and route completely. The score
+Each candidate must fit inside the outline, have no overlapping
+courtyards and route completely. Generated positions use a 0.5 mm
+courtyard inset. Locked positions still undergo pad clearance checks. The score
 is the sum of straight and diagonal track lengths in mm across both
 layers. It excludes vertical via barrels. The search compares actual
 routes and can miss a better arrangement outside its candidate set.
@@ -167,6 +169,27 @@ can be repaired if a candidate passes. Ties and unsuccessful searches
 keep the original placement. **Undo** restores all three parts in one
 step. Use **Save layout as…** or **Export routed RC…** to keep a result.
 
+### Lock components for automatic placement
+
+Under **Lock for Auto place**, tick any combination of J1, R1 and C1.
+For example, tick J1 and R1 to let only C1 move. Then click **Auto place**.
+The checked parts keep their exact X, Y and rotation even if the search
+would otherwise shift the group to fit. When a passive is locked and
+J1 is free, the search can reposition J1 relative to the locked passive.
+An all-locked board or an impossible set of locks keeps the original
+layout. Clear a checkbox to release that part.
+
+**Scale centres** also skips locked parts. Explicit manual moves and
+rotations in the editor and preview still work. The new position then
+becomes the fixed position for the next automatic operation. **Undo**
+and **Redo** include lock changes as separate steps.
+
+**Save layout as…** preserves the locks. Placement reports also include
+them. Older layouts open with all parts free. Removing the last lock
+restores the applicable v1–v3 save format. KiCad export carries the
+resulting positions and rotations. The automatic placement checkboxes
+are local to CircuForge and a KiCad import starts with all parts free.
+
 ## Resize the board
 
 Click **Size…** beside **Show copper**, enter width and height in mm
@@ -176,8 +199,8 @@ layers, 1.6 mm illustrated thickness and upper-left origin stay fixed.
 The title shows the applied dimensions.
 
 By default, changing size keeps absolute footprint positions. Enable
-**Scale centres** to move the pad centroids proportionally in X and Y.
-For J1 this moves the middle pin proportionally. Each courtyard stays
+**Scale centres** to move unlocked pad centroids proportionally in X and Y.
+For unlocked J1 this moves the middle pin proportionally. Each moved courtyard stays
 at least 0.5 mm inside the edges in this mode. The packages, pin pitch,
 rotations and copper widths keep their physical dimensions. Scaling
 does not resolve overlaps. Move conflicting parts or undo the resize

@@ -18,6 +18,9 @@ In the current checkout, [**RC board… → Auto place**](docs/BOARD_PLACEMENT.m
 searches for a shorter complete route with non-overlapping component
 courtyards. The status line shows the change in track length. One
 **Undo** restores the previous placement.
+Use [**Lock for Auto place**](docs/BOARD_PLACEMENT.md#lock-components-for-automatic-placement)
+to keep selected positions and angles fixed. Save the JSON layout to
+restore those choices later.
 
 Choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
 to resize the rectangular board. Keep the coordinates or enable

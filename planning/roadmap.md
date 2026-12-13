@@ -2532,6 +2532,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 1865031 in run 49115913014. Passed 925 core, 57 withdrawn GUI and 35 downloaded-wheel checks. The reference track length fell from 53.006 to 11.268 mm. Three placements passed KiCad DRC and parity before and after resaving. Fresh install and upgrade passed.
 
+#### P8-C50 · Codex · Lock individual RC components for automatic placement
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Preserve locked positions and rotations while searching for shorter complete routes with the remaining components.
+
+**Deliverable:** Per-part lock controls, undo and redo, v4 layout persistence and six KiCad examples.
+
+**Acceptance:** Check every lock combination, unchanged failures, scaling and manual edits, then verify exported poses and tracks before and after KiCad resave.
+
+**Depends on:** P8-C49
+
+**Evidence:** Accepted c7c62c7 in run 49119508554. Passed 954 core, 58 withdrawn GUI and 36 downloaded-wheel checks. All 288 probe cases preserved locks, including 81 unchanged unrouted layouts. Six partial lock combinations passed KiCad DRC and parity before and after resaving. Fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

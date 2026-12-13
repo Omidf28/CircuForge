@@ -2,6 +2,11 @@
 
 ## Current continuation (2026-12-13)
 
+**Lock for Auto place** preserves the pose of each checked component
+during automatic placement and **Scale centres**. Manual edits remain
+available. Locked layouts use v4 JSON. Keep v1–v3 compatibility for
+unlocked designs.
+
 **RC board… → Auto place** evaluates up to 24 compact layouts with
 the active routing rules. A successful placement enables copper preview
 and adds a single undo step. See docs/BOARD_PLACEMENT.md for the search

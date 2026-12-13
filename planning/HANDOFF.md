@@ -1,5 +1,36 @@
 # CircuForge — portable handoff
 
+## Placement locks — 2026-12-13
+
+P8-C50 adds [Lock for Auto place](../docs/BOARD_PLACEMENT.md#lock-components-for-automatic-placement).
+Checked parts retain X, Y and angle during Auto place and Scale centres.
+Manual edits remain available. Save a layout as JSON to keep the locks.
+KiCad exports carry the resulting poses. Importing a PCB clears the locks.
+
+Run `python -m pytest -q tests/unit/test_placement_locks.py` for 29 cases.
+The local core suite passed 954 tests with two warnings. All 58 withdrawn
+GUI tests passed with RuntimeWarning treated as an error. A separate
+probe combined eight lock sets, four rotations, three routing profiles
+and three square boards (10, 25 and 40 mm). All 288 preserved every
+locked pose. There were 126 shorter routes and 63 repaired drafts.
+Of 99 unchanged layouts, 81 remained unrouted.
+
+The six [KiCad projects](https://github.com/Omidf28/CircuForge/actions/runs/49119508554/artifacts/16678387406)
+named `rerouted-lock-*.zip` matched the desktop exports byte for byte.
+On the 40 × 25 mm reference board the original 53.01 mm became
+11.27, 14.04, 11.37, 30.39, 43.59 and 17.94 mm for locks J1, R1,
+C1, J1+R1, J1+C1 and R1+C1 respectively. KiCad 9.0.9 checked the
+poses and tracks before and after resaving. Each report had three
+footprint library warnings, zero errors, zero opens and no parity issues.
+All 84 project tests and 36 withdrawn board tests passed in
+[build c7c62c7](https://github.com/Omidf28/CircuForge/actions/runs/49119508554).
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49119508554/artifacts/16678453077)
+passed fresh installation and upgrade from 0.4.51. ZIP SHA-256
+`0e43adedee9e0a1b528f2cbe8172bd75adc5e8523a94b5d1a76356880b69e673`,
+seven payload hashes and 67 runtime files matched. The downloaded
+wheel passed 36 withdrawn board tests. No visible window was tested.
+
 ## Automatic RC placement — 2026-12-13
 
 P8-C49 adds [Auto place](../docs/BOARD_PLACEMENT.md#auto-place-the-rc-components).
