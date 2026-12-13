@@ -281,6 +281,41 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_placement_lock_history_save_and_reopen(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    original = editor.layout
+    for ref in ("R1", "C1"):
+        editor.lock_buttons[ref].invoke()
+    locked = editor.layout
+    assert locked.locked == ("C1", "R1") and editor.has_changes
+    path = tmp_path / "locked.json"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(path))
+    assert editor.save_layout() and not editor.has_changes
+    editor.lock_buttons["J1"].invoke()
+    all_locked = editor.layout
+    editor.auto_button.invoke()
+    assert editor.layout == all_locked and "All parts are locked" in editor.notice.get()
+    editor.undo()
+    assert editor.layout == locked and not editor.lock_vars["J1"].get()
+    editor.auto_button.invoke()
+    view.update_idletasks()
+    placed = editor.layout
+    assert placed == view.layout and placed.placements[0] != original.placements[0]
+    assert placed.placements[1:] == original.placements[1:]
+    assert "No 3D body contact" in view.collision_notice.get()
+    editor.undo()
+    assert editor.layout == locked and not editor.has_changes
+    editor.redo()
+    assert editor.layout == placed
+    editor.lock_buttons["R1"].invoke()
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+    monkeypatch.setattr(filedialog, "askopenfilename", lambda **kwargs: str(path))
+    editor.open_layout()
+    assert editor.layout == view.layout == locked
+    assert {r for r, v in editor.lock_vars.items() if v.get()} == {"R1", "C1"}
+    assert not editor.has_changes
+
+
 def test_auto_place_updates_preview_export_and_single_undo(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     original = editor.layout

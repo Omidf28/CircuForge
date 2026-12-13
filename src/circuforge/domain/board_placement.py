@@ -7,7 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal
 
-from pydantic import Field, model_serializer, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
@@ -101,12 +101,22 @@ class BoardLayout(Model):
     design: Literal["reference-rc-lowpass"] = "reference-rc-lowpass"
     placements: Annotated[tuple[Placement, ...], Field(min_length=3, max_length=3)]
     size: BoardSize = DEFAULT_SIZE
+    locked: Annotated[tuple[Ref, ...], Field(max_length=3)] = ()
+
+    @field_validator("locked")
+    @classmethod
+    def unique_locks(cls, refs: tuple[Ref, ...]) -> tuple[Ref, ...]:
+        if len(set(refs)) != len(refs):
+            raise ValueError("Duplicate locked component")
+        return tuple(sorted(refs))
 
     @model_serializer(mode="wrap")
     def serialize(self, handler):
         data = handler(self)
         if self.size == DEFAULT_SIZE:
             data.pop("size", None)
+        if not self.locked:
+            data.pop("locked", None)
         return data
 
     @model_validator(mode="after")
@@ -115,16 +125,22 @@ class BoardLayout(Model):
             raise ValueError("The reference board requires exactly one R1, C1 and J1")
         return self
 
+    def with_locks(self, refs: tuple[Ref, ...]) -> "BoardLayout":
+        return BoardLayout(size=self.size, placements=self.placements, locked=refs)
+
     def place(self, replacement: Placement) -> "BoardLayout":
-        return BoardLayout(size=self.size, placements=tuple(
+        return BoardLayout(size=self.size, locked=self.locked, placements=tuple(
             replacement if part.ref == replacement.ref else part for part in self.placements
         ))
 
     def resized(self, size: BoardSize, *, scale_centres: bool = False) -> "BoardLayout":
         if size == self.size or not scale_centres:
-            return BoardLayout(size=size, placements=self.placements)
+            return BoardLayout(size=size, locked=self.locked, placements=self.placements)
         parts = []
         for part in self.placements:
+            if part.ref in self.locked:
+                parts.append(part)
+                continue
             pads = placed_pads(part)
             cx = sum(p.x_mm for p in pads) / len(pads)
             cy = sum(p.y_mm for p in pads) / len(pads)
@@ -134,7 +150,7 @@ class BoardLayout(Model):
             dy = min(max(cy * (size.height_mm / self.size.height_mm - 1), .5 - y1), size.height_mm - .5 - y2)
             parts.append(Placement(ref=part.ref, x_mm=round(part.x_mm + dx, 6),
                                    y_mm=round(part.y_mm + dy, 6), rotation_deg=part.rotation_deg))
-        return BoardLayout(size=size, placements=tuple(parts))
+        return BoardLayout(size=size, placements=tuple(parts), locked=self.locked)
 
 
 def reference_layout() -> BoardLayout:
@@ -159,7 +175,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read legacy placement, routing settings or a sized board document."""
+    """Read v1–v4 layouts. Only v4 can include automatic placement locks."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -170,15 +186,20 @@ def load_board_document(path: Path) -> BoardDocument:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
-    if version == "circuforge-rc-board-v3":
+    if version == "circuforge-rc-board-v4":
+        if not isinstance(raw.get("locked"), list) or not raw["locked"]:
+            raise ValueError("Expected a nonempty list of locked components")
+    elif isinstance(raw, dict) and "locked" in raw:
+        raise ValueError("Placement locks require a v4 layout")
+    if version in ("circuforge-rc-board-v3", "circuforge-rc-board-v4"):
         if not isinstance(raw.get("size"), dict):
-            raise ValueError("Expected board dimensions in the v3 layout")
+            raise ValueError("Expected board dimensions in the v3 or v4 layout")
     elif isinstance(raw, dict) and "size" in raw:
         raise ValueError("Custom board dimensions require a v3 layout")
-    if version in ("circuforge-rc-board-v2", "circuforge-rc-board-v3"):
+    if version in ("circuforge-rc-board-v2", "circuforge-rc-board-v3", "circuforge-rc-board-v4"):
         values = raw.pop("routing", None)
         if not isinstance(values, dict) or values.keys() != asdict(DEFAULT_RULES).keys():
-            raise ValueError("Expected exactly four routing settings in the v2 or v3 layout")
+            raise ValueError("Expected exactly four routing settings in the v2, v3 or v4 layout")
         rules = RoutingRules(**values)
         raw["schema_version"] = "circuforge-rc-board-v1"
     return BoardDocument(BoardLayout.model_validate(raw), rules)
@@ -190,11 +211,14 @@ def load_layout(path: Path) -> BoardLayout:
 
 def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE:
+    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked:
         content = layout.model_dump_json(indent=2)
     else:
         document = layout.model_dump(mode="json")
         version = "v2" if layout.size == DEFAULT_SIZE else "v3"
+        if layout.locked:
+            version = "v4"
+            document["size"] = layout.size.model_dump()
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
     write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")

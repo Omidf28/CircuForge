@@ -172,6 +172,17 @@ def test_auto_placement_under_native_kicad(cli, tmp_path, width, height):
     _verify_reroute(cli, tmp_path, result.layout, f"rerouted-auto-{width}x{height}", result.after_mm)
 
 
+@pytest.mark.parametrize("locked", [
+    ("J1",), ("R1",), ("C1",), ("J1", "R1"), ("J1", "C1"), ("R1", "C1"),
+])
+def test_locked_placement_under_native_kicad(cli, tmp_path, locked):
+    original = reference_layout().with_locks(locked)
+    result = auto_place(original)
+    assert result.changed and result.after_mm < result.before_mm
+    assert all(p in result.layout.placements for p in original.placements if p.ref in locked)
+    _verify_reroute(cli, tmp_path, result.layout, "rerouted-lock-" + "-".join(locked), result.after_mm)
+
+
 def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     pcbnew = pytest.importorskip("pcbnew")
     saved = tmp_path / "edited.json"

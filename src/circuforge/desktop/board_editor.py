@@ -113,11 +113,20 @@ class BoardEditor(ttk.Frame):
         ttk.Button(controls, text="Move", width=-1, command=self.apply_position).pack(side="left", padx=4)
         ttk.Button(controls, text="Rotate 90°", width=-1, command=self.rotate).pack(side="left")
         ttk.Label(controls, textvariable=self.angle).pack(side="left", padx=5)
-        self.auto_button = ttk.Button(controls, text="Auto place", width=-1, command=self.auto_place)
+        locks = ttk.Frame(self)
+        locks.pack(fill="x", pady=(0, 4))
+        ttk.Label(locks, text="Lock for Auto place").pack(side="left", padx=(0, 8))
+        self.lock_vars = {ref: tk.BooleanVar(self) for ref in ("J1", "R1", "C1")}
+        self.lock_buttons = {}
+        for ref, variable in self.lock_vars.items():
+            button = ttk.Checkbutton(locks, text=ref, variable=variable, command=self._change_locks)
+            button.pack(side="left", padx=(0, 8))
+            self.lock_buttons[ref] = button
+        self.auto_button = ttk.Button(locks, text="Auto place", command=self.auto_place)
         self.auto_button.pack(side="right")
 
         self.canvas = tk.Canvas(
-            self, width=630, height=390, background="#eef1f4", takefocus=True,
+            self, width=630, height=100, background="#eef1f4", takefocus=True,
             highlightthickness=2, highlightbackground="#eef1f4", highlightcolor="#0e7490",
         )
         self.canvas.pack(fill="both", expand=True)
@@ -177,6 +186,8 @@ class BoardEditor(ttk.Frame):
             self.preview.set_display(self.active_net, self.copper_enabled)
 
     def _refresh(self, event=None):
+        for ref, variable in self.lock_vars.items():
+            variable.set(ref in self.layout.locked)
         part = self.active_part
         self.x.set(str(part.x_mm).removesuffix(".0"))
         self.y.set(str(part.y_mm).removesuffix(".0"))
@@ -409,12 +420,24 @@ class BoardEditor(ttk.Frame):
             self.notice.set("")
             self._set_layout(self._redo.pop())
 
+    def _change_locks(self):
+        self._end_drag()
+        refs = tuple(ref for ref, variable in self.lock_vars.items() if variable.get())
+        updated = self.layout.with_locks(refs)
+        if updated != self.layout:
+            self._remember(self.layout)
+            self._set_layout(updated)
+            self.notice.set("Locked parts keep their pose during Auto place and Scale centres." if refs else "")
+
     def auto_place(self):
         self._end_drag()
+        if len(self.layout.locked) == len(self.layout.placements):
+            self.notice.set("All parts are locked. Unlock a part to use Auto place.")
+            return
         result = auto_place(self.layout, self.rules)
         if not result.changed:
             if result.before_mm is None:
-                self.notice.set("No valid routed placement found. Layout unchanged.")
+                self.notice.set("No valid routed placement found. Check locks and spacing. Layout unchanged.")
             else:
                 self.notice.set(f"No shorter route found. Kept {result.before_mm:.2f} mm of copper.")
             return
