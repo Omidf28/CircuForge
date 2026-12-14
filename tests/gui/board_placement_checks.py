@@ -281,6 +281,54 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def test_mounting_holes_preview_history_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    original = editor.layout
+    for x, y, diameter in ((13, 10, 3.2), (36, 21, 2.2)):
+        editor.hole_button.invoke()
+        for field, value in zip(editor.hole_fields.values(), (x, y, diameter)):
+            field.set(str(value))
+        view.update_idletasks()
+        assert editor.hole_panel.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+        editor.apply_hole()
+    editor.copper_toggle.invoke()
+    view.update_idletasks()
+    layout = editor.layout
+    assert view.layout == layout and len(editor.canvas.find_withtag("mounting-hole")) == 2
+    assert any(c.get_label() == "Drilled board" for c in view.axes.collections)
+    assert len(editor.canvas.find_withtag("trace")) == 10
+    archive = tmp_path / "holes.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert bundle.read("rc-lowpass.kicad_pcb").count(b"np_thru_hole") == 2
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / "rerouted-holes.zip").read_bytes()
+    path = tmp_path / "holes.json"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(path))
+    assert editor.save_layout() and load_layout(path) == layout
+    editor.open_holes()
+    editor.hole_choice.current(1)
+    editor._select_hole()
+    assert editor.hole_fields["diameter_mm"].get() == "3.2"
+    editor.hole_fields["x_mm"].set("1")
+    editor.apply_hole()
+    assert "inside" in editor.notice.get() and editor.layout == layout
+    editor.hole_fields["x_mm"].set("19")
+    editor.apply_hole()
+    assert "R1 overlaps mounting hole H1" in editor.geometry_notice.get()
+    editor.open_holes()
+    editor.hole_choice.current(1)
+    editor.delete_hole()
+    assert editor.layout.holes == layout.holes[1:]
+    for _ in range(4):
+        editor.undo()
+    assert view.layout == editor.layout == original
+    editor.redo()
+    editor.redo()
+    assert view.layout == editor.layout == layout and not editor.has_changes
+
+
 def test_keepout_history_preview_and_export(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     original = editor.layout

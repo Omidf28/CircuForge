@@ -11,6 +11,7 @@ from matplotlib.colors import LightSource
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Text3D
 
+from circuforge.desktop.board_mesh import drilled_faces
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.desktop.package_measure import measurements
 from circuforge.desktop.package_mesh import (
@@ -409,12 +410,21 @@ class BoardPreview(ttk.Frame):
         self.geometry_notice.set(" · ".join(finding.message for finding in findings))
         flagged = {ref for finding in findings for ref in finding.refs}
         self.dimension_button.configure(text=f"Board  {layout.size} × {BOARD_THICKNESS_MM:g} mm")
-        _prism(axes, (0, 0, layout.size.width_mm, layout.size.height_mm), -BOARD_THICKNESS_MM, 0, "#21604b",
-               substrate=True)
+        if layout.holes:
+            faces, colors = zip(*drilled_faces(layout, BOARD_THICKNESS_MM))
+            axes.add_collection3d(_Substrate(faces, facecolors=colors, edgecolors="none",
+                                            antialiaseds=False, label="Drilled board"))
+        else:
+            _prism(axes, (0, 0, layout.size.width_mm, layout.size.height_mm), -BOARD_THICKNESS_MM, 0,
+                   "#21604b", substrate=True)
         for index, area in enumerate(layout.keepouts, 1):
+            # Keep the through opening visible if a user rectangle covers it.
+            covers_hole = any(area.left < h.x_mm + h.diameter_mm / 2 and area.right > h.x_mm - h.diameter_mm / 2
+                              and area.top < h.y_mm + h.diameter_mm / 2 and area.bottom > h.y_mm - h.diameter_mm / 2
+                              for h in layout.holes)
             for z, collection in ((.01, Poly3DCollection), (-BOARD_THICKNESS_MM - .01, _BackCopper)):
                 axes.add_collection3d(collection(
-                    [[(x, y, z) for x, y in area.corners]], facecolors="#b5513c",
+                    [[(x, y, z) for x, y in area.corners]], facecolors="#b5513c00" if covers_hole else "#b5513c",
                     edgecolors="#ffbc83", label=f"Keep-out {index}",
                 ))
         route = route_layout(layout, rules=self.rules) if self.copper and not self._draft else None

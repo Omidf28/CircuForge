@@ -11,7 +11,8 @@ from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.auto_placement import auto_place
 from circuforge.domain.board_placement import (
-    BOARD_LAYERS, FOOTPRINTS, MAX_KEEPOUTS, BoardDocument, BoardLayout, BoardSize, Keepout, Placement,
+    BOARD_LAYERS, FOOTPRINTS, HOLE_MARGIN_MM, MAX_HOLES, MAX_KEEPOUTS,
+    BoardDocument, BoardLayout, BoardSize, Keepout, MountingHole, Placement,
     courtyard, geometry_findings, geometry_issues, load_board_document, load_layout, placed_pads,
     reference_layout, save_layout,
 )
@@ -122,10 +123,25 @@ class BoardEditor(ttk.Frame):
             button = ttk.Checkbutton(locks, text=ref, variable=variable, command=self._change_locks)
             button.pack(side="left", padx=(0, 8))
             self.lock_buttons[ref] = button
-        self.auto_button = ttk.Button(locks, text="Auto place", command=self.auto_place)
+        self.auto_button = ttk.Button(locks, text="Auto place", width=-1, command=self.auto_place)
         self.auto_button.pack(side="right")
-        self.keepout_button = ttk.Button(locks, text="Keep-outs…", command=self.open_keepouts)
+        self.keepout_button = ttk.Button(locks, text="Keep-outs…", width=-1, command=self.open_keepouts)
         self.keepout_button.pack(side="right", padx=6)
+        self.hole_button = ttk.Button(locks, text="Holes…", width=-1, command=self.open_holes)
+        self.hole_button.pack(side="right")
+        self.hole_panel = ttk.Frame(self)
+        self.hole_choice = ttk.Combobox(self.hole_panel, state="readonly", width=5)
+        self.hole_choice.pack(side="left")
+        self.hole_choice.bind("<<ComboboxSelected>>", self._select_hole)
+        self.hole_fields = {}
+        for name, label in (("x_mm", "X"), ("y_mm", "Y"), ("diameter_mm", "Ø mm")):
+            value = tk.StringVar(self)
+            self.hole_fields[name] = value
+            ttk.Label(self.hole_panel, text=label).pack(side="left", padx=(5, 2))
+            ttk.Entry(self.hole_panel, textvariable=value, width=7).pack(side="left")
+        for label, action in (("Apply", self.apply_hole), ("Delete", self.delete_hole),
+                              ("Close", self.close_holes)):
+            ttk.Button(self.hole_panel, text=label, width=-1, command=action).pack(side="left", padx=3)
         self.keepout_panel = ttk.Frame(self)
         actions = ttk.Frame(self.keepout_panel)
         actions.pack(fill="x", pady=(0, 3))
@@ -260,6 +276,15 @@ class BoardEditor(ttk.Frame):
                                     fill="#873e36", width=2, tags=("keepout",))
             canvas.create_text(*xy((k.left + k.right) / 2, (k.top + k.bottom) / 2),
                                text=f"K{i}", fill="#ffe3c7", tags=("keepout-label",))
+        for i, hole in enumerate(self.layout.holes, 1):
+            area = hole.reservation
+            x, y, r = hole.x_mm, hole.y_mm, hole.diameter_mm / 2
+            canvas.create_rectangle(*xy(area.left, area.top), *xy(area.right, area.bottom),
+                                    outline="#ffbc83", dash=(4, 2), tags=("hole-margin",))
+            canvas.create_oval(*xy(x-r, y-r), *xy(x+r, y+r), outline="#b18c58", width=2,
+                               fill="#eef1f4", tags=("mounting-hole",))
+            if 2*r*scale >= 20:
+                canvas.create_text(*xy(x, y), text=f"H{i}", fill="#243744", tags=("hole-label",))
         selected_net = self.active_net
         parts = [(part, placed_pads(part), courtyard(part)) for part in self.layout.placements]
         endpoints: dict[str, list[tuple[str, tuple[float, float]]]] = {}
@@ -423,6 +448,8 @@ class BoardEditor(ttk.Frame):
         self._set_layout(layout)
 
     def _set_layout(self, layout: BoardLayout):
+        if self.layout.holes != layout.holes or self.layout.size != layout.size:
+            self.hole_panel.pack_forget()
         if self.layout.keepouts != layout.keepouts or self.layout.size != layout.size:
             self.keepout_panel.pack_forget()
         self.keepout_button.configure(text=f"Keep-outs ({len(layout.keepouts)})…" if layout.keepouts else "Keep-outs…")
@@ -475,8 +502,67 @@ class BoardEditor(ttk.Frame):
         before = "unrouted" if result.before_mm is None else f"{result.before_mm:.2f} mm"
         self.notice.set(f"Auto place · Copper {before} → {result.after_mm:.2f} mm · Undo restores the layout.")
 
+    def open_holes(self):
+        self._end_drag()
+        self.size_panel.pack_forget()
+        self.keepout_panel.pack_forget()
+        self.hole_choice.configure(values=["New", *(f"H{i+1}" for i in range(len(self.layout.holes)))])
+        self.hole_choice.current(0)
+        self._select_hole()
+        self.hole_panel.pack(before=self.canvas, fill="x", pady=4)
+
+    def close_holes(self):
+        self.hole_panel.pack_forget()
+        self.notice.set("")
+
+    def _select_hole(self, event=None):
+        index = self.hole_choice.current()
+        for name, field in self.hole_fields.items():
+            default = "3.2" if name == "diameter_mm" else ""
+            field.set(f"{getattr(self.layout.holes[index - 1], name):g}" if index > 0 else default)
+        self.notice.set(f"Unplated hole · Centre from top left in mm · Dashed square adds {HOLE_MARGIN_MM:g} mm.")
+
+    def apply_hole(self):
+        holes = list(self.layout.holes)
+        index = self.hole_choice.current()
+        if index == 0 and len(holes) >= MAX_HOLES:
+            self.notice.set(f"Up to {MAX_HOLES} mounting holes. Select one to edit or delete.")
+            return
+        try:
+            hole = MountingHole(**{k: float(v.get()) for k, v in self.hole_fields.items()})
+        except ValueError:
+            self.notice.set("Use X and Y in mm with up to three decimals and diameter 1–8 mm with up to two.")
+            return
+        if index > 0:
+            holes[index - 1] = hole
+        else:
+            holes.append(hole)
+        self._change_holes(holes)
+
+    def delete_hole(self):
+        index = self.hole_choice.current()
+        if index <= 0:
+            self.notice.set("Select a mounting hole to delete.")
+            return
+        holes = list(self.layout.holes)
+        holes.pop(index - 1)
+        self._change_holes(holes)
+
+    def _change_holes(self, holes):
+        self._end_drag()
+        try:
+            layout = self.layout.with_holes(tuple(holes))
+        except ValueError:
+            self.notice.set("Keep hole margins inside the board and clear of other hole margins.")
+            return
+        self.close_holes()
+        if layout != self.layout:
+            self._remember(self.layout)
+            self._set_layout(layout)
+
     def open_keepouts(self):
         self._end_drag()
+        self.hole_panel.pack_forget()
         self.size_panel.pack_forget()
         choices = ["New", *(f"K{i+1}" for i in range(len(self.layout.keepouts)))]
         self.area_choice.configure(values=choices)
@@ -535,6 +621,7 @@ class BoardEditor(ttk.Frame):
 
     def open_size(self):
         self._end_drag()
+        self.hole_panel.pack_forget()
         self.close_keepouts()
         self.width_mm.set(f"{self.layout.size.width_mm:g}")
         self.height_mm.set(f"{self.layout.size.height_mm:g}")
@@ -551,7 +638,7 @@ class BoardEditor(ttk.Frame):
         try:
             updated = self.layout.resized(size, scale_centres=self.scale_centres.get())
         except ValueError:
-            self.notice.set("Resize would cut off a keep-out. Edit or delete it first.")
+            self.notice.set("Resize would cut off a keep-out or hole margin. Edit or delete it first.")
             return
         self.size_panel.pack_forget()
         self.notice.set("")
@@ -642,6 +729,7 @@ class BoardEditor(ttk.Frame):
             return
         if self.confirm_leave():
             self.size_panel.pack_forget()
+            self.hole_panel.pack_forget()
             self.keepout_panel.pack_forget()
             self.drag_offset = None
             self._drag_start = None
