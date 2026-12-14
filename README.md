@@ -22,6 +22,10 @@ Use [**Lock for Auto place**](docs/BOARD_PLACEMENT.md#lock-components-for-automa
 to keep selected positions and angles fixed. Save the JSON layout to
 restore those choices later.
 
+Choose [**RC board… → Holes…**](docs/BOARD_PLACEMENT.md#add-mounting-holes)
+to add unplated mounting holes. Open the [two-hole example](examples/rc-lowpass-holes.json)
+and turn on **Show copper** to inspect the detour around the drill margin.
+
 Choose [**RC board… → Keep-outs…**](docs/BOARD_PLACEMENT.md#reserve-space-on-both-layers)
 to reserve rectangular areas for fasteners or other mechanical constraints.
 Inspect them on both faces in the 3D preview. KiCad exports include rule areas.

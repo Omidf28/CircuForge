@@ -1,5 +1,56 @@
 # CircuForge — portable handoff
 
+## Mounting holes — 2026-12-14
+
+P8-C52 adds [Holes…](../docs/BOARD_PLACEMENT.md#add-mounting-holes)
+to the reference board editor. Use the [two-hole layout](../examples/rc-lowpass-holes.json)
+with **Show copper**. It places H1 at (13, 10) mm with a 3.2 mm drill and
+H2 at (36, 21) mm with a 2.2 mm drill. The default detour uses ten
+front segments totalling 56.064 mm. The 0.75 mm square margin is a
+design assumption. It does not establish screw or washer fit. KiCad
+receives board-only NPTH footprints with front courtyards. The extra
+copper margin is enforced locally. Use the desktop for reimport.
+
+Run `python -m pytest -q tests/unit/test_mounting_holes.py` to check
+the versioned layout, overlap handling, locked-part conflict, routing,
+drill exchange and 3D mesh. The area tests subtract the actual 48-sided
+openings on both faces. Each bore has 48 adjoining wall faces through
+the full 1.6 mm thickness. A separate local sweep checked all 701 supported
+diameters (1.00 through 8.00 mm by 0.01 mm) at (34.125, 15.378) mm.
+Each margin width and top surface area matched the expected geometry.
+The desktop PCB reader recovered each unrouted export. Only the two-hole
+example received native KiCad checks. No pixel inspection or hardware test
+is claimed.
+
+All 120 routing rule combinations produced complete front routes on
+the example. The local probe checked the distance from the track centre
+to both reservations at intervals of 0.01 mm or less, including the
+track radius and selected clearance. An additional 96 placement probes
+combined the eight lock sets with three built-in profiles and four H1
+centres. At the original H1 position, 21 routes shortened and three
+remained unchanged. With H1 centred on R1, J1 or C1, 36 drafts were
+repaired and 36 remained unrouted because the conflicting part was
+locked. Both drills and all locked poses stayed fixed throughout.
+
+In [run 49237266891](https://github.com/Omidf28/CircuForge/actions/runs/49237266891)
+all 87 project and 38 withdrawn board checks passed. KiCad 9.0.9
+confirmed the two non-plated drills, sizes, centres and absence of net
+assignments before and after saving. The unrouted board reimported
+successfully. The routed default example had five footprint library
+warnings per report and no errors, opens or schematic parity issues.
+The [routed sample](https://github.com/Omidf28/CircuForge/actions/runs/49237266891/artifacts/16727467182)
+named `rerouted-holes.zip` matched the local desktop ZIP byte for byte.
+The 24 previous generated projects stayed identical. The native return
+fixture differed only in UUIDs.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49237266891/artifacts/16727956484)
+from 56ba2f8 passed fresh installation and upgrade from 0.4.51.
+ZIP SHA-256 `56a52363cca4c42dc5027c3544707e6ae7db14281f5cfbd995a5ac1392c95796`,
+seven payload hashes and 68 runtime files matched. All 60 local
+withdrawn GUI checks passed with RuntimeWarning treated as an error.
+The downloaded wheel passed all 38 withdrawn board checks. The local core
+suite passed 998 tests with two warnings (FastAPI and Pydantic).
+
 ## Two-layer keep-outs — 2026-12-13
 
 P8-C51 adds [Keep-outs…](../docs/BOARD_PLACEMENT.md#reserve-space-on-both-layers)

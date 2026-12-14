@@ -2560,6 +2560,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 536567a in run 49144793346. Passed 976 core, 59 withdrawn GUI and 37 downloaded-wheel checks. All 120 profiles routed the example. In 96 placement cases, 33 remained unrouted. Native KiCad DRC, parity, resave, placement import, Windows installation and upgrade passed.
 
+#### P8-C52 · Codex · Add unplated mounting holes to the reference board
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Reserve a fixed square margin around each editable drill during placement and routing on both faces.
+
+**Deliverable:** Hole editor, drilled substrate preview, v6 persistence, KiCad NPTH footprints and a two-hole example.
+
+**Acceptance:** Verify drill geometry, clearance, lock conflicts, mesh openings, native save and reimport, DRC, schematic parity and Windows packaging.
+
+**Depends on:** P8-C51
+
+**Evidence:** Accepted 56ba2f8 in run 49237266891. Passed 998 core, 60 withdrawn GUI and 38 downloaded-wheel checks. All 701 diameters round-tripped locally. In 96 placement probes 36 locked conflicts remained unrouted. Native KiCad verified two NPTH drills before and after saving. Fresh installation and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

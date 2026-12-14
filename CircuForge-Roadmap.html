@@ -3029,6 +3029,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 536567a in run 49144793346. Passed 976 core, 59 withdrawn GUI and 37 downloaded-wheel checks. All 120 profiles routed the example. In 96 placement cases, 33 remained unrouted. Native KiCad DRC, parity, resave, placement import, Windows installation and upgrade passed."
+        },
+        {
+          "id": "P8-C52",
+          "owner": "Codex",
+          "title": "Add unplated mounting holes to the reference board",
+          "action": "Reserve a fixed square margin around each editable drill during placement and routing on both faces.",
+          "deliverable": "Hole editor, drilled substrate preview, v6 persistence, KiCad NPTH footprints and a two-hole example.",
+          "acceptance": "Verify drill geometry, clearance, lock conflicts, mesh openings, native save and reimport, DRC, schematic parity and Windows packaging.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C51"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 56ba2f8 in run 49237266891. Passed 998 core, 60 withdrawn GUI and 38 downloaded-wheel checks. All 701 diameters round-tripped locally. In 96 placement probes 36 locked conflicts remained unrouted. Native KiCad verified two NPTH drills before and after saving. Fresh installation and upgrade passed."
         }
       ]
     }

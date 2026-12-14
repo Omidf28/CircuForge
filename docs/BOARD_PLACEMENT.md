@@ -137,8 +137,8 @@ saved design. Open the JSON with **Open layout…** to restore it.
 At 40 × 25 mm, default settings keep the original v1 file format.
 Older v1 layouts always restore defaults. Other routing settings use v2.
 Custom dimensions without locks use v3 and preserve all four routing settings.
-Layouts with placement locks use v4 unless keep-outs require v5.
-Both formats include size and routing settings.
+Layouts with placement locks use v4 unless keep-outs require v5 or
+mounting holes require v6. These formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
@@ -191,6 +191,40 @@ removing the last lock restores the applicable v1–v3 save format. KiCad export
 resulting positions and rotations. The automatic placement checkboxes
 are local to CircuForge and a KiCad import starts with all parts free.
 
+## Add mounting holes
+
+Open [the example](../examples/rc-lowpass-holes.json) with **Open layout…**
+or add two holes to the original board as follows.
+
+1. Choose **RC board… → Holes… → New**. Enter centre X **13**, Y **10**
+   and diameter **3.2** in mm, then click **Apply**.
+2. Repeat with X **36**, Y **21** and diameter **2.2**. Coordinates start
+   at the upper left. X increases to the right and Y increases downward.
+3. Turn on **Show copper** and open **3D preview…**. The two openings
+   pass through the substrate. Each bore has 48 facets in the preview.
+   KiCad receives a circular drill at the specified diameter.
+4. Select **H1** or **H2** under **Holes…** to change the centre or
+   diameter, or choose **Delete**. Deleting a hole renumbers the others.
+   **Undo** and **Redo** restore a whole change at once.
+
+Up to eight holes are supported. Use 1–8 mm diameters with up to two
+decimal places and centre coordinates with up to three. Each dashed
+square adds 0.75 mm beyond the hole on all sides. These squares must
+fit inside the outline and cannot overlap one another. They stay fixed
+when scaling component centres. Placement checks use the full square,
+and tracks and vias on either layer must also clear it by the routing
+clearance. A draft conflict blocks board export. Verify screw heads and
+washers separately. Use a larger **Keep-outs…** rectangle if needed.
+
+**Save layout as…** preserves holes with locks, keep-outs and routing
+settings. Removing the last hole restores the applicable v1–v5 format.
+KiCad exports use unconnected board-only non-plated through-hole (NPTH)
+footprints with a front courtyard showing the square. The routing margin
+is enforced in CircuForge. It does not create a KiCad copper rule area.
+The desktop can reimport these footprints from an unrouted reference
+board. Keep their references consecutive from H1 and use zero rotation.
+The separate pcbnew placement script expects the original three parts.
+
 ## Reserve space on both layers
 
 For a working example, choose **Open layout…** and select
@@ -225,7 +259,7 @@ The router includes the track or via radius and the current clearance
 on both copper layers. It checks diagonal shortcuts against the same
 rectangles. Save the layout as JSON to preserve the rectangles, locks
 and routing settings together. Removing the final keep-out restores
-the applicable v1–v4 save format.
+the applicable v1–v4 save format when there are no holes.
 
 Both PCB and project exports include KiCad rule areas that prohibit
 tracks, vias, pads, copper pours and footprints on F.Cu and B.Cu.

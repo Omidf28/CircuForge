@@ -1,6 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-13)
+## Current continuation (2026-12-14)
+
+**RC board… → Holes…** adds up to eight circular NPTH mounting holes
+to v6 layouts. Each square reservation extends 0.75 mm beyond the bore.
+Keep these separate from user rectangles. KiCad exports use board-only
+footprints. Run `python -m pytest -q tests/unit/test_mounting_holes.py`.
 
 **Keep-outs…** reserves up to eight board-relative rectangles on both
 layers. Preserve them in v5 layouts, reports and KiCad rule areas.
