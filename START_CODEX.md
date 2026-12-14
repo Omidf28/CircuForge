@@ -2,6 +2,12 @@
 
 ## Current continuation (2026-12-14)
 
+Use **Size & shape…** for a closed polygon with 3–64 vertices. Rounded
+corners use 12 chords per quarter. Preserve the same boundary in the
+router, 2D and 3D views, comparisons and KiCad Edge.Cuts. V7 layouts
+store the polygon in size.vertices. Run
+`python -m pytest -q tests/unit/test_board_outline.py`.
+
 **RC board… → Holes…** adds up to eight circular NPTH mounting holes
 to v6 layouts. Each square reservation extends 0.75 mm beyond the bore.
 Keep these separate from user rectangles. KiCad exports use board-only
@@ -22,7 +28,7 @@ the active routing rules. A successful placement enables copper preview
 and adds a single undo step. See docs/BOARD_PLACEMENT.md for the search
 limits and J1 anchoring policy.
 
-Use **RC board… → Size…** to set each side to 10–100 mm. **Scale centres**
+Use **RC board… → Size & shape…** to set each side to 10–100 mm. **Scale centres**
 is optional. Resized layouts use v3 JSON. Use `--layout` and `--autoroute`
 for a routed project with a custom outline. See docs/BOARD_PLACEMENT.md.
 

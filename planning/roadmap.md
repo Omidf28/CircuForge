@@ -2574,6 +2574,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted 56ba2f8 in run 49237266891. Passed 998 core, 60 withdrawn GUI and 38 downloaded-wheel checks. All 701 diameters round-tripped locally. In 96 placement probes 36 locked conflicts remained unrouted. Native KiCad verified two NPTH drills before and after saving. Fresh installation and upgrade passed.
 
+#### P8-C53 · Codex · Edit polygonal board boundaries in the RC desktop
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Use one validated outline for placement, routing, 2D and 3D geometry, comparison and KiCad exchange.
+
+**Deliverable:** Rounded and L-shaped presets, draggable corners, v7 persistence and three editable examples.
+
+**Acceptance:** Reject crossing edges, preserve drill margins, check narrow notches and mesh area, then verify native Edge.Cuts, DRC, reimport and Windows installation.
+
+**Depends on:** P8-C52
+
+**Evidence:** Accepted 8da3026 in run 49268136269. Passed 1027 core, 63 withdrawn GUI and 41 downloaded-wheel checks. All 360 example routes cleared the boundary. Four separate via-profile trials remained unrouted. Three outlines passed native KiCad checks before and after saving. Fresh installation and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

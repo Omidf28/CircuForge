@@ -138,7 +138,8 @@ At 40 × 25 mm, default settings keep the original v1 file format.
 Older v1 layouts always restore defaults. Other routing settings use v2.
 Custom dimensions without locks use v3 and preserve all four routing settings.
 Layouts with placement locks use v4 unless keep-outs require v5 or
-mounting holes require v6. These formats include size and routing settings.
+mounting holes require v6. Polygon outlines require v7, including when
+locks, keep-outs or holes are present. These formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
@@ -217,7 +218,8 @@ clearance. A draft conflict blocks board export. Verify screw heads and
 washers separately. Use a larger **Keep-outs…** rectangle if needed.
 
 **Save layout as…** preserves holes with locks, keep-outs and routing
-settings. Removing the last hole restores the applicable v1–v5 format.
+settings. On a rectangular board without custom vertices, removing the
+last hole restores the applicable v1–v5 format.
 KiCad exports use unconnected board-only non-plated through-hole (NPTH)
 footprints with a front courtyard showing the square. The routing margin
 is enforced in CircuForge. It does not create a KiCad copper rule area.
@@ -259,7 +261,7 @@ The router includes the track or via radius and the current clearance
 on both copper layers. It checks diagonal shortcuts against the same
 rectangles. Save the layout as JSON to preserve the rectangles, locks
 and routing settings together. Removing the final keep-out restores
-the applicable v1–v4 save format when there are no holes.
+the applicable v1–v4 save format when there are no holes or custom vertices.
 
 Both PCB and project exports include KiCad rule areas that prohibit
 tracks, vias, pads, copper pours and footprints on F.Cu and B.Cu.
@@ -267,15 +269,55 @@ The desktop can import these rectangles from an unrouted board.
 Partial restrictions, arbitrary polygons, filled copper and routed
 boards are outside the placement import format.
 
+## Edit the board outline
+
+Open **RC board… → Size & shape…**. Choose an outline and press **Apply**.
+For a quick example, use **Open layout…** to load one of these files.
+
+| Example | How to reproduce it on a 40 × 25 mm board |
+| --- | --- |
+| [Rounded](../examples/rc-outline-rounded.json) | Choose **Rounded** and enter a 4 mm radius. |
+| [L-shaped](../examples/rc-outline-l.json) | Choose **L · Bottom right** and enter cut width 10 and height 8 mm. |
+| [Notched](../examples/rc-outline-notch.json) | Open this eight-corner outline and enable **Show copper** to inspect the detour below the notch. |
+
+**Rounded** uses 12 straight segments per quarter turn, with coordinates
+rounded to 0.001 mm. KiCad receives the same segments. Use a radius of
+at least 0.5 mm and less than half the shorter side. For an L shape,
+choose any corner. Keep both cut dimensions smaller than the corresponding
+board dimensions. **Rectangle** removes the custom vertices.
+
+Choose **Edit edges** to work directly on the canvas. Drag an amber corner
+to move it or drag a cyan midpoint to add a corner. Midpoints appear on
+edges at least 24 screen pixels long. Right-click a corner to remove it.
+Each valid release takes effect immediately. Use **Undo** or **Redo**
+for individual edits and **Close** to return to moving parts. The grid
+applies to drag coordinates. **Esc** cancels an uncommitted drag.
+
+Keep one closed loop with 3–64 corners spanning the width and height.
+Edges must be at least 0.05 mm long. Self-intersections, touching edges,
+redundant collinear corners and cuts through a keep-out or drill margin
+are rejected. A cut through a component courtyard leaves a flagged draft.
+Move the part or try **Auto place** before exporting. Diagonal shortcuts
+require room for the entire segment bounding box and edge margin. This
+conservative check can retain bends near an inside corner.
+
+The desktop accepts one closed chain of straight KiCad **Edge.Cuts**
+lines in an unrouted reference board. Individual lines can be reversed
+or reordered. Arcs, multiple loops and internal cut-outs are unsupported.
+Use the desktop for polygon import. The separate pcbnew placement script
+expects a rectangular outline.
+
 ## Resize the board
 
-Click **Size…** beside **Show copper**, enter width and height in mm
+Click **Size & shape…** beside **Show copper**, enter width and height in mm
 and click **Apply**. Each side supports 10 to 100 mm with up to three
 decimal places. These limits bound the routing grid. The two copper
 layers, 1.6 mm illustrated thickness and upper-left origin stay fixed.
 The title shows the applied dimensions.
 
-By default, changing size keeps absolute footprint positions. Enable
+**Keep shape** scales the current outline along each axis. Unequal
+scaling also stretches rounded corners. Select **Rounded** again to
+set a new uniform radius. Changing size keeps absolute footprint positions by default. Enable
 **Scale centres** to move unlocked pad centroids proportionally in X and Y.
 For unlocked J1 this moves the middle pin proportionally. Each moved courtyard stays
 at least 0.5 mm inside the edges in this mode. The packages, pin pitch,
@@ -476,7 +518,8 @@ in the ZIP.
 
 The desktop accepts the reference formats emitted by CircuForge and
 KiCad 9. It caps the archive at 4 MiB and each input PCB at 1 MiB. It
-checks for a single supported rectangle from (0, 0) to (width, height), copper layers,
+checks for one supported rectangular or polygon outline with bounds
+from (0, 0) to (width, height), copper layers,
 reference footprints, values, pad geometry and net assignments. Rotation
 must be a quarter turn. The import checks run before the editor asks
 whether to save or discard a previously edited layout.

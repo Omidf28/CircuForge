@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## Editable board outlines — 2026-12-14
+
+P8-C53 adds [Size & shape…](../docs/BOARD_PLACEMENT.md#edit-the-board-outline)
+with four L orientations, a rounded preset and direct corner editing.
+The editor and KiCad share a single closed polygon of 3–64 vertices
+with 0.001 mm coordinates. Rounded corners use 12 chords per quarter.
+Custom layouts use v7. The separate pcbnew import script remains
+rectangular. Use the desktop to reopen unrouted polygon boards.
+
+| Example | Vertices | Default segments | Length (mm) | Minimum track edge gap over 120 settings (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| [Rounded](../examples/rc-outline-rounded.json) | 52 | 8 | 53.149 | 6.750 |
+| [L-shaped](../examples/rc-outline-l.json) | 6 | 8 | 53.149 | 3.873 |
+| [Notched](../examples/rc-outline-notch.json) | 8 | 11 | 58.003 | 0.500 |
+
+All 360 combinations of these layouts and the supported routing
+settings completed on the front. An independent local check compared
+every segment against all outline edges, including the track radius.
+Only the defaults received native checks. A separate probe applied nine
+outlines to a via-dependent placement with a drill and a keep-out.
+Five outlines failed placement geometry. Of twelve profile trials on
+the remaining four, eight completed with one via and four remained
+unrouted. Conservative edge and shortcut checks can retain bends or
+miss a feasible route.
+
+Run `python -m pytest -q tests/unit/test_board_outline.py` for 29
+regressions. The local core passed 1,027 tests with two warnings
+(FastAPI and Pydantic). All 63 withdrawn GUI tests passed with
+RuntimeWarning treated as an error. No visible window was tested.
+
+In [run 49268136269](https://github.com/Omidf28/CircuForge/actions/runs/49268136269)
+all 90 project and 41 withdrawn board checks passed. KiCad 9.0.9
+preserved the edge endpoints, accepted the routed boards and saved
+unrouted boards that reimported correctly. Each of six reports had
+three footprint library warnings, no errors, opens or parity issues.
+All three [routed projects](https://github.com/Omidf28/CircuForge/actions/runs/49268136269/artifacts/16741297185)
+matched the local desktop exports byte for byte. All 25 earlier generated
+projects stayed identical. The native return fixture differed only in UUIDs.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49268136269/artifacts/16740817917)
+from 8da3026 passed fresh installation and upgrade from 0.4.51.
+ZIP SHA-256 `10db8d735bb7cafa944b75108f9430a2ee4850bf9cfb41ee0570bb7eb861584c`,
+seven payload hashes and 70 runtime files matched. The downloaded wheel
+passed 41 withdrawn board checks.
+
 ## Mounting holes — 2026-12-14
 
 P8-C52 adds [Holes…](../docs/BOARD_PLACEMENT.md#add-mounting-holes)

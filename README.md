@@ -30,8 +30,11 @@ Choose [**RC board… → Keep-outs…**](docs/BOARD_PLACEMENT.md#reserve-space-
 to reserve rectangular areas for fasteners or other mechanical constraints.
 Inspect them on both faces in the 3D preview. KiCad exports include rule areas.
 
-Choose [**RC board… → Size…**](docs/BOARD_PLACEMENT.md#resize-the-board)
-to resize the rectangular board. Keep the coordinates or enable
+Choose [**RC board… → Size & shape…**](docs/BOARD_PLACEMENT.md#edit-the-board-outline)
+to set a radius, cut out a corner or drag individual edges. Try the
+[rounded](examples/rc-outline-rounded.json), [L-shaped](examples/rc-outline-l.json)
+or [notched](examples/rc-outline-notch.json) layouts with **Open layout…**.
+When resizing, keep the coordinates or enable
 **Scale centres** to move parts proportionally. Choose **Show copper** to inspect
 the copper in 2D and **3D preview…**. Zoom in to see the 0805 resistor
 and capacitor with metal end caps. Orbit underneath to see the header
