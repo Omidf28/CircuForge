@@ -1,0 +1,174 @@
+"""Continuous clearance and connectivity checks for hand-edited RC copper."""
+
+from collections import defaultdict
+from math import dist
+
+from circuforge.domain.board_outline import edges
+from circuforge.domain.board_placement import BoardLayout, ManualCopper, Track, geometry_issues, placed_pads
+from circuforge.domain.board_routing import RoutingRules, Trace, Via
+
+
+def point_gap(p, a, b):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    if dx == dy == 0:
+        return dist(p, a)
+    t = ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / (dx*dx + dy*dy)
+    t = min(1., max(0., t))
+    return dist(p, (a[0]+t*dx, a[1]+t*dy))
+
+
+def segment_gap(a, b, c, d):
+    def side(p, q, r):
+        return (q[0]-p[0])*(r[1]-p[1]) - (q[1]-p[1])*(r[0]-p[0])
+
+    if side(a, b, c)*side(a, b, d) < 0 and side(c, d, a)*side(c, d, b) < 0:
+        return 0.
+    return min(point_gap(a, c, d), point_gap(b, c, d), point_gap(c, a, b), point_gap(d, a, b))
+
+
+def _box_gap(a, b, corners):
+    (left, top), _, (right, bottom), _ = corners
+    if left <= a[0] <= right and top <= a[1] <= bottom:
+        return 0.
+    return min(segment_gap(a, b, p, q) for p, q in edges(corners))
+
+
+def pins(layout):
+    return {f"{part.ref}.{i}": pad for part in layout.placements
+            for i, pad in enumerate(placed_pads(part), 1)}
+
+
+def _corners(pad):
+    x, y = pad.x_mm, pad.y_mm
+    dx, dy = pad.width_mm/2, pad.height_mm/2
+    return ((x-dx, y-dy), (x+dx, y-dy), (x+dx, y+dy), (x-dx, y+dy))
+
+
+def _warning(label, gap, required):
+    if gap < required - 1e-9:
+        return f"{label} · clearance {max(0, gap):.3f} mm < {required:.3f} mm"
+    return ""
+
+
+def _boundary(layout, a, b, radius, clearance):
+    # A centreline starting inside cannot leave a simple polygon without
+    # intersecting an edge. Check the entire segment, even between grid points.
+    edge = min(segment_gap(a, b, p, q) for p, q in edges(layout.size.perimeter))
+    if not layout.size.contains((a[0]-radius, a[1]-radius, a[0]+radius, a[1]+radius)):
+        return "Copper outside the board outline"
+    if warning := _warning("Board edge", edge-radius, .5):
+        return warning
+    for i, area in enumerate(layout.exclusions, 1):
+        hole = i - len(layout.keepouts)
+        label = f"H{hole} margin" if hole > 0 else f"Keep-out {i}"
+        if warning := _warning(label, _box_gap(a, b, area.corners)-radius, clearance):
+            return warning
+    return ""
+
+
+def clearance_issue(layout: BoardLayout, copper: ManualCopper, rules: RoutingRules) -> str:
+    """Report the first conflict. Pad rectangles conservatively bound rounded corners."""
+    if issues := geometry_issues(layout):
+        return issues[0]
+    pads = pins(layout)
+    gap, half = rules.clearance_mm, rules.width_mm/2
+    for name, pad in pads.items():
+        corners = _corners(pad)
+        if not layout.size.contains((*corners[0], *corners[2]), .5):
+            return f"Keep {name} at least 0.5 mm from the board edge."
+    if copper.via:
+        if not rules.allow_via:
+            return "The active profile does not allow a via."
+        net, centre = copper.via
+        radius = rules.via_mm/2
+        if issue := _boundary(layout, centre, centre, radius, gap):
+            return issue
+        for name, pad in pads.items():
+            if issue := _warning(f"Via to {name}", _box_gap(centre, centre, _corners(pad))-radius, gap):
+                return issue
+    for i, track in enumerate(copper.tracks):
+        a, b = track.start, track.end
+        if dist(a, b) < .001:
+            return "Use distinct track endpoints at least 0.001 mm apart."
+        if issue := _boundary(layout, a, b, half, gap):
+            return issue
+        for name, pad in pads.items():
+            if pad.net == track.net or (track.layer == "B.Cu" and not pad.drill_mm):
+                continue
+            if issue := _warning(f"{track.net} to {name}", _box_gap(a, b, _corners(pad))-half, gap):
+                return issue
+        if copper.via and copper.via[0] != track.net:
+            if issue := _warning(f"{track.net} to via", point_gap(copper.via[1], a, b)-half-rules.via_mm/2, gap):
+                return issue
+        for other in copper.tracks[:i]:
+            if other.layer != track.layer:
+                continue
+            if other.net == track.net:
+                if {a, b} == {other.start, other.end}:
+                    return f"Duplicate {track.net} segment"
+                continue
+            space = segment_gap(a, b, other.start, other.end) - rules.width_mm
+            if issue := _warning(f"{track.net} to {other.net}", space, gap):
+                return issue
+    return ""
+
+
+def on_pad(point, pad):
+    # Automatic grid endpoints can be up to 0.125 mm away on each axis.
+    return dist(point, (pad.x_mm, pad.y_mm)) <= .2
+
+
+def net_issue(layout: BoardLayout, copper: ManualCopper, net: str) -> str:
+    """Require one connected, terminated graph per net with explicit layer transitions."""
+    terminals = {key: p for key, p in pins(layout).items() if p.net == net}
+    graph = defaultdict(set)
+
+    def link(a, b):
+        graph[a].add(b)
+        graph[b].add(a)
+
+    for t in copper.tracks:
+        if t.net == net:
+            link((t.layer, t.start), (t.layer, t.end))
+    if copper.via and copper.via[0] == net:
+        centre = copper.via[1]
+        link(("F.Cu", centre), ("B.Cu", centre))
+    for node in list(graph):
+        layer, p = node
+        for pin, pad in terminals.items():
+            if (layer == "F.Cu" or pad.drill_mm) and on_pad(p, pad):
+                link(node, pin)
+        if len(graph[node]) < 2:
+            return f"{net} has a loose end on {layer}."
+    start = next(iter(terminals))
+    seen, pending = set(), [start]
+    while pending:
+        node = pending.pop()
+        if node not in seen:
+            seen.add(node)
+            pending.extend(graph[node] - seen)
+    if not terminals.keys() <= seen or graph.keys() != seen:
+        return f"{net} is incomplete. Connect all its pads."
+    return ""
+
+
+def check_copper(layout, copper, rules):
+    if issue := clearance_issue(layout, copper, rules):
+        return issue
+    for net in ("VIN", "VOUT", "GND"):
+        if issue := net_issue(layout, copper, net):
+            return issue
+    return ""
+
+
+def snapshot(route):
+    return ManualCopper(tracks=tuple(Track(net=t.net, start=t.start, end=t.end, layer=t.layer)
+                                     for t in route.traces),
+                        via=(route.vias[0].net, route.vias[0].centre) if route.vias else None)
+
+
+def geometry(copper, rules):
+    traces = tuple(Trace(f"manual:{i}", t.net, t.start, t.end, rules.width_mm, t.layer)
+                   for i, t in enumerate(copper.tracks))
+    vias = (Via(*copper.via, rules.via_mm),) if copper.via else ()
+    return traces, vias

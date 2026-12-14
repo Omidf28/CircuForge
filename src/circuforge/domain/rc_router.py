@@ -15,6 +15,7 @@ from circuforge.domain.board_routing import (
     DEFAULT_RULES, TRACK_WIDTHS, RoutingRules, Trace, Via, reference_traces, supports_reference_route,
 )
 from circuforge.domain.trace_shortcuts import shorten_traces
+from circuforge.domain.manual_routing import check_copper, geometry
 
 Cell = tuple[int, int]
 _STEP = 0.25
@@ -192,9 +193,25 @@ def _score(route: Route) -> float:
     return length + _STEP * len(route.traces)
 
 
+def display_route(layout: BoardLayout, rules: RoutingRules) -> Route:
+    """Show unfinished copper in the editor only. Export always calls route_layout."""
+    route = route_layout(layout, rules=rules)
+    if route.error and layout.copper is not None:
+        traces, vias = geometry(layout.copper, rules)
+        return Route(traces, route.error, vias)
+    return route
+
+
 @lru_cache(maxsize=32)
 def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, allow_via: bool = True) -> Route:
     """Return a complete route or an explanation. Never expose a partial net."""
+    if layout.copper is not None:
+        if layout.copper.via and not allow_via:
+            return Route(error="Manual copper requires a via.")
+        if issue := check_copper(layout, layout.copper, rules):
+            return Route(error=issue)
+        traces, vias = geometry(layout.copper, rules)
+        return Route(traces, vias=vias)
     if (rules.width_mm, rules.clearance_mm) == (.25, .25) and supports_reference_route(layout):
         return Route(reference_traces(layout))
     if issues := geometry_issues(layout):

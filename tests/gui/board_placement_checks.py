@@ -281,6 +281,132 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+def _route_mouse(editor, monkeypatch):
+    monkeypatch.setattr(editor, "_transform", lambda: (14, 20, 20))
+    editor.router.toggle.invoke()
+
+    def event(x, y):
+        return SimpleNamespace(x=x*14+20, y=y*14+20)
+
+    def click(x, y):
+        editor._start_drag(event(x, y))
+        editor._end_drag(event(x, y))
+    return event, click
+
+
+def test_manual_copper_live_clearance_undo_reopen_and_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    initial = editor.layout
+    event, click = _route_mouse(editor, monkeypatch)
+    view.update_idletasks()
+    assert editor.router.bar.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+    assert editor.router.toggle.master.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+    click(7, 9)
+    editor.router.motion(event(12, 11.4))
+    assert editor.canvas.find_withtag("conflict") and "clearance" in editor.notice.get()
+    click(12, 11.4)
+    assert len(editor.router.path) == 1 and not editor.has_changes
+    click(7, 11.54)
+    assert "VOUT" in editor.notice.get() and not editor.has_changes
+    editor.export_routed_project()
+    assert "cancel" in editor.notice.get()
+    editor.router.motion(event(9, 7))
+    assert editor.canvas.find_withtag("clear") and "Clearance OK" in editor.notice.get()
+    click(9, 7)
+    click(16.0875, 7)
+    # Off-grid routing uses the same 0.01 mm pointer precision as placement.
+    assert editor.router.path[-1] == (16.09, 7)
+    click(18.0875, 9)
+    view.update_idletasks()
+    edited = editor.layout
+    assert view.layout == edited and editor.has_changes and "All pads" in editor.geometry_notice.get()
+    assert len(edited.copper.tracks) == len(editor.canvas.find_withtag("trace")) == 9
+    assert sum(c.get_label() == "F.Cu VIN" for c in view.axes.collections) == 3
+    archive = tmp_path / "manual.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert b"(start 9 7) (end 16.09 7)" in bundle.read("rc-lowpass.kicad_pcb")
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / "rerouted-manual.zip").read_bytes()
+    editor.undo()
+    assert editor.layout == initial and not editor.has_changes
+    editor.redo()
+    assert editor.layout == edited
+    path = tmp_path / "manual.json"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(path))
+    assert editor.save_layout()
+    editor.router.reset()
+    assert editor.layout == initial
+    monkeypatch.setattr(messagebox, "askyesnocancel", lambda *args, **kwargs: False)
+    monkeypatch.setattr(filedialog, "askopenfilename", lambda **kwargs: str(path))
+    editor.open_layout()
+    assert editor.layout == view.layout == edited and not editor.has_changes
+
+
+def test_manual_copper_draw_rear_via_and_edit(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    event, click = _route_mouse(editor, monkeypatch)
+    click(26, 15.95)
+    click(23, 18)
+    editor.router.via()
+    assert editor.router.via_point == (23, 18)
+    click(7, 14.08)
+    view.update_idletasks()
+    assert editor.layout.copper.via == ("GND", (23, 18))
+    assert editor.canvas.find_withtag("B.Cu") and "B.Cu" in view.net_notice.get()
+    archive = tmp_path / "manual-via.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert b"(via (at 23 18)" in bundle.read("rc-lowpass.kicad_pcb")
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / "rerouted-manual-via.zip").read_bytes()
+    editor._start_drag(event(15, 16.04))
+    editor._drag(event(15, 20))
+    editor._end_drag(event(15, 20))
+    rear = [t for t in editor.layout.copper.tracks if t.layer == "B.Cu"]
+    assert len(rear) == 2 and rear[0].end == rear[1].start == (15, 20)
+
+
+def test_manual_copper_drag_bend_delete_and_cancel(board_scene, monkeypatch):
+    editor, view, _ = board_scene
+    event, click = _route_mouse(editor, monkeypatch)
+    before = editor.layout
+    editor._start_drag(event(12, 9))
+    editor._drag(event(12, 12))
+    assert editor.canvas.find_withtag("conflict")
+    editor._end_drag(event(12, 12))
+    assert editor.layout == before and not editor.has_changes
+    for a, b in [((12, 9), (12, 7)), ((12, 7), (13, 6))]:
+        editor._start_drag(event(*a))
+        editor._drag(event(*b))
+        editor._end_drag(event(*b))
+        assert editor.layout == view.layout and len(editor.layout.copper.tracks) == 8
+        assert editor.layout.copper.tracks[0].end == b == editor.layout.copper.tracks[1].start
+    editor._remove_corner(event(13, 6))
+    assert len(editor.layout.copper.tracks) == 7
+    editor.router.blank()
+    assert "incomplete" in editor.geometry_notice.get()
+    click(7, 9)
+    click(9, 7)
+    editor.router.back()
+    assert editor.router.path == [(7, 9)]
+    editor._escape()
+    assert not editor.router.path and not editor.layout.copper.tracks
+    click(7, 9)
+    click(18.0875, 9)
+    editor.export_routed_project()
+    assert "incomplete" in editor.notice.get()
+    editor.auto_place()
+    assert "Manual copper" in editor.notice.get()
+    editor.selected_net.set("VIN")
+    editor.router.clear_net()
+    assert not editor.layout.copper.tracks
+    editor.router.toggle.invoke()
+    assert not editor.router.enabled.get()
+
+
 @pytest.mark.parametrize("mode,name", [("Rounded", "rounded"), ("L · Bottom right", "l")])
 def test_outline_preview_export_and_undo(board_scene, tmp_path, monkeypatch, mode, name):
     editor, view, _ = board_scene

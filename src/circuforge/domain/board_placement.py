@@ -166,6 +166,30 @@ class MountingHole(Model):
                        right=round(self.x_mm+r, 3), bottom=round(self.y_mm+r, 3))
 
 
+Net = Literal["VIN", "VOUT", "GND"]
+CopperAxis = Annotated[float, Field(strict=True, ge=0, le=100, multiple_of=.000001, allow_inf_nan=False)]
+CopperPoint = tuple[CopperAxis, CopperAxis]
+MAX_TRACKS = 64
+
+
+class Track(Model):
+    net: Net
+    start: CopperPoint
+    end: CopperPoint
+    layer: Literal["F.Cu", "B.Cu"] = "F.Cu"
+
+
+class ManualCopper(Model):
+    """A complete snapshot, possibly still in progress. Widths come from the board rules."""
+
+    tracks: Annotated[tuple[Track, ...], Field(max_length=MAX_TRACKS)] = ()
+    via: tuple[Net, CopperPoint] | None = None
+
+    def without(self, net: Net) -> "ManualCopper":
+        return ManualCopper(tracks=tuple(t for t in self.tracks if t.net != net),
+                            via=None if self.via and self.via[0] == net else self.via)
+
+
 class BoardLayout(Model):
     schema_version: Literal["circuforge-rc-board-v1"] = "circuforge-rc-board-v1"
     design: Literal["reference-rc-lowpass"] = "reference-rc-lowpass"
@@ -174,6 +198,7 @@ class BoardLayout(Model):
     locked: Annotated[tuple[Ref, ...], Field(max_length=3)] = ()
     keepouts: Annotated[tuple[Keepout, ...], Field(max_length=MAX_KEEPOUTS)] = ()
     holes: Annotated[tuple[MountingHole, ...], Field(max_length=MAX_HOLES)] = ()
+    copper: ManualCopper | None = None
 
     @property
     def exclusions(self) -> tuple[Keepout, ...]:
@@ -197,6 +222,8 @@ class BoardLayout(Model):
             data.pop("keepouts", None)
         if not self.holes:
             data.pop("holes", None)
+        if self.copper is None:
+            data.pop("copper", None)
         return data
 
     @model_validator(mode="after")
@@ -224,6 +251,9 @@ class BoardLayout(Model):
 
     def with_holes(self, holes: tuple[MountingHole, ...]) -> "BoardLayout":
         return self._updated(holes=holes)
+
+    def with_copper(self, copper: ManualCopper | None) -> "BoardLayout":
+        return self._updated(copper=copper)
 
     def with_keepouts(self, areas: tuple[Keepout, ...]) -> "BoardLayout":
         return self._updated(keepouts=areas)
@@ -278,7 +308,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v7 layouts, requiring an explicit version for each extension."""
+    """Read v1–v8 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -290,6 +320,17 @@ def load_board_document(path: Path) -> BoardDocument:
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
     size = raw.get("size") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v8":
+        if not isinstance(raw.get("copper"), dict) or not isinstance(raw["copper"].get("tracks"), list):
+            raise ValueError("Expected manual tracks in the v8 layout")
+        if not isinstance(size, dict):
+            raise ValueError("Expected board dimensions in the v8 layout")
+        version = next((f"circuforge-rc-board-v{n}" for key, n in
+                        (("holes", 6), ("keepouts", 5), ("locked", 4)) if key in raw), "circuforge-rc-board-v3")
+        if "vertices" in size:
+            version = "circuforge-rc-board-v7"
+    elif isinstance(raw, dict) and "copper" in raw:
+        raise ValueError("Manual tracks require a v8 layout")
     if version == "circuforge-rc-board-v7":
         if not isinstance(size, dict) or not isinstance(size.get("vertices"), list) or not size["vertices"]:
             raise ValueError("Expected a board outline in the v7 layout")
@@ -335,7 +376,11 @@ def load_layout(path: Path) -> BoardLayout:
 
 def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.exclusions:
+    if layout.copper is not None:
+        document = layout.model_dump(mode="json")
+        document.update(schema_version="circuforge-rc-board-v8", size=layout.size.model_dump(), routing=asdict(rules))
+        content = json.dumps(document, separators=(",", ":"), allow_nan=False)
+    elif rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.exclusions:
         content = layout.model_dump_json(indent=2)
     else:
         document = layout.model_dump(mode="json")
@@ -347,6 +392,8 @@ def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAUL
             version = "v7"
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
+    if len(content.encode("utf-8")) + 1 > MAX_LAYOUT_BYTES:
+        raise ValueError("Board layout exceeds the input size limit")
     write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")
 
 

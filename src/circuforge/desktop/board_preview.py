@@ -21,7 +21,7 @@ from circuforge.domain.board_placement import (
     BoardLayout, Bounds, Pad, Placement, courtyard, geometry_findings, placed_pads,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
-from circuforge.domain.rc_router import route_layout
+from circuforge.domain.rc_router import display_route
 
 _WARNING_COLOR = "#9f1239"
 _PAIRS = {"J1 – R1": ("J1", "R1"), "J1 – C1": ("J1", "C1"), "R1 – C1": ("R1", "C1")}
@@ -427,7 +427,7 @@ class BoardPreview(ttk.Frame):
                     [[(x, y, z) for x, y in area.corners]], facecolors="#b5513c00" if covers_hole else "#b5513c",
                     edgecolors="#ffbc83", label=f"Keep-out {index}",
                 ))
-        route = route_layout(layout, rules=self.rules) if self.copper and not self._draft else None
+        route = display_route(layout, self.rules) if self.copper and not self._draft else None
         traces = route.traces if route else ()
         for trace in traces:
             if self.net is None or self.net == trace.net:
@@ -477,6 +477,8 @@ class BoardPreview(ttk.Frame):
         if route is not None:
             layers = "F.Cu + B.Cu" if route.vias and self.net in (None, route.vias[0].net) else "F.Cu"
             label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
+            if layout.copper is not None and route.error:
+                label += " · Manual draft"
         self.net_notice.set(label)
         self._measure(layout)
         axes.set(xlabel="X (mm)", ylabel="Y (mm)", zlabel="Z (mm)")

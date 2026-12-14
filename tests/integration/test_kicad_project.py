@@ -15,6 +15,8 @@ from zipfile import ZipFile
 import pytest
 
 from circuforge.domain.auto_placement import auto_place
+from circuforge.domain.board_placement import ManualCopper, Track
+from circuforge.domain.manual_routing import snapshot
 from circuforge.domain.board_outline import edges, l_shape, rounded
 from circuforge.domain.board_placement import (
     BoardLayout, BoardSize, Keepout, MountingHole, Placement, load_layout, reference_layout, save_layout,
@@ -203,6 +205,25 @@ def test_outline_under_native_kicad(cli, tmp_path, name, points):
     _verify_reroute(cli, tmp_path, layout, f"rerouted-outline-{name}")
 
 
+def test_manual_copper_under_native_kicad(cli, tmp_path):
+    board = reference_layout()
+    previous = snapshot(route_layout(board)).without("VIN")
+    points = ((7, 9), (9, 7), (16.09, 7), (18.0875, 9))
+    tracks = tuple(Track(net="VIN", start=a, end=b) for a, b in zip(points, points[1:]))
+    edited = board.with_copper(ManualCopper(tracks=previous.tracks + tracks))
+    _verify_reroute(cli, tmp_path, edited, "rerouted-manual")
+
+
+def test_manual_via_under_native_kicad(cli, tmp_path):
+    board = reference_layout()
+    previous = snapshot(route_layout(board)).without("GND")
+    centre = (23, 18)
+    front = Track(net="GND", start=(26, 15.95), end=centre)
+    rear = Track(net="GND", start=centre, end=(7, 14.08), layer="B.Cu")
+    edited = board.with_copper(ManualCopper(tracks=previous.tracks + (front, rear), via=("GND", centre)))
+    _verify_reroute(cli, tmp_path, edited, "rerouted-manual-via")
+
+
 def test_mounting_holes_under_native_kicad(cli, tmp_path):
     pcbnew = pytest.importorskip("pcbnew")
     layout = reference_layout().with_holes((
@@ -277,10 +298,30 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
             assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == (part.x_mm, part.y_mm)
             assert footprint.GetOrientationDegrees() % 360 == -part.rotation_deg % 360
         assert {t.GetNetname() for t in board.GetTracks()} == {"/VIN", "/VOUT", "/GND"}
+        if layout.copper is not None:
+            expected = Counter((t.net, t.layer, frozenset((t.start, t.end))) for t in layout.copper.tracks)
+            actual = Counter((t.GetNetname().removeprefix("/"), board.GetLayerName(t.GetLayer()),
+                              frozenset((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y))
+                                        for p in (t.GetStart(), t.GetEnd())))
+                             for t in board.GetTracks() if t.GetClass() == "PCB_TRACK")
+            assert actual == expected
+            vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
+            if layout.copper.via:
+                via, = vias
+                pos = via.GetPosition()
+                assert (via.GetNetname()[1:], (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y))) == layout.copper.via
+                assert via.GetWidth() == pcbnew.FromMM(.8) and via.GetDrillValue() == pcbnew.FromMM(.4)
+            else:
+                assert not vias
         for track in board.GetTracks():
-            assert track.GetClass() == "PCB_TRACK" and track.GetLayer() == pcbnew.F_Cu
+            if layout.copper is not None and track.GetClass() == "PCB_VIA":
+                continue
+            assert track.GetClass() == "PCB_TRACK"
+            if layout.copper is None:
+                assert track.GetLayer() == pcbnew.F_Cu
             assert track.GetWidth() == pcbnew.FromMM(0.25)
-        _check_angles(board, pcbnew.F_Cu)
+        if layout.copper is None:
+            _check_angles(board, pcbnew.F_Cu)
         if expected_length is not None:
             total = sum(dist((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y))
                         for t in board.GetTracks())

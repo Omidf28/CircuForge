@@ -123,6 +123,8 @@ def auto_place(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> Plac
     """Compare actual routed copper lengths. Keep ties and failures unchanged."""
     original = route_layout(layout, rules=rules)
     before = _length(original)
+    if layout.copper is not None:
+        return PlacementResult(layout, before, before, 0, False)
     best, length = layout, before
     header = next(p for p in layout.placements if p.ref == "J1")
     candidates = tuple(dict.fromkeys(_candidates(layout, header)))

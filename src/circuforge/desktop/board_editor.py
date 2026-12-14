@@ -7,6 +7,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from circuforge.desktop.copper_editor import CopperEditor
 from circuforge.desktop.outline_editor import OutlineEditor, grid_segments
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
@@ -18,7 +19,7 @@ from circuforge.domain.board_placement import (
     reference_layout, save_layout,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
-from circuforge.domain.rc_router import route_layout
+from circuforge.domain.rc_router import display_route, route_layout
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
@@ -109,7 +110,7 @@ class BoardEditor(ttk.Frame):
         selector.bind("<<ComboboxSelected>>", self._refresh)
         for label, value in (("X mm", self.x), ("Y mm", self.y)):
             ttk.Label(controls, text=label).pack(side="left", padx=(4, 2))
-            entry = ttk.Entry(controls, textvariable=value, width=8)
+            entry = ttk.Entry(controls, textvariable=value, width=7)
             entry.pack(side="left")
             entry.bind("<Return>", self.apply_position)
         ttk.Button(controls, text="Move", width=-1, command=self.apply_position).pack(side="left", padx=4)
@@ -166,12 +167,13 @@ class BoardEditor(ttk.Frame):
             highlightthickness=2, highlightbackground="#eef1f4", highlightcolor="#0e7490",
         )
         self.canvas.pack(fill="both", expand=True)
+        self.router = CopperEditor(self, controls)
         self.canvas.bind("<Configure>", self._draw)
         self.canvas.bind("<ButtonPress-1>", self._start_drag)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
         self.canvas.bind("<Button-3>", self._remove_corner)
-        self.canvas.bind("<Escape>", self._cancel_outline)
+        self.canvas.bind("<Escape>", self._escape)
         for key in NUDGE_DIRECTIONS:
             self.canvas.bind(f"<{key}>", self._nudge)
         board_info = ttk.Frame(self)
@@ -221,6 +223,12 @@ class BoardEditor(ttk.Frame):
         return self.show_copper.get() and self._drag_start is None
 
     def _refresh_net(self, *_):
+        if self.router.enabled.get():
+            if not self.show_copper.get():
+                self.router.close()
+                return
+            if self.router.path or self.router.drag:
+                self.router.cancel()
         self._draw()
         if self.preview is not None and self.preview.winfo_exists():
             self.preview.set_display(self.active_net, self.copper_enabled)
@@ -296,7 +304,7 @@ class BoardEditor(ttk.Frame):
             for number, pad in enumerate(pads, 1):
                 endpoints.setdefault(pad.net, []).append((f"{part.ref}.{number}", xy(pad.x_mm, pad.y_mm)))
 
-        route = route_layout(self.layout, rules=self.rules) if self.copper_enabled else None
+        route = display_route(self.layout, self.rules) if self.copper_enabled else None
         copper = route.traces if route else ()
         if selected_net is None:
             layers = "F.Cu + B.Cu · 1 via" if route and route.vias else f"F.Cu · {self.rules.width_mm:.2f} mm"
@@ -336,6 +344,8 @@ class BoardEditor(ttk.Frame):
         status = " · ".join(finding.message for finding in findings) or "Placement geometry fits the board."
         if route and route.error:
             status = route.error
+        elif route and self.layout.copper is not None:
+            status = "Manual copper · All pads connected · Clearance OK"
         elif route and route.vias and selected_net in (None, route.vias[0].net):
             status = f"Blue tracks are on B.Cu. The ring marks the {route.vias[0].net} through via."
         elif self.show_copper.get() and self._drag_start is not None:
@@ -380,6 +390,13 @@ class BoardEditor(ttk.Frame):
                                fill=GEOMETRY_HIGHLIGHT if warning else "#ffffff", tags=(f"part-label:{part.ref}",))
 
         self.outline.draw(canvas, size, xy)
+        self.router.handles(xy)
+
+    def _escape(self, event=None):
+        if self.router.enabled.get():
+            self.router.cancel()
+        else:
+            self._cancel_outline()
 
     def _canvas_xy(self, x, y):
         scale, left, top = self._transform()
@@ -391,6 +408,9 @@ class BoardEditor(ttk.Frame):
         self._draw()
 
     def _remove_corner(self, event):
+        if self.router.enabled.get():
+            self.router.remove(event)
+            return
         if self.outline.editing:
             self.outline.pick(self.layout.size, self._canvas_xy, event)
             if self.outline.drag is not None:
@@ -421,6 +441,9 @@ class BoardEditor(ttk.Frame):
 
     def _start_drag(self, event):
         self.canvas.focus_set()
+        if self.router.enabled.get():
+            self.router.press(event)
+            return
         self._end_drag()
         if self.outline.editing:
             self.outline.pick(self.layout.size, self._canvas_xy, event)
@@ -438,6 +461,9 @@ class BoardEditor(ttk.Frame):
                 break
 
     def _drag(self, event):
+        if self.router.enabled.get():
+            self.router.motion(event)
+            return
         if self.outline.drag is not None:
             points = self.outline.modified(self.layout.size, self._snap(*self._board_point(event)))
             self.canvas.delete("outline-draft")
@@ -461,6 +487,12 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, part.rotation_deg)
 
     def _end_drag(self, event=None):
+        if self.router.enabled.get() and (self.router.drag or self.router.path):
+            if event is None:
+                self.router.cancel()
+            else:
+                self.router.release(event)
+            return
         if self.outline.drag is not None:
             if event is not None and self.canvas.find_withtag("outline-draft"):
                 self._finish_corner(self._snap(*self._board_point(event)))
@@ -504,6 +536,8 @@ class BoardEditor(ttk.Frame):
         self._set_layout(layout)
 
     def _set_layout(self, layout: BoardLayout):
+        if self.router.path or self.router.drag:
+            self.router.cancel()
         if self.layout.holes != layout.holes or self.layout.size != layout.size:
             self.hole_panel.pack_forget()
         if self.layout.keepouts != layout.keepouts or self.layout.size != layout.size:
@@ -541,6 +575,9 @@ class BoardEditor(ttk.Frame):
 
     def auto_place(self):
         self._end_drag()
+        if self.layout.copper is not None:
+            self.notice.set("Manual copper is fixed. Choose Route → Auto route before Auto place.")
+            return
         if len(self.layout.locked) == len(self.layout.placements):
             self.notice.set("All parts are locked. Unlock a part to use Auto place.")
             return
@@ -559,6 +596,7 @@ class BoardEditor(ttk.Frame):
         self.notice.set(f"Auto place · Copper {before} → {result.after_mm:.2f} mm · Undo restores the layout.")
 
     def open_holes(self):
+        self.router.close()
         self._end_drag()
         self._cancel_outline()
         self.keepout_panel.pack_forget()
@@ -617,6 +655,7 @@ class BoardEditor(ttk.Frame):
             self._set_layout(layout)
 
     def open_keepouts(self):
+        self.router.close()
         self._end_drag()
         self.hole_panel.pack_forget()
         self._cancel_outline()
@@ -676,6 +715,7 @@ class BoardEditor(ttk.Frame):
         self.notice.set("Keep-outs apply to both layers. Save the layout to keep changes.")
 
     def open_size(self, *, edit=False):
+        self.router.close()
         self._end_drag()
         self.hole_panel.pack_forget()
         self.close_keepouts()
@@ -799,8 +839,11 @@ class BoardEditor(ttk.Frame):
             document = loaded if isinstance(loaded, BoardDocument) else BoardDocument(loaded, self.rules)
             self._saved_document = None if imported else document
             self.rules = document.rules
+            if document.layout.copper is not None:
+                self.show_copper.set(True)
             if self.preview is not None and self.preview.winfo_exists():
                 self.preview.rules = self.rules
+                self.preview.set_display(self.active_net, self.copper_enabled)
             self._set_layout(document.layout)
             if imported:
                 self.notice.set(f"Imported {Path(path).name}. Save the layout as JSON to keep editing later.")
@@ -808,13 +851,16 @@ class BoardEditor(ttk.Frame):
                 self.notice.set(f"Opened {Path(path).name}")
 
     def save_layout(self) -> bool:
+        if self.router.path or self.router.drag:
+            self.notice.set("Finish or cancel the current stroke before saving.")
+            return False
         path = filedialog.asksaveasfilename(parent=self, defaultextension=".json", confirmoverwrite=False,
                                             filetypes=(("CircuForge layout", "*.json"),))
         if not path:
             return False
         try:
             save_layout(self.layout, Path(path), rules=self.rules)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             self.notice.set(f"Could not save layout. {exc}")
             return False
         self._saved_document = BoardDocument(self.layout, self.rules)
@@ -841,6 +887,9 @@ class BoardEditor(ttk.Frame):
         self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
 
     def export_routed_project(self):
+        if self.router.path or self.router.drag:
+            self.notice.set("Finish or cancel the current stroke before exporting.")
+            return
         if error := route_layout(self.layout, rules=self.rules).error:
             self.notice.set(error)
             return

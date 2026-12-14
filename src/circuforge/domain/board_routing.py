@@ -39,7 +39,7 @@ _REFERENCE_PATHS = (
 
 
 def supports_reference_route(layout: BoardLayout) -> bool:
-    return (not layout.exclusions and layout.size == DEFAULT_SIZE
+    return (layout.copper is None and not layout.exclusions and layout.size == DEFAULT_SIZE
             and set(layout.placements) == set(reference_layout().placements))
 
 
