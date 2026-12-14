@@ -7,6 +7,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from circuforge.desktop.outline_editor import OutlineEditor, grid_segments
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
 from circuforge.domain.auto_placement import auto_place
@@ -169,6 +170,8 @@ class BoardEditor(ttk.Frame):
         self.canvas.bind("<ButtonPress-1>", self._start_drag)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
+        self.canvas.bind("<Button-3>", self._remove_corner)
+        self.canvas.bind("<Escape>", self._cancel_outline)
         for key in NUDGE_DIRECTIONS:
             self.canvas.bind(f"<{key}>", self._nudge)
         board_info = ttk.Frame(self)
@@ -183,9 +186,11 @@ class BoardEditor(ttk.Frame):
         self.copper_toggle = ttk.Checkbutton(board_info, text="Show copper", variable=self.show_copper,
                                              command=self._refresh_net)
         self.copper_toggle.pack(side="right")
-        self.size_button = ttk.Button(board_info, text="Size…", width=6, command=self.open_size)
+        self.size_button = ttk.Button(board_info, text="Size & shape…", width=-1, command=self.open_size)
         self.size_button.pack(side="right", padx=6)
         self.size_panel = ttk.Frame(self)
+        self.outline = OutlineEditor(self.size_panel, self._draw)
+        self.outline.pack(fill="x", pady=(0, 3))
         self.width_mm = tk.StringVar(self)
         self.height_mm = tk.StringVar(self)
         self.scale_centres = tk.BooleanVar(self)
@@ -195,7 +200,7 @@ class BoardEditor(ttk.Frame):
         ttk.Label(self.size_panel, text="mm").pack(side="left")
         ttk.Checkbutton(self.size_panel, text="Scale centres", variable=self.scale_centres).pack(side="left", padx=8)
         ttk.Button(self.size_panel, text="Apply", command=self.apply_size, width=7).pack(side="left")
-        ttk.Button(self.size_panel, text="Cancel", command=self.size_panel.pack_forget, width=7).pack(side="left")
+        ttk.Button(self.size_panel, text="Close", command=self._cancel_outline, width=7).pack(side="left")
         self.selected_net.trace_add("write", self._refresh_net)
         self.grid_choice.trace_add("write", lambda *_: self._draw())
         ttk.Label(self, textvariable=self.geometry_notice, wraplength=540).pack(anchor="w")
@@ -259,18 +264,17 @@ class BoardEditor(ttk.Frame):
         def xy(x, y):
             return left + x * scale, top + y * scale
 
-        canvas.create_rectangle(*xy(0, 0), *xy(width, height),
-                                fill="#184b3d", outline="#10372c")
+        size = self.layout.size
+        canvas.create_polygon(*(xy(*p) for p in size.perimeter), fill="#184b3d", outline="#10372c",
+                              tags=("board-outline",))
         if step := GRID_STEPS[self.grid_choice.get()]:
             # Show a multiple of the snap interval when adjacent lines would be crowded.
             while step * scale < 6:
                 step *= 2
-            for column in range(1, ceil(width / step)):
-                x = column * step
-                canvas.create_line(*xy(x, 0), *xy(x, height), fill="#376255", tags=("placement-grid",))
-            for row in range(1, ceil(height / step)):
-                y = row * step
-                canvas.create_line(*xy(0, y), *xy(width, y), fill="#376255", tags=("placement-grid",))
+            for axis, limit in enumerate((width, height)):
+                for index in range(1, ceil(limit / step)):
+                    for x, y, u, v in grid_segments(size, axis, index*step):
+                        canvas.create_line(*xy(x, y), *xy(u, v), fill="#376255", tags=("placement-grid",))
         for i, k in enumerate(self.layout.keepouts, 1):
             canvas.create_rectangle(*xy(k.left, k.top), *xy(k.right, k.bottom), outline="#ffbc83",
                                     fill="#873e36", width=2, tags=("keepout",))
@@ -375,6 +379,42 @@ class BoardEditor(ttk.Frame):
             canvas.create_text(*xy(label_x, label_y), text=f"{part.ref} !" if warning else part.ref,
                                fill=GEOMETRY_HIGHLIGHT if warning else "#ffffff", tags=(f"part-label:{part.ref}",))
 
+        self.outline.draw(canvas, size, xy)
+
+    def _canvas_xy(self, x, y):
+        scale, left, top = self._transform()
+        return left + x * scale, top + y * scale
+
+    def _cancel_outline(self, event=None):
+        self.outline.drag = None
+        self.size_panel.pack_forget()
+        self._draw()
+
+    def _remove_corner(self, event):
+        if self.outline.editing:
+            self.outline.pick(self.layout.size, self._canvas_xy, event)
+            if self.outline.drag is not None:
+                self._finish_corner(None)
+
+    def _finish_corner(self, point):
+        old = self.layout.size
+        points = self.outline.modified(old, point)
+        self.outline.drag = None
+        try:
+            size = BoardSize(width_mm=old.width_mm, height_mm=old.height_mm, vertices=points)
+            layout = self.layout.resized(size)
+        except ValueError:
+            self.notice.set("Keep a simple outline touching all four bounds and enclosing holes and keep-outs.")
+            self._draw()
+            return
+        if size != old:
+            self._remember(self.layout)
+            self._set_layout(layout)
+            self.open_size(edit=True)
+            self.notice.set("Outline applied. Undo reverses this edit.")
+        else:
+            self._draw()
+
     def _board_point(self, event) -> tuple[float, float]:
         scale, left, top = self._transform()
         return (event.x - left) / scale, (event.y - top) / scale
@@ -382,6 +422,9 @@ class BoardEditor(ttk.Frame):
     def _start_drag(self, event):
         self.canvas.focus_set()
         self._end_drag()
+        if self.outline.editing:
+            self.outline.pick(self.layout.size, self._canvas_xy, event)
+            return
         x, y = self._board_point(event)
         for part in reversed(self.layout.placements):
             x1, y1, x2, y2 = courtyard(part)
@@ -395,6 +438,12 @@ class BoardEditor(ttk.Frame):
                 break
 
     def _drag(self, event):
+        if self.outline.drag is not None:
+            points = self.outline.modified(self.layout.size, self._snap(*self._board_point(event)))
+            self.canvas.delete("outline-draft")
+            self.canvas.create_polygon(*(self._canvas_xy(*p) for p in points), fill="", outline="#f59e0b",
+                                       width=2, dash=(4, 3), tags=("outline-draft",))
+            return
         if self.drag_offset is not None:
             x, y = self._board_point(event)
             dx, dy = self.drag_offset
@@ -412,6 +461,13 @@ class BoardEditor(ttk.Frame):
         self._move(part.x_mm, part.y_mm, part.rotation_deg)
 
     def _end_drag(self, event=None):
+        if self.outline.drag is not None:
+            if event is not None and self.canvas.find_withtag("outline-draft"):
+                self._finish_corner(self._snap(*self._board_point(event)))
+            else:
+                self.outline.drag = None
+                self.canvas.delete("outline-draft")
+            return
         start = self._drag_start
         self.drag_offset = None
         self._drag_start = None
@@ -504,7 +560,7 @@ class BoardEditor(ttk.Frame):
 
     def open_holes(self):
         self._end_drag()
-        self.size_panel.pack_forget()
+        self._cancel_outline()
         self.keepout_panel.pack_forget()
         self.hole_choice.configure(values=["New", *(f"H{i+1}" for i in range(len(self.layout.holes)))])
         self.hole_choice.current(0)
@@ -563,7 +619,7 @@ class BoardEditor(ttk.Frame):
     def open_keepouts(self):
         self._end_drag()
         self.hole_panel.pack_forget()
-        self.size_panel.pack_forget()
+        self._cancel_outline()
         choices = ["New", *(f"K{i+1}" for i in range(len(self.layout.keepouts)))]
         self.area_choice.configure(values=choices)
         self.area_choice.current(0)
@@ -619,7 +675,7 @@ class BoardEditor(ttk.Frame):
             self._set_layout(layout)
         self.notice.set("Keep-outs apply to both layers. Save the layout to keep changes.")
 
-    def open_size(self):
+    def open_size(self, *, edit=False):
         self._end_drag()
         self.hole_panel.pack_forget()
         self.close_keepouts()
@@ -627,12 +683,14 @@ class BoardEditor(ttk.Frame):
         self.height_mm.set(f"{self.layout.size.height_mm:g}")
         self.scale_centres.set(False)
         self.size_panel.pack(before=self.canvas, fill="x", pady=4)
+        self.outline.mode.set("Edit edges" if edit else "Keep shape")
+        self.outline.changed()
 
     def apply_size(self):
         try:
-            size = BoardSize(width_mm=float(self.width_mm.get()), height_mm=float(self.height_mm.get()))
+            size = self.outline.size(self.layout.size, float(self.width_mm.get()), float(self.height_mm.get()))
         except ValueError:
-            self.notice.set("Use 10–100 mm for each side, with up to three decimal places.")
+            self.notice.set("Use 10–100 mm sides, up to three decimals. Check radius or cut dimensions.")
             return
         self._end_drag()
         try:
@@ -640,7 +698,7 @@ class BoardEditor(ttk.Frame):
         except ValueError:
             self.notice.set("Resize would cut off a keep-out or hole margin. Edit or delete it first.")
             return
-        self.size_panel.pack_forget()
+        self._cancel_outline()
         self.notice.set("")
         if updated != self.layout:
             self._remember(self.layout)
@@ -728,6 +786,7 @@ class BoardEditor(ttk.Frame):
             self.notice.set(f"Could not {action}. {exc}")
             return
         if self.confirm_leave():
+            self.outline.drag = None
             self.size_panel.pack_forget()
             self.hole_panel.pack_forget()
             self.keepout_panel.pack_forget()

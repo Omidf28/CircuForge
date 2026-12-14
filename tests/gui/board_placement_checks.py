@@ -281,6 +281,65 @@ def board_scene(monkeypatch):
         root.destroy()
 
 
+@pytest.mark.parametrize("mode,name", [("Rounded", "rounded"), ("L · Bottom right", "l")])
+def test_outline_preview_export_and_undo(board_scene, tmp_path, monkeypatch, mode, name):
+    editor, view, _ = board_scene
+    original = editor.layout
+    editor.size_button.invoke()
+    panel = editor.outline
+    panel.mode.set(mode)
+    panel.changed()
+    panel.first.set("4" if mode == "Rounded" else "10")
+    panel.second.set("8")
+    view.update_idletasks()
+    assert editor.size_panel.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
+    editor.apply_size()
+    editor.copper_toggle.invoke()
+    view.update_idletasks()
+    shaped = editor.layout
+    assert shaped == view.layout and shaped.size.vertices
+    assert len(editor.canvas.coords("board-outline")) == 2 * len(shaped.size.vertices)
+    assert any(c.get_label() == "Board outline" for c in view.axes.collections)
+    archive = tmp_path / "shape.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert bundle.read("rc-lowpass.kicad_pcb").count(b"(gr_line ") == len(shaped.size.vertices)
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / f"rerouted-outline-{name}.zip").read_bytes()
+    editor.undo()
+    assert editor.layout == view.layout == original
+    editor.redo()
+    assert editor.layout == view.layout == shaped
+
+
+def test_outline_drag_insert_move_remove_and_reject_crossing(board_scene, monkeypatch):
+    editor, view, _ = board_scene
+    monkeypatch.setattr(editor, "_transform", lambda: (10, 20, 20))
+    editor.open_size(edit=True)
+
+    def event(x, y):
+        return SimpleNamespace(x=x*10+20, y=y*10+20)
+
+    def drag(a, b):
+        editor._start_drag(event(*a))
+        editor._drag(event(*b))
+        assert editor.canvas.find_withtag("outline-draft")
+        editor._end_drag(event(*b))
+
+    drag((20, 0), (20, 4))
+    assert len(editor.layout.size.vertices) == 5
+    drag((20, 4), (18, 5))
+    assert (18, 5) in editor.layout.size.vertices
+    before = editor.layout
+    drag((18, 5), (18, 26))
+    assert editor.layout == view.layout == before
+    editor._remove_corner(event(18, 5))
+    assert len(editor.layout.size.perimeter) == 4
+    editor.undo()
+    assert editor.layout == before
+
+
 def test_mounting_holes_preview_history_export(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     original = editor.layout

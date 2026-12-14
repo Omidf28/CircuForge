@@ -109,6 +109,16 @@ def _around_keepouts(layout: BoardLayout, header: Placement):
                 yield candidate
 
 
+def _inside_outline(layout: BoardLayout, header: Placement):
+    """Try interior anchors when an edited contour removes the old header site."""
+    for fx, fy in product((.25, .5, .75), repeat=2):
+        shifted = Placement(ref="J1", x_mm=layout.size.width_mm * fx, y_mm=layout.size.height_mm * fy,
+                            rotation_deg=header.rotation_deg)
+        candidate = next(_candidates(layout, shifted), None)
+        if candidate is not None:
+            yield candidate
+
+
 def auto_place(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> PlacementResult:
     """Compare actual routed copper lengths. Keep ties and failures unchanged."""
     original = route_layout(layout, rules=rules)
@@ -118,6 +128,8 @@ def auto_place(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> Plac
     candidates = tuple(dict.fromkeys(_candidates(layout, header)))
     if not candidates and layout.exclusions and not layout.locked:
         candidates = tuple(dict.fromkeys(_around_keepouts(layout, header)))[:24]
+    if not candidates and layout.size.vertices and not layout.locked:
+        candidates = tuple(dict.fromkeys(_inside_outline(layout, header)))
     anchored = [candidate for candidate in candidates if not layout.locked and header in candidate.placements]
     count = 0
     for candidate in anchored or candidates:

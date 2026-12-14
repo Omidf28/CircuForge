@@ -38,10 +38,13 @@ def _draw_overlay(
         return offset_x + (x - left) * scale, offset_y + (y - top) * scale
 
     canvas.delete("all")
-    canvas.create_rectangle(*xy(*board[:2]), *xy(*board[2:]), fill="#ffffff", outline="#64748b", tags=("board",))
+    if size.vertices:
+        canvas.create_polygon(*(xy(*p) for p in size.vertices), fill="#ffffff", outline="#64748b", tags=("board",))
+    else:
+        canvas.create_rectangle(*xy(*board[:2]), *xy(*board[2:]), fill="#ffffff", outline="#64748b", tags=("board",))
     if previous != size:
-        canvas.create_rectangle(*xy(0, 0), *xy(previous.width_mm, previous.height_mm),
-                                outline="#9a3412", dash=(4, 3), tags=("previous-board",))
+        canvas.create_polygon(*(xy(*p) for p in previous.perimeter), fill="",
+                              outline="#9a3412", dash=(4, 3), tags=("previous-board",))
     for item in changes:
         before, after = item.baseline, item.current
         if item.dx_mm or item.dy_mm:
