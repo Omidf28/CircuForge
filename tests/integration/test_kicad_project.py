@@ -16,7 +16,7 @@ import pytest
 
 from circuforge.domain.auto_placement import auto_place
 from circuforge.domain.board_placement import (
-    BoardLayout, BoardSize, Keepout, Placement, load_layout, reference_layout, save_layout,
+    BoardLayout, BoardSize, Keepout, MountingHole, Placement, load_layout, reference_layout, save_layout,
 )
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import PROFILES
@@ -186,6 +186,20 @@ def test_locked_placement_under_native_kicad(cli, tmp_path, locked):
     _verify_reroute(cli, tmp_path, result.layout, "rerouted-lock-" + "-".join(locked), result.after_mm)
 
 
+def test_mounting_holes_under_native_kicad(cli, tmp_path):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = reference_layout().with_holes((
+        MountingHole(x_mm=13, y_mm=10, diameter_mm=3.2),
+        MountingHole(x_mm=36, y_mm=21, diameter_mm=2.2),
+    ))
+    path = tmp_path / "mechanical.kicad_pcb"
+    export_reference_board(layout, path)
+    board = pcbnew.LoadBoard(str(path))
+    assert pcbnew.SaveBoard(str(path), board)
+    assert load_kicad_placement(path) == layout
+    _verify_reroute(cli, tmp_path, layout, "rerouted-holes")
+
+
 def test_keepout_under_native_kicad(cli, tmp_path):
     area = Keepout(left=12, top=7, right=14, bottom=13)
     _verify_reroute(cli, tmp_path, reference_layout().with_keepouts((area,)), "rerouted-keepout")
@@ -226,6 +240,11 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
         end = outline.GetEnd()
         assert (pcbnew.ToMM(end.x), pcbnew.ToMM(end.y)) == (layout.size.width_mm, layout.size.height_mm)
         footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
+        for i, hole in enumerate(layout.holes, 1):
+            pad, = footprints[f"H{i}"].Pads()
+            assert pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH and not pad.GetNetname()
+            assert pad.GetDrillSize().x == pad.GetDrillSize().y == pcbnew.FromMM(hole.diameter_mm)
+            assert (pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)) == (hole.x_mm, hole.y_mm)
         for part in layout.placements:
             footprint = footprints[part.ref]
             pos = footprint.GetPosition()

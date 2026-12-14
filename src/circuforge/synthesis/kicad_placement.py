@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, BoardSize, Keepout, Placement,
+    FOOTPRINTS, MAX_HOLES, BoardLayout, BoardSize, Keepout, MountingHole, Placement,
     geometry_issues, reference_layout,
 )
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -152,6 +152,22 @@ def _property(footprint, name):
     return matches[0][1]
 
 
+def _read_hole(footprint):
+    x, y, angle = _at(footprint)
+    pad = _one(footprint, "pad")
+    diameter, = map(_number, _field(pad, "drill", 1))
+    if (angle or _field(footprint, "layer", 1) != ("F.Cu",)
+            or _property(footprint, "Value") != "NPTH"
+            or "board_only" not in _atoms(_one(footprint, "attr"))
+            or _children(footprint, "zone") or _children(pad, "net")
+            or _atoms(pad) != ("", "np_thru_hole", "circle")
+            or _at(pad) != (0, 0, 0)
+            or tuple(map(_number, _field(pad, "size", 2))) != (diameter, diameter)
+            or set(_field(pad, "layers", 2)) != {"*.Cu", "*.Mask"}):
+        raise ValueError("Expected a circular, unconnected CircuForge mounting hole")
+    return MountingHole(x_mm=x, y_mm=y, diameter_mm=diameter)
+
+
 def _check_pads(footprint, part, nets, angle):
     models = FOOTPRINTS[part.ref].pads
     pads = _children(footprint, "pad")
@@ -194,8 +210,14 @@ def read_kicad_placement(data: bytes) -> BoardLayout:
     size = _check_board(board)
     nets = _board_nets(board)
     placements = {}
+    holes = {}
     for footprint in _children(board, "footprint"):
         ref = _property(footprint, "Reference")
+        if _atoms(footprint) == ("CircuForge:MountingHole_NPTH",):
+            if ref in holes or ref not in {f"H{i+1}" for i in range(MAX_HOLES)}:
+                raise ValueError("Expected unique mounting hole references")
+            holes[ref] = _read_hole(footprint)
+            continue
         if ref not in FOOTPRINTS or ref in placements:
             raise ValueError("Expected exactly the J1, R1 and C1 reference footprints")
         if (
@@ -213,7 +235,10 @@ def read_kicad_placement(data: bytes) -> BoardLayout:
         placements[ref] = part
     if placements.keys() != FOOTPRINTS.keys():
         raise ValueError("Expected exactly the J1, R1 and C1 reference footprints")
-    layout = BoardLayout(size=size, keepouts=tuple(map(_read_keepout, _children(board, "zone"))),
+    if set(holes) != {f"H{i+1}" for i in range(len(holes))}:
+        raise ValueError("Expected consecutive mounting hole references from H1")
+    layout = BoardLayout(size=size, holes=tuple(holes[key] for key in sorted(holes)),
+                         keepouts=tuple(map(_read_keepout, _children(board, "zone"))),
                          placements=tuple(placements[part.ref] for part in reference_layout().placements))
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry before import. " + " ".join(issues))

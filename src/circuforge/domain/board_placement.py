@@ -119,6 +119,24 @@ class Keepout(Model):
                 (self.right, self.bottom), (self.left, self.bottom))
 
 
+MAX_HOLES = 8
+HOLE_MARGIN_MM = .75
+
+
+class MountingHole(Model):
+    """Unplated drill with a fixed square mechanical reservation."""
+
+    x_mm: Edge
+    y_mm: Edge
+    diameter_mm: Annotated[float, Field(strict=True, allow_inf_nan=False, ge=1, le=8, multiple_of=.01)]
+
+    @property
+    def reservation(self) -> Keepout:
+        r = self.diameter_mm / 2 + HOLE_MARGIN_MM
+        return Keepout(left=round(self.x_mm-r, 3), top=round(self.y_mm-r, 3),
+                       right=round(self.x_mm+r, 3), bottom=round(self.y_mm+r, 3))
+
+
 class BoardLayout(Model):
     schema_version: Literal["circuforge-rc-board-v1"] = "circuforge-rc-board-v1"
     design: Literal["reference-rc-lowpass"] = "reference-rc-lowpass"
@@ -126,6 +144,11 @@ class BoardLayout(Model):
     size: BoardSize = DEFAULT_SIZE
     locked: Annotated[tuple[Ref, ...], Field(max_length=3)] = ()
     keepouts: Annotated[tuple[Keepout, ...], Field(max_length=MAX_KEEPOUTS)] = ()
+    holes: Annotated[tuple[MountingHole, ...], Field(max_length=MAX_HOLES)] = ()
+
+    @property
+    def exclusions(self) -> tuple[Keepout, ...]:
+        return self.keepouts + tuple(h.reservation for h in self.holes)
 
     @field_validator("locked")
     @classmethod
@@ -143,6 +166,8 @@ class BoardLayout(Model):
             data.pop("locked", None)
         if not self.keepouts:
             data.pop("keepouts", None)
+        if not self.holes:
+            data.pop("holes", None)
         return data
 
     @model_validator(mode="after")
@@ -153,22 +178,38 @@ class BoardLayout(Model):
             raise ValueError("Duplicate keep-out")
         if any(k.right > self.size.width_mm or k.bottom > self.size.height_mm for k in self.keepouts):
             raise ValueError("Keep-outs must fit inside the board")
+        zones = [h.reservation for h in self.holes]
+        if any(z.right > self.size.width_mm or z.bottom > self.size.height_mm for z in zones):
+            raise ValueError("Mounting holes and margins must fit inside the board")
+        for a, b in combinations(zones, 2):
+            if max(a.left, b.left) < min(a.right, b.right) and max(a.top, b.top) < min(a.bottom, b.bottom):
+                raise ValueError("Mounting hole margins overlap")
         return self
 
+    def _updated(self, **changes) -> "BoardLayout":
+        # model_copy(update=...) bypasses validation of the new board geometry.
+        return BoardLayout.model_validate(dict(self) | changes)
+
+    def with_placements(self, parts: tuple[Placement, ...]) -> "BoardLayout":
+        return self._updated(placements=parts)
+
+    def with_holes(self, holes: tuple[MountingHole, ...]) -> "BoardLayout":
+        return self._updated(holes=holes)
+
     def with_keepouts(self, areas: tuple[Keepout, ...]) -> "BoardLayout":
-        return BoardLayout(size=self.size, placements=self.placements, locked=self.locked, keepouts=areas)
+        return self._updated(keepouts=areas)
 
     def with_locks(self, refs: tuple[Ref, ...]) -> "BoardLayout":
-        return BoardLayout(size=self.size, placements=self.placements, locked=refs, keepouts=self.keepouts)
+        return self._updated(locked=refs)
 
     def place(self, replacement: Placement) -> "BoardLayout":
-        return BoardLayout(size=self.size, locked=self.locked, keepouts=self.keepouts, placements=tuple(
+        return self.with_placements(tuple(
             replacement if part.ref == replacement.ref else part for part in self.placements
         ))
 
     def resized(self, size: BoardSize, *, scale_centres: bool = False) -> "BoardLayout":
         if size == self.size or not scale_centres:
-            return BoardLayout(size=size, locked=self.locked, placements=self.placements, keepouts=self.keepouts)
+            return self._updated(size=size)
         parts = []
         for part in self.placements:
             if part.ref in self.locked:
@@ -183,7 +224,7 @@ class BoardLayout(Model):
             dy = min(max(cy * (size.height_mm / self.size.height_mm - 1), .5 - y1), size.height_mm - .5 - y2)
             parts.append(Placement(ref=part.ref, x_mm=round(part.x_mm + dx, 6),
                                    y_mm=round(part.y_mm + dy, 6), rotation_deg=part.rotation_deg))
-        return BoardLayout(size=size, placements=tuple(parts), locked=self.locked, keepouts=self.keepouts)
+        return self._updated(size=size, placements=tuple(parts))
 
 
 def reference_layout() -> BoardLayout:
@@ -208,7 +249,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v5 layouts. Keep-outs require v5 and locks require v4 or later."""
+    """Read v1–v6 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -219,6 +260,13 @@ def load_board_document(path: Path) -> BoardDocument:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v6":
+        if not isinstance(raw.get("holes"), list) or not raw["holes"]:
+            raise ValueError("Expected a nonempty list of mounting holes")
+        version = "circuforge-rc-board-v5" if "keepouts" in raw else (
+            "circuforge-rc-board-v4" if "locked" in raw else "circuforge-rc-board-v3")
+    elif isinstance(raw, dict) and "holes" in raw:
+        raise ValueError("Mounting holes require a v6 layout")
     if version == "circuforge-rc-board-v5":
         if not isinstance(raw.get("keepouts"), list) or not raw["keepouts"]:
             raise ValueError("Expected a nonempty list of keep-outs")
@@ -250,13 +298,13 @@ def load_layout(path: Path) -> BoardLayout:
 
 def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAULT_RULES) -> None:
     destination = path.parent.resolve() / path.name
-    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.keepouts:
+    if rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.exclusions:
         content = layout.model_dump_json(indent=2)
     else:
         document = layout.model_dump(mode="json")
         version = "v2" if layout.size == DEFAULT_SIZE else "v3"
-        if layout.locked or layout.keepouts:
-            version = "v5" if layout.keepouts else "v4"
+        if layout.locked or layout.exclusions:
+            version = "v6" if layout.holes else "v5" if layout.keepouts else "v4"
             document["size"] = layout.size.model_dump()
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
@@ -292,12 +340,14 @@ def geometry_findings(layout: BoardLayout) -> tuple[GeometryFinding, ...]:
         for ref, (x1, y1, x2, y2) in boxes
         if not (0 <= x1 <= x2 <= layout.size.width_mm and 0 <= y1 <= y2 <= layout.size.height_mm)
     ]
-    for index, area in enumerate(layout.keepouts, 1):
+    for index, area in enumerate(layout.exclusions, 1):
+        hole = index - len(layout.keepouts)
+        name = f"mounting hole H{hole} margin" if hole > 0 else f"keep-out {index}"
         for ref, (left, top, right, bottom) in boxes:
             x1, y1 = max(left, area.left), max(top, area.top)
             x2, y2 = min(right, area.right), min(bottom, area.bottom)
             if x1 < x2 and y1 < y2:
-                findings.append(GeometryFinding((ref,), f"{ref} overlaps keep-out {index}", (x1, y1, x2, y2),
+                findings.append(GeometryFinding((ref,), f"{ref} overlaps {name}", (x1, y1, x2, y2),
                                                 (area.left, area.top, area.right, area.bottom)))
     for (left, a), (right, b) in combinations(boxes, 2):
         x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])

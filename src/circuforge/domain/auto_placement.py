@@ -41,7 +41,7 @@ def _fit(layout: BoardLayout) -> BoardLayout | None:
     dx, dy = offsets
     if not dx and not dy:
         return layout
-    return BoardLayout(size=layout.size, locked=layout.locked, keepouts=layout.keepouts, placements=tuple(
+    return layout.with_placements(tuple(
         p if p.ref in layout.locked else _translate(p, dx, dy) for p in layout.placements
     ))
 
@@ -90,8 +90,7 @@ def _candidates(layout: BoardLayout, header: Placement):
             parts = {ref: _translate(p, dx, dy) for ref, p in parts.items() if ref not in fixed}
         # Use the original objects, including fractional coordinates and angles.
         parts.update(fixed)
-        candidate = BoardLayout(size=layout.size, locked=layout.locked, keepouts=layout.keepouts,
-                                placements=tuple(parts[p.ref] for p in layout.placements))
+        candidate = layout.with_placements(tuple(parts[p.ref] for p in layout.placements))
         fitted = _fit(candidate)
         if fitted is not None and not geometry_issues(fitted):
             yield fitted
@@ -100,7 +99,7 @@ def _candidates(layout: BoardLayout, header: Placement):
 def _around_keepouts(layout: BoardLayout, header: Placement):
     """Try shifting the cluster to each side if J1 cannot anchor a legal layout."""
     left, top, right, bottom = courtyard(header)
-    for area in layout.keepouts:
+    for area in layout.exclusions:
         for dx, dy in ((area.left - right - .5, 0), (area.right - left + .5, 0),
                        (0, area.top - bottom - .5), (0, area.bottom - top + .5)):
             shifted = _translate(header, dx, dy)
@@ -117,7 +116,7 @@ def auto_place(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> Plac
     best, length = layout, before
     header = next(p for p in layout.placements if p.ref == "J1")
     candidates = tuple(dict.fromkeys(_candidates(layout, header)))
-    if not candidates and layout.keepouts and not layout.locked:
+    if not candidates and layout.exclusions and not layout.locked:
         candidates = tuple(dict.fromkeys(_around_keepouts(layout, header)))[:24]
     anchored = [candidate for candidate in candidates if not layout.locked and header in candidate.placements]
     count = 0

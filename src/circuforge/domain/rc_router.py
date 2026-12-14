@@ -193,7 +193,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     # Try each of the six net orders. Later nets cannot cross existing copper.
     candidates = []
     fallback = []
-    reserved = _keepout_cells(layout.keepouts, rules.width_mm / 2 + rules.clearance_mm)
+    reserved = _keepout_cells(layout.exclusions, rules.width_mm / 2 + rules.clearance_mm)
     reach = ceil((rules.width_mm + rules.clearance_mm) / _STEP) - 1
     offsets = range(-reach, reach + 1)
     via_enabled = allow_via and rules.allow_via
@@ -224,7 +224,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
             candidates.append(Route(tuple(tracks)))
     if not candidates:
         for prefix, net, blocked, foreign in fallback:
-            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid, layout.keepouts)
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid, layout.exclusions)
             if branch:
                 candidates.append(Route(prefix + branch.traces, vias=branch.vias))
     if not candidates:
@@ -233,4 +233,4 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     route = min(candidates, key=_score)
     fixed = {(x * _STEP, y * _STEP) for cells in terminals.values() for x, y in cells}
     return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed,
-                                                rules.clearance_mm, layout.keepouts))
+                                                rules.clearance_mm, layout.exclusions))

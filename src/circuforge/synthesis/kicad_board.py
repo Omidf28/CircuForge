@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, Keepout, Placement, Ref, geometry_issues,
+    FOOTPRINTS, BoardLayout, Keepout, MountingHole, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
@@ -81,6 +81,27 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     return "\n".join((*lines, "  )"))
 
 
+def _mounting_hole(index: int, hole: MountingHole) -> str:
+    ref = f"H{index}"
+    diameter = _mm(hole.diameter_mm)
+    half = _mm(hole.x_mm - hole.reservation.left)
+    return "\n".join((
+        '  (footprint "CircuForge:MountingHole_NPTH"',
+        f'    (layer "F.Cu") (uuid "{_uuid(ref)}") (at {_mm(hole.x_mm)} {_mm(hole.y_mm)})',
+        f'    (property "Reference" "{ref}" (at 0 0) (layer "F.SilkS") (hide yes)',
+        f'      (uuid "{_uuid(ref + ".reference")}") (effects (font (size 1 1) (thickness 0.15))))',
+        f'    (property "Value" "NPTH" (at 0 0) (layer "F.Fab") (hide yes)',
+        f'      (uuid "{_uuid(ref + ".value")}") (effects (font (size 1 1) (thickness 0.15))))',
+        '    (attr board_only exclude_from_pos_files exclude_from_bom)',
+        f'    (fp_rect (start -{half} -{half}) (end {half} {half})',
+        '      (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd")',
+        f'      (uuid "{_uuid(ref + ".courtyard")}"))',
+        f'    (pad "" np_thru_hole circle (at 0 0) (size {diameter} {diameter}) (drill {diameter})',
+        f'      (layers "*.Cu" "*.Mask") (uuid "{_uuid(ref + ".drill")}"))',
+        '  )',
+    ))
+
+
 def _rule_area(index: int, area: Keepout) -> str:
     points = " ".join(f"(xy {_mm(x)} {_mm(y)})" for x, y in area.corners)
     return "\n".join((
@@ -134,6 +155,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         f'  (gr_rect (start 0 0) (end {_mm(layout.size.width_mm)} {_mm(layout.size.height_mm)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("outline")}"))',
+        *(_mounting_hole(i, h) for i, h in enumerate(layout.holes, 1)),
         *(_rule_area(i, k) for i, k in enumerate(layout.keepouts, 1)),
         *(_reference_tracks(layout, rules) if routed else ()),
         ')',
