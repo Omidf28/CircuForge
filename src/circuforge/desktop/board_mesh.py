@@ -2,6 +2,7 @@
 
 from math import cos, pi, sin
 
+from circuforge.domain.board_outline import clip_panel, edges
 from circuforge.domain.board_placement import BoardLayout, Bounds
 
 
@@ -37,12 +38,13 @@ def drilled_faces(layout: BoardLayout, thickness: float):
             skins.append((inner[i-1], outer[i-1], outer[i], p))
             bores.append((inner[i-1], p))
     for l, t, r, b in panels:
-        skins.append(((l, t), (r, t), (r, b), (l, b)))
+        if layout.size.vertices:
+            skins.extend(clip_panel(layout.size.vertices, (l, t, r, b)))
+        else:
+            skins.append(((l, t), (r, t), (r, b), (l, b)))
     for face in skins:
         for z in (0., -thickness):
             yield [(x, y, z) for x, y in face], "#21604b"
-    corners = [(0., 0.), (width, 0.), (width, height), (0., height)]
-    edges = [(corners[i-1], p) for i, p in enumerate(corners)]
-    for segments, color in ((edges, "#173e34"), (bores, "#b18c58")):
+    for segments, color in ((edges(layout.size.perimeter), "#173e34"), (bores, "#b18c58")):
         for (x, y), (u, v) in segments:
             yield [(x, y, 0.), (u, v, 0.), (u, v, -thickness), (x, y, -thickness)], color

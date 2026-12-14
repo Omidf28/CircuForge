@@ -3,6 +3,8 @@
 from pathlib import Path
 import re
 
+from circuforge.domain.board_outline import MAX_VERTICES
+
 from circuforge.domain.board_placement import (
     FOOTPRINTS, MAX_HOLES, BoardLayout, BoardSize, Keepout, MountingHole, Placement,
     geometry_issues, reference_layout,
@@ -110,10 +112,31 @@ def _check_board(board):
         item for item in _children(board)
         if any(_atoms(layer) == ("Edge.Cuts",) for layer in _children(item, "layer"))
     ]
+    if 3 <= len(outlines) <= MAX_VERTICES and all(item[0] == "gr_line" for item in outlines):
+        return _polygon(outlines)
     if len(outlines) != 1 or outlines[0][0] != "gr_rect":
         raise ValueError("Expected the reference rectangular board outline")
     corners = {tuple(map(_number, _field(outlines[0], end, 2))) for end in ("start", "end")}
     return BoardSize.from_corners(corners)
+
+
+def _polygon(lines):
+    # KiCad may reorder drawings and reverse individual edges on save.
+    adjacent = {}
+    for line in lines:
+        a, b = (tuple(map(_number, _field(line, field, 2))) for field in ("start", "end"))
+        adjacent.setdefault(a, set()).add(b)
+        adjacent.setdefault(b, set()).add(a)
+    if len(adjacent) != len(lines) or any(len(neighbours) != 2 for neighbours in adjacent.values()):
+        raise ValueError("Expected a closed outline with two edges per corner")
+    vertices = [min(adjacent)]
+    while len(vertices) < len(lines):
+        choices = adjacent[vertices[-1]].difference(vertices)
+        if not choices:
+            raise ValueError("Expected one connected board outline")
+        vertices.append(min(choices))
+    xs, ys = zip(*vertices)
+    return BoardSize(width_mm=max(xs), height_mm=max(ys), vertices=tuple(vertices))
 
 
 def _one(node, name):

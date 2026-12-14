@@ -15,6 +15,7 @@ from zipfile import ZipFile
 import pytest
 
 from circuforge.domain.auto_placement import auto_place
+from circuforge.domain.board_outline import edges, l_shape, rounded
 from circuforge.domain.board_placement import (
     BoardLayout, BoardSize, Keepout, MountingHole, Placement, load_layout, reference_layout, save_layout,
 )
@@ -186,6 +187,22 @@ def test_locked_placement_under_native_kicad(cli, tmp_path, locked):
     _verify_reroute(cli, tmp_path, result.layout, "rerouted-lock-" + "-".join(locked), result.after_mm)
 
 
+@pytest.mark.parametrize("name,points", [
+    ("rounded", rounded(40, 25, 4)),
+    ("l", l_shape(40, 25, 10, 8)),
+    ("notch", ((0, 0), (11, 0), (11, 11), (14, 11), (14, 0), (40, 0), (40, 25), (0, 25))),
+])
+def test_outline_under_native_kicad(cli, tmp_path, name, points):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = reference_layout().resized(BoardSize(width_mm=40, height_mm=25, vertices=points))
+    path = tmp_path / "shape.kicad_pcb"
+    export_reference_board(layout, path)
+    board = pcbnew.LoadBoard(str(path))
+    assert pcbnew.SaveBoard(str(path), board)
+    assert load_kicad_placement(path) == layout
+    _verify_reroute(cli, tmp_path, layout, f"rerouted-outline-{name}")
+
+
 def test_mounting_holes_under_native_kicad(cli, tmp_path):
     pcbnew = pytest.importorskip("pcbnew")
     layout = reference_layout().with_holes((
@@ -235,10 +252,19 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
             assert zone.GetIsRuleArea() and zone.GetDoNotAllowTracks() and zone.GetDoNotAllowVias()
             assert zone.GetDoNotAllowFootprints() and zone.GetDoNotAllowPads()
             assert zone.IsOnLayer(pcbnew.F_Cu) and zone.IsOnLayer(pcbnew.B_Cu)
-        outline, = board.GetDrawings()
-        assert outline.GetLayer() == pcbnew.Edge_Cuts
-        end = outline.GetEnd()
-        assert (pcbnew.ToMM(end.x), pcbnew.ToMM(end.y)) == (layout.size.width_mm, layout.size.height_mm)
+        if layout.size.vertices:
+            expected = {frozenset(pair) for pair in edges(layout.size.vertices)}
+            actual = []
+            for line in board.GetDrawings():
+                assert line.GetLayer() == pcbnew.Edge_Cuts
+                actual.append(frozenset((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y))
+                                        for p in (line.GetStart(), line.GetEnd())))
+            assert len(actual) == len(expected) and set(actual) == expected
+        else:
+            outline, = board.GetDrawings()
+            assert outline.GetLayer() == pcbnew.Edge_Cuts
+            end = outline.GetEnd()
+            assert (pcbnew.ToMM(end.x), pcbnew.ToMM(end.y)) == (layout.size.width_mm, layout.size.height_mm)
         footprints = {fp.GetReference(): fp for fp in board.GetFootprints()}
         for i, hole in enumerate(layout.holes, 1):
             pad, = footprints[f"H{i}"].Pads()

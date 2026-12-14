@@ -410,10 +410,10 @@ class BoardPreview(ttk.Frame):
         self.geometry_notice.set(" · ".join(finding.message for finding in findings))
         flagged = {ref for finding in findings for ref in finding.refs}
         self.dimension_button.configure(text=f"Board  {layout.size} × {BOARD_THICKNESS_MM:g} mm")
-        if layout.holes:
+        if layout.holes or layout.size.vertices:
             faces, colors = zip(*drilled_faces(layout, BOARD_THICKNESS_MM))
             axes.add_collection3d(_Substrate(faces, facecolors=colors, edgecolors="none",
-                                            antialiaseds=False, label="Drilled board"))
+                                            antialiaseds=False, label="Drilled board" if layout.holes else "Board outline"))
         else:
             _prism(axes, (0, 0, layout.size.width_mm, layout.size.height_mm), -BOARD_THICKNESS_MM, 0,
                    "#21604b", substrate=True)

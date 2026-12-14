@@ -7,8 +7,9 @@ from heapq import heappop, heappush
 from itertools import permutations
 from math import ceil, floor
 
+from circuforge.domain.board_outline import spans
 from circuforge.domain.board_placement import (
-    BoardLayout, Keepout, Pad, geometry_issues, placed_pads,
+    BoardLayout, BoardSize, Keepout, Pad, geometry_issues, placed_pads,
 )
 from circuforge.domain.board_routing import (
     DEFAULT_RULES, TRACK_WIDTHS, RoutingRules, Trace, Via, reference_traces, supports_reference_route,
@@ -49,6 +50,27 @@ def _keepout_cells(areas: tuple[Keepout, ...], margin: float) -> set[Cell]:
     return {(x, y) for area in areas
             for x in range(ceil((area.left - margin) / _STEP), floor((area.right + margin) / _STEP) + 1)
             for y in range(ceil((area.top - margin) / _STEP), floor((area.bottom + margin) / _STEP) + 1)}
+
+
+@lru_cache(maxsize=4)
+def _outside(size: BoardSize, radius: float) -> frozenset[Cell]:
+    if not size.vertices:
+        return frozenset()
+    # Neighbouring vertical moves share half a grid step each, so even a
+    # sub-grid notch between two centre points remains impassable.
+    margin = _EDGE + radius
+    cells = set()
+    xmax = floor(size.width_mm / _STEP)
+    for j in range(_INSET, floor(size.height_mm / _STEP) - _INSET + 1):
+        y = j * _STEP
+        extent = margin + _STEP/2
+        allowed = spans(size.vertices, y-extent, y+extent)
+        start = _INSET
+        for x, u in allowed:
+            cells.update((i, j) for i in range(start, ceil((x+margin)/_STEP)))
+            start = max(start, floor((u-margin)/_STEP)+1)
+        cells.update((i, j) for i in range(start, xmax-_INSET+1))
+    return frozenset(cells)
 
 
 def _connect(tree: set[Cell], target: Cell, blocked: set[Cell], grid: Cell) -> list[Cell]:
@@ -109,7 +131,7 @@ def _segments(net: str, paths: list[list[Cell]], width: float) -> list[Trace]:
 
 def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
                 foreign: set[Cell], rules: RoutingRules, grid: Cell,
-                keepouts: tuple[Keepout, ...] = ()) -> Route | None:
+                keepouts: tuple[Keepout, ...] = (), size: BoardSize | None = None) -> Route | None:
     """Connect the SMD tree to J1 through a free via and its plated header pin."""
     header, first, *rest = pins
     if first in blocked:
@@ -135,6 +157,9 @@ def _via_branch(net: str, pins: list[Cell], pads: list[Pad], blocked: set[Cell],
     bottom = set().union(*(_pad_obstacle(p, margin) for p in pads if p.drill_mm and p.net != net))
 
     bottom.update(_keepout_cells(keepouts, margin))
+    if size is not None:
+        bottom.update(_outside(size, rules.width_mm / 2))
+        forbidden.update(_outside(size, radius))
     # Walk outwards from the SMD tree. B.Cu clears through pads and keep-outs.
     queue = deque(sorted(tree))
     parent: dict[Cell, Cell | None] = dict.fromkeys(tree)
@@ -182,8 +207,8 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     for part in sorted(layout.placements, key=lambda item: ("J1", "R1", "C1").index(item.ref)):
         for number, pad in enumerate(placed_pads(part), 1):
             pads.append(pad)
-            if (min(pad.x_mm, width - pad.x_mm) < _EDGE + pad.width_mm / 2
-                    or min(pad.y_mm, height - pad.y_mm) < _EDGE + pad.height_mm / 2):
+            dx, dy = pad.width_mm / 2, pad.height_mm / 2
+            if not layout.size.contains((pad.x_mm-dx, pad.y_mm-dy, pad.x_mm+dx, pad.y_mm+dy), _EDGE):
                 return Route(error=f"Move {part.ref}.{number} at least 0.5 mm from the board edge.")
             # All RC pads contain the nearest grid point, even after a quarter turn.
             terminals.setdefault(pad.net, []).append((round(pad.x_mm / _STEP), round(pad.y_mm / _STEP)))
@@ -194,6 +219,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     candidates = []
     fallback = []
     reserved = _keepout_cells(layout.exclusions, rules.width_mm / 2 + rules.clearance_mm)
+    reserved.update(_outside(layout.size, rules.width_mm / 2))
     reach = ceil((rules.width_mm + rules.clearance_mm) / _STEP) - 1
     offsets = range(-reach, reach + 1)
     via_enabled = allow_via and rules.allow_via
@@ -224,7 +250,7 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
             candidates.append(Route(tuple(tracks)))
     if not candidates:
         for prefix, net, blocked, foreign in fallback:
-            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid, layout.exclusions)
+            branch = _via_branch(net, terminals[net], pads, blocked, foreign, rules, grid, layout.exclusions, layout.size)
             if branch:
                 candidates.append(Route(prefix + branch.traces, vias=branch.vias))
     if not candidates:
@@ -233,4 +259,4 @@ def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, al
     route = min(candidates, key=_score)
     fixed = {(x * _STEP, y * _STEP) for cells in terminals.values() for x, y in cells}
     return replace(route, traces=shorten_traces(route.traces, pads, route.vias, fixed,
-                                                rules.clearance_mm, layout.exclusions))
+                                                rules.clearance_mm, layout.exclusions, layout.size))

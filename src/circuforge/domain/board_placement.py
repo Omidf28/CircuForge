@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_serializer, model_validator
 
 from circuforge.artifacts import write_new_text
+from circuforge.domain.board_outline import MAX_VERTICES, Contour, spans, validate_contour
 from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
 from circuforge.domain.specs import Model
 
@@ -79,6 +80,34 @@ Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=1
 class BoardSize(Model):
     width_mm: Dimension
     height_mm: Dimension
+    vertices: Annotated[Contour, Field(max_length=MAX_VERTICES)] = ()
+
+    @field_validator("vertices")
+    @classmethod
+    def check_shape(cls, points, info):
+        if "width_mm" not in info.data or "height_mm" not in info.data:
+            return points
+        return validate_contour(points, info.data["width_mm"], info.data["height_mm"])
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if not self.vertices:
+            data.pop("vertices", None)
+        return data
+
+    @property
+    def perimeter(self) -> Contour:
+        return self.vertices or ((0., 0.), (self.width_mm, 0.), (self.width_mm, self.height_mm), (0., self.height_mm))
+
+    def contains(self, box: Bounds, margin: float = 0.) -> bool:
+        left, top, right, bottom = box
+        if not (margin <= left <= right <= self.width_mm-margin
+                and margin <= top <= bottom <= self.height_mm-margin):
+            return False
+        return not self.vertices or any(
+            x <= left-margin+1e-9 and right+margin <= u+1e-9
+            for x, u in spans(self.vertices, top-margin, bottom+margin))
 
     def __str__(self):
         return f"{self.width_mm:g} × {self.height_mm:g}"
@@ -176,10 +205,10 @@ class BoardLayout(Model):
             raise ValueError("The reference board requires exactly one R1, C1 and J1")
         if len(set(self.keepouts)) != len(self.keepouts):
             raise ValueError("Duplicate keep-out")
-        if any(k.right > self.size.width_mm or k.bottom > self.size.height_mm for k in self.keepouts):
+        if any(not self.size.contains((*k.corners[0], *k.corners[2])) for k in self.keepouts):
             raise ValueError("Keep-outs must fit inside the board")
         zones = [h.reservation for h in self.holes]
-        if any(z.right > self.size.width_mm or z.bottom > self.size.height_mm for z in zones):
+        if any(not self.size.contains((*z.corners[0], *z.corners[2])) for z in zones):
             raise ValueError("Mounting holes and margins must fit inside the board")
         for a, b in combinations(zones, 2):
             if max(a.left, b.left) < min(a.right, b.right) and max(a.top, b.top) < min(a.bottom, b.bottom):
@@ -249,7 +278,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v6 layouts, requiring an explicit version for each extension."""
+    """Read v1–v7 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -260,6 +289,14 @@ def load_board_document(path: Path) -> BoardDocument:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
+    size = raw.get("size") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v7":
+        if not isinstance(size, dict) or not isinstance(size.get("vertices"), list) or not size["vertices"]:
+            raise ValueError("Expected a board outline in the v7 layout")
+        version = next((f"circuforge-rc-board-v{n}" for key, n in
+                        (("holes", 6), ("keepouts", 5), ("locked", 4)) if key in raw), "circuforge-rc-board-v3")
+    elif isinstance(size, dict) and "vertices" in size:
+        raise ValueError("Custom outlines require a v7 layout")
     if version == "circuforge-rc-board-v6":
         if not isinstance(raw.get("holes"), list) or not raw["holes"]:
             raise ValueError("Expected a nonempty list of mounting holes")
@@ -306,6 +343,8 @@ def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAUL
         if layout.locked or layout.exclusions:
             version = "v6" if layout.holes else "v5" if layout.keepouts else "v4"
             document["size"] = layout.size.model_dump()
+        if layout.size.vertices:
+            version = "v7"
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
     write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")
@@ -337,8 +376,7 @@ def geometry_findings(layout: BoardLayout) -> tuple[GeometryFinding, ...]:
     boxes = [(part.ref, courtyard(part)) for part in layout.placements]
     findings = [
         GeometryFinding((ref,), f"{ref} extends outside the board")
-        for ref, (x1, y1, x2, y2) in boxes
-        if not (0 <= x1 <= x2 <= layout.size.width_mm and 0 <= y1 <= y2 <= layout.size.height_mm)
+        for ref, box in boxes if not layout.size.contains(box)
     ]
     for index, area in enumerate(layout.exclusions, 1):
         hole = index - len(layout.keepouts)

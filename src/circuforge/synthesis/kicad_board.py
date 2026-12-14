@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from circuforge.artifacts import write_new_text
+from circuforge.domain.board_outline import edges
 from circuforge.domain.board_placement import (
     FOOTPRINTS, BoardLayout, Keepout, MountingHole, Placement, Ref, geometry_issues,
 )
@@ -133,6 +134,18 @@ def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
     return lines
 
 
+def _outline(layout: BoardLayout):
+    if not layout.size.vertices:
+        yield f'  (gr_rect (start 0 0) (end {_mm(layout.size.width_mm)} {_mm(layout.size.height_mm)})'
+        yield '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")'
+        yield f'    (uuid "{_uuid("outline")}"))'
+        return
+    for i, ((x, y), (u, v)) in enumerate(edges(layout.size.vertices)):
+        yield f'  (gr_line (start {_mm(x)} {_mm(y)}) (end {_mm(u)} {_mm(v)})'
+        yield '    (stroke (width 0.05) (type default)) (layer "Edge.Cuts")'
+        yield f'    (uuid "{_uuid(f"outline:{i}")}"))'
+
+
 def export_reference_board(layout: BoardLayout, path: Path, *,
                            symbol_ids: Mapping[Ref, UUID] | None = None, routed: bool = False,
                            rules: RoutingRules = DEFAULT_RULES) -> None:
@@ -152,9 +165,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         *(f'  (net {number} "{net_prefix}{name}")' for name, number in _NET_IDS.items()),
         *(_footprint(part, net_prefix, None if symbol_ids is None else symbol_ids[part.ref])
           for part in sorted(layout.placements, key=lambda part: part.ref)),
-        f'  (gr_rect (start 0 0) (end {_mm(layout.size.width_mm)} {_mm(layout.size.height_mm)})',
-        '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
-        f'    (uuid "{_uuid("outline")}"))',
+        *_outline(layout),
         *(_mounting_hole(i, h) for i, h in enumerate(layout.holes, 1)),
         *(_rule_area(i, k) for i, k in enumerate(layout.keepouts, 1)),
         *(_reference_tracks(layout, rules) if routed else ()),
