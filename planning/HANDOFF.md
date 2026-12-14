@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## Interactive copper editing — 2026-12-14
+
+P8-C54 adds [Route](../docs/BOARD_PLACEMENT.md#draw-and-edit-copper)
+to the board editor. Click pads and bends, drag a line or junction,
+right-click a bend to straighten it, or switch to B.Cu through one via.
+The v8 snapshot keeps up to 64 segments. Unfinished nets remain editable.
+Only complete, connected copper that passes the local checks can reach
+routed export. The same draft appears in the 2D and 3D views. Placement
+edits keep tracks fixed. Auto route releases the snapshot in one undo step.
+
+Run `python -m pytest -q tests/unit/test_manual_routing.py` for 29 tests.
+The local core passed 1,056 tests with two warnings (FastAPI and Pydantic).
+All 66 withdrawn GUI checks passed with RuntimeWarning treated as an error.
+Three additional withdrawn editor runs reproduced the two examples and
+connected all three nets from a blank draft, including both VOUT strokes.
+No screen capture, physical mouse test or visible window inspection was used.
+
+| Example | Segments | Length (mm) | Default via |
+| --- | ---: | ---: | --- |
+| [VIN detour](../examples/rc-manual.json) | 9 | 54.664 | None |
+| [GND return](../examples/rc-manual-via.json) | 7 | 53.338 | (23, 18) mm |
+
+The threshold probe swept five widths and four clearances with gaps
+at and 0.001 mm on either side of the limit, on equal and opposite
+layers. Only the 20 below-limit same-layer cases were blocked. A
+second probe rechecked each fixed example under all 120 rule profiles.
+The VIN example passed 54 profiles and the GND example passed 27.
+There were 99 clearance rejections at R1.1 and 60 via-disabled rejections.
+The checks use pad bounding boxes and require explicit endpoint
+connectivity. Use KiCad DRC for a separate check.
+
+In [run 49270664531](https://github.com/Omidf28/CircuForge/actions/runs/49270664531)
+all 92 project and 44 withdrawn board tests passed. KiCad 9.0.9 verified
+track endpoints, nets, layers, widths and the via before and after
+saving. All four default reports contained three footprint library
+warnings and no errors, opens or parity mismatches. Both
+[routed samples](https://github.com/Omidf28/CircuForge/actions/runs/49270664531/artifacts/16743310333)
+matched the local desktop ZIPs byte for byte. The 28 previous generated
+projects stayed identical. The native return differed only in UUIDs.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49270664531/artifacts/16743260265)
+from 21eba3c passed fresh installation and upgrade from 0.4.51.
+ZIP SHA-256 `20f0693e5cd3762fbe68a2b772592be49eb6ebf05675fa07185bbb2dda6e2d2d`,
+seven payload hashes and 72 runtime files matched. The downloaded wheel
+passed 44 withdrawn board checks.
 ## Editable board outlines — 2026-12-14
 
 P8-C53 adds [Size & shape…](../docs/BOARD_PLACEMENT.md#edit-the-board-outline)

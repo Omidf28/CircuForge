@@ -14,6 +14,11 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 [Export instructions](docs/BOARD_PLACEMENT.md#export-the-layout-to-kicad) ·
 [Linked schematic and board project](docs/KICAD_REFERENCE.md#linked-schematic-and-board-project).
 
+In the current checkout, select [**RC board… → Route**](docs/BOARD_PLACEMENT.md#draw-and-edit-copper)
+to draw between pads, reshape tracks and see clearance warnings as you move.
+Use **Open layout…** to try a [front detour](examples/rc-manual.json)
+or a [rear return through a via](examples/rc-manual-via.json).
+
 In the current checkout, [**RC board… → Auto place**](docs/BOARD_PLACEMENT.md#auto-place-the-rc-components)
 searches for a shorter complete route with non-overlapping component
 courtyards. The status line shows the change in track length. One

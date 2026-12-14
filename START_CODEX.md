@@ -2,6 +2,12 @@
 
 ## Current continuation (2026-12-14)
 
+**RC board… → Route** edits a manual snapshot with up to 64 segments
+and one through via. The v8 layout may contain an unfinished draft.
+Use display_route only for previews. Routed exports require route_layout
+to validate clearances and connectivity. Run
+`python -m pytest -q tests/unit/test_manual_routing.py`.
+
 Use **Size & shape…** for a closed polygon with 3–64 vertices. Rounded
 corners use 12 chords per quarter. Preserve the same boundary in the
 router, 2D and 3D views, comparisons and KiCad Edge.Cuts. V7 layouts

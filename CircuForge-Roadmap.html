@@ -3059,6 +3059,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted 8da3026 in run 49268136269. Passed 1027 core, 63 withdrawn GUI and 41 downloaded-wheel checks. All 360 example routes cleared the boundary. Four separate via-profile trials remained unrouted. Three outlines passed native KiCad checks before and after saving. Fresh installation and upgrade passed."
+        },
+        {
+          "id": "P8-C54",
+          "owner": "Codex",
+          "title": "Route and edit RC copper interactively with live clearance warnings",
+          "action": "Draw from pad to pad, reshape copper with the mouse and reject conflicts during editing.",
+          "deliverable": "Route controls, front and rear edits, one via, v8 draft persistence, undo and two routed examples.",
+          "acceptance": "Verify live distance thresholds, invalid drag rollback, connectivity rejection, 3D display, KiCad track and via geometry before and after saving, installation and upgrade.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C53"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted 21eba3c in run 49270664531. Passed 1056 core, 66 withdrawn GUI and 44 downloaded-wheel checks. All 120 clearance threshold cases behaved as expected. Both default examples passed KiCad DRC and parity. Rechecking the fixed copper against 240 profiles produced 159 rejections. Fresh install and upgrade passed."
         }
       ]
     }

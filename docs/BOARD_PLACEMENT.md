@@ -139,7 +139,8 @@ Older v1 layouts always restore defaults. Other routing settings use v2.
 Custom dimensions without locks use v3 and preserve all four routing settings.
 Layouts with placement locks use v4 unless keep-outs require v5 or
 mounting holes require v6. Polygon outlines require v7, including when
-locks, keep-outs or holes are present. These formats include size and routing settings.
+locks, keep-outs or holes are present. Manual copper takes precedence
+and uses v8. These formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
 **Export routed RC…** writes copper and the custom net class to a KiCad
@@ -326,11 +327,73 @@ does not resolve overlaps. Move conflicting parts or undo the resize
 if the editor shows geometry findings.
 
 **Undo** reverses the size change and all resulting moves together.
-An open preview fits the new outline. **Show copper** recomputes the
-route with the current rules. An invalid draft can be saved as JSON.
+An open preview fits the new outline. **Show copper** recomputes an
+automatic route or checks existing manual tracks against the current
+rules. An invalid draft can be saved as JSON.
 Routed export requires valid geometry and a complete route.
 The comparison map shows a dashed previous outline when sizes differ.
 The CSV continues to describe part changes only.
+
+## Draw and edit copper
+
+Choose **RC board… → Route**. Keep **All nets** selected to see all
+nearby copper. The editor starts with the displayed tracks. Choose
+**Start blank** to draw everything yourself. This is one undo step.
+
+### Draw a connection
+
+1. Click a pad on F.Cu, then click intermediate points to add bends.
+   Finish on another pad of the same net. Pad clicks snap to the pad
+   centre. Other clicks use the active grid or 0.01 mm with the grid off.
+2. To reproduce the [VIN detour](../examples/rc-manual.json), start
+   at J1.1 and click near (9, 7) and (16.09, 7) mm. Finish at R1.1.
+   The first completed stroke replaces the old VIN route and preserves
+   the other nets. The original remains visible while drawing.
+3. VOUT has three pads. Connect J1.2 to R1.2, then R1.2 to C1.1. The
+   second stroke adds to the incomplete net. Starting a new connection
+   on an already complete net replaces that net when you finish.
+4. For the [rear GND example](../examples/rc-manual-via.json), start
+   at C1.2, place a bend near (23, 18) mm and press **Via**. Continue
+   on B.Cu to J1.3. Only the header has through pads. One via is
+   available across the board when the routing profile permits it.
+
+**Back** or Backspace removes the most recent drawing step. **Cancel**,
+Esc or right-click cancels the pending stroke. Finish or cancel it
+before saving. To erase one net, select it in **Net** and use
+**Clear net**. Hidden nets still participate in clearance checks.
+
+### Reshape an existing track
+
+Drag a line to insert a bend, drag its round handle to move the bend,
+or right-click a two-segment bend to straighten it. Shared junctions
+move together. Endpoints at pads and vias remain anchored. To move a
+via, redraw that net. Each accepted change supports **Undo** and **Redo**.
+Turn off **Route** to return to placement. This keeps your manual tracks.
+
+### Check and save the work
+
+The pending line appears green on the front or blue on the rear. Red
+indicates a blocked edit. The status shows the conflicting object and,
+for spacing violations, the measured and required clearances. Invalid
+clicks keep the last valid point. Invalid drags restore the old track.
+The check uses the entire line, both copper radii, foreign pads and
+traces on the same face, through pads, the via, keep-outs, mounting
+margins and the board outline. A track needs 0.5 mm to the board edge.
+Pad checks use conservative rectangular bounds. These checks do not
+cover every KiCad rule or certify manufacturing suitability.
+
+**Save layout as…** stores a v8 snapshot with up to 64 straight segments,
+including unfinished nets. The active rules supply width, clearance
+and via dimensions. Edits to parts, shape or rules leave copper fixed.
+Check the status for any new conflicts or disconnected pads. **Auto
+place** stays unavailable until **Route → Auto route** releases the
+manual snapshot. Use **Undo** to recover it.
+
+Both previews show the draft. Only **Export routed RC…** includes
+copper and requires all three nets to be connected and clear. Use
+explicit endpoints at junctions. A visual crossing alone does not
+create a connection. Keep the JSON for editing in CircuForge because
+the placement importer accepts only unrouted KiCad boards.
 
 ## Inspect the reference copper
 
@@ -347,7 +410,7 @@ Rotate the 3D view below the board to inspect the rear route to J1.
 The layer colors distinguish crossings from electrical connections.
 The net selector filters both layers together.
 
-Move or rotate a part to recalculate the route. The editor automatically
+In automatic mode, move or rotate a part to recalculate the route. The editor automatically
 uses shorter 45° connections where the pads and nearby copper leave room.
 Some right angles can remain. Both views and **Export routed RC…** use
 the same final route. During a drag the editor
@@ -471,7 +534,7 @@ For the original or edited RC layout, choose **Export routed RC…** in the
 development desktop. Save the ZIP under a new name, extract it and open
 `rc-lowpass.kicad_pro` in KiCad. Run KiCad DRC on your specific edit.
 The editor keeps your changes when routed export is unavailable.
-Use KiCad to edit the copper. CircuForge placement import rejects tracks.
+Use **Route** to edit copper locally before export. CircuForge placement import rejects tracks.
 [Routed RC verification](KICAD_REFERENCE.md#routed-reference-rc-project).
 
 Choose **Export KiCad project…** to save the schematic and the current

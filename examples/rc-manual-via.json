@@ -1,0 +1,129 @@
+{
+  "schema_version": "circuforge-rc-board-v8",
+  "design": "reference-rc-lowpass",
+  "placements": [
+    {
+      "ref": "J1",
+      "x_mm": 7,
+      "y_mm": 9,
+      "rotation_deg": 0
+    },
+    {
+      "ref": "R1",
+      "x_mm": 19,
+      "y_mm": 9,
+      "rotation_deg": 0
+    },
+    {
+      "ref": "C1",
+      "x_mm": 26,
+      "y_mm": 15,
+      "rotation_deg": 90
+    }
+  ],
+  "copper": {
+    "tracks": [
+      {
+        "net": "VIN",
+        "start": [
+          7,
+          9
+        ],
+        "end": [
+          18.0875,
+          9
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "VOUT",
+        "start": [
+          7,
+          11.54
+        ],
+        "end": [
+          17.3725,
+          11.54
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "VOUT",
+        "start": [
+          17.3725,
+          11.54
+        ],
+        "end": [
+          19.9125,
+          9
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "VOUT",
+        "start": [
+          19.9125,
+          9
+        ],
+        "end": [
+          20.95,
+          9
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "VOUT",
+        "start": [
+          20.95,
+          9
+        ],
+        "end": [
+          26,
+          14.05
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "GND",
+        "start": [
+          26,
+          15.95
+        ],
+        "end": [
+          23,
+          18
+        ],
+        "layer": "F.Cu"
+      },
+      {
+        "net": "GND",
+        "start": [
+          23,
+          18
+        ],
+        "end": [
+          7,
+          14.08
+        ],
+        "layer": "B.Cu"
+      }
+    ],
+    "via": [
+      "GND",
+      [
+        23,
+        18
+      ]
+    ]
+  },
+  "size": {
+    "width_mm": 40,
+    "height_mm": 25
+  },
+  "routing": {
+    "width_mm": 0.25,
+    "clearance_mm": 0.25,
+    "via_mm": 0.8,
+    "allow_via": true
+  }
+}
