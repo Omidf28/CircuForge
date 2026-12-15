@@ -307,7 +307,9 @@ class BoardEditor(ttk.Frame):
         route = display_route(self.layout, self.rules) if self.copper_enabled else None
         copper = route.traces if route else ()
         if selected_net is None:
-            layers = "F.Cu + B.Cu · 1 via" if route and route.vias else f"F.Cu · {self.rules.width_mm:.2f} mm"
+            count = len(route.vias) if route else 0
+            layers = (f"F.Cu + B.Cu · {count} via{'s' if count > 1 else ''}" if count
+                      else f"F.Cu · {self.rules.width_mm:.2f} mm")
             self.net_notice.set(layers if copper else "Dashed lines show connections.")
             visible_nets = endpoints.items()
         else:
@@ -346,8 +348,8 @@ class BoardEditor(ttk.Frame):
             status = route.error
         elif route and self.layout.copper is not None:
             status = "Manual copper · All pads connected · Clearance OK"
-        elif route and route.vias and selected_net in (None, route.vias[0].net):
-            status = f"Blue tracks are on B.Cu. The ring marks the {route.vias[0].net} through via."
+        elif route and any(selected_net in (None, via.net) for via in route.vias):
+            status = "Blue tracks are on B.Cu. Rings mark through vias between layers."
         elif self.show_copper.get() and self._drag_start is not None:
             status = "Release to recalculate copper."
         self.geometry_notice.set(status)

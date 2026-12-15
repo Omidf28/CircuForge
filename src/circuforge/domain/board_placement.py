@@ -170,6 +170,7 @@ Net = Literal["VIN", "VOUT", "GND"]
 CopperAxis = Annotated[float, Field(strict=True, ge=0, le=100, multiple_of=.000001, allow_inf_nan=False)]
 CopperPoint = tuple[CopperAxis, CopperAxis]
 MAX_TRACKS = 64
+MAX_VIAS = 8
 
 
 class Track(Model):
@@ -183,11 +184,35 @@ class ManualCopper(Model):
     """A complete snapshot, possibly still in progress. Widths come from the board rules."""
 
     tracks: Annotated[tuple[Track, ...], Field(max_length=MAX_TRACKS)] = ()
-    via: tuple[Net, CopperPoint] | None = None
+    vias: Annotated[tuple[tuple[Net, CopperPoint], ...], Field(max_length=MAX_VIAS)] = ()
+
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_via(cls, data):
+        if isinstance(data, dict) and "via" in data:
+            if "vias" in data:
+                raise ValueError("Mixed via formats")
+            data = data.copy()
+            via = data.pop("via")
+            data["vias"] = () if via is None else (via,)
+        return data
+
+    @property
+    def via(self):
+        """Single-via compatibility for older callers."""
+        return self.vias[0] if self.vias else None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if len(self.vias) <= 1:
+            values = data.pop("vias")
+            data["via"] = values[0] if values else None
+        return data
 
     def without(self, net: Net) -> "ManualCopper":
         return ManualCopper(tracks=tuple(t for t in self.tracks if t.net != net),
-                            via=None if self.via and self.via[0] == net else self.via)
+                            vias=tuple(v for v in self.vias if v[0] != net))
 
 
 class BoardLayout(Model):
@@ -308,7 +333,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v8 layouts, requiring an explicit version for each extension."""
+    """Read v1–v9 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -320,6 +345,14 @@ def load_board_document(path: Path) -> BoardDocument:
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
     size = raw.get("size") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v9":
+        copper = raw.get("copper")
+        if (not isinstance(copper, dict) or not isinstance(copper.get("vias"), list)
+                or len(copper["vias"]) < 2 or "via" in copper):
+            raise ValueError("Expected a list of multiple vias in the v9 layout")
+        version = "circuforge-rc-board-v8"
+    elif isinstance(raw, dict) and isinstance(raw.get("copper"), dict) and "vias" in raw["copper"]:
+        raise ValueError("Multiple vias require a v9 layout")
     if version == "circuforge-rc-board-v8":
         if not isinstance(raw.get("copper"), dict) or not isinstance(raw["copper"].get("tracks"), list):
             raise ValueError("Expected manual tracks in the v8 layout")
@@ -378,7 +411,8 @@ def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAUL
     destination = path.parent.resolve() / path.name
     if layout.copper is not None:
         document = layout.model_dump(mode="json")
-        document.update(schema_version="circuforge-rc-board-v8", size=layout.size.model_dump(), routing=asdict(rules))
+        version = "v9" if len(layout.copper.vias) > 1 else "v8"
+        document.update(schema_version=f"circuforge-rc-board-{version}", size=layout.size.model_dump(), routing=asdict(rules))
         content = json.dumps(document, separators=(",", ":"), allow_nan=False)
     elif rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.exclusions:
         content = layout.model_dump_json(indent=2)

@@ -475,7 +475,7 @@ class BoardPreview(ttk.Frame):
                          label="Highlighted net pads")
         label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
         if route is not None:
-            layers = "F.Cu + B.Cu" if route.vias and self.net in (None, route.vias[0].net) else "F.Cu"
+            layers = "F.Cu + B.Cu" if any(self.net in (None, v.net) for v in route.vias) else "F.Cu"
             label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
             if layout.copper is not None and route.error:
                 label += " · Manual draft"

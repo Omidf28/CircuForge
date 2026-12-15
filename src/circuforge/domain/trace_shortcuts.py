@@ -47,7 +47,7 @@ def _clear(trace: Trace, others: list[Trace], pads: list[Pad], vias: tuple[Via, 
     return True
 
 
-def _shortcuts(a: Point, b: Point):
+def shortcuts(a: Point, b: Point):
     """Try the diagonal at either end of a shortest octilinear connection."""
     dx, dy = b[0] - a[0], b[1] - a[1]
     if a == b:
@@ -83,7 +83,7 @@ def shorten_traces(traces: tuple[Trace, ...], pads: list[Pad], vias: tuple[Via, 
             run = result[i:j]
             length = sum(dist(t.start, t.end) for t in run)
             others = result[:i] + result[j:]
-            for points in _shortcuts(first.start, run[-1].end):
+            for points in shortcuts(first.start, run[-1].end):
                 if sum(dist(a, b) for a, b in zip(points, points[1:])) >= length:
                     continue
                 proposal = [replace(first, start=a, end=b, key=f"short:{first.layer}:{first.net}:{a}:{b}")

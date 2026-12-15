@@ -38,7 +38,7 @@ class RoutingSettings(ttk.Frame):
                 self.via_selector = field
         for variable in (self.width_mm, self.clearance_mm, self.via_mm, self.allow_via):
             variable.trace_add("write", self._sync_controls)
-        ttk.Checkbutton(self, text="Allow one via to the back layer", variable=self.allow_via).grid(
+        ttk.Checkbutton(self, text="Allow vias between layers", variable=self.allow_via).grid(
             row=5, column=0, columnspan=2, sticky="w", pady=6,
         )
         ttk.Label(self, text="Fixed drill 0.40 mm · Board edge 0.50 mm\n"

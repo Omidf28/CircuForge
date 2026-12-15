@@ -16,6 +16,9 @@ from circuforge.desktop.board_editor import BoardEditor, build_editor, filedialo
 from circuforge.desktop.model import RunEvent
 from circuforge.desktop.placement_comparison import _draw_overlay
 from circuforge.domain.board_placement import BoardLayout, Placement, load_layout, reference_layout, save_layout
+from circuforge.domain.board_placement import Keepout
+from circuforge.domain.manual_routing import snapshot
+from circuforge.domain.rc_router import route_layout
 from circuforge.evaluation.placement_comparison import compare_placements
 from circuforge.evaluation.placement_report import export_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
@@ -342,6 +345,62 @@ def test_manual_copper_live_clearance_undo_reopen_and_export(board_scene, tmp_pa
     monkeypatch.setattr(filedialog, "askopenfilename", lambda **kwargs: str(path))
     editor.open_layout()
     assert editor.layout == view.layout == edited and not editor.has_changes
+
+
+@pytest.mark.parametrize("example", ["detour", "vias"])
+def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch, example):
+    editor, view, _ = board_scene
+    if example == "detour":
+        base = snapshot(route_layout(editor.layout)).without("VIN")
+        area = Keepout(left=12, top=7, right=14, bottom=10)
+        editor._set_layout(editor.layout.with_keepouts((area,)).with_copper(base))
+    initial = editor.layout
+    event, click = _route_mouse(editor, monkeypatch)
+    router = editor.router
+    router.smart.set(True)
+    if example == "detour":
+        click(7, 9)
+        router.motion(event(13, 9))
+        assert editor.canvas.find_withtag("conflict")
+        click(13, 9)
+        assert router.path == [(7, 9)]
+        router.motion(event(18.0875, 9))
+        assert len(editor.canvas.find_withtag("clear")) >= 3
+        assert editor.layout == initial
+        click(18.0875, 9)
+    else:
+        click(26, 15.95)
+        click(23, 18)
+        assert len(router.path) == 3
+        router.back()
+        assert router.path == [(26, 15.95)]
+        click(23, 18)
+        router.via()
+        router.via()
+        assert router.layer == "B.Cu"
+        click(11, 18)
+        router.via()
+        assert router.layer == "F.Cu"
+        router.back()
+        assert router.layer == "B.Cu"
+        router.via()
+        click(7, 14.08)
+        assert editor.layout.copper.vias == (("GND", (23, 18)), ("GND", (11, 18)))
+    view.update_idletasks()
+    edited = editor.layout
+    assert edited != initial and view.layout == edited and not route_layout(edited).error
+    editor.undo()
+    assert editor.layout == initial
+    editor.redo()
+    assert editor.layout == edited
+    archive = tmp_path / f"rerouted-smart-{example}.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        pcb = bundle.read("rc-lowpass.kicad_pcb")
+        assert pcb.count(b"(via (at ") == len(edited.copper.vias)
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
 def test_manual_copper_draw_rear_via_and_edit(board_scene, tmp_path, monkeypatch):

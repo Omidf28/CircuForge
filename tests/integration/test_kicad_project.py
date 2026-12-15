@@ -22,7 +22,8 @@ from circuforge.domain.board_placement import (
     BoardLayout, BoardSize, Keepout, MountingHole, Placement, load_layout, reference_layout, save_layout,
 )
 from circuforge.domain.rc_router import route_layout
-from circuforge.domain.routing_rules import PROFILES
+from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
+from circuforge.domain.smart_routing import suggest
 from circuforge.synthesis.kicad_board import export_reference_board, reference_pad_uuid
 from circuforge.synthesis.kicad_placement import load_kicad_placement
 
@@ -214,6 +215,25 @@ def test_manual_copper_under_native_kicad(cli, tmp_path):
     _verify_reroute(cli, tmp_path, edited, "rerouted-manual")
 
 
+@pytest.mark.parametrize("example", ["detour", "vias"])
+def test_smart_copper_under_native_kicad(cli, tmp_path, example):
+    board = reference_layout()
+    if example == "detour":
+        net, points = "VIN", [(7, 9), (18.0875, 9)]
+        board = board.with_keepouts((Keepout(left=12, top=7, right=14, bottom=10),))
+    else:
+        net, points = "GND", [(26, 15.95), (23, 18), (11, 18), (7, 14.08)]
+    draft = snapshot(route_layout(reference_layout())).without(net)
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        layer = "B.Cu" if i % 2 else "F.Cu"
+        path = suggest(board, draft, DEFAULT_RULES, net, layer, a, b)
+        assert path and (example != "detour" or len(path) > 2)
+        tracks = tuple(Track(net=net, layer=layer, start=p, end=q) for p, q in zip(path, path[1:]))
+        vias = draft.vias + (((net, b),) if b != points[-1] else ())
+        draft = ManualCopper(tracks=draft.tracks + tracks, vias=vias)
+    _verify_reroute(cli, tmp_path, board.with_copper(draft), "rerouted-smart-" + example)
+
+
 def test_manual_via_under_native_kicad(cli, tmp_path):
     board = reference_layout()
     previous = snapshot(route_layout(board)).without("GND")
@@ -306,13 +326,12 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
                              for t in board.GetTracks() if t.GetClass() == "PCB_TRACK")
             assert actual == expected
             vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
-            if layout.copper.via:
-                via, = vias
+            actual_vias = Counter()
+            for via in vias:
                 pos = via.GetPosition()
-                assert (via.GetNetname()[1:], (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y))) == layout.copper.via
+                actual_vias[via.GetNetname()[1:], (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y))] += 1
                 assert via.GetWidth() == pcbnew.FromMM(.8) and via.GetDrillValue() == pcbnew.FromMM(.4)
-            else:
-                assert not vias
+            assert actual_vias == Counter(layout.copper.vias)
         for track in board.GetTracks():
             if layout.copper is not None and track.GetClass() == "PCB_VIA":
                 continue

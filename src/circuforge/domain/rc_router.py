@@ -206,7 +206,7 @@ def display_route(layout: BoardLayout, rules: RoutingRules) -> Route:
 def route_layout(layout: BoardLayout, *, rules: RoutingRules = DEFAULT_RULES, allow_via: bool = True) -> Route:
     """Return a complete route or an explanation. Never expose a partial net."""
     if layout.copper is not None:
-        if layout.copper.via and not allow_via:
+        if layout.copper.vias and not allow_via:
             return Route(error="Manual copper requires a via.")
         if issue := check_copper(layout, layout.copper, rules):
             return Route(error=issue)

@@ -76,11 +76,13 @@ def clearance_issue(layout: BoardLayout, copper: ManualCopper, rules: RoutingRul
         corners = _corners(pad)
         if not layout.size.contains((*corners[0], *corners[2]), .5):
             return f"Keep {name} at least 0.5 mm from the board edge."
-    if copper.via:
+    for index, (_, centre) in enumerate(copper.vias):
         if not rules.allow_via:
             return "The active profile does not allow a via."
-        net, centre = copper.via
         radius = rules.via_mm/2
+        for _, other in copper.vias[:index]:
+            if issue := _warning("Via to via", dist(centre, other)-rules.via_mm, gap):
+                return issue
         if issue := _boundary(layout, centre, centre, radius, gap):
             return issue
         for name, pad in pads.items():
@@ -97,9 +99,10 @@ def clearance_issue(layout: BoardLayout, copper: ManualCopper, rules: RoutingRul
                 continue
             if issue := _warning(f"{track.net} to {name}", _box_gap(a, b, _corners(pad))-half, gap):
                 return issue
-        if copper.via and copper.via[0] != track.net:
-            if issue := _warning(f"{track.net} to via", point_gap(copper.via[1], a, b)-half-rules.via_mm/2, gap):
-                return issue
+        for net, centre in copper.vias:
+            if net != track.net:
+                if issue := _warning(f"{track.net} to via", point_gap(centre, a, b)-half-rules.via_mm/2, gap):
+                    return issue
         for other in copper.tracks[:i]:
             if other.layer != track.layer:
                 continue
@@ -130,9 +133,9 @@ def net_issue(layout: BoardLayout, copper: ManualCopper, net: str) -> str:
     for t in copper.tracks:
         if t.net == net:
             link((t.layer, t.start), (t.layer, t.end))
-    if copper.via and copper.via[0] == net:
-        centre = copper.via[1]
-        link(("F.Cu", centre), ("B.Cu", centre))
+    for via_net, centre in copper.vias:
+        if via_net == net:
+            link(("F.Cu", centre), ("B.Cu", centre))
     for node in list(graph):
         layer, p = node
         for pin, pad in terminals.items():
@@ -164,11 +167,11 @@ def check_copper(layout, copper, rules):
 def snapshot(route):
     return ManualCopper(tracks=tuple(Track(net=t.net, start=t.start, end=t.end, layer=t.layer)
                                      for t in route.traces),
-                        via=(route.vias[0].net, route.vias[0].centre) if route.vias else None)
+                        vias=tuple((v.net, v.centre) for v in route.vias))
 
 
 def geometry(copper, rules):
     traces = tuple(Trace(f"manual:{i}", t.net, t.start, t.end, rules.width_mm, t.layer)
                    for i, t in enumerate(copper.tracks))
-    vias = (Via(*copper.via, rules.via_mm),) if copper.via else ()
+    vias = tuple(Via(net, centre, rules.via_mm) for net, centre in copper.vias)
     return traces, vias
