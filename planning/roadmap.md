@@ -2602,6 +2602,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 21eba3c in run 49270664531. Passed 1056 core, 66 withdrawn GUI and 44 downloaded-wheel checks. All 120 clearance threshold cases behaved as expected. Both default examples passed KiCad DRC and parity. Rechecking the fixed copper against 240 profiles produced 159 rejections. Fresh install and upgrade passed.
 
+#### P8-C55 · Codex · Guide manual RC tracks around obstacles at 45 degrees and support multiple vias
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Suggest clear paths as the pointer moves and switch between copper layers at explicit waypoints.
+
+**Deliverable:** Smart 45 degree drawing, click-level undo, up to eight manual vias, v8 compatibility, v9 files and two editable layouts.
+
+**Acceptance:** Check obstacle detours, blocked clicks, layer changes, draft replay, native KiCad geometry before and after saving, DRC, parity and Windows installation.
+
+**Depends on:** P8-C54
+
+**Evidence:** Accepted c393ea7 in run 49633266613. Passed 1056 existing core, 26 additional routing, 68 withdrawn GUI and 46 downloaded-wheel checks. Both sample ZIPs matched native evidence. Four KiCad reports showed only footprint library warnings. Windows fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

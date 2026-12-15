@@ -1,5 +1,42 @@
 # CircuForge — portable handoff
 
+## Smart 45° and multiple manual vias — 2026-12-15
+
+P8-C55 adds optional [pointer guidance](../docs/BOARD_PLACEMENT.md#guide-a-stroke-around-obstacles)
+for new strokes on the active layer. The search tries two direct bend
+orders and up to 512 queue entries on a 0.5 mm grid. Narrow or long
+detours may need an extra waypoint. Free-angle drawing remains the
+default. Dragging is still free-angle. Via toggles layers at a waypoint
+up to eight times per board. Automatic routing retains its one-via limit.
+V8 remains the format for zero or one via. V9 stores multiple vias.
+
+The existing core suite passed 1,056 tests with two dependency warnings.
+Run `python -m pytest -q tests/unit/test_smart_routing.py tests/unit/test_manual_routing.py`
+for 26 new and 29 existing checks. All 68 withdrawn GUI tests passed with
+RuntimeWarning promoted to error. No visible or physical mouse QA was performed.
+
+| Editable example | Segments | Total mm | Accepted rule combinations |
+| --- | ---: | ---: | ---: |
+| [VIN around the keep-out](../examples/rc-smart-detour.json) | 10 | 54.249 | 54/120 |
+| [GND with two vias](../examples/rc-smart-vias.json) | 10 | 54.704 | 27/120 |
+
+Rechecking the fixed copper with all combinations of TRACK_WIDTHS,
+CLEARANCES, VIA_DIAMETERS and both allow_via values rejected 99 cases
+for VOUT clearance at R1.1 and 60 for disabled vias. Both default
+examples reproduced the [KiCad project ZIPs](https://github.com/Omidf28/CircuForge/actions/runs/49633266613/artifacts/16923593766)
+byte for byte using `scripts/kicad_reference_project.py` with
+`--registry examples/passive-registry-v1.json --layout <example> --output <new.zip> --autoroute`.
+
+[Run 49633266613](https://github.com/Omidf28/CircuForge/actions/runs/49633266613)
+verified c393ea7 with 94 project, 25 PCB, 12 placement, 5 schematic and
+46 withdrawn board tests. All four generated and resaved reports for
+these examples had three footprint library warnings each and no errors,
+opens or schematic differences. The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/49633266613/artifacts/16922908660)
+passed fresh and upgrade checks. ZIP SHA-256
+`b17d4517ca7b907feb4eb3c64e15f2da54fb4fb0acd2e6ce07d7e0dccfeff533`.
+Internal checksums and all 73 wheel runtime files matched. The downloaded
+wheel passed another 46 withdrawn board tests against native evidence.
+
 ## Interactive copper editing — 2026-12-14
 
 P8-C54 adds [Route](../docs/BOARD_PLACEMENT.md#draw-and-edit-copper)

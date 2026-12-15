@@ -16,6 +16,9 @@ unrouted board or a linked KiCad project ZIP. [Sample PCB](examples/rc-lowpass.k
 
 In the current checkout, select [**RC board… → Route**](docs/BOARD_PLACEMENT.md#draw-and-edit-copper)
 to draw between pads, reshape tracks and see clearance warnings as you move.
+Enable **Smart 45°** for automatic bends around obstacles while drawing.
+Open the [keep-out detour](examples/rc-smart-detour.json) or the
+[two-via return](examples/rc-smart-vias.json) to inspect the results.
 Use **Open layout…** to try a [front detour](examples/rc-manual.json)
 or a [rear return through a via](examples/rc-manual-via.json).
 

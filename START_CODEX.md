@@ -1,12 +1,14 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-14)
+## Current continuation (2026-12-15)
 
 **RC board… → Route** edits a manual snapshot with up to 64 segments
-and one through via. The v8 layout may contain an unfinished draft.
+and eight through vias when permitted. V8 keeps zero or one via, v9
+stores two or more. Both can contain unfinished drafts. Smart 45°
+guides new strokes on the active layer. Via changes layers explicitly.
 Use display_route only for previews. Routed exports require route_layout
 to validate clearances and connectivity. Run
-`python -m pytest -q tests/unit/test_manual_routing.py`.
+`python -m pytest -q tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py`.
 
 Use **Size & shape…** for a closed polygon with 3–64 vertices. Rounded
 corners use 12 chords per quarter. Preserve the same boundary in the
