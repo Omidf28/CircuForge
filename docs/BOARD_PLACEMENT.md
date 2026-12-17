@@ -386,6 +386,26 @@ Esc or right-click cancels the pending stroke. Finish or cancel it
 before saving. To erase one net, select it in **Net** and use
 **Clear net**. Hidden nets still participate in clearance checks.
 
+### Push nearby tracks aside
+
+Enable **Route → Shove** before drawing. On the default board, leave
+the grid and **Smart 45°** off. Click J1.1 at (7, 9) and move to
+(12, 11.4). The original VOUT line stays visible while the amber
+preview bends around the pointer. Click there, then finish on R1.1.
+Compare with the [saved example](../examples/rc-shove.json).
+
+**Back** restores the previous waypoint and its surrounding tracks.
+**Cancel** discards the stroke and its proposed changes. After finishing,
+**Undo** restores both nets together. Disabling Shove affects future
+clicks. Existing track drags still use the regular clearance checks.
+
+Each click can reroute up to three conflicting segments on the same
+layer. Their endpoints, vias and pads stay fixed. Replacement segments
+use 45° guidance and stay within the 64-segment board limit. The search
+does not recursively push a second row of obstacles. With **Smart 45°**
+enabled, the editor can also detour the new stroke if a shove fails.
+A red preview blocks the click. Try another waypoint or layer.
+
 ### Reshape an existing track
 
 Drag a line to insert a bend, drag its round handle to move the bend,

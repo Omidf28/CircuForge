@@ -1,6 +1,11 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-15)
+## Current continuation (2026-12-17)
+
+**Shove** optionally reroutes up to three conflicting spans per click.
+Keep their endpoints, layer and net fixed. Exercise the reference
+gesture and its rollback with `python -m pytest -q tests/unit/test_shove.py`
+and the withdrawn board checks in `tests/gui/board_placement_checks.py`.
 
 **RC board… → Route** edits a manual snapshot with up to 64 segments
 and eight through vias when permitted. V8 keeps zero or one via, v9

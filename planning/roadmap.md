@@ -2616,6 +2616,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted c393ea7 in run 49633266613. Passed 1056 existing core, 26 additional routing, 68 withdrawn GUI and 46 downloaded-wheel checks. Both sample ZIPs matched native evidence. Four KiCad reports showed only footprint library warnings. Windows fresh install and upgrade passed.
 
+#### P8-C56 · Codex · Push adjacent copper aside during manual RC routing
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Preview local same-layer detours while drawing, keeping endpoints and vias anchored.
+
+**Deliverable:** Optional Shove mode, waypoint rollback, atomic undo and an editable VIN and VOUT sample.
+
+**Acceptance:** Check clearance and anchored obstacles, cancellation, undo and redo, KiCad geometry and parity, Windows installation and upgrade.
+
+**Depends on:** P8-C55
+
+**Evidence:** Accepted edd8b08 in run 50060414335. Passed 1095 core, 69 withdrawn GUI and 47 downloaded-wheel tests. The routed example matched native evidence and passed KiCad before and after saving with only library warnings. Fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

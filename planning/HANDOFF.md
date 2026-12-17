@@ -1,5 +1,36 @@
 # CircuForge — portable handoff
 
+## Local Push & Shove — 2026-12-17
+
+P8-C56 adds [Shove](../docs/BOARD_PLACEMENT.md#push-nearby-tracks-aside).
+With the grid off, draw VIN from J1.1 through (12, 11.4) to R1.1.
+VOUT bends from y=11.54 to y=12.04 in the [example](../examples/rc-shove.json).
+The search preserves endpoints and layers, can replace three conflicting
+segments per click and leaves pads and vias fixed. It does not propagate
+recursively through other obstacles. The original track remains visible
+under the preview until the stroke is committed.
+
+The local core passed 1,095 tests with two warnings.
+Run `python -m pytest -q tests/unit/test_shove.py` for 13 checks.
+All 69 withdrawn GUI checks passed. An additional withdrawn exercise
+tested all four combinations of Smart 45° and Shove at the waypoint.
+Both Shove cases completed and undid the route. Both disabled cases
+blocked the waypoint. No native input or visible window QA was used.
+
+[Run 50060414335](https://github.com/Omidf28/CircuForge/actions/runs/50060414335)
+verified edd8b08 with 95 project, 25 PCB, 12 placement, 5 schematic and
+47 withdrawn board tests. KiCad found only three footprint library
+warnings per report, with no open connections or parity differences
+before or after saving. The [native ZIP](https://github.com/Omidf28/CircuForge/actions/runs/50060414335/artifacts/17120570882)
+for the example matched the local CLI export using
+`scripts/kicad_reference_project.py --registry examples/passive-registry-v1.json --layout examples/rc-shove.json --output rerouted-shove.zip --autoroute`.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/50060414335/artifacts/17120141283)
+passed fresh installation and upgrade. ZIP SHA-256
+`69e849c44000ffd3524c33b56f010a9531aea4068a3b168a0fe456715c44c30c`.
+Internal checksums and all 74 runtime files matched. The downloaded
+wheel passed 47 withdrawn board checks against KiCad evidence.
+
 ## Smart 45° and multiple manual vias — 2026-12-15
 
 P8-C55 adds optional [pointer guidance](../docs/BOARD_PLACEMENT.md#guide-a-stroke-around-obstacles)
