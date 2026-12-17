@@ -185,6 +185,14 @@ class ManualCopper(Model):
 
     tracks: Annotated[tuple[Track, ...], Field(max_length=MAX_TRACKS)] = ()
     vias: Annotated[tuple[tuple[Net, CopperPoint], ...], Field(max_length=MAX_VIAS)] = ()
+    locked_nets: tuple[Net, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_locks(self):
+        nets = {track.net for track in self.tracks}
+        if len(set(self.locked_nets)) != len(self.locked_nets) or not nets.issuperset(self.locked_nets):
+            raise ValueError("Lock each routed net at most once")
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -205,13 +213,18 @@ class ManualCopper(Model):
     @model_serializer(mode="wrap")
     def serialize(self, handler):
         data = handler(self)
-        if len(self.vias) <= 1:
+        if not self.locked_nets:
+            data.pop("locked_nets", None)
+        if len(self.vias) <= 1 and not self.locked_nets:
             values = data.pop("vias")
             data["via"] = values[0] if values else None
         return data
 
     def without(self, net: Net) -> "ManualCopper":
+        if net in self.locked_nets:
+            raise ValueError(f"Unlock {net} before editing")
         return ManualCopper(tracks=tuple(t for t in self.tracks if t.net != net),
+                            locked_nets=self.locked_nets,
                             vias=tuple(v for v in self.vias if v[0] != net))
 
 
@@ -333,7 +346,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v9 layouts, requiring an explicit version for each extension."""
+    """Read v1–v10 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -345,7 +358,15 @@ def load_board_document(path: Path) -> BoardDocument:
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
     size = raw.get("size") if isinstance(raw, dict) else None
-    if version == "circuforge-rc-board-v9":
+    copper = raw.get("copper") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v10":
+        if (not isinstance(copper, dict) or not isinstance(copper.get("locked_nets"), list)
+                or not copper["locked_nets"] or not isinstance(copper.get("vias"), list) or "via" in copper):
+            raise ValueError("Expected locked nets and vias in the v10 layout")
+        version = "circuforge-rc-board-v8"
+    elif isinstance(copper, dict) and "locked_nets" in copper:
+        raise ValueError("Route locks require a v10 layout")
+    elif version == "circuforge-rc-board-v9":
         copper = raw.get("copper")
         if (not isinstance(copper, dict) or not isinstance(copper.get("vias"), list)
                 or len(copper["vias"]) < 2 or "via" in copper):
@@ -412,6 +433,8 @@ def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAUL
     if layout.copper is not None:
         document = layout.model_dump(mode="json")
         version = "v9" if len(layout.copper.vias) > 1 else "v8"
+        if layout.copper.locked_nets:
+            version = "v10"
         document.update(schema_version=f"circuforge-rc-board-{version}", size=layout.size.model_dump(), routing=asdict(rules))
         content = json.dumps(document, separators=(",", ":"), allow_nan=False)
     elif rules == DEFAULT_RULES and layout.size == DEFAULT_SIZE and not layout.locked and not layout.exclusions:

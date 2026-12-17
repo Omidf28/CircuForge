@@ -234,6 +234,7 @@ class BoardEditor(ttk.Frame):
             self.preview.set_display(self.active_net, self.copper_enabled)
 
     def _refresh(self, event=None):
+        self.router.refresh_locks()
         for ref, variable in self.lock_vars.items():
             variable.set(ref in self.layout.locked)
         part = self.active_part

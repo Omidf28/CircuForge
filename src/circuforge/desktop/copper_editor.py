@@ -1,13 +1,13 @@
 """Mouse gestures for routing and reshaping RC copper on the board canvas."""
 
 from math import dist
-from tkinter import BooleanVar, ttk
+from tkinter import BooleanVar, StringVar, ttk
 
 from circuforge.domain.board_placement import MAX_TRACKS, MAX_VIAS, ManualCopper, Track
 from circuforge.domain.manual_routing import clearance_issue, net_issue, on_pad, pins, point_gap, snapshot
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.smart_routing import suggest
-from circuforge.domain.shove import shove
+from circuforge.domain.shove import shove, optimize, length
 from circuforge.domain.trace_shortcuts import shortcuts
 
 
@@ -25,7 +25,15 @@ class CopperEditor:
         self.via_indices = []
         self.steps = []
         self.smart = BooleanVar(editor)
-        modes = ttk.Frame(self.bar)
+        tools = ttk.Frame(self.bar)
+        tools.pack(fill="x")
+        ttk.Button(tools, text="Lock / unlock net", command=self.toggle_lock).pack(side="left")
+        ttk.Button(tools, text="Optimize", command=self.optimize_routes).pack(side="left")
+        self.lock_status = StringVar(editor)
+        ttk.Label(tools, textvariable=self.lock_status).pack(side="left", padx=6)
+        actions = ttk.Frame(self.bar)
+        actions.pack(fill="x")
+        modes = ttk.Frame(actions)
         modes.pack(side="left")
         self.push = BooleanVar(editor)
         for label, variable in (("Smart 45°", self.smart), ("Shove", self.push)):
@@ -34,7 +42,7 @@ class CopperEditor:
         for label, action in (("Back", self.back), ("Via", self.via), ("Cancel", self.cancel),
                               ("Clear net", self.clear_net), ("Start blank", self.blank),
                               ("Auto route", self.reset)):
-            ttk.Button(self.bar, text=label, width=-1, command=action).pack(side="left", padx=2)
+            ttk.Button(actions, text=label, width=-1, command=action).pack(side="left", padx=2)
         editor.canvas.bind("<Motion>", self.motion)
         editor.canvas.bind("<BackSpace>", lambda event: self.back() if self.enabled.get() else None)
 
@@ -100,10 +108,45 @@ class CopperEditor:
         else:
             e.notice.set("Manual copper · Undo restores the previous route.")
 
+    def refresh_locks(self):
+        copper = self.editor.layout.copper
+        self.lock_status.set("Locked: " + (", ".join(copper.locked_nets) if copper and copper.locked_nets else "none"))
+
+    def toggle_lock(self):
+        net = self.editor.active_net
+        copper = self._snapshot()
+        if not copper or not any(t.net == net for t in copper.tracks):
+            self.editor.notice.set("Choose a routed net first.")
+            return
+        locks = set(copper.locked_nets)
+        locks.symmetric_difference_update({net})
+        self._commit(ManualCopper(tracks=copper.tracks, vias=copper.vias, locked_nets=tuple(sorted(locks))))
+
+    def optimize_routes(self):
+        copper = self._snapshot()
+        if self.path or self.drag or not copper or route_layout(self.editor.layout, rules=self.editor.rules).error:
+            self.editor.notice.set("Finish a complete, valid route before optimizing.")
+            return
+        result = optimize(self.editor.layout, copper, self.editor.rules)
+        if copper != result:
+            self._commit(result)
+        self.editor.notice.set(f"Copper length: {length(copper):.3f} → {length(result):.3f} mm")
+
+    def _locked(self, net=None):
+        copper = self.editor.layout.copper
+        if copper and copper.locked_nets and (net is None or net in copper.locked_nets):
+            self.editor.notice.set("Unlock the protected net before editing.")
+            return True
+        return False
+
     def reset(self):
+        if self._locked():
+            return
         self._commit(None)
 
     def blank(self):
+        if self._locked():
+            return
         self._commit(ManualCopper())
 
     def clear_net(self):
@@ -115,7 +158,8 @@ class CopperEditor:
         if copper is None:
             self.editor.notice.set("Too many automatic segments. Choose Start blank to route manually.")
             return
-        self._commit(copper.without(net))
+        if not self._locked(net):
+            self._commit(copper.without(net))
 
     def _pin(self, point):
         for name, pad in pins(self.editor.layout).items():
@@ -125,7 +169,8 @@ class CopperEditor:
         return None
 
     def _visible(self, t):
-        return self.editor.active_net in (None, t.net)
+        copper = self.editor.layout.copper
+        return self.editor.active_net in (None, t.net) and not (copper and t.net in copper.locked_nets)
 
     def _joints(self, copper):
         pads = pins(self.editor.layout).values()
@@ -175,6 +220,8 @@ class CopperEditor:
             return
         if pin:
             name, pad = pin
+            if self._locked(pad.net):
+                return
             if e.active_net not in (None, pad.net):
                 e.notice.set(f"Select {pad.net} or All nets to start here.")
                 return
@@ -205,7 +252,7 @@ class CopperEditor:
                     t = tracks[i]
                     tracks[i] = Track(net=t.net, layer=t.layer, start=point if t.start == old else t.start,
                                       end=point if t.end == old else t.end)
-            return ManualCopper(tracks=tuple(tracks), vias=self.base.vias)
+            return ManualCopper(tracks=tuple(tracks), vias=self.base.vias, locked_nets=self.base.locked_nets)
         tracks = list(self.base.tracks)
         layer = "F.Cu"
         points = self.path + ([point] if point is not None else [])
@@ -214,7 +261,7 @@ class CopperEditor:
                 layer = "B.Cu" if layer == "F.Cu" else "F.Cu"
             tracks.append(Track(net=self.net, layer=layer, start=a, end=b))
         vias = self.base.vias + tuple((self.net, self.path[i]) for i in self.via_indices)
-        return ManualCopper(tracks=tuple(tracks), vias=vias)
+        return ManualCopper(tracks=tuple(tracks), vias=vias, locked_nets=self.base.locked_nets)
 
     def _push_preview(self, point):
         fixed = self._proposal(None)
@@ -255,7 +302,8 @@ class CopperEditor:
                 if path:
                     added = tuple(Track(net=self.net, layer=self.layer, start=a, end=b)
                                   for a, b in zip(path, path[1:]))
-                    proposal = ManualCopper(tracks=fixed.tracks + added, vias=fixed.vias)
+                    proposal = ManualCopper(tracks=fixed.tracks + added, vias=fixed.vias,
+                                            locked_nets=fixed.locked_nets)
                 else:
                     proposal = self._proposal(point)
                     issue = clearance_issue(e.layout, proposal, e.rules) or "No clear 45° path. Add a bend."
@@ -301,7 +349,8 @@ class CopperEditor:
                 if self.added_count:
                     # The suffix holds the previous legs and this click's new legs.
                     count = len(self.path) - 1 + self.added_count
-                    self.base = ManualCopper(tracks=proposal.tracks[:-count], vias=self.base.vias)
+                    self.base = ManualCopper(tracks=proposal.tracks[:-count], vias=self.base.vias,
+                                             locked_nets=self.base.locked_nets)
                 offset = len(self.base.tracks) + len(self.path) - 1
                 self.path.extend(t.end for t in proposal.tracks[offset:])
 
@@ -364,7 +413,7 @@ class CopperEditor:
         tracks = list(copper.tracks)
         tracks[i] = joined
         tracks.pop(j)
-        proposal = ManualCopper(tracks=tuple(tracks), vias=copper.vias)
+        proposal = ManualCopper(tracks=tuple(tracks), vias=copper.vias, locked_nets=copper.locked_nets)
         if issue := clearance_issue(e.layout, proposal, e.rules):
             e.notice.set(f"Blocked · {issue}")
         else:

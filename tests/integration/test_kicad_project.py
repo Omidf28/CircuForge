@@ -24,7 +24,7 @@ from circuforge.domain.board_placement import (
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
 from circuforge.domain.smart_routing import suggest
-from circuforge.domain.shove import shove
+from circuforge.domain.shove import optimize, shove
 from circuforge.synthesis.kicad_board import export_reference_board, reference_pad_uuid
 from circuforge.synthesis.kicad_placement import load_kicad_placement
 
@@ -233,6 +233,14 @@ def test_smart_copper_under_native_kicad(cli, tmp_path, example):
         vias = draft.vias + (((net, b),) if b != points[-1] else ())
         draft = ManualCopper(tracks=draft.tracks + tracks, vias=vias)
     _verify_reroute(cli, tmp_path, board.with_copper(draft), "rerouted-smart-" + example)
+
+
+@pytest.mark.parametrize("name", ["chain", "optimized"])
+def test_chain_under_native_kicad(cli, tmp_path, name):
+    board = load_layout(_ROOT / "examples/rc-chain.json")
+    if name == "optimized":
+        board = board.with_copper(optimize(board, board.copper, DEFAULT_RULES))
+    _verify_reroute(cli, tmp_path, board, "rerouted-" + name)
 
 
 def test_shove_under_native_kicad(cli, tmp_path):

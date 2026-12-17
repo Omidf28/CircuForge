@@ -403,6 +403,47 @@ def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch
         assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
+def test_chain_lock_and_optimize(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    event, click = _route_mouse(editor, monkeypatch)
+    router = editor.router
+    router.push.set(True)
+    click(7, 9)
+    router.motion(event(12, 15.1))
+    assert "GND, VOUT" in editor.notice.get()
+    click(12, 15.1)
+    click(18.0875, 9)
+    editor.selected_net.set("VOUT")
+    router.toggle_lock()
+    locked = editor.layout
+    assert locked == load_layout(Path(__file__).resolve().parents[2] / "examples/rc-chain.json")
+    assert "VOUT" in router.lock_status.get()
+    click(7, 11.54)
+    assert not router.path
+    router.clear_net()
+    router.reset()
+    router.blank()
+    assert editor.layout == locked
+    editor.selected_net.set("All nets")
+    for name in ("chain", "optimized"):
+        if name == "optimized":
+            router.optimize_routes()
+            assert "57.562" in editor.notice.get()
+            assert editor.layout == view.layout
+            editor.undo()
+            assert editor.layout == locked
+            editor.redo()
+        archive = tmp_path / f"rerouted-{name}.zip"
+        monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+        editor.export_routed_project()
+        assert archive.is_file()
+        if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+            assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
+    editor.selected_net.set("VOUT")
+    router.toggle_lock()
+    assert not editor.layout.copper.locked_nets
+
+
 def test_shove_preview_rollback_and_export(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     event, click = _route_mouse(editor, monkeypatch)
