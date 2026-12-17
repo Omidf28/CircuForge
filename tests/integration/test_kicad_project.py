@@ -24,6 +24,7 @@ from circuforge.domain.board_placement import (
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
 from circuforge.domain.smart_routing import suggest
+from circuforge.domain.shove import shove
 from circuforge.synthesis.kicad_board import export_reference_board, reference_pad_uuid
 from circuforge.synthesis.kicad_placement import load_kicad_placement
 
@@ -232,6 +233,16 @@ def test_smart_copper_under_native_kicad(cli, tmp_path, example):
         vias = draft.vias + (((net, b),) if b != points[-1] else ())
         draft = ManualCopper(tracks=draft.tracks + tracks, vias=vias)
     _verify_reroute(cli, tmp_path, board.with_copper(draft), "rerouted-smart-" + example)
+
+
+def test_shove_under_native_kicad(cli, tmp_path):
+    board = reference_layout()
+    draft = snapshot(route_layout(board)).without("VIN")
+    points = [(7, 9), (12, 11.4), (18.0875, 9)]
+    for a, b in zip(points, points[1:]):
+        draft = shove(board, draft, (Track(net="VIN", start=a, end=b),), DEFAULT_RULES)
+        assert draft is not None
+    _verify_reroute(cli, tmp_path, board.with_copper(draft), "rerouted-shove")
 
 
 def test_manual_via_under_native_kicad(cli, tmp_path):

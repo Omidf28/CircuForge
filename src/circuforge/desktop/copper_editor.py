@@ -7,6 +7,8 @@ from circuforge.domain.board_placement import MAX_TRACKS, MAX_VIAS, ManualCopper
 from circuforge.domain.manual_routing import clearance_issue, net_issue, on_pad, pins, point_gap, snapshot
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.smart_routing import suggest
+from circuforge.domain.shove import shove
+from circuforge.domain.trace_shortcuts import shortcuts
 
 
 class CopperEditor:
@@ -23,8 +25,12 @@ class CopperEditor:
         self.via_indices = []
         self.steps = []
         self.smart = BooleanVar(editor)
-        ttk.Checkbutton(self.bar, text="Smart 45°", variable=self.smart,
-                        command=self._mode_changed).pack(side="left")
+        modes = ttk.Frame(self.bar)
+        modes.pack(side="left")
+        self.push = BooleanVar(editor)
+        for label, variable in (("Smart 45°", self.smart), ("Shove", self.push)):
+            ttk.Checkbutton(modes, text=label, variable=variable,
+                            command=self._mode_changed).pack(anchor="w")
         for label, action in (("Back", self.back), ("Via", self.via), ("Cancel", self.cancel),
                               ("Clear net", self.clear_net), ("Start blank", self.blank),
                               ("Auto route", self.reset)):
@@ -175,6 +181,7 @@ class CopperEditor:
             self.net = pad.net
             # Keep a partially drawn VOUT tree while the third pad is being added.
             self.base = copper if net_issue(e.layout, copper, self.net) else copper.without(self.net)
+            self.original = self.base
             self.path = [(pad.x_mm, pad.y_mm)]
             e.notice.set(f"{name} · {pad.net} · Click bends, then another {pad.net} pad. Esc cancels.")
             return
@@ -209,6 +216,19 @@ class CopperEditor:
         vias = self.base.vias + tuple((self.net, self.path[i]) for i in self.via_indices)
         return ManualCopper(tracks=tuple(tracks), vias=vias)
 
+    def _push_preview(self, point):
+        fixed = self._proposal(None)
+        start = self.path[-1]
+        paths = shortcuts(start, point) if self.smart.get() else [(start, point)]
+        for path in paths:
+            points = [(round(x, 6), round(y, 6)) for x, y in path]
+            added = tuple(Track(net=self.net, layer=self.layer, start=a, end=b)
+                          for a, b in zip(points, points[1:]) if a != b)
+            if added and (result := shove(self.editor.layout, fixed, added, self.editor.rules)):
+                self.added_count = len(added)
+                return result
+        return None
+
     def _preview(self, point, pin=None):
         e = self.editor
         e.canvas.delete("copper-draft")
@@ -225,7 +245,11 @@ class CopperEditor:
         elif point is not None:
             point = e._snap(*point)
         try:
-            if self.path and self.smart.get() and point is not None and not issue:
+            self.added_count = 0
+            proposal = None
+            if self.path and self.push.get() and point is not None and not issue:
+                proposal = self._push_preview(point)
+            if proposal is None and self.path and self.smart.get() and point is not None and not issue:
                 fixed = self._proposal(None)
                 path = suggest(e.layout, fixed, e.rules, self.net, self.layer, self.path[-1], point)
                 if path:
@@ -235,17 +259,21 @@ class CopperEditor:
                 else:
                     proposal = self._proposal(point)
                     issue = clearance_issue(e.layout, proposal, e.rules) or "No clear 45° path. Add a bend."
-            else:
+            if proposal is None:
                 proposal = self._proposal(point)
         except ValueError:
             e.notice.set("Stay inside the board and use at most 64 segments.")
             return None
         issue = issue or clearance_issue(e.layout, proposal, e.rules)
         scale = e._transform()[0]
+        shifted = set()
         for t in proposal.tracks:
-            if t in self.base.tracks:
+            if t in (self.original if self.path else self.base).tracks:
                 continue
             color = "#ff536b" if issue else ("#77d8ff" if t.layer == "B.Cu" else "#57f7bd")
+            if self.path and t.net != self.net and not issue:
+                shifted.add(t.net)
+                color = "#ffc857"
             e.canvas.create_line(*e._canvas_xy(*t.start), *e._canvas_xy(*t.end), width=max(3, scale*e.rules.width_mm),
                                  fill=color, capstyle="round", tags=("copper-draft", "conflict" if issue else "clear"))
         for i in self.via_indices:
@@ -253,6 +281,8 @@ class CopperEditor:
             r = max(3, scale*e.rules.via_mm/2)
             e.canvas.create_oval(x-r, y-r, x+r, y+r, outline="#ffe19a", width=2, tags=("copper-draft",))
         action = "Release to apply" if self.drag else f"{self.layer} · Click to continue"
+        if shifted:
+            action = "Shove " + ", ".join(sorted(shifted)) + " · " + action
         e.notice.set(f"Blocked · {issue}" if issue else f"{action} · Clearance OK · Esc cancels")
         return None if issue else proposal
 
@@ -267,7 +297,11 @@ class CopperEditor:
             if pin:
                 self._commit(proposal)
             else:
-                self.steps.append(len(self.path))
+                self.steps.append((len(self.path), self.base))
+                if self.added_count:
+                    # The suffix holds the previous legs and this click's new legs.
+                    count = len(self.path) - 1 + self.added_count
+                    self.base = ManualCopper(tracks=proposal.tracks[:-count], vias=self.base.vias)
                 offset = len(self.base.tracks) + len(self.path) - 1
                 self.path.extend(t.end for t in proposal.tracks[offset:])
 
@@ -307,7 +341,8 @@ class CopperEditor:
         if len(self.path)-1 in self.via_indices:
             self.via_indices.pop()
         else:
-            del self.path[self.steps.pop():]
+            length, self.base = self.steps.pop()
+            del self.path[length:]
         self._preview(None)
 
     def remove(self, event):

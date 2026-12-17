@@ -403,6 +403,45 @@ def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch
         assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
+def test_shove_preview_rollback_and_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    event, click = _route_mouse(editor, monkeypatch)
+    router = editor.router
+    initial = editor.layout
+    router.push.set(True)
+    click(7, 9)
+    base = router.base
+    router.motion(event(12, 11.4))
+    assert "Shove VOUT" in editor.notice.get()
+    assert router.base == base and editor.layout == initial
+    click(12, 11.4)
+    assert router.base != base
+    router.back()
+    assert router.base == base and router.path == [(7, 9)]
+    click(12, 11.4)
+    router.cancel()
+    assert editor.layout == initial and not editor.has_changes
+    click(7, 9)
+    click(7, 11.54)
+    assert router.base == base and editor.canvas.find_withtag("conflict")
+    click(12, 11.4)
+    click(18.0875, 9)
+    view.update_idletasks()
+    edited = editor.layout
+    assert view.layout == edited and edited != initial and not route_layout(edited).error
+    assert any(t.net == "VOUT" and t.end[1] == 12.04 for t in edited.copper.tracks)
+    editor.undo()
+    assert editor.layout == initial
+    editor.redo()
+    assert editor.layout == edited
+    archive = tmp_path / "rerouted-shove.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    assert archive.is_file()
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
+
+
 def test_manual_copper_draw_rear_via_and_edit(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     event, click = _route_mouse(editor, monkeypatch)
