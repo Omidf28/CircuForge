@@ -1,5 +1,44 @@
 # CircuForge — portable handoff
 
+## Chain movement, net locks and route shortening — 2026-12-17
+
+P8-C57 extends [Shove](../docs/BOARD_PLACEMENT.md#protect-a-net-and-shorten-the-remaining-copper)
+with a bounded second search. Up to six original spans can move once
+each. Compare total copper length and prefer the local attempt on ties.
+Lock a selected net to protect its tracks and vias in the editor.
+V10 carries the locks. Unlocking the last net restores v8 or v9 on save.
+KiCad receives the geometry. The editor's lock state stays in the JSON.
+
+On [the sample](../examples/rc-chain.json), VIN displaces VOUT, which
+displaces GND. Optimize reduced copper length from 62.980 to 57.562 mm
+with VOUT locked. This is a local improvement on a deliberate detour.
+Run `python -m pytest -q tests/unit/test_chain_routing.py tests/unit/test_shove.py`
+for 32 checks. Across six fixed samples and 120 combinations of widths,
+clearances, via diameters and permissions, 150 routes shortened and 108
+valid routes stayed unchanged. Another 462 configurations failed the
+input checks and retained their original copper.
+
+A separate pointer probe on the default board drew VIN from (7, 9)
+to x=9 through 16 in 1 mm steps and y=11 through 16 in 0.2 mm steps.
+Of 208 proposals, 8 needed no movement, 111 moved VOUT, 36 moved VOUT
+and GND, and 53 were blocked. All returned candidates passed clearance.
+
+[Run 50062130527](https://github.com/Omidf28/CircuForge/actions/runs/50062130527)
+verified f2a5df3 with 97 project, 25 PCB, 12 placement, 5 schematic and
+48 withdrawn board tests. Both [native projects](https://github.com/Omidf28/CircuForge/actions/runs/50062130527/artifacts/17119409794)
+matched local exports byte for byte. Before and after KiCad resave,
+each report had only three footprint library warnings, no opens and
+no schematic parity differences.
+
+The core run passed 1,108 tests with two warnings. Six additional
+rule sweeps passed separately. All 70 withdrawn GUI tests passed.
+The [development package](https://github.com/Omidf28/CircuForge/actions/runs/50062130527/artifacts/17119807886)
+passed fresh installation and upgrade. ZIP SHA-256
+`f1212137ab969310ec3211e62fc1efb6f85677fa40d4257b5b1486ce841f1dfe`.
+Internal checksums and all 74 runtime files matched. All 48 board
+checks passed again with the downloaded wheel. No visible window or
+physical mouse inspection was performed.
+
 ## Local Push & Shove — 2026-12-17
 
 P8-C56 adds [Shove](../docs/BOARD_PLACEMENT.md#push-nearby-tracks-aside).

@@ -3103,6 +3103,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Accepted edd8b08 in run 50060414335. Passed 1095 core, 69 withdrawn GUI and 47 downloaded-wheel tests. The routed example matched native evidence and passed KiCad before and after saving with only library warnings. Fresh install and upgrade passed."
+        },
+        {
+          "id": "P8-C57",
+          "owner": "Codex",
+          "title": "Propagate copper movement, protect nets and optimize route length",
+          "action": "Compare local and chained shoves, persist per-net locks and shorten unlocked routes on demand.",
+          "deliverable": "Six-span bounded search, v10 lock persistence, Optimize control and editable chain example.",
+          "acceptance": "Preserve locks, vias and connectivity under rule changes, compare native exports before and after optimization and verify Windows installation.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C56"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Accepted f2a5df3 in run 50062130527. Passed 1108 core tests plus six rule sweeps, 70 withdrawn GUI and 48 downloaded-wheel tests. Sample length fell from 62.980 to 57.562 mm with VOUT fixed. Both KiCad ZIPs matched. Fresh install and upgrade passed."
         }
       ]
     }

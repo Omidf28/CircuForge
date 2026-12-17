@@ -141,6 +141,7 @@ Layouts with placement locks use v4 unless keep-outs require v5 or
 mounting holes require v6. Polygon outlines require v7, including when
 locks, keep-outs or holes are present. Manual copper takes precedence
 and uses v8 for zero or one via and v9 for two to eight vias.
+Any locked net selects v10, including boards without vias.
 These formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
@@ -399,12 +400,36 @@ Compare with the [saved example](../examples/rc-shove.json).
 **Undo** restores both nets together. Disabling Shove affects future
 clicks. Existing track drags still use the regular clearance checks.
 
-Each click can reroute up to three conflicting segments on the same
-layer. Their endpoints, vias and pads stay fixed. Replacement segments
-use 45° guidance and stay within the 64-segment board limit. The search
-does not recursively push a second row of obstacles. With **Smart 45°**
+Each click can reroute up to six segments on the same layer. The editor
+compares a local detour with a second attempt that can displace further
+tracks. It picks the shorter valid result and prefers local movement on
+ties. Each original segment moves at most once. Endpoints, vias and
+pads stay fixed. Replacement segments use 45° guidance and stay within
+the 64-segment board limit. With **Smart 45°**
 enabled, the editor can also detour the new stroke if a shove fails.
 A red preview blocks the click. Try another waypoint or layer.
+
+### Protect a net and shorten the remaining copper
+
+With **Route** active, select a routed net under **Net** and press
+**Lock / unlock net**. Locking the first net captures the displayed
+route as manual copper. Return to **All nets** to see the whole board.
+The lock protects that net's tracks and vias from edits, shoves and
+optimization. Unlock all nets before **Start blank** or **Auto route**.
+Component locks are separate. Moving a part can still disconnect a pad.
+Route locks belong to CircuForge layouts and do not constrain editing
+in KiCad.
+
+Open [the chain example](../examples/rc-chain.json). It was drawn
+from J1.1 via (12, 15.1) to R1.1 with Shove enabled, Smart 45° off
+and the grid off. VIN pushed VOUT, which displaced GND. VOUT was
+then locked. Press **Optimize** to shorten the complete board from
+62.980 mm to 57.562 mm. **Undo** restores the earlier route.
+
+Optimization tests shorter horizontal, vertical and diagonal connections
+between existing points. It preserves pad contacts, branches, layer
+changes and locks. It applies only a shorter result that passes the
+board checks. This local search can leave further improvements available.
 
 ### Reshape an existing track
 
@@ -426,7 +451,7 @@ margins and the board outline. A track needs 0.5 mm to the board edge.
 Pad checks use conservative rectangular bounds. These checks do not
 cover every KiCad rule or certify manufacturing suitability.
 
-**Save layout as…** stores a v8 or v9 snapshot with up to 64 straight segments,
+**Save layout as…** stores a v8, v9 or v10 snapshot with up to 64 straight segments,
 including unfinished nets. The active rules supply width, clearance
 and via dimensions. Edits to parts, shape or rules leave copper fixed.
 Check the status for any new conflicts or disconnected pads. **Auto

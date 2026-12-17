@@ -2630,6 +2630,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Accepted edd8b08 in run 50060414335. Passed 1095 core, 69 withdrawn GUI and 47 downloaded-wheel tests. The routed example matched native evidence and passed KiCad before and after saving with only library warnings. Fresh install and upgrade passed.
 
+#### P8-C57 · Codex · Propagate copper movement, protect nets and optimize route length
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Compare local and chained shoves, persist per-net locks and shorten unlocked routes on demand.
+
+**Deliverable:** Six-span bounded search, v10 lock persistence, Optimize control and editable chain example.
+
+**Acceptance:** Preserve locks, vias and connectivity under rule changes, compare native exports before and after optimization and verify Windows installation.
+
+**Depends on:** P8-C56
+
+**Evidence:** Accepted f2a5df3 in run 50062130527. Passed 1108 core tests plus six rule sweeps, 70 withdrawn GUI and 48 downloaded-wheel tests. Sample length fell from 62.980 to 57.562 mm with VOUT fixed. Both KiCad ZIPs matched. Fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

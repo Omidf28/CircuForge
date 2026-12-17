@@ -2,9 +2,11 @@
 
 ## Current continuation (2026-12-17)
 
-**Shove** optionally reroutes up to three conflicting spans per click.
-Keep their endpoints, layer and net fixed. Exercise the reference
-gesture and its rollback with `python -m pytest -q tests/unit/test_shove.py`
+**Shove** can propagate through six spans per click. Keep endpoints,
+layers, net assignments and locked copper fixed. **Optimize** only
+shortens complete routes. V10 persists net locks with a vias array.
+Exercise the reference gesture and its rollback with
+`python -m pytest -q tests/unit/test_shove.py tests/unit/test_chain_routing.py`
 and the withdrawn board checks in `tests/gui/board_placement_checks.py`.
 
 **RC board… → Route** edits a manual snapshot with up to 64 segments

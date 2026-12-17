@@ -19,6 +19,9 @@ to draw between pads, reshape tracks and see clearance warnings as you move.
 Enable **Smart 45°** for automatic bends around obstacles while drawing.
 Turn on **Shove** to preview nearby tracks moving aside in amber.
 Try the [editable VIN and VOUT example](examples/rc-shove.json).
+Open the [chain example](examples/rc-chain.json) and click **Optimize**
+to shorten VIN while VOUT stays locked. Use **Lock / unlock net** with
+a specific net selected to protect its tracks and vias.
 Open the [keep-out detour](examples/rc-smart-detour.json) or the
 [two-via return](examples/rc-smart-vias.json) to inspect the results.
 Use **Open layout…** to try a [front detour](examples/rc-manual.json)
