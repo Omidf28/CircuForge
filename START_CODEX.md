@@ -2,6 +2,11 @@
 
 ## Current continuation (2026-12-19)
 
+**Route → Gerber + BOM…** and `python -m circuforge.fabrication`
+share the RC export path. Test with `tests/unit/test_fabrication.py`,
+the optional Gerbonara reader in `scripts/check_fabrication.py` and
+the native PCB comparisons in `tests/integration/test_kicad_project.py`.
+
 **Route → GND plane** adds a connected rear pour to routed layouts.
 V11 stores the option and the underlying layout version. Recompute
 the fill from geometry and rules. Run

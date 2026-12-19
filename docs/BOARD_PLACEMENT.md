@@ -455,6 +455,49 @@ KiCad recalculates the zone with its own rules when refilled, so the
 boundary and area can change. Recheck clearances and mechanical margins
 after refilling. The preview does not predict electrical performance.
 
+### Export Gerber, Excellon and BOM
+
+Finish or cancel the active stroke. Choose **RC board… → Route →
+Gerber + BOM…** and a new ZIP filename. The exporter uses the current
+board and routing profile even when only one net is visible. It rejects
+invalid geometry, incomplete routing and existing files. It runs offline.
+
+From a checkout with the package installed, run either command.
+
+```console
+python -m circuforge.fabrication --output rc-default.zip
+python -m circuforge.fabrication --layout examples/rc-ground-plane.json --output rc-plane.zip
+```
+
+| File | Contents |
+| --- | --- |
+| rc-F.Cu.gbr, rc-B.Cu.gbr | Copper, pads, via lands and the optional rear pour |
+| rc-F.Mask.gbr, rc-B.Mask.gbr | Positive mask openings at pads and mounting holes |
+| rc-F.Paste.gbr | Front stencil openings for R1 and C1 |
+| rc-F.SilkS.gbr | Front vector references, omitted where no clear site fits |
+| rc-Edge.Cuts.gbr | Closed outline along the centre of a 0.05 mm line |
+| rc-PTH.drl | Plated header holes and any vias |
+| rc-NPTH.drl | Unplated mounting holes, only when present |
+| BOM.csv | Reference, quantity, schematic value, footprint and mounting method |
+
+RS-274X uses 4.6 metric coordinates. Excellon uses explicit decimal
+millimetres. All files share the board's top-left origin, X right and
+Y up. Negative Y is expected. Do not mirror the bottom artwork.
+This two-layer export assumes tented vias, zero mask expansion and
+1:1 paste. An empty silk layer is omitted. The pour uses the editor's
+cached geometry. A later refill in KiCad can produce different artwork.
+
+The reference BOM specifies 1 kΩ and 100 nF 0805 passives and a vertical
+three-pin 2.54 mm header. It supplies no vendor part numbers, voltage
+ratings or tolerances. Review those choices, mask clearances, drill
+capabilities and stack-up with the fabricator before ordering.
+
+For an independent readback, install `gerbonara==1.6.3` in a test
+environment and run `python -m pytest -W error::SyntaxWarning scripts/check_fabrication.py`.
+This checks the layer assignments, outline, trace endpoints, widths and
+drills on four examples, including a rotated connector. KiCad comparisons
+run separately in CI.
+
 ### Reshape an existing track
 
 Drag a line to insert a bend, drag its round handle to move the bend,

@@ -25,6 +25,11 @@ a specific net selected to protect its tracks and vias.
 Enable **GND plane** to pour connected copper on B.Cu. Select the
 bottom view in the 3D preview or open the [two-via example](examples/rc-ground-plane.json).
 See [ground plane export and limits](docs/BOARD_PLACEMENT.md#add-a-rear-ground-plane).
+
+Choose **RC board… → Route → Gerber + BOM…** for a ZIP of Gerber layers,
+Excellon drills and BOM.csv. From the CLI use
+`python -m circuforge.fabrication --output rc-fabrication.zip`.
+See [fabrication files and assumptions](docs/BOARD_PLACEMENT.md#export-gerber-excellon-and-bom).
 Open the [keep-out detour](examples/rc-smart-detour.json) or the
 [two-via return](examples/rc-smart-vias.json) to inspect the results.
 Use **Open layout…** to try a [front detour](examples/rc-manual.json)

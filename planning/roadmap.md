@@ -2658,6 +2658,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 2699220 in run 50487627153. Both projects matched native ZIPs and retained a single connected zone through refill. Four reports had only library warnings. Passed 170 focused unit and 49 downloaded-wheel checks. Windows fresh install and upgrade passed.
 
+#### P8-C59 · Codex · Export Gerber layers, Excellon drills and the RC BOM
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Write fabrication files from a validated routed board through the desktop and CLI.
+
+**Deliverable:** Deterministic ZIP with copper, masks, paste, silk, outline, separate plated and mechanical drills and BOM.csv.
+
+**Acceptance:** Compare against native KiCad boards, independently read Gerber and Excellon geometry, test rejected exports and verify packaged execution.
+
+**Depends on:** P8-C58
+
+**Evidence:** Accepted bdec500 in run 50503209960. Three ZIPs matched CI. Passed four Gerbonara readbacks, 1142 core, 72 withdrawn GUI and 50 downloaded-wheel tests. Windows fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

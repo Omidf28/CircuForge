@@ -1,5 +1,43 @@
 # CircuForge — portable handoff
 
+## RC fabrication export — 2026-12-19
+
+P8-C59 adds [Gerber + BOM](../docs/BOARD_PLACEMENT.md#export-gerber-excellon-and-bom)
+to Route and `python -m circuforge.fabrication`. The ZIP contains
+metric RS-274X artwork, Excellon PTH and optional NPTH files, and a
+three-row BOM. The seven films in each sample cover both copper and
+mask layers, front paste, front silk and the closed board profile.
+Vias are tented. Paste is 1:1 and mask openings use zero expansion.
+Silk is generated separately from the KiCad labels. Crowded labels
+may be omitted. No physical fabrication or shop-specific approval
+is claimed.
+
+[Run 50503209960](https://github.com/Omidf28/CircuForge/actions/runs/50503209960)
+verified bdec500. The native suites passed 102 project, 25 board,
+12 placement, 5 schematic and 50 withdrawn board tests. PCBnew
+comparisons checked track endpoints and layers, drill coordinates,
+diameters, plating and BOM values. All three local ZIPs matched the
+[CI archives](https://github.com/Omidf28/CircuForge/actions/runs/50503209960/artifacts/17316465197)
+named rerouted-fabrication-default.zip, rerouted-fabrication-plane.zip
+and rerouted-fabrication-mechanical.zip byte for byte.
+
+Run `python -m pytest -q tests/unit/test_fabrication.py` for eight
+regressions. The optional reader suite in `scripts/check_fabrication.py`
+passed four cases with Gerbonara 1.6.3 and SyntaxWarning treated as an
+error after moving G90 into the Excellon header. The default has three
+1 mm plated drills. The ground plane example adds two 0.4 mm vias.
+The mechanical example adds one separate 2.2 mm unplated hole. The
+fourth case rotates J1 through 90 degrees.
+
+All 72 withdrawn GUI tests passed without visible windows. The
+[Windows development package](https://github.com/Omidf28/CircuForge/actions/runs/50503209960/artifacts/17315753100)
+passed fresh and upgrade checks. ZIP SHA-256
+`260edbd9293b24f88105a8f852852a874acd106f32f8917deaec764292766965`.
+Internal hashes and all 77 runtime files matched. The downloaded wheel
+passed another 50 withdrawn board checks.
+The wheel CLI reproduced the two-via ZIP exactly. The complete local
+core run passed 1,142 tests with two dependency warnings.
+
 ## Rear ground plane — 2026-12-19
 
 P8-C58 adds [GND plane](../docs/BOARD_PLACEMENT.md#add-a-rear-ground-plane)

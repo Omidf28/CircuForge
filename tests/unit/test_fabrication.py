@@ -1,0 +1,86 @@
+import csv
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+
+from circuforge.domain.board_placement import ManualCopper, MountingHole, load_layout, reference_layout, save_layout
+from circuforge.domain.routing_rules import PROFILES
+from circuforge.fabrication import main
+from circuforge.synthesis.fabrication import export_fabrication
+
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+LAYERS = ("F.Cu", "B.Cu", "F.Mask", "B.Mask", "F.Paste", "Edge.Cuts", "F.SilkS")
+
+
+def test_complete_default_export(tmp_path):
+    path = tmp_path / "board files.zip"
+    main(["--output", str(path)])
+    with ZipFile(path) as z:
+        assert z.testzip() is None
+        assert set(z.namelist()) == {f"rc-{name}.gbr" for name in LAYERS} | {"rc-PTH.drl", "BOM.csv"}
+        for layer in LAYERS:
+            text = z.read(f"rc-{layer}.gbr").decode()
+            assert "%FSLAX46Y46*%" in text and "%MOMM*%" in text and text.endswith("M02*\n")
+        assert b"X7000000Y-9000000D02*\nX18087500Y-9000000D01*" in z.read("rc-F.Cu.gbr")
+        assert b"X0Y0D02*\nX40000000Y0D01*\nX40000000Y-25000000D01*\nX0Y-25000000D01*\nX0Y0D01*" in z.read(
+            "rc-Edge.Cuts.gbr")
+        assert z.read("rc-B.Cu.gbr") == z.read("rc-B.Mask.gbr")
+        assert z.read("rc-F.Paste.gbr").count(b"D03*") == 24
+        assert b"X7000000Y-9000000" not in z.read("rc-F.Paste.gbr")
+        rows = list(csv.DictReader(z.read("BOM.csv").decode().splitlines()))
+        assert [(r["Reference"], r["Quantity"], r["Value"], r["Mount"]) for r in rows] == [
+            ("C1", "1", "100n", "SMD"), ("J1", "1", "Signal ports", "THT"), ("R1", "1", "1k", "SMD")]
+        assert "0805" in rows[0]["Footprint"] and "1x03" in rows[1]["Footprint"]
+        drill = z.read("rc-PTH.drl").decode().splitlines()
+        assert "T01C1.000000" in drill
+        assert [s for s in drill if s.startswith("X")] == [
+            "X7.000000Y-9.000000", "X7.000000Y-11.540000", "X7.000000Y-14.080000"]
+
+
+def test_holes_are_unplated_and_not_bom_parts(tmp_path):
+    board = reference_layout().with_holes((MountingHole(x_mm=36, y_mm=21, diameter_mm=2.2),))
+    export_fabrication(board, tmp_path / "holes.zip")
+    with ZipFile(tmp_path / "holes.zip") as z:
+        assert b"T01C2.200000" in z.read("rc-NPTH.drl")
+        assert b"X36.000000Y-21.000000" in z.read("rc-NPTH.drl")
+        assert b"X36.000000" not in z.read("rc-PTH.drl")
+        assert b"H1" not in z.read("BOM.csv")
+
+
+def test_ground_and_vias(tmp_path):
+    output = tmp_path / "vias.zip"
+    main(["--layout", str(EXAMPLES / "rc-ground-plane.json"), "--output", str(output)])
+    with ZipFile(output) as z:
+        assert b"39.000000X7.250000" in z.read("rc-B.Cu.gbr")
+        assert b"T01C0.400000" in z.read("rc-PTH.drl")
+        for x in (11, 23):
+            assert f"X{x}.000000Y-18.000000".encode() in z.read("rc-PTH.drl")
+            for side in ("F", "B"):
+                hit = f"X{x}000000Y-18000000D03*".encode()
+                assert hit in z.read(f"rc-{side}.Cu.gbr")
+                assert hit not in z.read(f"rc-{side}.Mask.gbr")
+
+
+@pytest.mark.parametrize("example", ["rc-chain", "rc-ground-plane", "rc-manual", "rc-smart-detour"])
+def test_reproducible_across_reopen(example, tmp_path):
+    board = load_layout(EXAMPLES / f"{example}.json")
+    save_layout(board, tmp_path / "copy.json")
+    export_fabrication(board, tmp_path / "first.zip")
+    export_fabrication(load_layout(tmp_path / "copy.json"), tmp_path / "second.zip")
+    assert (tmp_path / "first.zip").read_bytes() == (tmp_path / "second.zip").read_bytes()
+
+
+def test_reject_incomplete_invalid_profile_and_overwrite(tmp_path):
+    target = tmp_path / "board.zip"
+    with pytest.raises(ValueError):
+        export_fabrication(reference_layout().with_copper(ManualCopper()), target)
+    with pytest.raises(ValueError):
+        export_fabrication(load_layout(EXAMPLES / "rc-ground-plane.json"), target,
+                           rules=PROFILES["Wide front only"])
+    assert not target.exists()
+    target.write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        export_fabrication(reference_layout(), target)
+    assert target.read_bytes() == b"keep"
