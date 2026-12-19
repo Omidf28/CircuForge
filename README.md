@@ -20,14 +20,16 @@ Enable **Smart 45°** for automatic bends around obstacles while drawing.
 Turn on **Shove** to preview nearby tracks moving aside in amber.
 Try the [editable VIN and VOUT example](examples/rc-shove.json).
 Open the [chain example](examples/rc-chain.json) and click **Optimize**
-to shorten VIN while VOUT stays locked. Use **Lock / unlock net** with
+to shorten VIN while VOUT stays locked. Use **Net lock** with
 a specific net selected to protect its tracks and vias.
 Enable **GND plane** to pour connected copper on B.Cu. Select the
 bottom view in the 3D preview or open the [two-via example](examples/rc-ground-plane.json).
 See [ground plane export and limits](docs/BOARD_PLACEMENT.md#add-a-rear-ground-plane).
 
-Choose **RC board… → Route → Gerber + BOM…** for a ZIP of Gerber layers,
-Excellon drills and BOM.csv. From the CLI use
+Choose **RC board… → Route → Gerber / DFM** to inspect the generated
+layers, open a CircuForge Gerber or ZIP and see local manufacturing
+checks for the current layout. **Export ZIP…** packages Gerber layers,
+Excellon drills, BOM.csv, PickPlace.csv and DFM.csv. From the CLI use
 `python -m circuforge.fabrication --output rc-fabrication.zip`.
 See [fabrication files and assumptions](docs/BOARD_PLACEMENT.md#export-gerber-excellon-and-bom).
 Open the [keep-out detour](examples/rc-smart-detour.json) or the

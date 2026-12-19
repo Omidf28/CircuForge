@@ -1,5 +1,44 @@
 # CircuForge — portable handoff
 
+## Gerber viewer, assembly coordinates and local DFM — 2026-12-19
+
+P8-C60 adds [Gerber / DFM](../docs/BOARD_PLACEMENT.md#inspect-gerber-and-dfm)
+to Route. Read the current exported bytes or open a CircuForge ZIP
+or GBR. File mode clears the live report. The viewer covers the
+exporter's positive linear subset. **Export ZIP…** now includes
+PickPlace.csv with pad centroids and DFM.csv with the local checks.
+J1 is a top-side THT row centred at (7, -11.54) mm on the reference
+board. C1 exports at 270° counterclockwise. Machine conventions and
+factory limits still require separate confirmation.
+
+Run `python -m pytest -q tests/unit/test_cam_review.py tests/unit/test_fabrication.py`.
+The core run passed 1,159 checks with two dependency warnings and
+overlapped a toolbar sizing fix. All 73 withdrawn desktop tests passed
+on the corrected code. Run 50531394418 had exposed a 621 px toolbar
+for 606 px of available space. The corrected test includes all three
+net locks. No visible inspection or physical placement is claimed.
+
+Gerbonara 1.6.3 matched the viewer's 488 objects across 28 films in
+four cases via `python -m pytest -W error::SyntaxWarning scripts/check_fabrication.py`.
+A separate sweep compared DFM and export across rc-manual, rc-chain,
+rc-smart-detour and rc-ground-plane using every combination of track
+width, clearance, via diameter and via permission. All 183 accepted
+combinations produced parseable layers. All 297 rejected combinations
+blocked output. These are fixed layouts tested under different rules.
+
+[Run 50531726852](https://github.com/Omidf28/CircuForge/actions/runs/50531726852)
+checked 57d5713 with 103 project, 25 board, 12 placement, 5 schematic
+and 51 withdrawn board tests. All four [fabrication ZIPs](https://github.com/Omidf28/CircuForge/actions/runs/50531726852/artifacts/17326464342)
+matched local files byte for byte. KiCad footprint pad centres and
+orientations matched PickPlace.csv, including rotated J1.
+
+The [Windows development build](https://github.com/Omidf28/CircuForge/actions/runs/50531726852/artifacts/17327377820)
+passed fresh installation and upgrade. ZIP SHA-256
+`d4b2c9be808493f45b6bd4dcc41954f648e47fe8477db2036812374d28c97d8a`.
+Internal hashes and all 80 runtime files matched. The downloaded
+wheel passed 51 withdrawn board checks and its CLI reproduced the
+default ZIP exactly.
+
 ## RC fabrication export — 2026-12-19
 
 P8-C59 adds [Gerber + BOM](../docs/BOARD_PLACEMENT.md#export-gerber-excellon-and-bom)

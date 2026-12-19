@@ -413,7 +413,7 @@ A red preview blocks the click. Try another waypoint or layer.
 ### Protect a net and shorten the remaining copper
 
 With **Route** active, select a routed net under **Net** and press
-**Lock / unlock net**. Locking the first net captures the displayed
+**Net lock**. Locking the first net captures the displayed
 route as manual copper. Return to **All nets** to see the whole board.
 The lock protects that net's tracks and vias from edits, shoves and
 optimization. Unlock all nets before **Start blank** or **Auto route**.
@@ -455,10 +455,50 @@ KiCad recalculates the zone with its own rules when refilled, so the
 boundary and area can change. Recheck clearances and mechanical margins
 after refilling. The preview does not predict electrical performance.
 
+### Inspect Gerber and DFM
+
+Open **RC board… → Route → Gerber / DFM**. The current board view
+reads the same Gerber bytes as the exporter. It refreshes after a
+committed edit, Undo, Redo or a routing profile change. Finish any
+in-progress stroke before reviewing the final geometry.
+
+Use the layer checkboxes to isolate copper, paste, mask, outline or
+silk. The view is from the top, including B.Cu. Switch off F.Cu to
+inspect B.Cu below it. Drag to pan, use the wheel or + and − to zoom,
+and choose **Fit** to reset. Drill files are separate from the artwork.
+
+**Open ZIP / GBR…** previews a saved CircuForge archive or a single
+layer. The reader accepts the exported 4.6 metric, positive, linear
+RS-274X subset with circular and rectangular apertures. Its limits
+are 2 MB, 16 ZIP entries and 12,000 objects per layer. Arbitrary
+Gerber dialects, aperture macros, arcs and negative polarity are
+unsupported. The preview never changes board geometry. Select
+**Current board** to return to live checks. An opened file has no
+live DFM assessment.
+
+The local RC profile checks placement, routed connectivity, copper
+geometry and the following minimums. All distances are in mm.
+
+| Check | Minimum |
+| --- | ---: |
+| Track width and clearance setting | 0.20 each |
+| Annular ring | 0.15 |
+| Drill diameter | 0.30 |
+| Gap between hole walls | 0.25 |
+| Hole wall to board edge | 0.50 |
+| Mask web between opening bounds | 0.10 |
+
+The active routing settings still apply. Mask web calculations use
+conservative rectangles around the openings. An enabled ground plane
+must have a positive connected area. A failed check blocks ZIP export.
+Fix errors in the board editor. A routing failure stops dependent checks.
+This profile does not certify any manufacturer's process, electrical
+performance, assembly clearances or component sourcing.
+
 ### Export Gerber, Excellon and BOM
 
 Finish or cancel the active stroke. Choose **RC board… → Route →
-Gerber + BOM…** and a new ZIP filename. The exporter uses the current
+Export ZIP…** and a new ZIP filename. The exporter uses the current
 board and routing profile even when only one net is visible. It rejects
 invalid geometry, incomplete routing and existing files. It runs offline.
 
@@ -479,6 +519,16 @@ python -m circuforge.fabrication --layout examples/rc-ground-plane.json --output
 | rc-PTH.drl | Plated header holes and any vias |
 | rc-NPTH.drl | Unplated mounting holes, only when present |
 | BOM.csv | Reference, quantity, schematic value, footprint and mounting method |
+| PickPlace.csv | Pad centroid, side, CCW angle, reference, value, footprint and mount |
+| DFM.csv | Local checks and results for the exported board |
+
+PickPlace.csv uses the arithmetic mean of the pad centres for each
+reference footprint. J1 is centred on pin 2. Filter Mount to SMD for
+R1 and C1 only. All parts are on Top. Rotation is counterclockwise
+from the library footprint's zero orientation, in degrees modulo 360.
+For example, C1 at 90° clockwise in the editor exports as 270°.
+Confirm the machine's origin, rotation offsets and pickup centres
+with the assembler.
 
 RS-274X uses 4.6 metric coordinates. Excellon uses explicit decimal
 millimetres. All files share the board's top-left origin, X right and

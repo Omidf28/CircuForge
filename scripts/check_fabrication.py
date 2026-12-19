@@ -8,6 +8,7 @@ import pytest
 
 from circuforge.domain.board_outline import edges
 from circuforge.domain.board_placement import MountingHole, Placement, load_layout, reference_layout
+from circuforge.domain.gerber import open_artwork
 from circuforge.domain.rc_router import route_layout
 from circuforge.synthesis.fabrication import export_fabrication
 
@@ -30,6 +31,20 @@ def test_independent_cam_reader(tmp_path, sample):
         ("top", "mask"), ("bottom", "mask"), ("top", "paste"), ("top", "silk"),
     }
     assert all(layer.objects for layer in layers.values())
+    films = open_artwork(path)
+    mapping = {"F.Cu": ("top", "copper"), "B.Cu": ("bottom", "copper"),
+               "F.Mask": ("top", "mask"), "B.Mask": ("bottom", "mask"),
+               "F.Paste": ("top", "paste"), "F.SilkS": ("top", "silk"),
+               "Edge.Cuts": ("mechanical", "outline")}
+    for key, layer in mapping.items():
+        for mark, obj in zip(films[f"rc-{key}.gbr"], layers[layer].objects, strict=True):
+            if mark.shape == "line":
+                assert mark.bounds == pytest.approx((obj.x1, -obj.y1, obj.x2, -obj.y2), abs=1e-6)
+                assert mark.width == obj.aperture.diameter
+            else:
+                (left, bottom), (right, top) = obj.bounding_box()
+                assert mark.bounds == pytest.approx((left, -top, right, -bottom), abs=1e-6)
+                assert mark.shape == ("C" if hasattr(obj.aperture, "diameter") else "R")
     # C1 is rotated 90 degrees. Its land pair and R1's must retain their
     # actual extents after the rounded pads are split into flashes.
     paste = layers["top", "paste"].objects

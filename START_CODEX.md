@@ -2,7 +2,9 @@
 
 ## Current continuation (2026-12-19)
 
-**Route → Gerber + BOM…** and `python -m circuforge.fabrication`
+**Route → Gerber / DFM** reads the generated artwork and runs local
+checks for the current board. Test with `tests/unit/test_cam_review.py`.
+**Route → Export ZIP…** and `python -m circuforge.fabrication`
 share the RC export path. Test with `tests/unit/test_fabrication.py`,
 the optional Gerbonara reader in `scripts/check_fabrication.py` and
 the native PCB comparisons in `tests/integration/test_kicad_project.py`.

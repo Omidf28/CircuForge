@@ -2672,6 +2672,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted bdec500 in run 50503209960. Three ZIPs matched CI. Passed four Gerbonara readbacks, 1142 core, 72 withdrawn GUI and 50 downloaded-wheel tests. Windows fresh install and upgrade passed.
 
+#### P8-C60 · Codex · Preview Gerber layers, export assembly positions and check RC manufacturability
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Read generated artwork, compute pad centroids and run a local DFM profile before fabrication export.
+
+**Deliverable:** Layer viewer with zoom and pan, PickPlace.csv, live DFM checks and DFM.csv.
+
+**Acceptance:** Compare artwork with Gerbonara, placement with KiCad, test failed exports and verify packaged operation.
+
+**Depends on:** P8-C59
+
+**Evidence:** Accepted 57d5713 in run 50531726852. Matched 488 objects in 28 layers and four native archives. Passed 1159 core, 73 withdrawn GUI and 51 downloaded-wheel checks. DFM agreed with export in 480 cases. Fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
