@@ -1,6 +1,7 @@
 """Use the KiCad netlist exporter, board reader and native schematic parity check."""
 
 from collections import Counter
+import csv
 import json
 from math import dist
 import os
@@ -26,6 +27,7 @@ from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
 from circuforge.domain.smart_routing import suggest
 from circuforge.domain.shove import optimize, shove
 from circuforge.synthesis.kicad_board import export_reference_board, reference_pad_uuid
+from circuforge.synthesis.fabrication import export_fabrication
 from circuforge.synthesis.kicad_placement import load_kicad_placement
 
 pytestmark = pytest.mark.integration
@@ -261,6 +263,64 @@ def test_manual_via_under_native_kicad(cli, tmp_path):
     rear = Track(net="GND", start=centre, end=(7, 14.08), layer="B.Cu")
     edited = board.with_copper(ManualCopper(tracks=previous.tracks + (front, rear), via=("GND", centre)))
     _verify_reroute(cli, tmp_path, edited, "rerouted-manual-via")
+
+
+def _drills(text):
+    tools = {}
+    for line in text.splitlines():
+        if line.startswith("T"):
+            if "C" in line:
+                tool, diameter = line.split("C")
+                tools[tool] = float(diameter)
+            else:
+                selected = tools[line]
+        if line.startswith("X"):
+            x, y = line[1:].split("Y")
+            yield float(x), -float(y), selected
+
+
+@pytest.mark.parametrize("name", ["default", "plane", "mechanical"])
+def test_fabrication_matches_native_board(cli, tmp_path, name):
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = reference_layout()
+    if name == "plane":
+        layout = load_layout(_ROOT / "examples/rc-ground-plane.json")
+    elif name == "mechanical":
+        layout = layout.with_holes((MountingHole(x_mm=36, y_mm=21, diameter_mm=2.2),))
+    pcb = tmp_path / "board.kicad_pcb"
+    export_reference_board(layout, pcb, routed=True)
+    board = pcbnew.LoadBoard(str(pcb))
+    archive = tmp_path / f"rerouted-fabrication-{name}.zip"
+    export_fabrication(layout, archive)
+    holes = {"PTH": [], "NPTH": []}
+    parts = {}
+    for fp in board.GetFootprints():
+        if fp.GetReference() in ("R1", "J1", "C1"):
+            parts[fp.GetReference()] = fp.GetValue()
+        for pad in fp.Pads():
+            if pad.GetDrillSize().x:
+                kind = "NPTH" if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH else "PTH"
+                p = pad.GetPosition()
+                holes[kind].append((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y), pcbnew.ToMM(pad.GetDrillSize().x)))
+    with ZipFile(archive) as z:
+        rows = csv.DictReader(z.read("BOM.csv").decode().splitlines())
+        assert {row["Reference"]: row["Value"] for row in rows} == parts
+        for t in board.GetTracks():
+            if t.GetClass() == "PCB_VIA":
+                p = t.GetPosition()
+                holes["PTH"].append((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y), pcbnew.ToMM(t.GetDrillValue())))
+            else:
+                layer = board.GetLayerName(t.GetLayer())
+                a, b = t.GetStart(), t.GetEnd()
+                assert f"X{a.x}Y{-a.y}D02*\nX{b.x}Y{-b.y}D01*" in z.read(f"rc-{layer}.gbr").decode()
+        for kind, expected in holes.items():
+            path = f"rc-{kind}.drl"
+            if expected:
+                assert Counter(_drills(z.read(path).decode())) == Counter(expected)
+            else:
+                assert path not in z.namelist()
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        shutil.copyfile(archive, Path(evidence) / archive.name)
 
 
 def test_mounting_holes_under_native_kicad(cli, tmp_path):

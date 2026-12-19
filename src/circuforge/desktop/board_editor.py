@@ -21,6 +21,7 @@ from circuforge.domain.board_placement import (
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import display_route, route_layout
 from circuforge.domain.ground_plane import fill
+from circuforge.synthesis.fabrication import export_fabrication
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
@@ -896,6 +897,13 @@ class BoardEditor(ttk.Frame):
 
     def export_pcb(self):
         self._export_board("PCB", "rc-lowpass.kicad_pcb", "KiCad PCB", export_reference_board)
+
+    def export_fabrication(self):
+        if self.router.path or self.router.drag:
+            self.notice.set("Finish or cancel the current stroke before exporting.")
+            return
+        self._export_board("Gerber, Excellon and BOM", "rc-fabrication.zip", "Fabrication ZIP",
+                           lambda layout, path: export_fabrication(layout, path, rules=self.rules))
 
     def export_routed_project(self):
         if self.router.path or self.router.drag:

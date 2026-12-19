@@ -403,6 +403,31 @@ def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch
         assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
+def test_fabrication_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    _, click = _route_mouse(editor, monkeypatch)
+    editor.router.plane_toggle.invoke()
+    archive = tmp_path / "rc-fabrication.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    click(7, 9)
+    editor.router.fabrication.invoke()
+    assert not archive.exists() and "cancel" in editor.notice.get()
+    editor.router.cancel()
+    editor.router.fabrication.invoke()
+    with ZipFile(archive) as bundle:
+        assert b"R1,1,1k" in bundle.read("BOM.csv")
+        assert b"X7.000000Y-14.080000" in bundle.read("rc-PTH.drl")
+        assert b"39.000000X7.250000" in bundle.read("rc-B.Cu.gbr")
+    editor.router.fabrication.invoke()
+    assert "already exists" in editor.notice.get()
+    editor.router.blank()
+    assert not editor.layout.copper.tracks
+    incomplete = tmp_path / "invalid.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(incomplete))
+    editor.router.fabrication.invoke()
+    assert "Could not export" in editor.notice.get() and not incomplete.exists()
+
+
 def test_ground_plane_views_history_and_export(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     _route_mouse(editor, monkeypatch)

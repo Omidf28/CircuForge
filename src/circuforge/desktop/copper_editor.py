@@ -27,6 +27,8 @@ class CopperEditor:
         self.smart = BooleanVar(editor)
         tools = ttk.Frame(self.bar)
         tools.pack(fill="x")
+        self.fabrication = ttk.Button(tools, text="Gerber + BOM…", command=editor.export_fabrication)
+        self.fabrication.pack(side="right")
         self.plane = BooleanVar(editor)
         self.plane_toggle = ttk.Checkbutton(tools, text="GND plane", variable=self.plane,
                                             command=self.toggle_plane)
