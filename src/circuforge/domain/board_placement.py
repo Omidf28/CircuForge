@@ -237,6 +237,7 @@ class BoardLayout(Model):
     keepouts: Annotated[tuple[Keepout, ...], Field(max_length=MAX_KEEPOUTS)] = ()
     holes: Annotated[tuple[MountingHole, ...], Field(max_length=MAX_HOLES)] = ()
     copper: ManualCopper | None = None
+    ground_plane: Annotated[bool, Field(strict=True)] = False
 
     @property
     def exclusions(self) -> tuple[Keepout, ...]:
@@ -262,6 +263,8 @@ class BoardLayout(Model):
             data.pop("holes", None)
         if self.copper is None:
             data.pop("copper", None)
+        if not self.ground_plane:
+            data.pop("ground_plane", None)
         return data
 
     @model_validator(mode="after")
@@ -292,6 +295,9 @@ class BoardLayout(Model):
 
     def with_copper(self, copper: ManualCopper | None) -> "BoardLayout":
         return self._updated(copper=copper)
+
+    def with_ground_plane(self, enabled: bool) -> "BoardLayout":
+        return self._updated(ground_plane=enabled)
 
     def with_keepouts(self, areas: tuple[Keepout, ...]) -> "BoardLayout":
         return self._updated(keepouts=areas)
@@ -346,7 +352,7 @@ def _unique_fields(pairs):
 
 
 def load_board_document(path: Path) -> BoardDocument:
-    """Read v1–v10 layouts, requiring an explicit version for each extension."""
+    """Read v1–v11 layouts, requiring an explicit version for each extension."""
     with path.open("rb") as stream:
         data = stream.read(MAX_LAYOUT_BYTES + 1)
     if len(data) > MAX_LAYOUT_BYTES:
@@ -357,6 +363,14 @@ def load_board_document(path: Path) -> BoardDocument:
         raise ValueError("Board layout is nested too deeply") from exc
     rules = DEFAULT_RULES
     version = raw.get("schema_version") if isinstance(raw, dict) else None
+    if version == "circuforge-rc-board-v11":
+        version = raw.pop("base_version", None)
+        if raw.get("ground_plane") is not True or version not in {
+                f"circuforge-rc-board-v{i}" for i in range(1, 11)}:
+            raise ValueError("Expected a ground plane and base version in the v11 layout")
+        raw["schema_version"] = version
+    elif isinstance(raw, dict) and "ground_plane" in raw:
+        raise ValueError("Ground planes require a v11 layout")
     size = raw.get("size") if isinstance(raw, dict) else None
     copper = raw.get("copper") if isinstance(raw, dict) else None
     if version == "circuforge-rc-board-v10":
@@ -449,6 +463,10 @@ def save_layout(layout: BoardLayout, path: Path, *, rules: RoutingRules = DEFAUL
             version = "v7"
         document.update(schema_version=f"circuforge-rc-board-{version}", routing=asdict(rules))
         content = json.dumps(document, indent=2, allow_nan=False)
+    if layout.ground_plane:
+        document = json.loads(content)
+        document.update(base_version=document["schema_version"], schema_version="circuforge-rc-board-v11")
+        content = json.dumps(document, separators=(",", ":"), allow_nan=False)
     if len(content.encode("utf-8")) + 1 > MAX_LAYOUT_BYTES:
         raise ValueError("Board layout exceeds the input size limit")
     write_new_text(destination, content + "\n", temporary_prefix=".circuforge-placement-")

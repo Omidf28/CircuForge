@@ -11,6 +11,7 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
+from circuforge.domain.ground_plane import fill
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
@@ -115,6 +116,27 @@ def _rule_area(index: int, area: Keepout) -> str:
     ))
 
 
+def _ground_zone(layout, rules, prefix):
+    rectangles = fill(layout, route_layout(layout, rules=rules), rules)
+    if not rectangles:
+        raise ValueError("No connected B.Cu ground pour. Check J1.3 and the board margins.")
+
+    def points(vertices):
+        return " ".join(f"(xy {_mm(x)} {_mm(y)})" for x, y in vertices)
+
+    lines = [
+        f'  (zone (net {_NET_IDS["GND"]}) (net_name "{prefix}GND") (layer "B.Cu")',
+        f'    (uuid "{_uuid("ground-plane")}") (name "CircuForge GND")',
+        f'    (hatch edge 0.5) (connect_pads yes (clearance {_mm(rules.clearance_mm)}))',
+        '    (min_thickness 0.25) (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))',
+        f'    (polygon (pts {points(layout.size.perimeter)}))',
+    ]
+    for x, y, u, v in rectangles:
+        polygon = points(((x, y), (u, y), (u, v), (x, v)))
+        lines.append(f'    (filled_polygon (layer "B.Cu") (pts {polygon}))')
+    return lines + ["  )"]
+
+
 def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
     route = route_layout(layout, rules=rules)
     lines = [
@@ -169,6 +191,7 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         *(_mounting_hole(i, h) for i, h in enumerate(layout.holes, 1)),
         *(_rule_area(i, k) for i, k in enumerate(layout.keepouts, 1)),
         *(_reference_tracks(layout, rules) if routed else ()),
+        *(_ground_zone(layout, rules, net_prefix) if routed and layout.ground_plane else ()),
         ')',
     ]
     write_new_text(path.parent.resolve() / path.name, "\n".join(lines) + "\n",

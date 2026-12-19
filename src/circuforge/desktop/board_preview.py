@@ -22,6 +22,7 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules, Trace
 from circuforge.domain.rc_router import display_route
+from circuforge.domain.ground_plane import fill
 
 _WARNING_COLOR = "#9f1239"
 _PAIRS = {"J1 – R1": ("J1", "R1"), "J1 – C1": ("J1", "C1"), "R1 – C1": ("R1", "C1")}
@@ -429,6 +430,12 @@ class BoardPreview(ttk.Frame):
                 ))
         route = display_route(layout, self.rules) if self.copper and not self._draft else None
         traces = route.traces if route else ()
+        plane = fill(layout, route, self.rules) if route and self.net in (None, "GND") else ()
+        if plane:
+            z = -BOARD_THICKNESS_MM - .005
+            faces = [[(x, y, z), (u, y, z), (u, v, z), (x, v, z)] for x, y, u, v in plane]
+            axes.add_collection3d(_BackCopper(faces, facecolors="#23766c", edgecolors="none",
+                                              label="B.Cu GND plane"))
         for trace in traces:
             if self.net is None or self.net == trace.net:
                 back = trace.layer == "B.Cu"
@@ -475,7 +482,7 @@ class BoardPreview(ttk.Frame):
                          label="Highlighted net pads")
         label = f"{self.net} · {', '.join(pin_ids)}" if pin_ids else ""
         if route is not None:
-            layers = "F.Cu + B.Cu" if any(self.net in (None, v.net) for v in route.vias) else "F.Cu"
+            layers = "F.Cu + B.Cu" if plane or any(self.net in (None, v.net) for v in route.vias) else "F.Cu"
             label = " · ".join(filter(None, (label, layers if traces else "Copper hidden")))
             if layout.copper is not None and route.error:
                 label += " · Manual draft"

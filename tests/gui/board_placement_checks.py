@@ -403,6 +403,33 @@ def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch
         assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
+def test_ground_plane_views_history_and_export(board_scene, tmp_path, monkeypatch):
+    editor, view, _ = board_scene
+    _route_mouse(editor, monkeypatch)
+    editor.router.plane_toggle.invoke()
+    view.update_idletasks()
+    assert editor.layout.ground_plane and view.layout == editor.layout
+    assert editor.canvas.find_withtag("ground-plane")
+    assert "923.50" in editor.net_notice.get()
+    assert any(c.get_label() == "B.Cu GND plane" for c in view.axes.collections)
+    editor.selected_net.set("VIN")
+    view.update_idletasks()
+    assert not editor.canvas.find_withtag("ground-plane")
+    assert not any(c.get_label() == "B.Cu GND plane" for c in view.axes.collections)
+    editor.selected_net.set("All nets")
+    editor.undo()
+    assert not editor.router.plane.get() and not editor.canvas.find_withtag("ground-plane")
+    editor.redo()
+    assert editor.router.plane.get()
+    archive = tmp_path / "rerouted-plane-default.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(archive))
+    editor.export_routed_project()
+    with ZipFile(archive) as bundle:
+        assert b'CircuForge GND' in bundle.read("rc-lowpass.kicad_pcb")
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
+
+
 def test_chain_lock_and_optimize(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     event, click = _route_mouse(editor, monkeypatch)

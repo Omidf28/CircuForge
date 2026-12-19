@@ -20,6 +20,7 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import display_route, route_layout
+from circuforge.domain.ground_plane import fill
 from circuforge.evaluation.placement_report import export_placement_report, load_placement_report
 from circuforge.synthesis.kicad_board import export_reference_board
 from circuforge.synthesis.kicad_project import (
@@ -317,6 +318,13 @@ class BoardEditor(ttk.Frame):
             pins = endpoints.get(selected_net, [])
             self.net_notice.set(", ".join(pin for pin, _ in pins))
             visible_nets = [(selected_net, pins)]
+        if route and self.layout.ground_plane and selected_net in (None, "GND"):
+            rectangles = fill(self.layout, route, self.rules)
+            for x, y, u, v in rectangles:
+                canvas.create_rectangle(*xy(x, y), *xy(u, v), fill="#23766c", outline="",
+                                        tags=("ground-plane",))
+            area = sum((u-x)*(v-y) for x, y, u, v in rectangles)
+            self.net_notice.set(f"B.Cu GND · {area:.2f} mm²" if area else "GND plane unavailable")
         if copper:
             for trace in sorted(copper, key=lambda t: t.layer):
                 if selected_net is None or trace.net == selected_net:

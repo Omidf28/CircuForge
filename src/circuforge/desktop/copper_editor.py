@@ -27,6 +27,10 @@ class CopperEditor:
         self.smart = BooleanVar(editor)
         tools = ttk.Frame(self.bar)
         tools.pack(fill="x")
+        self.plane = BooleanVar(editor)
+        self.plane_toggle = ttk.Checkbutton(tools, text="GND plane", variable=self.plane,
+                                            command=self.toggle_plane)
+        self.plane_toggle.pack(side="left")
         ttk.Button(tools, text="Lock / unlock net", command=self.toggle_lock).pack(side="left")
         ttk.Button(tools, text="Optimize", command=self.optimize_routes).pack(side="left")
         self.lock_status = StringVar(editor)
@@ -108,8 +112,20 @@ class CopperEditor:
         else:
             e.notice.set("Manual copper · Undo restores the previous route.")
 
+    def toggle_plane(self):
+        e = self.editor
+        if self.path or self.drag:
+            self.plane.set(e.layout.ground_plane)
+            e.notice.set("Finish or cancel the stroke before changing the plane.")
+            return
+        e._remember(e.layout)
+        e._set_layout(e.layout.with_ground_plane(self.plane.get()))
+        e.notice.set("B.Cu ground plane enabled for routed export." if self.plane.get()
+                     else "Ground plane disabled.")
+
     def refresh_locks(self):
         copper = self.editor.layout.copper
+        self.plane.set(self.editor.layout.ground_plane)
         self.lock_status.set("Locked: " + (", ".join(copper.locked_nets) if copper and copper.locked_nets else "none"))
 
     def toggle_lock(self):

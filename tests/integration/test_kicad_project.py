@@ -292,6 +292,12 @@ def test_unrouted_keepout_import_after_native_save(tmp_path):
     assert load_kicad_placement(path) == layout
 
 
+@pytest.mark.parametrize("sample", ["default", "vias"])
+def test_ground_plane_under_native_kicad(cli, tmp_path, sample):
+    board = reference_layout() if sample == "default" else load_layout(_ROOT / "examples/rc-smart-vias.json")
+    _verify_reroute(cli, tmp_path, board.with_ground_plane(True), f"rerouted-plane-{sample}")
+
+
 def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     pcbnew = pytest.importorskip("pcbnew")
     saved = tmp_path / "edited.json"
@@ -307,6 +313,10 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     board_path = tmp_path / "rc-lowpass.kicad_pcb"
     for stage in ("generated", "resaved"):
         board = pcbnew.LoadBoard(str(board_path))
+        if layout.ground_plane:
+            zone, = [z for z in board.Zones() if not z.GetIsRuleArea()]
+            assert zone.GetNetname() == "/GND" and zone.GetLayer() == pcbnew.B_Cu
+            assert zone.GetFilledPolysList(pcbnew.B_Cu).OutlineCount() > 0
         if layout.keepouts:
             zone, = board.Zones()
             assert zone.GetIsRuleArea() and zone.GetDoNotAllowTracks() and zone.GetDoNotAllowVias()
@@ -374,6 +384,9 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
         assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
                    for item in report["violations"]), report["violations"]
         if stage == "generated":
+            if layout.ground_plane:
+                board.BuildConnectivity()
+                pcbnew.ZONE_FILLER(board).Fill(board.Zones())
             assert pcbnew.SaveBoard(str(board_path), board)
 
 
