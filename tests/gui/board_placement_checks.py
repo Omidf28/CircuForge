@@ -439,6 +439,12 @@ def test_gerber_viewer_and_live_dfm(board_scene, tmp_path, monkeypatch):
     assert viewer.live and len(viewer.films["rc-B.Cu.gbr"]) == 3
     viewer.winfo_toplevel().destroy()
     editor.router.plane_toggle.invoke()
+    for net in ("VIN", "VOUT", "GND"):
+        editor.selected_net.set(net)
+        editor.router.toggle_lock()
+    editor.update_idletasks()
+    assert len(editor.layout.copper.locked_nets) == 3
+    assert editor.router.bar.winfo_reqwidth() <= editor.winfo_toplevel().minsize()[0] - 24
 
 
 def test_fabrication_export(board_scene, tmp_path, monkeypatch):
