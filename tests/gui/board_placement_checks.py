@@ -403,6 +403,44 @@ def test_smart_copper_preview_back_and_export(board_scene, tmp_path, monkeypatch
         assert archive.read_bytes() == (Path(evidence) / archive.name).read_bytes()
 
 
+def test_gerber_viewer_and_live_dfm(board_scene, tmp_path, monkeypatch):
+    editor, preview, _ = board_scene
+    _route_mouse(editor, monkeypatch)
+    editor.router.viewer.invoke()
+    viewer = editor.gerber
+    viewer.update_idletasks()
+    assert not viewer.winfo_toplevel().winfo_ismapped()
+    assert len(viewer.films) == 7 and "passed" in viewer.status.get()
+    assert viewer.canvas.find_withtag("rc-F.Cu.gbr")
+    assert not viewer.canvas.find_withtag("rc-B.Cu.gbr")
+    viewer.visible["rc-B.Cu.gbr"].set(True)
+    viewer.draw()
+    assert len(viewer.canvas.find_withtag("rc-B.Cu.gbr")) == 3
+    viewer.zoom(2)
+    assert viewer.factor == 2
+    viewer.fit()
+    assert viewer.factor == 1
+    editor.router.plane_toggle.invoke()
+    assert len(viewer.films["rc-B.Cu.gbr"]) == 7
+    before = viewer.films
+    path = tmp_path / "board.zip"
+    monkeypatch.setattr(filedialog, "asksaveasfilename", lambda **kwargs: str(path))
+    editor.export_fabrication()
+    editor.router.blank()
+    assert not viewer.films and "blocked" in viewer.status.get()
+    assert viewer.report.item(viewer.report.get_children()[0], "values")[0] == "FAIL"
+    monkeypatch.setattr(filedialog, "askopenfilename", lambda **kwargs: str(path))
+    viewer.open()
+    assert viewer.films == before and not viewer.live and not viewer.report.get_children()
+    editor.undo()
+    editor.undo()
+    assert viewer.films == before
+    viewer.current()
+    assert viewer.live and len(viewer.films["rc-B.Cu.gbr"]) == 3
+    viewer.winfo_toplevel().destroy()
+    editor.router.plane_toggle.invoke()
+
+
 def test_fabrication_export(board_scene, tmp_path, monkeypatch):
     editor, view, _ = board_scene
     _, click = _route_mouse(editor, monkeypatch)
@@ -416,6 +454,8 @@ def test_fabrication_export(board_scene, tmp_path, monkeypatch):
     editor.router.fabrication.invoke()
     with ZipFile(archive) as bundle:
         assert b"R1,1,1k" in bundle.read("BOM.csv")
+        assert b"26.000000,-15.000000,270,Top,SMD" in bundle.read("PickPlace.csv")
+        assert b"GND plane,PASS" in bundle.read("DFM.csv")
         assert b"X7.000000Y-14.080000" in bundle.read("rc-PTH.drl")
         assert b"39.000000X7.250000" in bundle.read("rc-B.Cu.gbr")
     editor.router.fabrication.invoke()

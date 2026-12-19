@@ -279,7 +279,7 @@ def _drills(text):
             yield float(x), -float(y), selected
 
 
-@pytest.mark.parametrize("name", ["default", "plane", "mechanical"])
+@pytest.mark.parametrize("name", ["default", "plane", "mechanical", "rotated"])
 def test_fabrication_matches_native_board(cli, tmp_path, name):
     pcbnew = pytest.importorskip("pcbnew")
     layout = reference_layout()
@@ -287,6 +287,8 @@ def test_fabrication_matches_native_board(cli, tmp_path, name):
         layout = load_layout(_ROOT / "examples/rc-ground-plane.json")
     elif name == "mechanical":
         layout = layout.with_holes((MountingHole(x_mm=36, y_mm=21, diameter_mm=2.2),))
+    elif name == "rotated":
+        layout = layout.place(Placement(ref="J1", x_mm=12.25, y_mm=11.5, rotation_deg=90))
     pcb = tmp_path / "board.kicad_pcb"
     export_reference_board(layout, pcb, routed=True)
     board = pcbnew.LoadBoard(str(pcb))
@@ -305,6 +307,18 @@ def test_fabrication_matches_native_board(cli, tmp_path, name):
     with ZipFile(archive) as z:
         rows = csv.DictReader(z.read("BOM.csv").decode().splitlines())
         assert {row["Reference"]: row["Value"] for row in rows} == parts
+        placements = {r["Reference"]: r for r in csv.DictReader(z.read("PickPlace.csv").decode().splitlines())}
+        assert placements.keys() == parts.keys()
+        for fp in board.GetFootprints():
+            if fp.GetReference() not in placements:
+                continue
+            row = placements[fp.GetReference()]
+            points = [p.GetPosition() for p in fp.Pads()]
+            assert float(row["X_mm"]) == pytest.approx(sum(pcbnew.ToMM(p.x) for p in points)/len(points))
+            assert float(row["Y_mm"]) == pytest.approx(-sum(pcbnew.ToMM(p.y) for p in points)/len(points))
+            assert float(row["Rotation_CCW_deg"]) == fp.GetOrientationDegrees() % 360
+        checks = list(csv.DictReader(z.read("DFM.csv").decode().splitlines()))
+        assert len(checks) >= 9 and all(row["Status"] == "PASS" for row in checks)
         for t in board.GetTracks():
             if t.GetClass() == "PCB_VIA":
                 p = t.GetPosition()

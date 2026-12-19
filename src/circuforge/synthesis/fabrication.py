@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZipInfo
 from circuforge.artifacts import require_new_path, write_new_bytes
 from circuforge.domain.board_placement import FOOTPRINTS, BoardLayout, courtyard, geometry_issues, placed_pads
 from circuforge.domain.ground_plane import fill
+from circuforge.domain.dfm import review
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -77,6 +78,21 @@ def _bom():
     return output.getvalue().encode("ascii")
 
 
+def pick_place(layout: BoardLayout) -> bytes:
+    """Pad centroid in the Gerber frame, counterclockwise from library orientation."""
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("Reference", "Value", "Footprint", "X_mm", "Y_mm", "Rotation_CCW_deg", "Side", "Mount"))
+    for part in sorted(layout.placements, key=lambda p: p.ref):
+        pads = placed_pads(part)
+        x = sum(p.x_mm for p in pads)/len(pads)
+        y = -sum(p.y_mm for p in pads)/len(pads)
+        writer.writerow((part.ref, REFERENCE_VALUES[part.ref], FOOTPRINTS[part.ref].library_id,
+                         f"{x:.6f}", f"{y:.6f}", (-part.rotation_deg) % 360, "Top",
+                         "THT" if pads[0].drill_mm else "SMD"))
+    return output.getvalue().encode("ascii")
+
+
 def _legend(layout):
     """Place small vector references outside courtyards, skipping crowded sites."""
     glyphs = {
@@ -104,11 +120,8 @@ def _legend(layout):
     return film
 
 
-def export_fabrication(layout: BoardLayout, output: Path, *, rules: RoutingRules = DEFAULT_RULES):
-    """Publish one new ZIP only after complete routing and geometry checks."""
-    if output.suffix.lower() != ".zip":
-        raise ValueError("Choose a .zip filename")
-    require_new_path(output)
+def fabrication_files(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> dict[str, bytes]:
+    """Build the exact files used by both the viewer and ZIP writer."""
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry. " + " ".join(issues))
     route = route_layout(layout, rules=rules)
@@ -151,6 +164,24 @@ def export_fabrication(layout: BoardLayout, output: Path, *, rules: RoutingRules
     if mechanical:
         data["rc-NPTH.drl"] = _drill(mechanical, False)
     data["BOM.csv"] = _bom()
+    data["PickPlace.csv"] = pick_place(layout)
+    report = StringIO(newline="")
+    writer = csv.writer(report)
+    writer.writerow(("Check", "Status", "Local RC profile"))
+    for check in review(layout, rules):
+        if not check.passed:
+            raise ValueError(f"DFM failed: {check.name} — {check.detail}")
+        writer.writerow((check.name, "PASS", check.detail))
+    data["DFM.csv"] = report.getvalue().encode("utf-8")
+    return data
+
+
+def export_fabrication(layout: BoardLayout, output: Path, *, rules: RoutingRules = DEFAULT_RULES):
+    """Publish one new ZIP only after complete routing and geometry checks."""
+    if output.suffix.lower() != ".zip":
+        raise ValueError("Choose a .zip filename")
+    require_new_path(output)
+    data = fabrication_files(layout, rules)
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         for name, content in sorted(data.items()):

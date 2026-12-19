@@ -61,6 +61,7 @@ class BoardEditor(ttk.Frame):
         self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
         self._redo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
         self.preview = None
+        self.gerber = None
         self.rules = DEFAULT_RULES
         self.routing_settings = None
 
@@ -559,6 +560,7 @@ class BoardEditor(ttk.Frame):
             self.size_panel.pack_forget()
         self.layout = layout
         self._refresh()
+        self._refresh_gerber()
         if self.preview is not None and self.preview.winfo_exists():
             self.preview.set_layout(layout)
 
@@ -767,12 +769,29 @@ class BoardEditor(ttk.Frame):
     def apply_routing_settings(self, rules: RoutingRules):
         self._end_drag()
         self.rules = rules
+        self._refresh_gerber()
         self._refresh_title()
         self.show_copper.set(True)
         self.notice.set("")
         if self.preview is not None and self.preview.winfo_exists():
             self.preview.rules = rules
         self._refresh_net()
+
+    def _refresh_gerber(self):
+        if self.gerber is not None and self.gerber.winfo_exists() and self.gerber.live:
+            self.gerber.current()
+
+    def open_gerber(self):
+        from circuforge.desktop.gerber_view import GerberView
+
+        if self.gerber is not None and self.gerber.winfo_exists():
+            self.gerber.winfo_toplevel().lift()
+            return
+        window = tk.Toplevel(self)
+        window.title("CircuForge · Gerber and DFM")
+        window.geometry("820x610")
+        self.gerber = GerberView(window, self)
+        self.gerber.pack(fill="both", expand=True)
 
     def open_preview(self):
         from circuforge.desktop.board_preview import BoardPreview

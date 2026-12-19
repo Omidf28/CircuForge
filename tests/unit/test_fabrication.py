@@ -19,7 +19,8 @@ def test_complete_default_export(tmp_path):
     main(["--output", str(path)])
     with ZipFile(path) as z:
         assert z.testzip() is None
-        assert set(z.namelist()) == {f"rc-{name}.gbr" for name in LAYERS} | {"rc-PTH.drl", "BOM.csv"}
+        assert set(z.namelist()) == {f"rc-{name}.gbr" for name in LAYERS} | {
+            "rc-PTH.drl", "BOM.csv", "PickPlace.csv", "DFM.csv"}
         for layer in LAYERS:
             text = z.read(f"rc-{layer}.gbr").decode()
             assert "%FSLAX46Y46*%" in text and "%MOMM*%" in text and text.endswith("M02*\n")
