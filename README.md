@@ -22,6 +22,9 @@ Try the [editable VIN and VOUT example](examples/rc-shove.json).
 Open the [chain example](examples/rc-chain.json) and click **Optimize**
 to shorten VIN while VOUT stays locked. Use **Lock / unlock net** with
 a specific net selected to protect its tracks and vias.
+Enable **GND plane** to pour connected copper on B.Cu. Select the
+bottom view in the 3D preview or open the [two-via example](examples/rc-ground-plane.json).
+See [ground plane export and limits](docs/BOARD_PLACEMENT.md#add-a-rear-ground-plane).
 Open the [keep-out detour](examples/rc-smart-detour.json) or the
 [two-via return](examples/rc-smart-vias.json) to inspect the results.
 Use **Open layout…** to try a [front detour](examples/rc-manual.json)

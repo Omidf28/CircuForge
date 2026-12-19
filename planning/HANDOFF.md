@@ -1,5 +1,48 @@
 # CircuForge — portable handoff
 
+## Rear ground plane — 2026-12-19
+
+P8-C58 adds [GND plane](../docs/BOARD_PLACEMENT.md#add-a-rear-ground-plane)
+to Route, both previews and routed KiCad export. V11 records the
+underlying layout version and the switch. Open [the example](../examples/rc-ground-plane.json)
+for a two-via return. Both the default and two-via example have a
+923.50 mm² cached zone before drill openings. The 0.25 mm grid can
+exclude narrow channels. Existing GND traces remain required.
+
+Run `python -m pytest -q tests/unit/test_ground_plane.py` for 20 tests.
+Across a separate 120-profile geometry probe, 17,004 rectangles kept
+clear of a synthetic rear diagonal, a foreign via and the board edge.
+Another 180 synthetic probes with seed 58 checked area preservation
+and margins on rectangular, rounded and L-shaped outlines.
+
+The local core run passed 1,134 tests with two dependency warnings.
+One withdrawn run detected a source change during acceptance. The
+repeat passed 71 tests. The core run overlapped the contour fix.
+After that fix, 170 relevant unit tests and three focused withdrawn
+editor checks passed. No screen capture or visible window test was used.
+
+Run 50487057627 exposed a 0.235 mm pad gap under the legacy stroked
+fill convention and an incorrect expectation about reference export.
+Run 50487291019 then exposed isolated copper in adjacent cached strips.
+The exporter now disables stroke expansion and joins the boundaries
+with zero-area cuts. The DRC threshold stayed at 0.25 mm.
+
+[Run 50487627153](https://github.com/Omidf28/CircuForge/actions/runs/50487627153)
+verified 2699220 with 99 project, 25 PCB, 12 placement, 5 schematic
+and 49 withdrawn board checks. Both default and two-via ZIPs matched
+local exports byte for byte. KiCad read one B.Cu /GND polygon before
+and after native refill and save. Each of the four reports contained
+three footprint library warnings and no errors, opens or parity issues.
+Native refill can change the exact shape and area.
+
+The [routed samples](https://github.com/Omidf28/CircuForge/actions/runs/50487627153/artifacts/17309488154)
+include rerouted-plane-default.zip and rerouted-plane-vias.zip.
+The [Windows development package](https://github.com/Omidf28/CircuForge/actions/runs/50487627153/artifacts/17309721222)
+passed fresh installation and upgrade. ZIP SHA-256
+`0a787648950c0c72588866a543f60e14b5b5bc31655bb367567cfdcc4ab709c2`.
+Internal checksums and all 75 runtime files matched.
+The downloaded wheel passed all 49 withdrawn board tests against native evidence.
+
 ## Chain movement, net locks and route shortening — 2026-12-17
 
 P8-C57 extends [Shove](../docs/BOARD_PLACEMENT.md#protect-a-net-and-shorten-the-remaining-copper)

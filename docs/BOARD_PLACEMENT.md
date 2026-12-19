@@ -142,6 +142,7 @@ mounting holes require v6. Polygon outlines require v7, including when
 locks, keep-outs or holes are present. Manual copper takes precedence
 and uses v8 for zero or one via and v9 for two to eight vias.
 Any locked net selects v10, including boards without vias.
+Enabling the rear ground plane wraps the underlying version in v11.
 These formats include size and routing settings.
 Placement reports and imported KiCad files carry size and placement
 into the editor and retain its current rules.
@@ -431,6 +432,29 @@ between existing points. It preserves pad contacts, branches, layer
 changes and locks. It applies only a shorter result that passes the
 board checks. This local search can leave further improvements available.
 
+### Add a rear ground plane
+
+Choose **RC board… → Route → GND plane** on a complete route. Select
+**All nets** or **GND** and turn on copper visibility. The green area
+shows the rear pour. The editor reports its polygon area in mm² before
+subtracting drill openings. Use the bottom view in the 3D preview to
+see the plane. Selecting VIN or VOUT hides it. Undo and Redo include
+the plane setting. Try the [two-via example](../examples/rc-ground-plane.json).
+
+The fill follows the outline on a 0.25 mm grid with a 0.5 mm edge
+margin. It avoids keep-outs, hole reservations, non-ground through
+pads, foreign vias and rear signal tracks. The fill retains only strips
+connected by shared edges to the GND pin J1.3. Conservative clearances
+can exclude narrow gaps. Existing GND traces stay in place. Incomplete
+or invalid routes have no pour and cannot be exported as routed copper.
+
+**Save layout as…** stores the option and recomputes geometry when
+opened. **Export routed RC…** embeds the filled B.Cu zone in the
+editable KiCad project. Unrouted exports remain free of copper.
+KiCad recalculates the zone with its own rules when refilled, so the
+boundary and area can change. Recheck clearances and mechanical margins
+after refilling. The preview does not predict electrical performance.
+
 ### Reshape an existing track
 
 Drag a line to insert a bend, drag its round handle to move the bend,
@@ -451,7 +475,7 @@ margins and the board outline. A track needs 0.5 mm to the board edge.
 Pad checks use conservative rectangular bounds. These checks do not
 cover every KiCad rule or certify manufacturing suitability.
 
-**Save layout as…** stores a v8, v9 or v10 snapshot with up to 64 straight segments,
+**Save layout as…** stores a v8 through v11 snapshot with up to 64 straight segments,
 including unfinished nets. The active rules supply width, clearance
 and via dimensions. Edits to parts, shape or rules leave copper fixed.
 Check the status for any new conflicts or disconnected pads. **Auto

@@ -2644,6 +2644,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted f2a5df3 in run 50062130527. Passed 1108 core tests plus six rule sweeps, 70 withdrawn GUI and 48 downloaded-wheel tests. Sample length fell from 62.980 to 57.562 mm with VOUT fixed. Both KiCad ZIPs matched. Fresh install and upgrade passed.
 
+#### P8-C58 · Codex · Pour and preview a connected rear ground plane
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Compute connected B.Cu copper, respect the outline and obstacles and export an editable GND zone.
+
+**Deliverable:** Optional GND plane, 2D and 3D views, v11 persistence and a two-via example.
+
+**Acceptance:** Verify clearances, area and island removal, native KiCad refill and resave, parity and Windows installation.
+
+**Depends on:** P8-C57
+
+**Evidence:** Accepted 2699220 in run 50487627153. Both projects matched native ZIPs and retained a single connected zone through refill. Four reports had only library warnings. Passed 170 focused unit and 49 downloaded-wheel checks. Windows fresh install and upgrade passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

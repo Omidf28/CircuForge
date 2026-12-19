@@ -1,6 +1,12 @@
 # Paste this into Codex after opening the extracted CircuForge folder
 
-## Current continuation (2026-12-17)
+## Current continuation (2026-12-19)
+
+**Route → GND plane** adds a connected rear pour to routed layouts.
+V11 stores the option and the underlying layout version. Recompute
+the fill from geometry and rules. Run
+`python -m pytest -q tests/unit/test_ground_plane.py` and check
+the native KiCad tests before accepting changes to cached polygons.
 
 **Shove** can propagate through six spans per click. Keep endpoints,
 layers, net assignments and locked copper fixed. **Optimize** only
