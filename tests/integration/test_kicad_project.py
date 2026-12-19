@@ -304,8 +304,14 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
     save_layout(layout, saved)
     archive = tmp_path / f"{stem}.zip"
     args = ["--registry", str(_REGISTRY), "--layout", str(saved), "--output", str(archive)]
-    assert _EXPORT([*args, "--routed-reference"]) == 2 and not archive.exists()
+    reference = tmp_path / "reference.zip"
+    if layout == reference_layout().with_ground_plane(True):
+        assert _EXPORT([*args[:-1], str(reference), "--routed-reference"]) == 0
+    else:
+        assert _EXPORT([*args, "--routed-reference"]) == 2 and not archive.exists()
     assert _EXPORT([*args, "--autoroute"]) == 0
+    if reference.exists():
+        assert reference.read_bytes() == archive.read_bytes()
     with ZipFile(archive) as bundle:
         for suffix in ("pro", "sch", "pcb"):
             name = f"rc-lowpass.kicad_{suffix}"
@@ -318,7 +324,7 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
             assert zone.GetNetname() == "/GND" and zone.GetLayer() == pcbnew.B_Cu
             assert zone.GetFilledPolysList(pcbnew.B_Cu).OutlineCount() > 0
         if layout.keepouts:
-            zone, = board.Zones()
+            zone, = [z for z in board.Zones() if z.GetIsRuleArea()]
             assert zone.GetIsRuleArea() and zone.GetDoNotAllowTracks() and zone.GetDoNotAllowVias()
             assert zone.GetDoNotAllowFootprints() and zone.GetDoNotAllowPads()
             assert zone.IsOnLayer(pcbnew.F_Cu) and zone.IsOnLayer(pcbnew.B_Cu)

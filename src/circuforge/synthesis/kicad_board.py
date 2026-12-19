@@ -128,7 +128,9 @@ def _ground_zone(layout, rules, prefix):
         f'  (zone (net {_NET_IDS["GND"]}) (net_name "{prefix}GND") (layer "B.Cu")',
         f'    (uuid "{_uuid("ground-plane")}") (name "CircuForge GND")',
         f'    (hatch edge 0.5) (connect_pads yes (clearance {_mm(rules.clearance_mm)}))',
-        '    (min_thickness 0.25) (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))',
+        # Cached points are copper boundaries. Legacy stroked fills add 0.125 mm per side.
+        '    (min_thickness 0.25) (filled_areas_thickness no)',
+        '    (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))',
         f'    (polygon (pts {points(layout.size.perimeter)}))',
     ]
     for x, y, u, v in rectangles:
