@@ -11,7 +11,7 @@ from circuforge.domain.board_placement import (
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
-from circuforge.domain.ground_plane import fill
+from circuforge.domain.ground_plane import contour, fill
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
@@ -133,9 +133,8 @@ def _ground_zone(layout, rules, prefix):
         '    (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))',
         f'    (polygon (pts {points(layout.size.perimeter)}))',
     ]
-    for x, y, u, v in rectangles:
-        polygon = points(((x, y), (u, y), (u, v), (x, v)))
-        lines.append(f'    (filled_polygon (layer "B.Cu") (pts {polygon}))')
+    polygon = points(contour(rectangles))
+    lines.append(f'    (filled_polygon (layer "B.Cu") (pts {polygon}))')
     return lines + ["  )"]
 
 

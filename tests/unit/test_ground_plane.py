@@ -10,7 +10,7 @@ from circuforge.domain.board_placement import (
     BoardSize, Keepout, MountingHole, load_layout, reference_layout, save_layout,
 )
 from circuforge.domain.board_routing import Trace, Via
-from circuforge.domain.ground_plane import fill
+from circuforge.domain.ground_plane import contour, fill
 from circuforge.domain.manual_routing import _box_gap
 from circuforge.domain.rc_router import Route, route_layout
 from circuforge.domain.routing_rules import DEFAULT_RULES, PROFILES
@@ -32,7 +32,7 @@ def test_plane_is_optional_and_never_replaces_incomplete_copper(tmp_path):
         path = tmp_path / f"{routed}.kicad_pcb"
         export_reference_board(board, path, routed=routed)
         text = path.read_text()
-        assert text.count("(filled_polygon") == (len(rectangles) if routed else 0)
+        assert text.count("(filled_polygon") == int(routed)
         assert ("(filled_areas_thickness no)" in text) == routed
         assert ('(zone (net 3) (net_name "GND") (layer "B.Cu")' in text) == routed
 
@@ -45,6 +45,9 @@ def test_rear_tracks_and_vias_clear_entire_rectangles(profile, ends):
     via = Via("VOUT", (31, 5), profile.via_mm)
     rectangles = fill(plane(), Route((trace,), vias=(via,)), profile)
     assert rectangles
+    polygon = contour(rectangles)
+    area = sum(x*v-u*y for (x, y), (u, v) in zip(polygon, polygon[1:] + polygon[:1]))/2
+    assert area == sum((u-x)*(v-y) for x, y, u, v in rectangles)
     for x, y, u, v in rectangles:
         box = ((x, y), (u, y), (u, v), (x, v))
         assert _box_gap(*ends, box) >= profile.clearance_mm + trace.width_mm/2 - 1e-9

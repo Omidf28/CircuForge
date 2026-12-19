@@ -1,5 +1,6 @@
 """Conservative connected B.Cu GND pour on a quarter-millimetre grid."""
 
+from collections import defaultdict
 from functools import lru_cache
 from math import ceil, floor
 
@@ -95,3 +96,60 @@ def fill(layout: BoardLayout, route: Route, rules: RoutingRules) -> tuple[Bounds
             last[a, b] = len(rectangles)
             rectangles.append((a*STEP, row*STEP, b*STEP, (row+1)*STEP))
     return tuple(rectangles)
+
+
+def contour(rectangles: tuple[Bounds, ...]):
+    """Encode one connected KiCad fill with zero-area cuts to interior holes.
+
+    Neighboring strips can share just part of a horizontal edge. Split at
+    all junctions, cancel the internal edges and retain only enough paired
+    edges to join separate boundary loops into one closed walk.
+    """
+    levels = defaultdict(set)
+    for x, y, u, v in rectangles:
+        levels[y].update((x, u))
+        levels[v].update((x, u))
+    boundary = set()
+    seams = []
+    for x, y, u, v in rectangles:
+        boundary.update((((x, v), (x, y)), ((u, y), (u, v))))
+        for height in (y, v):
+            row = sorted((p, height) for p in levels[height] if x <= p <= u)
+            if height == v:
+                row.reverse()
+            for a, b in zip(row, row[1:]):
+                if (b, a) in boundary:
+                    boundary.remove((b, a))
+                    seams.append((a, b))
+                else:
+                    boundary.add((a, b))
+
+    parent = {}
+
+    def root(p):
+        parent.setdefault(p, p)
+        while parent[p] != p:
+            parent[p] = parent[parent[p]]
+            p = parent[p]
+        return p
+
+    graph = defaultdict(list)
+    for a, b in sorted(boundary):
+        graph[a].append(b)
+        parent[root(a)] = root(b)
+    for a, b in seams:
+        if root(a) != root(b):
+            parent[root(a)] = root(b)
+            graph[a].append(b)
+            graph[b].append(a)
+
+    stack = [min(graph)]
+    walk = []
+    while stack:
+        if graph[stack[-1]]:
+            stack.append(graph[stack[-1]].pop())
+        else:
+            walk.append(stack.pop())
+    if any(graph.values()) or walk[0] != walk[-1]:
+        raise ValueError("Disconnected ground plane boundary")
+    return tuple(reversed(walk[1:]))

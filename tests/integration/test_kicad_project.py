@@ -322,7 +322,7 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
         if layout.ground_plane:
             zone, = [z for z in board.Zones() if not z.GetIsRuleArea()]
             assert zone.GetNetname() == "/GND" and zone.GetLayer() == pcbnew.B_Cu
-            assert zone.GetFilledPolysList(pcbnew.B_Cu).OutlineCount() > 0
+            assert zone.GetFilledPolysList(pcbnew.B_Cu).OutlineCount() == 1
         if layout.keepouts:
             zone, = [z for z in board.Zones() if z.GetIsRuleArea()]
             assert zone.GetIsRuleArea() and zone.GetDoNotAllowTracks() and zone.GetDoNotAllowVias()
@@ -388,7 +388,7 @@ def _verify_reroute(cli, tmp_path, layout, stem, expected_length=None):
                 shutil.copyfile(archive, destination / archive.name)
         assert not report["unconnected_items"] and not report["schematic_parity"]
         assert all(item["type"] == "lib_footprint_issues" and item["severity"] == "warning"
-                   for item in report["violations"]), report["violations"]
+                   for item in report["violations"]), [(v["type"], v["description"]) for v in report["violations"]]
         if stage == "generated":
             if layout.ground_plane:
                 board.BuildConnectivity()
