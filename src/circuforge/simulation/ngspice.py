@@ -52,6 +52,7 @@ def _execute(executable: str, args: list[str], workdir: str, timeout: float):
         try:
             process = subprocess.Popen([executable, *args], cwd=workdir, stdin=subprocess.DEVNULL,
                                        stdout=out, stderr=err, shell=False,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                        env={**os.environ, "LC_ALL": "C", "LANG": "C", "TERM": "dumb"})
         except OSError as exc:
             raise SimulationError("launch_error", str(exc)) from exc

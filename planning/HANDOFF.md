@@ -1,5 +1,26 @@
 # CircuForge — portable handoff
 
+## P8-C61 Windows x64 standalone preview — 2026-12-20
+
+PR 8 subsequently merged to main at 9da224b. Run 50652846781 passed
+both jobs and the v0.5.0 wheel release is public at 2fca7d6.
+The separate local standalone preview keeps the 0.5.0 application version.
+It uses Python 3.12.7, PyInstaller 6.22.3, NSIS from electron-builder
+3.0.4.1 and the pinned ngspice 47 archive. See
+[build and verification commands](../docs/WINDOWS_STANDALONE.md).
+
+The first notice collection required six even with python-dateutil 4.0.0.
+After correcting that assumption, package_setup resumed from the frozen
+payload. The 59,813,423-byte installer SHA-256 is
+`9875b82169b2dd45d2209964affc0a5bea3a75b84a8aa9917cb6967e76e97d9d`.
+check_standalone.py passed both withdrawn widget launches and measured
+1591.4877459159616 Hz on each installed run using the packaged simulator.
+Same-version reinstall preserved the user file. Uninstall left only that file.
+The targeted pytest command passed 18 tests. PyInstaller warned about a
+missing scipy.special._cdflib hidden import. The RC sweep worked, broader
+frozen optimizer coverage remains open. No new pixel QA, cross-version
+upgrade, signing or publication of this installer is claimed.
+
 ## Windows 0.5.0 release candidate — 2026-12-20
 
 [PR 8](https://github.com/Omidf28/CircuForge/pull/8) consolidates the

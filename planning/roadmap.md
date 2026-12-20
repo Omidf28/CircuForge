@@ -2686,6 +2686,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** Accepted 57d5713 in run 50531726852. Matched 488 objects in 28 layers and four native archives. Passed 1159 core, 73 withdrawn GUI and 51 downloaded-wheel checks. DFM agreed with export in 480 cases. Fresh install and upgrade passed.
 
+#### P8-C61 · Codex · Build a standalone Windows x64 desktop preview
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Bundle the desktop, board editor and ngspice console for a local per-user installation.
+
+**Deliverable:** Unsigned local Setup EXE, SHA-256, build script and silent checker.
+
+**Acceptance:** Verify a fresh installation, withdrawn desktop and board, bundled RC sweep, same-version reinstall and uninstall preserving a user file.
+
+**Depends on:** P8-C60
+
+**Evidence:** Local preview 9875b82169b2 passed the isolated installer check. Both sweeps measured 1591.487746 Hz. 18 targeted tests passed. See docs/WINDOWS_STANDALONE.md and planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
