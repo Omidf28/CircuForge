@@ -1,5 +1,30 @@
 # CircuForge — portable handoff
 
+## Windows 0.5.0 release candidate — 2026-12-20
+
+[PR 8](https://github.com/Omidf28/CircuForge/pull/8) consolidates the
+development history and refreshes the project guide. The prior README
+is preserved in [RESEARCH.md](../RESEARCH.md). The board illustration
+uses the two-via layout. The 3D SVG was exported from BoardPreview
+with Tk withdrawn. No desktop capture or visible inspection was used.
+
+Candidate 2fca7d612307b41ac3a8bf4b27ec093806585110 passed 1,159 local
+core checks with two dependency warnings and 73 withdrawn GUI checks.
+The README low-pass command measured 1591.487746 Hz with ngspice 47
+against 1591.549431 Hz analytically.
+
+[Run 50651731549](https://github.com/Omidf28/CircuForge/actions/runs/50651731549)
+passed the native KiCad and Windows jobs, including upgrade from 0.4.51.
+The two-via example had three footprint library warnings per report,
+no errors, no opens and no parity differences before and after refill.
+The downloaded package matched all internal digests and 80 runtime files.
+The wheel reproduced the fabrication sample exactly.
+
+The draft release targets the tested commit. Its Windows ZIP SHA-256 is
+`c02b61209d62279b7f3228417d8fe8f4720017af82a83ecaca1395c4f6d1dca7`.
+At handoff the PR and release remain drafts pending approval to update
+main and publish. The public repository description and topics are live.
+
 ## Gerber viewer, assembly coordinates and local DFM — 2026-12-19
 
 P8-C60 adds [Gerber / DFM](../docs/BOARD_PLACEMENT.md#inspect-gerber-and-dfm)
