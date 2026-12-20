@@ -44,14 +44,22 @@ jobs:
           7z x nsis.7z -onsis -y
           if ($LASTEXITCODE) { throw 'NSIS extraction failed' }
           $verified = $false
-          foreach ($mirror in 'downloads','netix.dl','pilotfiber.dl','phoenixnap.dl','master.dl') {
-            try {
-              Invoke-WebRequest "https://$mirror.sourceforge.net/project/ngspice/ng-spice-rework/47/ngspice-47_64.7z" -OutFile spice.7z -TimeoutSec 60
-              if ((Get-FileHash spice.7z).Hash -eq '59225971BD68CDD1199443649AA4615A9E6D684933F205AB49006A3942518F5A') {
-                $verified = $true
-                break
-              }
-            } catch { Write-Warning "Unavailable mirror $mirror" }
+          $path = 'ng-spice-rework/47/ngspice-47_64.7z'
+          $urls = @("https://downloads.sourceforge.net/project/ngspice/$path",
+                    "https://sourceforge.net/projects/ngspice/files/$path/download")
+          foreach ($mirror in 'netix','pilotfiber','phoenixnap','master','deac-riga','versaweb','psychz') {
+            $urls += "https://$mirror.dl.sourceforge.net/project/ngspice/$path"
+          }
+          foreach ($url in $urls) {
+            Write-Host "Checking $url"
+            curl.exe --proto '=https' -fsSL --max-time 45 -o spice.7z -w 'HTTP %{http_code}, bytes %{size_download}\n' $url
+            if ($LASTEXITCODE -ne 0) { continue }
+            $digest = (Get-FileHash spice.7z).Hash
+            if ($digest -eq '59225971BD68CDD1199443649AA4615A9E6D684933F205AB49006A3942518F5A') {
+              $verified = $true
+              break
+            }
+            Write-Warning "Rejected response SHA-256 $digest"
           }
           if (!$verified) { throw 'No verified ngspice 47 archive available' }
       - name: Freeze application and compile per-user installer
