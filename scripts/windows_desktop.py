@@ -1,5 +1,6 @@
 """Windowed entry point for the standalone Windows distribution."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -7,12 +8,15 @@ import tempfile
 import traceback
 
 
-def smoke_test() -> dict:
+def smoke_test(archive: Path) -> dict:
     import tkinter as tk
     from circuforge import __version__
     from circuforge.desktop.app import DesktopApp
     from circuforge.desktop.board_editor import build_editor
+    from circuforge.domain.board_placement import reference_layout
     from circuforge.domain.specs import CircuitCandidate, DesignSpec
+    from circuforge.optimization.baselines import run_baseline
+    from circuforge.synthesis.fabrication import export_fabrication
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
 
@@ -29,11 +33,27 @@ def smoke_test() -> dict:
                 raise RuntimeError("Test window must remain withdrawn")
         finally:
             root.destroy()
-    result = Ngspice().simulate(DesignSpec(), CircuitCandidate())
+    simulator = Ngspice()
+    result = simulator.simulate(DesignSpec(), CircuitCandidate())
     measured = cutoff_hz(result.response)
     if not 1590 < measured < 1593:
         raise RuntimeError(f"Unexpected RC cutoff {measured}")
-    return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable}
+    spec = DesignSpec(max_evaluations=4,
+                      resistance_ohm={"minimum": 500., "maximum": 2000.},
+                      capacitance_f={"minimum": 5e-8, "maximum": 2e-7})
+    methods = {}
+    for method in ("random", "grid", "scipy", "analytic_rc"):
+        run = run_baseline(spec, simulator, method, seed=42)
+        if run.failures or not run.best or not all(e.verified for e in run.history):
+            raise RuntimeError(f"Unverified optimizer result: {method}")
+        methods[method] = {"calls": run.simulator_calls, "passed": run.converged,
+                           "hz": run.best.measured_cutoff_hz,
+                           "r": run.best.candidate.resistance_ohm,
+                           "c": run.best.candidate.capacitance_f,
+                           "source": run.environment["source_sha256"]}
+    export_fabrication(reference_layout(), archive)
+    return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
+            "methods": methods, "fabrication": hashlib.sha256(archive.read_bytes()).hexdigest()}
 
 
 def main():
@@ -44,7 +64,7 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
         with Path(sys.argv[2]).open("x", encoding="utf-8") as report:
             try:
-                json.dump(smoke_test(), report)
+                json.dump(smoke_test(Path(sys.argv[2]).with_suffix(".zip")), report)
             except Exception:
                 json.dump({"error": traceback.format_exc()}, report)
                 return 1

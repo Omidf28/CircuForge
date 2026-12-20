@@ -1,5 +1,8 @@
+import hashlib
+import math
 from pathlib import Path
 import runpy
+from zipfile import ZipFile
 
 import pytest
 
@@ -44,3 +47,47 @@ def test_corrupt_setup_not_run(tmp_path):
     setup.with_suffix(".exe.sha256").write_text("bad", "ascii")
     with pytest.raises(ValueError, match="checksum"):
         checker["verify"](setup, "0.5.0")
+
+
+def methods():
+    return {name: {"source": "test", "calls": count, "r": 1000., "c": 1e-7,
+                   "hz": 1591.488, "passed": True}
+            for name, count in [("random", 4), ("grid", 4), ("scipy", 4), ("analytic_rc", 1)]}
+
+
+def test_realistic_miss_is_not_a_simulator_failure():
+    results = methods()
+    results["scipy"].update(r=1500., hz=1 / (2 * math.pi * 1500 * 1e-7), passed=False)
+    checker["validate_methods"](results, "test")
+
+
+@pytest.mark.parametrize("change", [
+    {"source": "other"}, {"calls": 3}, {"calls": True}, {"hz": float("nan")},
+    {"r": 100.}, {"passed": False}, {"hz": 1000.},
+])
+def test_reject_bad_optimizer_evidence(change):
+    results = methods()
+    results["analytic_rc"].update(change)
+    with pytest.raises(ValueError):
+        checker["validate_methods"](results, "test")
+
+
+def test_reject_absent_method():
+    results = methods()
+    del results["scipy"]
+    with pytest.raises(ValueError, match="Incomplete"):
+        checker["validate_methods"](results, "test")
+
+
+def test_fabrication_readback_checks_bytes_and_manifest(tmp_path):
+    path = tmp_path / "board.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("BOM.csv", b"C1")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    validate = checker["validate_archive"]
+    validate(path, digest, {"BOM.csv": b"C1"})
+    with pytest.raises(ValueError, match="checksum"):
+        validate(path, "wrong", {"BOM.csv": b"C1"})
+    for expected in ({}, {"BOM.csv": b"R1"}, {"BOM.csv": b"C1", "DFM.csv": b""}):
+        with pytest.raises(ValueError, match="differs"):
+            validate(path, digest, expected)

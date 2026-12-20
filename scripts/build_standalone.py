@@ -35,10 +35,16 @@ def extract_spice(archive, target):
 
 
 def freeze(work):
+    sys.path.insert(0, str(ROOT / "src"))
+    from circuforge.evaluation.records import source_digest
+
+    stamp = work / "source.sha256"
+    stamp.write_text(source_digest(ROOT / "src/circuforge"), "ascii")
     data = ROOT / "src/circuforge/synthesis/reference_rc_passives.json"
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--windowed", "--noupx",
         "--name", "CircuForge", "--paths", ROOT / "src",
+        "--add-data", f"{stamp}:circuforge",
         "--add-data", f"{data}:circuforge/synthesis",
         "--add-data", f"{work / 'Spice64'}:Spice64",
         "--hidden-import", "matplotlib.backends.backend_tkagg",
@@ -46,6 +52,8 @@ def freeze(work):
         "--distpath", work / "dist", "--workpath", work / "build",
         "--specpath", work, ROOT / "scripts/windows_desktop.py",
     ], cwd=work, check=True, timeout=1200)
+    if stamp.read_text("ascii") != source_digest(ROOT / "src/circuforge"):
+        raise RuntimeError("Source changed during build")
 
 
 def notices(payload):
