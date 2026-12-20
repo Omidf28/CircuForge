@@ -2700,6 +2700,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Local preview 9875b82169b2 passed the isolated installer check. Both sweeps measured 1591.487746 Hz. 18 targeted tests passed. See docs/WINDOWS_STANDALONE.md and planning/HANDOFF.md.
 
+#### P8-C62 · Codex · Build and verify the standalone Windows preview in GitHub Actions
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Exercise frozen optimizers and reference manufacturing exports on fresh install and reinstall.
+
+**Deliverable:** Read-only Windows CI workflow, source hash, checked Setup checksum and test receipt.
+
+**Acceptance:** Verify four methods against RC physics, compare all fabrication files with source, preserve user data and download successful CI evidence.
+
+**Depends on:** P8-C61
+
+**Evidence:** Run 50676199210 passed at 3b5753b. The local and CI receipts agreed on the source digest, measurements and 11 fabrication files. 101 targeted local tests passed. Random and SciPy missed the four-call target.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

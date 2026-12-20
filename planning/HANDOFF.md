@@ -1,5 +1,39 @@
 # CircuForge — portable handoff
 
+## P8-C62 Automated Windows Setup preview
+
+[Standalone CI](https://github.com/Omidf28/CircuForge/actions/runs/50676199210)
+passed at 3b5753b. The earlier 50675830770 run rejected the mirror
+responses. Switching to HTTPS curl with verified fallback downloads
+retained the original archive hash. [KiCad and wheel CI](https://github.com/Omidf28/CircuForge/actions/runs/50675830691)
+passed at 2492891 before the workflow-only correction.
+
+The [build and verification procedure](../docs/WINDOWS_STANDALONE.md)
+passed locally and on Windows Actions. The downloaded receipt and checksum
+agree. Local and CI setup hashes differ. These builds are unsigned.
+
+- Local preview 2 SHA-256 `a3206a3f2e1f92213b13bbc477261dc8f0e83ba62eb33579d83e558cf832c7a4`
+- CI Setup SHA-256 `78c5522ce2b202f12618d5a72ab951951520520d179978b6f1f6f92184d0b006`
+- Both source hashes `965fd044466173fe92cec6a9df48b9f4f50fb8c8dea36b7749abced98d468bc6`
+- Both 11-file fabrication ZIPs `4c6a8ece4613fb7a573a4115690b0a11c37ad1bd55db6b6ef7b6f9e0816416ff`
+
+Each installed launch made 14 real simulator calls. Both fresh and repeated
+install measured 1591.487746 Hz. Grid and analytic reached the reference
+target. Random at 1444.755283 Hz and SciPy at 1849.279823 Hz missed it.
+The PyInstaller _cdflib warning persisted but the SciPy search ran.
+No performance claim follows from this short test. Silent removal preserved
+the user fixture. No visual QA or cross-version Setup upgrade was performed.
+Only checksums and test receipts are uploaded. Distribution review remains open.
+
+Local commands with the extracted ngspice console configured, plus API test
+dependencies for the second suite, produced 53 and 48 passes respectively.
+One Pydantic warning accompanied the intentionally invalid load test.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_standalone.py tests/unit/test_fabrication.py tests/unit/test_cam_review.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -p no:cacheprovider tests/unit/test_baselines.py tests/unit/test_analytic_rc.py tests/unit/test_optimization_cli.py tests/integration/test_baselines.py tests/integration/test_analytic_rc.py
+```
+
 ## P8-C61 Windows x64 standalone preview — 2026-12-20
 
 PR 8 subsequently merged to main at 9da224b. Run 50652846781 passed

@@ -3179,6 +3179,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Local preview 9875b82169b2 passed the isolated installer check. Both sweeps measured 1591.487746 Hz. 18 targeted tests passed. See docs/WINDOWS_STANDALONE.md and planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C62",
+          "owner": "Codex",
+          "title": "Build and verify the standalone Windows preview in GitHub Actions",
+          "action": "Exercise frozen optimizers and reference manufacturing exports on fresh install and reinstall.",
+          "deliverable": "Read-only Windows CI workflow, source hash, checked Setup checksum and test receipt.",
+          "acceptance": "Verify four methods against RC physics, compare all fabrication files with source, preserve user data and download successful CI evidence.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C61"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "Run 50676199210 passed at 3b5753b. The local and CI receipts agreed on the source digest, measurements and 11 fabrication files. 101 targeted local tests passed. Random and SciPy missed the four-call target."
         }
       ]
     }
