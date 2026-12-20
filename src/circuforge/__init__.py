@@ -1,3 +1,3 @@
 """CircuForge local simulation core."""
 
-__version__ = "0.4.52"
+__version__ = "0.5.0"

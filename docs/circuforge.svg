@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 360" role="img" aria-labelledby="title desc">
+<title id="title">CircuForge · Wave2Circuit</title>
+<desc id="desc">Illustration of the 40 by 25 mm reference board. Two vias connect the rear ground return.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2=".5"><stop stop-color="#091521"/><stop offset="1" stop-color="#122e3f"/></linearGradient>
+  <linearGradient id="pcb" x2=".9" y2="1"><stop stop-color="#117364"/><stop offset="1" stop-color="#0c484c"/></linearGradient>
+  <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#589191" opacity=".25"/></pattern>
+  <g id="via"><circle r="5.2" fill="#e9b978"/><circle r="2.6" fill="#092837"/></g>
+  <g id="chip"><rect x="-17" y="-9" width="34" height="18" rx="3" fill="#c2d5d8"/><path d="M-7 -9H7V9H-7Z"/></g>
+</defs>
+<rect width="1120" height="360" rx="20" fill="url(#bg)"/>
+<rect x="510" width="610" height="360" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+  <g fill="none" stroke="#60e5bf" stroke-width="4" stroke-linecap="round"><path d="M54 75h12l7-20 12 40 8-20h13l11-11h21"/><circle cx="143" cy="64" r="5"/></g>
+  <text x="168" y="81" font-size="16" letter-spacing="4" fill="#8decd7">WAVE2CIRCUIT</text>
+  <text x="49" y="170" font-size="76" font-weight="700" letter-spacing="-3" fill="#f4fbff">CircuForge</text>
+  <text x="54" y="215" font-size="24" fill="#c2dce6">RC filter design and PCB routing</text>
+  <text x="54" y="295" font-size="16" letter-spacing="2" fill="#e9b978">PYTHON   /   NGSPICE   /   KICAD</text>
+</g>
+<g transform="matrix(1 .21 -.54 .69 669 27)">
+  <rect y="16" width="416" height="260" rx="7" fill="#062734" stroke="#28645e" stroke-width="2"/>
+  <rect width="416" height="260" rx="7" fill="url(#pcb)" stroke="#4caa94" stroke-width="2"/>
+  <g transform="scale(.8)">
+    <path d="M91 117H235.1375 M91 150.02H225.8425L258.8625 117H272.35L338 182.65 M338 207.35L311.35 234H299M143 234L92.04 183.04H91" fill="none" stroke="#ffbd69" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M143 234H299" stroke="#80daff" stroke-width="4" stroke-dasharray="8 5"/>
+    <use href="#via" x="143" y="234"/><use href="#via" x="299" y="234"/>
+    <use href="#chip" x="247" y="117" fill="#182637"/>
+    <use href="#chip" transform="translate(338 195) rotate(90)" fill="#d38c4b"/>
+    <rect x="75" y="101" width="32" height="98" rx="3" fill="#101c26" stroke="#527886" stroke-width="2"/>
+    <path d="M87 117l-36 -64h9l36 64Z" fill="#f1ba58" stroke="#ffe9a6" stroke-width="1.5"/>
+    <path d="M87 150l-36 -64h9l36 64Z" fill="#f1ba58" stroke="#ffe9a6" stroke-width="1.5"/>
+    <path d="M87 183l-36 -64h9l36 64Z" fill="#f1ba58" stroke="#ffe9a6" stroke-width="1.5"/>
+    <g fill="#dffaf2" font-family="monospace" font-size="17"><text x="232" y="93">R1</text><text x="359" y="201">C1</text><text x="79" y="222">J1</text><text x="314" y="44" letter-spacing="2">RC / 40 × 25 mm</text></g>
+  </g>
+</g>
+</svg>

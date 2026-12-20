@@ -1,4 +1,4 @@
-# CircuForge 0.4.52 Windows build
+# CircuForge 0.5.0 Windows build
 
 Extract the ZIP and open PowerShell in the extracted folder. Use Python 3.12
 with Tk support for the desktop.
@@ -12,18 +12,28 @@ $wheel = Get-Item -Path './circuforge-*-py3-none-any.whl'
 & $cfPython -m circuforge.desktop
 ```
 
-To upgrade from 0.4.51, close CircuForge and use the Python executable
+To upgrade from an earlier build, close CircuForge and use the Python executable
 from the existing environment. Run these commands from the extracted
-0.4.52 folder with `$cfPython` pointing to that executable.
+0.5.0 folder with `$cfPython` pointing to that executable.
 
 ```powershell
-$wheel = Get-Item -Path './circuforge-0.4.52-py3-none-any.whl'
+$wheel = Get-Item -Path './circuforge-0.5.0-py3-none-any.whl'
 & $cfPython -m pip install --upgrade "$($wheel.FullName)[gui]"
 & $cfPython -m pip check
 & $cfPython -m circuforge.desktop
 ```
 
 Use **Open layout…** to reopen a previously saved board JSON.
+
+## Try the routed board
+
+Open **RC board… → Route**. Enable **GND plane** and choose **Gerber / DFM**
+to inspect the rear copper and local checks. Choose **Export ZIP…** to
+save Gerber layers, drills, BOM, placement data and a DFM report.
+**Export routed RC…** saves a separate editable KiCad project.
+Use a new filename for each export. To try the two-via example, extract
+`CircuForge-source.zip` and open `examples/rc-ground-plane.json`.
+Confirm the process limits and placement conventions with your fabricator.
 
 Install ngspice separately and set its console executable in the desktop
 before running a circuit simulation. The bundled `examples/fixed-target.json`
