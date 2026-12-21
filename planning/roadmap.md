@@ -2742,6 +2742,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 8cfceaa, 83 unit and 55 withdrawn checks passed. Run 50813488274 passed native KiCad save and reopen. Standalone run 50813488369 passed. See docs/SCHEMATIC.md for scope.
 
+#### P8-C65 · Codex · Simulate custom passive schematics with ngspice
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Translate validated pin networks to a bounded AC template and measure gain and phase in the desktop.
+
+**Deliverable:** Simulate AC, verified Bode plots, schematic snapshots, raw evidence and CSV exports.
+
+**Acceptance:** Check the two-stage example against its loaded transfer function, test edited networks and stale jobs, and verify the installed simulator.
+
+**Depends on:** P8-C64
+
+**Evidence:** At 824679d, 168 targeted tests passed. The measured 595.619866 Hz crossing agreed with 595.620113 Hz analytically. Windows run 50815583813 verified 1201 samples in Setup. KiCad and wheel run 50815583999 passed.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

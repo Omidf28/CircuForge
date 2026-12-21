@@ -1,5 +1,49 @@
 # CircuForge — portable handoff
 
+## P8-C65 Passive schematic AC simulation — 2026-12-21
+
+The 0.5.2 development desktop at 824679d adds **Schematic… → Simulate AC**.
+See [SCHEMATIC.md](../docs/SCHEMATIC.md) for the source and load, supported
+inputs, output files and loaded ladder equation. Only validated R/C branches
+and generated node names enter the AC template. The worker shares the
+desktop job slot and checks complex ngspice data against nodal analysis.
+Edited drawings cannot receive a stale plot. This scope excludes nonlinear
+devices, arbitrary netlist input, transients and PCB parasitics.
+
+The bundled 1 kΩ / 100 nF ladder produced 1,201 points with ngspice 47.
+The measured crossing was 595.619865652 Hz against 595.620113116 Hz
+analytically. Maximum absolute complex error against the loaded formula
+was 5.33e-7 or less. The console logged missing spinit and an ignored
+out#branch warning. The requested real and imaginary voltage columns were
+complete. The first-order smoke test still returned 1591.487746 Hz.
+
+With CIRCUFORGE_NGSPICE set to the trusted console these suites returned
+62, 6 and 100 passes. The last suite emitted one Pydantic warning for an
+intentionally invalid load. Tk windows stayed withdrawn.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_schematic.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_standalone.py
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python -m pytest -q -p no:cacheprovider tests/unit/test_desktop_model.py tests/unit/test_desktop_optional.py tests/unit/test_loaded_rc.py tests/unit/test_analytic_rc.py tests/unit/test_baselines.py tests/integration/test_analytic_rc.py tests/integration/test_baselines.py tests/integration/test_loaded_rc.py
+```
+
+Additional local sweeps verified the full R2 = 100 Ω, 1 kΩ, 4.7 kΩ, 1 MΩ
+by C1 = 1 nF, 100 nF, 4.7 µF matrix against the unequal-component transfer.
+An equal-resistor divider had zero crossings. A 1 µF series / 100 kΩ shunt
+high-pass feeding the 1 kΩ / 100 nF low-pass crossed at 1.790896 and
+1414.407344 Hz.
+
+Local Setup SHA-256
+`b55e7852fa52dd50b16403af1a8f7452439afa89f9d21e6f6c2decee6caf4af7`.
+The standalone check used the prior 0.5.1 schematic build, preserving the
+board on upgrade. Fresh, repeated and upgraded installations agreed.
+Signing, public distribution and pixel QA remain open.
+The [Windows standalone workflow](https://github.com/Omidf28/CircuForge/actions/runs/50815583813)
+passed with a 0.5.0 baseline. The downloaded receipt matched all local
+fields except the baseline version and build-specific Setup digest, which
+matched the CI sidecar. [KiCad and Windows wheel](https://github.com/Omidf28/CircuForge/actions/runs/50815583999)
+also passed.
+
 ## P8-C64 Passive schematic workbench — 2026-12-21
 
 The [workbench guide](../docs/SCHEMATIC.md) describes the new development
