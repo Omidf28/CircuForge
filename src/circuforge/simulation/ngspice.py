@@ -12,6 +12,8 @@ import time
 import numpy as np
 
 from circuforge.domain.specs import CircuitCandidate, DesignSpec
+from circuforge.domain.schematic import Schematic
+from circuforge.synthesis.schematic_ac import SWEEP, schematic_netlist
 from circuforge.simulation.metrics import Response
 from circuforge.synthesis.rc import netlist
 
@@ -143,20 +145,32 @@ class Ngspice:
         self.info = preflight(executable)
 
     def simulate(self, spec: DesignSpec, candidate: CircuitCandidate) -> SimulationResult:
-        text = netlist(spec, candidate)
+        return self._simulate(spec, candidate)
+
+    def simulate_schematic(self, sheet: Schematic) -> SimulationResult:
+        return self._simulate(sheet, None)
+
+    def _simulate(self, spec: DesignSpec | Schematic, candidate: CircuitCandidate | None) -> SimulationResult:
+        if isinstance(spec, Schematic):
+            text = schematic_netlist(spec)
+            sweep, amplitude, timeout = SWEEP, 1., 10.
+        else:
+            if candidate is None:
+                raise ValueError("Missing RC candidate")
+            text = netlist(spec, candidate)
+            sweep, amplitude, timeout = spec.sweep, spec.source_amplitude_v, spec.timeout_s
         args = ["-n", "-b", "circuit.cir"]
         with tempfile.TemporaryDirectory(prefix="circuforge-run-") as workdir:
             (Path(workdir) / "circuit.cir").write_text(text, encoding="ascii")
-            stdout, stderr, code, elapsed = _execute(self.info.executable, args, workdir, spec.timeout_s)
+            stdout, stderr, code, elapsed = _execute(self.info.executable, args, workdir, timeout)
         try:
-            response = parse_ac(stdout, spec.source_amplitude_v, spec.sweep.expected_points)
-            nominal_grid = spec.sweep.start_hz * np.power(
-                10.0, np.arange(spec.sweep.expected_points) / spec.sweep.points_per_decade
+            response = parse_ac(stdout, amplitude, sweep.expected_points)
+            nominal_grid = sweep.start_hz * np.power(
+                10.0, np.arange(sweep.expected_points) / sweep.points_per_decade
             )
             # ngspice-47 distributes noninteger-decade sweeps across both
             # endpoints. Also accept the traditional fixed decade step grid.
-            endpoint_grid = np.geomspace(spec.sweep.start_hz, spec.sweep.stop_hz,
-                                        spec.sweep.expected_points)
+            endpoint_grid = np.geomspace(sweep.start_hz, sweep.stop_hz, sweep.expected_points)
             # Check the full requested grid; no absolute tolerance that could
             # hide large relative errors in very low frequency sweeps.
             if not any(np.allclose(response.frequency_hz, grid, rtol=1e-6, atol=0.0)

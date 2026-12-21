@@ -14,9 +14,10 @@ W, H = 144, 112
 
 
 class SchematicEditor(ttk.Frame):
-    def __init__(self, window):
+    def __init__(self, window, on_run=None):
         super().__init__(window, padding=10)
         self.window = window
+        self.on_run = on_run
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
         self.selected = self.pending = self.tool = self.drag = None
@@ -35,6 +36,9 @@ class SchematicEditor(ttk.Frame):
             ttk.Button(tools, text=label, command=action, width=8).pack(side="left", padx=2)
         ttk.Button(tools, text="Export KiCad PCB…", command=self.export).pack(side="right")
         ttk.Button(tools, text="Preview PCB", command=self.preview).pack(side="right", padx=5)
+        self.simulate_button = ttk.Button(tools, text="Simulate AC", command=self.simulate)
+        if on_run is not None:
+            self.simulate_button.pack(side="right", padx=4)
         self.canvas = tk.Canvas(self, width=COLS*W, height=ROWS*H, bg="#f4f8fa",
                                 highlightthickness=1, highlightbackground="#bfd1d9")
         self.canvas.grid(row=1, column=0, sticky="nsew")
@@ -190,6 +194,36 @@ class SchematicEditor(ttk.Frame):
             self.drag = None
             self.change(self.sheet.edit, ref, cell=self.cell(event), select=ref)
 
+    def simulate(self):
+        if self.on_run is None:
+            return
+        selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
+        if selected and self.value.get().strip() != selected.value:
+            self.notice.set("Apply the edited value before running the sweep.")
+            return
+        try:
+            self.on_run(self)
+        except (ValueError, RuntimeError, OSError) as exc:
+            self.notice.set(str(exc).splitlines()[0][:108])
+            return
+        self.simulate_button.configure(state="disabled", text="Running…")
+        self.notice.set("Running ngspice on this snapshot    ·    1 Hz – 1 MHz    ·    ideal 1 V input, no load")
+
+    def finish_run(self, event, open_path):
+        self.simulate_button.configure(state="normal", text="Simulate AC")
+        if event.error:
+            self.notice.set("AC failed — " + " ".join(event.error.split())[:108])
+            return
+        if self.sheet != event.measurement.sheet:
+            self.notice.set("Schematic changed during simulation. Run again to see the current response.")
+            return
+        from circuforge.desktop.schematic_plot import show_measurement
+        self.notice.set(f"AC verified    ·    Results saved in {event.output.name}")
+        try:
+            show_measurement(self.window, event.measurement, event.output, open_path)
+        except (tk.TclError, OSError, ValueError, ImportError) as exc:
+            self.notice.set(f"Saved in {event.output.name}. Plot failed — {str(exc)[:56]}")
+
     def preview(self):
         try:
             nets = self.sheet.nets()
@@ -332,9 +366,9 @@ def draw_board(canvas, sheet, nets):
         canvas.create_line(*pads[a], *pads[b], fill=color, dash=(5, 4), tags="airwire")
 
 
-def build_schematic_editor(window):
+def build_schematic_editor(window, on_run=None):
     window.minsize(930, 580)
-    editor = SchematicEditor(window)
+    editor = SchematicEditor(window, on_run)
     editor.pack(fill="both", expand=True)
     window.protocol("WM_DELETE_WINDOW", editor.close)
     return editor

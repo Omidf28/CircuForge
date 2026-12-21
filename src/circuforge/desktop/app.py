@@ -175,6 +175,7 @@ class DesktopApp:
         self.bundle_summary_window: tk.Toplevel | None = None
         self.bundle_plot_window: tk.Toplevel | None = None
         self._board_editors = []
+        self._running_sheet = None
         self.loaded_request: DesignRequest | None = None
         self._applying_request = False
         self.variables = {name: tk.StringVar(root, value=value) for name, value in asdict(FormValues()).items()}
@@ -1351,7 +1352,13 @@ class DesktopApp:
                     self.root.destroy()
                     return
                 self.status.set("Close cancelled.")
-            if event.kind == "comparison":
+            if event.kind == "schematic":
+                editor, self._running_sheet = self._running_sheet, None
+                if editor is not None and editor.winfo_exists():
+                    editor.finish_run(event, _open_path)
+                else:
+                    self.details.set(event.error or f"Schematic data saved in {event.output}")
+            elif event.kind == "comparison":
                 if event.error:
                     message = " ".join(event.error.split())
                     if len(message) > 320:
@@ -1555,7 +1562,16 @@ class DesktopApp:
         from circuforge.desktop.schematic_editor import build_schematic_editor
 
         self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
-        self._board_editors.append(build_schematic_editor(tk.Toplevel(self.root)))
+        self._board_editors.append(build_schematic_editor(tk.Toplevel(self.root), self._run_schematic))
+
+    def _run_schematic(self, editor):
+        if not self.output_root.get().strip():
+            raise ValueError("Choose a results directory in the main window")
+        self.controller.start_schematic(editor.sheet, Path(self.output_root.get()),
+                                        self.executable.get().strip() or None)
+        self._running_sheet = editor
+        self._enable(False)
+        self.progress.start(12)
 
     def open_reference_board(self):
         from circuforge.desktop.board_editor import build_editor

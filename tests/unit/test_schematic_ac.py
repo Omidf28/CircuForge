@@ -1,0 +1,51 @@
+import numpy as np
+import pytest
+
+from circuforge.domain.schematic import Schematic, two_stage
+from circuforge.simulation.metrics import Response
+from circuforge.simulation.ngspice import SimulationError
+from circuforge.simulation.schematic import check_response, crossings
+from circuforge.synthesis.schematic_ac import branches, schematic_netlist
+
+
+def test_only_numeric_values_and_derived_nodes_in_template():
+    sheet = two_stage().edit("R1", value="2.2M").edit("C2", value="4.7u")
+    text = schematic_netlist(sheet)
+    assert text.splitlines()[1] == "V1 in 0 DC 0 AC 1"
+    assert "R1 in N1 2200000\n" in text
+    elements = {line.split()[0]: line.split()[1:] for line in text.splitlines()[2:6]}
+    assert elements["C2"][:2] == ["out", "0"]
+    assert float(elements["C2"][2]) == pytest.approx(4.7e-6, rel=1e-12)
+    assert [line.split()[0] for line in text.splitlines() if line.startswith(".")] == [
+        ".options", ".ac", ".print", ".end"]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("ref", "R1\n.include x"), ("value", "1k\n.control"), ("value", "0.00001"),
+    ("value", "9999999999M"), ("value", "2meg"), ("value", "3e6")])
+def test_bypassed_values_rechecked(field, value):
+    sheet = two_stage()
+    bypass = sheet.parts[1].model_copy(update={field: value})
+    with pytest.raises(ValueError):
+        schematic_netlist(sheet.model_copy(update={"parts": (sheet.parts[0], bypass, *sheet.parts[2:])}))
+
+
+def test_no_signal_through_ground():
+    sheet = Schematic().add("J", (0, 0)).add("R", (1, 0)).add("R", (2, 0))
+    sheet = sheet.connect("J1.1", "R1.1").connect("R1.2", "J1.3")
+    sheet = sheet.connect("J1.2", "R2.1").connect("R2.2", "J1.3")
+    with pytest.raises(ValueError, match="signal path"):
+        branches(sheet)
+
+
+def test_all_crossings_and_none():
+    f = np.geomspace(1, 10000, 5)
+    assert crossings(Response(f, np.array([.1, 2**-.5, 1., 2**-.5, .1]))) == (10., 1000.)
+    assert crossings(Response(f, np.full(5, .5))) == ()
+    assert len(crossings(Response(f, np.array([.1, .9, .95, .6, .4])))) == 2
+
+
+def test_reject_buffered_stage_approximation():
+    f = np.geomspace(1, 1e6, 20)
+    with pytest.raises(SimulationError, match="nodal"):
+        check_response(two_stage(), Response(f, 1 / (1 + 2j*np.pi*f*1e-4)**2))

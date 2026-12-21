@@ -19,8 +19,12 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.synthesis.fabrication import export_fabrication
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
+    from circuforge.domain.schematic import two_stage
+    from circuforge.simulation.schematic import measure_sheet
 
     with tempfile.TemporaryDirectory() as directory:
+        ladder = measure_sheet(two_stage(), Path(directory) / "ladder")
+        ladder_hz, = ladder.crossings
         root = tk.Tk()
         root.withdraw()
         try:
@@ -53,6 +57,7 @@ def smoke_test(archive: Path) -> dict:
                            "source": run.environment["source_sha256"]}
     export_fabrication(reference_layout(), archive)
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
+            "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "methods": methods, "fabrication": hashlib.sha256(archive.read_bytes()).hexdigest()}
 
 

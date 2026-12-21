@@ -21,6 +21,8 @@ from circuforge.domain.specs import CircuitCandidate, DesignSpec, Termination, v
 from circuforge.simulation.ngspice import Ngspice
 
 if TYPE_CHECKING:
+    from circuforge.domain.schematic import Schematic
+    from circuforge.simulation.schematic import SheetMeasurement
     from circuforge.evaluation.response_comparison import ResponseComparisonPlot
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
@@ -160,7 +162,7 @@ def execute_run(request: DesignRequest, output: Path, executable: str | None) ->
     return run_design(request, simulator, output)
 
 
-RunKind = Literal["design", "comparison", "response_comparison", "response_verification",
+RunKind = Literal["design", "schematic", "comparison", "response_comparison", "response_verification",
                   "response_bundle_verification", "response_bundle_export", "response_bundle_design_export",
                   "response_bundle_comparison_export", "saved_design", "saved_zip", "saved_bundle_design"]
 
@@ -176,6 +178,7 @@ class RunEvent:
     response_verification: dict | None = None
     bundle_design: Literal["A", "B"] | None = None
     response_plot: ResponseComparisonPlot | None = None
+    measurement: SheetMeasurement | None = None
 
 
 class RunController:
@@ -197,6 +200,22 @@ class RunController:
         root = root.expanduser().resolve()
         output = root / f"run-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
         self._launch(output, lambda: RunEvent(output, result=self._runner(request, output, executable)), "design")
+        return output
+
+    def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None) -> Path:
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+        from circuforge.simulation.schematic import measure_sheet
+        from circuforge.synthesis.schematic_ac import branches
+
+        branches(sheet)
+        output = root.expanduser().resolve() / f"schematic-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
+
+        def run():
+            result = measure_sheet(sheet, output, executable)
+            return RunEvent(output, kind="schematic", measurement=result)
+
+        self._launch(output, run, "schematic")
         return output
 
     def start_comparison(self, comparison: Path, output: Path) -> Path:

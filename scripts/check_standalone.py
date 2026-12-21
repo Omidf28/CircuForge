@@ -120,6 +120,10 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             results[phase] = result["cutoff_hz"]
             if not baseline:
                 validate_methods(result["methods"], source)
+                reference_hz = math.sqrt((math.sqrt(53) - 7) / 2) / (2 * math.pi * 1e-4)
+                if (result["ladder_points"] != 1201 or
+                        not math.isclose(result["ladder_hz"], reference_hz, rel_tol=1e-5)):
+                    raise ValueError("Unexpected loaded two-stage RC response")
             validate_archive(receipt.with_suffix(".zip"), result["fabrication"], expected_files)
             if phase == phases[0]:
                 initial = result
@@ -137,7 +141,8 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             raise ValueError("Unexpected content after uninstall")
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
             "methods": result["methods"], "fabrication": result["fabrication"],
-            "files": len(expected_files)}
+            "files": len(expected_files), "ladder_hz": result["ladder_hz"],
+            "ladder_points": result["ladder_points"]}
 
 
 if __name__ == "__main__":
@@ -154,7 +159,8 @@ if __name__ == "__main__":
     if args.previous:
         upgrade = verify(current, args.version, previous=args.previous.resolve(),
                          previous_version=args.previous_version)
-        if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files")):
+        if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
+                                                        "ladder_hz", "ladder_points")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}
