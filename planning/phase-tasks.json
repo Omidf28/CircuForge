@@ -2535,6 +2535,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "Run 50676199210 passed at 3b5753b. The local and CI receipts agreed on the source digest, measurements and 11 fabrication files. 101 targeted local tests passed. Random and SciPy missed the four-call target."
+        },
+        {
+          "id": "P8-C63",
+          "owner": "Codex",
+          "title": "Brand the Windows preview and verify upgrades between standalone releases",
+          "action": "Build Windows version resources and artwork, verify the upgraded runtime and preserve a routed user board.",
+          "deliverable": "0.5.1 preview Setup, shared icon and automated upgrade from 0.5.0 preview 2.",
+          "acceptance": "Check installer and application resources, compare fresh and upgraded measurements and fabrication files, and verify removal preserves the board.",
+          "effort": 4,
+          "dependsOn": ["P8-C62"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "At d009d28, standalone run 50810892288 and KiCad/wheel run 50810892224 passed. All reported results matched locally except the per-build Setup hash. 55 targeted and 73 withdrawn tests passed. Public distribution and interactive review remain open."
         }
       ]
     }

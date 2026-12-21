@@ -1,11 +1,13 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.0 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.1 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
 
-Close CircuForge before running Setup. The interactive installer uses
+Close CircuForge before running Setup. The welcome page explains the
+bundled runtime. The finish page offers to launch the app, initially
+unchecked. The interactive installer uses
 the current user's LocalAppData Programs folder, adds a Start menu shortcut
 and registers an uninstaller for that account. Use the ordinary Start menu
 entry after setup. Leave the simulator field empty for the packaged runtime.
@@ -24,9 +26,16 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.0-x64-preview-Setup.exe --version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.1-x64-preview-Setup.exe --version 0.5.1 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
+
+For upgrade coverage, build the previous installer from commit
+`3a01dbd8c7cfac2e6dce28fb8c0ba58406ca3529` in a separate directory
+using the same dependencies, or use the verified 0.5.0 preview 2 with its
+checksum. Omitting both previous arguments runs fresh and reinstall checks
+only. Run trusted binaries only. A matching sidecar detects accidental
+changes but cannot establish the identity of the publisher.
 
 Use the matching checkout to verify a build. The checker compares embedded
 source provenance and fabrication bytes against that checkout. For the last
@@ -43,7 +52,13 @@ cutoffs and verifies their reported target status. A valid measurement
 can miss the target. Grid and analytical must reach it on this fixture.
 The checker compares all 11 members of the reference manufacturing ZIP
 with the source implementation and requires the same results after
-reinstall. Removal must preserve an extra user file.
+reinstall. The upgrade check independently installs and runs the older
+release, places a copy of the two-via ground-plane board in the program
+directory, and installs the new version there. It verifies the updated
+application version, compares the saved bytes, reloads the document using
+the source reader, and compares the new results to a fresh installation.
+Removal must leave only the board file. The checker reads version and icon
+resources in the new Setup, application and uninstaller.
 
 The [standalone workflow](../.github/workflows/windows-standalone.yml)
 runs on relevant pushes on Windows x64. It checks the NSIS archive before
@@ -52,6 +67,19 @@ the approved archive. CI saves a receipt and the Setup checksum only.
 The installer stays on the ephemeral runner. The earlier Windows wheel
 and KiCad checks remain separate.
 
-This does not exercise a cross-version upgrade, a clean offline VM,
-interactive shortcuts, or visual layout. Public redistribution still
-needs a review of third-party runtime notices and source obligations.
+Silent tests do not exercise interactive shortcuts, visual layout,
+interrupted updates, downgrade or a clean offline VM.
+
+## Before public distribution
+
+The preview is unsigned. Keep the installer out of public artifacts
+while distribution review is open. The local build includes Python.txt,
+package notices under Licenses, and ngspice COPYING and README under
+_internal/Spice64/docs. The supplied COPYING lists several code-specific
+exceptions including KLU, numparam, OSDI and the XSPICE table model.
+Check which components the distributed console binary actually contains.
+Record exact sources and notices for the accompanying libomp140.x86_64.dll,
+samplerate.dll and sndfile.dll and verify the rest of the bundled
+runtime inventory. No license clearance is recorded. Before signing,
+establish a publisher identity, then verify signed executables and regenerate
+the final checksum after signing. Repeat the installer checks on those bytes.

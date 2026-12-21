@@ -2714,6 +2714,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** Run 50676199210 passed at 3b5753b. The local and CI receipts agreed on the source digest, measurements and 11 fabrication files. 101 targeted local tests passed. Random and SciPy missed the four-call target.
 
+#### P8-C63 · Codex · Brand the Windows preview and verify upgrades between standalone releases
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Build Windows version resources and artwork, verify the upgraded runtime and preserve a routed user board.
+
+**Deliverable:** 0.5.1 preview Setup, shared icon and automated upgrade from 0.5.0 preview 2.
+
+**Acceptance:** Check installer and application resources, compare fresh and upgraded measurements and fabrication files, and verify removal preserves the board.
+
+**Depends on:** P8-C62
+
+**Evidence:** At d009d28, standalone run 50810892288 and KiCad/wheel run 50810892224 passed. All reported results matched locally except the per-build Setup hash. 55 targeted and 73 withdrawn tests passed. Public distribution and interactive review remain open.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

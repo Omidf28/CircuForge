@@ -1,5 +1,43 @@
 # CircuForge — portable handoff
 
+## P8-C63 Windows 0.5.1 preview — 2026-12-21
+
+At d009d28 the Windows preview adds a nine-size circuit icon, executable
+version resources and NSIS Modern UI welcome and finish pages. The launch
+option defaults to off. Setup rejects unrelated occupied destinations
+and incomplete installations. Local silent probes against a user file and
+a lone uninstaller marker both returned 2 with contents unchanged.
+
+The 59,991,829-byte unsigned local Setup has SHA-256
+`8f9a0a0e5ad11ab68e32c0f9bcd1c865b07b03a0564921194366ab7d3e4739c2`.
+The [standalone check](../docs/WINDOWS_STANDALONE.md) used the actual
+0.5.0 preview 2 as the previous installer. Fresh install, reinstall,
+baseline and upgrade measured 1591.4877459159616 Hz. Both removals
+preserved the two-via board. Fresh and upgraded 0.5.1 matched on all
+four optimizer reports and all 11 fabrication members. The short seeded
+random and SciPy runs still missed the target. Grid and analytical passed.
+The local inventory records 1,962 payload files. Distribution review,
+signing and public release remain open. No display capture or live wizard
+interaction was used. The artwork, PE resources and silent behavior were
+checked separately.
+
+With CIRCUFORGE_NGSPICE set to the extracted console, these commands
+passed 55 and 73 tests respectively. The latter reported 24 Matplotlib
+warnings about nonpositive log-axis limits during plot clearing.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_standalone.py tests/unit/test_fabrication.py tests/unit/test_cam_review.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -p no:cacheprovider tests/gui
+```
+
+The [KiCad and wheel workflow](https://github.com/Omidf28/CircuForge/actions/runs/50810892224)
+passed both jobs. The wheel baseline remains 0.4.51.
+The [standalone workflow](https://github.com/Omidf28/CircuForge/actions/runs/50810892288)
+rebuilt the prior Setup from 3a01dbd and passed the 0.5.0 to 0.5.1 upgrade.
+The downloaded receipt matched every local field except the Setup digest,
+which was checked against its own sidecar. CI Setup SHA-256 was
+`46848e0d57b3fd8d5789b8197f6b756e42f27b1fc0c264624ac99f43d1b4fbab`.
+
 ## P8-C62 Automated Windows Setup preview
 
 [Standalone CI](https://github.com/Omidf28/CircuForge/actions/runs/50676199210)
