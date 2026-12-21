@@ -12,6 +12,7 @@ from circuforge.domain.board_placement import (
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.ground_plane import contour, fill
+from circuforge.domain.schematic import COLS, ROWS, PITCH_MM, Schematic
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
@@ -32,7 +33,7 @@ def _uuid(item: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"circuforge:reference-rc-lowpass:pcb:{item}"))
 
 
-def reference_pad_uuid(ref: Ref, number: int) -> str:
+def reference_pad_uuid(ref: str, number: int) -> str:
     return _uuid(f"{ref}.{number}")
 
 
@@ -41,6 +42,12 @@ def _mm(value: float) -> str:
 
 
 def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
+    nets = tuple((_NET_IDS[p.net], net_prefix + p.net) for p in FOOTPRINTS[part.ref].pads)
+    return _render_footprint(part, part.ref, REFERENCE_VALUES[part.ref], nets, symbol_id)
+
+
+def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[int, str], ...],
+                      symbol_id: UUID | None) -> str:
     footprint = FOOTPRINTS[part.ref]
     x1, y1, x2, y2 = footprint.courtyard
     # The placement model uses clockwise angles. KiCad uses counterclockwise
@@ -51,18 +58,18 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
     attribute = "through_hole" if header else "smd"
     lines = [
         f'  (footprint "{footprint.library_id}"',
-        f'    (layer "F.Cu") (uuid "{_uuid(part.ref)}")',
+        f'    (layer "F.Cu") (uuid "{_uuid(ref)}")',
         f'    (at {_mm(part.x_mm)} {_mm(part.y_mm)} {angle})',
-        f'    (property "Reference" "{part.ref}" (at 0 {_mm(y1 - .8)} {text_angle})',
-        f'      (layer "F.SilkS") (uuid "{_uuid(part.ref + ".reference")}")',
+        f'    (property "Reference" "{ref}" (at 0 {_mm(y1 - .8)} {text_angle})',
+        f'      (layer "F.SilkS") (uuid "{_uuid(ref + ".reference")}")',
         '      (effects (font (size 1 1) (thickness 0.15))))',
-        f'    (property "Value" "{REFERENCE_VALUES[part.ref]}" (at 0 {_mm(y2 + .8)} {text_angle})',
-        f'      (layer "F.Fab") (uuid "{_uuid(part.ref + ".value")}")',
+        f'    (property "Value" "{value}" (at 0 {_mm(y2 + .8)} {text_angle})',
+        f'      (layer "F.Fab") (uuid "{_uuid(ref + ".value")}")',
         '      (effects (font (size 1 1) (thickness 0.15))))',
         f'    (attr {attribute})',
         f'    (fp_rect (start {_mm(x1)} {_mm(y1)}) (end {_mm(x2)} {_mm(y2)})',
         '      (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd")',
-        f'      (uuid "{_uuid(part.ref + ".courtyard")}"))',
+        f'      (uuid "{_uuid(ref + ".courtyard")}"))',
     ]
     if symbol_id is not None:
         lines.append(f'    (path "/{symbol_id}")')
@@ -75,12 +82,39 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
             style = "smd roundrect"
             ratio = .243902 if part.ref == "R1" else .25
             layers = f'(layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio {ratio:g})'
+        net_id, name = nets[number - 1]
         lines.extend((
             f'    (pad "{number}" {style} (at {_mm(pad.x_mm)} {_mm(pad.y_mm)} {angle})',
             f'      (size {_mm(pad.width_mm)} {_mm(pad.height_mm)}) {layers}',
-            f'      (net {_NET_IDS[pad.net]} "{net_prefix}{pad.net}") (uuid "{reference_pad_uuid(part.ref, number)}"))',
+            f'      (net {net_id} "{name}") (uuid "{reference_pad_uuid(ref, number)}"))',
         ))
     return "\n".join((*lines, "  )"))
+
+
+def export_schematic_board(sheet: Schematic, path: Path) -> None:
+    """Generate a two-layer board with actual sheet nets and no routed copper."""
+    if path.suffix.lower() != ".kicad_pcb":
+        raise ValueError("Choose a .kicad_pcb filename")
+    sheet = Schematic.model_validate(sheet.model_dump())
+    nets = sheet.nets()
+    ids = {name: i for i, name in enumerate(sorted(set(nets.values())), 1)}
+    lines = [
+        '(kicad_pcb (version 20240108) (generator "circuforge")',
+        '  (general (thickness 1.6))', '  (paper "A4")', _LAYER_TABLE,
+        '  (setup (pad_to_mask_clearance 0))',
+        *(f'  (net {number} "{name}")' for name, number in ids.items()),
+    ]
+    for part in sorted(sheet.parts, key=lambda p: p.ref):
+        x, y = part.position_mm
+        template = Placement(ref=part.ref[0] + "1", x_mm=x, y_mm=y)
+        pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
+        lines.append(_render_footprint(template, part.ref, part.value, pads, None))
+    lines.extend((
+        f'  (gr_rect (start 0 0) (end {PITCH_MM * COLS} {PITCH_MM * ROWS})',
+        '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
+        f'    (uuid "{_uuid("sheet-outline")}"))', ')',
+    ))
+    write_new_text(path, "\n".join(lines) + "\n", temporary_prefix=".cf-sheet-pcb-")
 
 
 def _mounting_hole(index: int, hole: MountingHole) -> str:

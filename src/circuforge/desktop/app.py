@@ -198,7 +198,7 @@ class DesktopApp:
         header.pack(fill="x")
         header.pack_propagate(False)
         tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 23, "bold")).pack(side="left", padx=(25, 14))
-        tk.Label(header, text="LOCAL RC STUDIO", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="left")
+        ttk.Button(header, text="Schematic…", command=self.open_schematic).pack(side="left")
         tk.Label(header, text=f"Research edition  ·  {__version__}", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="right", padx=25)
         self.comparison_button = ttk.Button(header, text="Export saved comparison…", command=self.export_comparison)
         self.comparison_button.pack(side="right")
@@ -1550,6 +1550,12 @@ class DesktopApp:
 
     def _confirm_board_edits(self):
         return all(editor.confirm_leave() for editor in self._board_editors if editor.winfo_exists())
+
+    def open_schematic(self):
+        from circuforge.desktop.schematic_editor import build_schematic_editor
+
+        self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
+        self._board_editors.append(build_schematic_editor(tk.Toplevel(self.root)))
 
     def open_reference_board(self):
         from circuforge.desktop.board_editor import build_editor
