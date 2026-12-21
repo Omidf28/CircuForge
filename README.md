@@ -12,6 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
+Choose **Schematic…** in the development desktop to wire your own
+resistor and capacitor network, preview the connections and export an
+unrouted two-layer KiCad PCB. Start with the [two-stage filter](docs/SCHEMATIC.md).
+Simulation, 3D routing and manufacturing tools retain their existing scopes.
+
 [Windows setup](docs/WINDOWS_QUICKSTART.md) · [Board tutorial](docs/BOARD_PLACEMENT.md) · [Simulation guide](docs/OPERATIONS.md) · [Roadmap](planning/roadmap.md)
 
 ## Try the board

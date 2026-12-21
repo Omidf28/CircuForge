@@ -2728,6 +2728,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** At d009d28, standalone run 50810892288 and KiCad/wheel run 50810892224 passed. All reported results matched locally except the per-build Setup hash. 55 targeted and 73 withdrawn tests passed. Public distribution and interactive review remain open.
 
+#### P8-C64 · Codex · Draw passive networks and export editable KiCad boards
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Place and edit resistors, capacitors and a three-pin header, connect pins, check nets and preview a two-layer board.
+
+**Deliverable:** Schematic editor, versioned drawings, unrouted KiCad PCB export and two-stage example.
+
+**Acceptance:** Exercise editing and rejection cases, reproduce the example, verify changed pad nets and placement in native KiCad, and test Windows packaging.
+
+**Depends on:** P8-C63
+
+**Evidence:** At 8cfceaa, 83 unit and 55 withdrawn checks passed. Run 50813488274 passed native KiCad save and reopen. Standalone run 50813488369 passed. See docs/SCHEMATIC.md for scope.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -1,5 +1,35 @@
 # CircuForge — portable handoff
 
+## P8-C64 Passive schematic workbench — 2026-12-21
+
+The [workbench guide](../docs/SCHEMATIC.md) describes the new development
+desktop entry, two-stage example, explicit pin pairs, editable starting
+placement and unrouted KiCad export. It is a separate path from simulation,
+3D, routing and fabrication of the reference board. No custom network
+simulation or linked KiCad schematic is implied.
+
+At 8cfceaa the two commands below passed 83 unit and 55 withdrawn-widget
+checks. A duplicate courtyard UUID for repeated footprint types was caught
+and fixed. Round-tripping examples/passive-ladder.json reproduced the
+committed board byte for byte. A separate withdrawn launcher check exercised
+the desktop button, snapshot and unsaved close guard.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py
+python -m pytest -q -p no:cacheprovider tests/gui/board_placement_checks.py tests/gui/schematic_checks.py
+```
+
+[KiCad and Windows wheel](https://github.com/Omidf28/CircuForge/actions/runs/50813488274)
+passed. The schematic command reported 21 passes including native readback
+of a rewired board before and after saving. [Standalone CI](https://github.com/Omidf28/CircuForge/actions/runs/50813488369)
+passed. All receipt fields except the build-specific Setup hash matched
+locally. The 0.5.1 development preview remains unsigned. The local Setup
+SHA-256 is `ded2f9c2690d507cb4e40566c7dbe2a394fe2c145f8af3b95c29a9ce94b37c00`.
+The packaged modules were checked in the frozen archive. Silent install,
+reinstall, upgrade from 0.5.0 and removal passed the reference runtime
+checks. A separate update from the previous 0.5.1 preview matched the new
+executable hash and preserved a saved schematic. No pixel QA claimed.
+
 ## P8-C63 Windows 0.5.1 preview — 2026-12-21
 
 At d009d28 the Windows preview adds a nine-size circuit icon, executable
