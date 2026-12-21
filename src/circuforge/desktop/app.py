@@ -187,6 +187,8 @@ class DesktopApp:
         self.comparison_notice = tk.StringVar(root)
         self.request_notice = tk.StringVar(root)
         self.root.title("CircuForge — Local RC Studio")
+        if sys.platform == "win32" and getattr(sys, "frozen", False):
+            root.iconbitmap(default=str(Path(__file__).resolve().parents[1] / "CircuForge.ico"))
         self.root.configure(bg=BG)
         self.root.geometry(f"{min(1280, root.winfo_screenwidth() - 80)}x{min(900, root.winfo_screenheight() - 100)}")
         self.root.minsize(1040, 620)

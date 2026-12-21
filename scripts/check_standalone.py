@@ -39,16 +39,41 @@ def validate_archive(path, reported, expected):
             raise ValueError("Fabrication output differs from source")
 
 
-def verify(setup: Path, version: str):
+def checked_digest(setup: Path):
     with setup.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if setup.with_suffix(".exe.sha256").read_text("ascii") != f"{digest}  {setup.name}\n":
         raise ValueError("Setup checksum mismatch")
+    return digest
+
+
+def check_resources(binary: Path, version: str):
+    """Read the Windows resources without showing the installer or desktop."""
+    import pefile
+
+    with pefile.PE(str(binary), fast_load=True) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+        ids = {entry.id for entry in pe.DIRECTORY_ENTRY_RESOURCE.entries}
+        info = pe.VS_FIXEDFILEINFO[0]
+        parts = (info.FileVersionMS >> 16, info.FileVersionMS & 65535,
+                 info.FileVersionLS >> 16, info.FileVersionLS & 65535)
+        if parts != tuple(map(int, version.split("."))) + (0,):
+            raise ValueError(f"Wrong Windows file version in {binary.name}")
+        if not {pefile.RESOURCE_TYPE["RT_ICON"], pefile.RESOURCE_TYPE["RT_GROUP_ICON"]} <= ids:
+            raise ValueError(f"Missing Windows icon in {binary.name}")
+
+
+def verify(setup: Path, version: str, *, previous: Path | None = None, previous_version=None):
+    digest = checked_digest(setup)
+    check_resources(setup, version)
+    if previous is not None:
+        if not previous_version or previous_version == version or checked_digest(previous) == digest:
+            raise ValueError("Expected a distinct previous installer and version")
 
     import sys
     src = Path(__file__).resolve().parents[1] / "src"
     sys.path.insert(0, str(src))
-    from circuforge.domain.board_placement import reference_layout
+    from circuforge.domain.board_placement import load_layout, reference_layout
     from circuforge.evaluation.records import source_digest
     from circuforge.synthesis.fabrication import fabrication_files
 
@@ -69,8 +94,16 @@ def verify(setup: Path, version: str):
                            creationflags=subprocess.CREATE_NO_WINDOW, check=True, timeout=180)
 
         saved = install / "user layout.json"
-        for phase in ("fresh", "reinstall"):
-            execute(setup, f"/S /D={install}")
+        fixture = src.parent / "examples/rc-ground-plane.json"
+        original = fixture.read_bytes()
+        layout = load_layout(fixture)
+        phases = ("fresh", "reinstall") if previous is None else ("baseline", "upgrade")
+        for phase in phases:
+            baseline = phase == "baseline"
+            execute(previous if baseline else setup, f"/S /D={install}")
+            if not baseline:
+                check_resources(install / "CircuForge.exe", version)
+                check_resources(install / "Uninstall-CircuForge.exe", version)
             receipt = d / f"{phase}.json"
             try:
                 execute(install / "CircuForge.exe", f'--self-test "{receipt}"')
@@ -80,28 +113,30 @@ def verify(setup: Path, version: str):
                 raise
             result = json.loads(receipt.read_text("utf-8"))
             expected = install / "_internal/Spice64/bin/ngspice_con.exe"
-            if (result["version"] != version or not expected.samefile(result["simulator"])
+            if (result["version"] != (previous_version if baseline else version)
+                    or not expected.samefile(result["simulator"])
                     or not math.isclose(result["cutoff_hz"], 1 / (2 * math.pi * 1e-4), rel_tol=0.001)):
                 raise ValueError(f"Invalid {phase} smoke report: {result}")
             results[phase] = result["cutoff_hz"]
-            validate_methods(result["methods"], source)
+            if not baseline:
+                validate_methods(result["methods"], source)
             validate_archive(receipt.with_suffix(".zip"), result["fabrication"], expected_files)
-            if phase == "fresh":
+            if phase == phases[0]:
                 initial = result
-                saved.write_text("preserve", "ascii")
-            elif result != initial:
+                saved.write_bytes(original)
+            elif phase == "reinstall" and result != initial:
                 raise ValueError("Reinstall results changed")
-            elif saved.read_text("ascii") != "preserve":
-                raise ValueError("Reinstall altered user data")
+            elif saved.read_bytes() != original or load_layout(saved) != layout:
+                raise ValueError("Installer altered saved board")
 
         # Run a separate copy so NSIS can remove the installed uninstaller synchronously.
         uninstaller = d / "remove.exe"
         shutil.copyfile(install / "Uninstall-CircuForge.exe", uninstaller)
         execute(uninstaller, f"/S _?={install}")
-        if list(install.iterdir()) != [saved] or saved.read_text("ascii") != "preserve":
+        if list(install.iterdir()) != [saved] or saved.read_bytes() != original:
             raise ValueError("Unexpected content after uninstall")
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
-            "methods": initial["methods"], "fabrication": initial["fabrication"],
+            "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files)}
 
 
@@ -109,5 +144,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("setup", type=Path)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--previous", type=Path)
+    parser.add_argument("--previous-version")
     args = parser.parse_args()
-    print(json.dumps(verify(args.setup.resolve(), args.version)))
+    if bool(args.previous) != bool(args.previous_version):
+        parser.error("Use --previous and --previous-version together")
+    current = args.setup.resolve()
+    report = verify(current, args.version)
+    if args.previous:
+        upgrade = verify(current, args.version, previous=args.previous.resolve(),
+                         previous_version=args.previous_version)
+        if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files")):
+            raise ValueError("Upgraded results differ from fresh installation")
+        report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
+                             "uninstall": upgrade["uninstall"], "layout": "preserved"}
+    print(json.dumps(report))

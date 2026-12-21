@@ -8,7 +8,9 @@ on:
       - scripts/build_standalone.py
       - scripts/check_standalone.py
       - scripts/windows_desktop.py
+      - scripts/windows_branding.py
       - scripts/windows_setup.nsi
+      - examples/rc-ground-plane.json
       - tests/unit/test_standalone.py
       - pyproject.toml
       - src/circuforge/**
@@ -19,10 +21,16 @@ permissions:
 jobs:
   setup:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
+      - name: Check out the verified 0.5.0 standalone baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3a01dbd8c7cfac2e6dce28fb8c0ba58406ca3529
+          path: baseline
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -62,17 +70,21 @@ jobs:
             Write-Warning "Rejected response SHA-256 $digest"
           }
           if (!$verified) { throw 'No verified ngspice 47 archive available' }
+      - name: Build the previous Setup from pinned source
+        run: |
+          ./.venv/Scripts/python baseline/scripts/build_standalone.py --output previous --makensis nsis/Bin/makensis.exe --spice spice.7z
       - name: Freeze application and compile per-user installer
         run: |
           ./.venv/Scripts/python scripts/build_standalone.py --output build --makensis nsis/Bin/makensis.exe --spice spice.7z
       - name: Verify installer, bundled simulator and board exports
         run: |
           $setup = Get-Item build/*-Setup.exe
+          $previous = Get-Item previous/CircuForge-0.5.0-x64-preview-Setup.exe
           $version = ./.venv/Scripts/python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
           $env:CIRCUFORGE_NGSPICE = (Get-Item build/Spice64/bin/ngspice_con.exe).FullName
           ./.venv/Scripts/python -m pytest -q tests/integration/test_ngspice.py tests/integration/test_search_failure.py
           if ($LASTEXITCODE) { throw 'Source simulator checks failed' }
-          ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version | Tee-Object -FilePath build/receipt.json
+          ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 | Tee-Object -FilePath build/receipt.json
           if ($LASTEXITCODE) { throw 'Installer checks failed' }
           Get-Content build/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - name: Save verification evidence only

@@ -35,6 +35,9 @@ def extract_spice(archive, target):
 
 
 def freeze(work):
+    from windows_branding import render
+
+    render(work, VERSION)
     sys.path.insert(0, str(ROOT / "src"))
     from circuforge.evaluation.records import source_digest
 
@@ -44,6 +47,8 @@ def freeze(work):
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--windowed", "--noupx",
         "--name", "CircuForge", "--paths", ROOT / "src",
+        "--icon", work / "CircuForge.ico", "--version-file", work / "version.txt",
+        "--add-data", f"{work / 'CircuForge.ico'}:circuforge",
         "--add-data", f"{stamp}:circuforge",
         "--add-data", f"{data}:circuforge/synthesis",
         "--add-data", f"{work / 'Spice64'}:Spice64",
@@ -103,7 +108,7 @@ def package_setup(work, compiler):
     remove.write_text(removal_list(payload), encoding="utf-8-sig")
     setup = work / f"CircuForge-{VERSION}-x64-preview-Setup.exe"
     subprocess.run([
-        compiler, "/V2", f"/DVERSION={VERSION}", f"/DPAYLOAD={payload}",
+        compiler, "/V2", f"/DVERSION={VERSION}", f"/DPAYLOAD={payload}", f"/DART={work}",
         f"/DOUTPUT={setup}", f"/DREMOVE_LIST={remove}", ROOT / "scripts/windows_setup.nsi",
     ], cwd=work, check=True, timeout=900)
     setup.with_suffix(".exe.sha256").write_text(f"{digest(setup)}  {setup.name}\n", "ascii")

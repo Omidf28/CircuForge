@@ -49,6 +49,34 @@ def test_corrupt_setup_not_run(tmp_path):
         checker["verify"](setup, "0.5.0")
 
 
+def test_windows_branding_resources(tmp_path):
+    from PIL import Image
+
+    branding = runpy.run_path(str(SCRIPTS / "windows_branding.py"))
+    branding["render"](tmp_path, "0.5.1")
+    with Image.open(tmp_path / "CircuForge.ico") as icon:
+        assert icon.ico.sizes() == {(size, size) for size in branding["ICON_SIZES"]}
+        assert icon.convert("RGBA").getpixel((0, 0))[3] == 0
+    with Image.open(tmp_path / "welcome.bmp") as panel:
+        assert panel.mode == "RGB" and panel.size == (164, 314)
+        assert panel.getpixel((15, 15)) == panel.getpixel((0, 0))
+    assert "(0, 5, 1, 0)" in (tmp_path / "version.txt").read_text()
+    with pytest.raises(ValueError):
+        branding["render"](tmp_path, "0.5.65536")
+
+
+def test_previous_checksum_is_bound_to_filename(tmp_path):
+    archive = tmp_path / "previous.exe"
+    archive.write_bytes(b"test")
+    digest = hashlib.sha256(b"test").hexdigest()
+    sidecar = archive.with_suffix(".exe.sha256")
+    sidecar.write_text(f"{digest}  current.exe\n", "ascii")
+    with pytest.raises(ValueError, match="checksum"):
+        checker["checked_digest"](archive)
+    sidecar.write_text(f"{digest}  previous.exe\n", "ascii")
+    assert checker["checked_digest"](archive) == digest
+
+
 def methods():
     return {name: {"source": "test", "calls": count, "r": 1000., "c": 1e-7,
                    "hz": 1591.488, "passed": True}
