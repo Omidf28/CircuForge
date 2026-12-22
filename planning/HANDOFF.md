@@ -1,5 +1,44 @@
 # CircuForge — portable handoff
 
+## P8-C66 Custom placement and 3D assembly — 2026-12-22
+
+The 0.5.3 preview at 225bd5e replaces the static schematic board snapshot
+with a linked PCB editor. [Placement guide](../docs/SCHEMATIC.md).
+The same front-side anchors and quarter turns feed the pad coordinates,
+package meshes and KiCad export. Optional per-symbol placement overrides
+remain separate from the symbol grid. Undo, redo and JSON save/reopen
+preserve them. **Follow schematic** clears the selected override.
+
+The local commands below passed 156 unit/integration and 58 withdrawn
+widget checks with the trusted ngspice 47 console. Offscreen plots used
+the actual assembly renderer. No native UI capture or pixel QA is claimed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+```
+
+The [placed ladder](../examples/passive-placement.json) reproduced the
+example PCB byte for byte. A local Cartesian sweep of four angles each
+for J1, R2 and C2 exercised 64 JSON round trips and KiCad exports.
+All 704 pad centres agreed with independent sine/cosine transforms and
+the simulation netlist stayed unchanged. This tests placement and
+connectivity. It does not validate routing or manufacturing for custom
+boards. Packages are illustrative and the board is unrouted.
+
+[KiCad and wheel CI](https://github.com/Omidf28/CircuForge/actions/runs/51074741008)
+passed. The 28 schematic checks included native KiCad save and reopen
+of R2 at 90° clockwise and J1 at 270°, checking coordinates and all nets.
+[Windows Setup CI](https://github.com/Omidf28/CircuForge/actions/runs/51074740950)
+also passed. The local check used the [standalone procedure](../docs/WINDOWS_STANDALONE.md)
+with the previous 0.5.2 Setup. CI used 0.5.0. Both measured 595.619866 Hz
+over 1,201 ladder samples, rendered all five package meshes and preserved
+the existing layout after removal. Downloaded and local reports agreed
+except for the baseline version and per-build Setup hash.
+Local unsigned preview SHA-256
+`881678e01e1bf6df45b30a5ce47cadcce13fc8dc58ea6636f0ed7f9bed4b811c`.
+Distribution review remains open.
+
 ## P8-C65 Passive schematic AC simulation — 2026-12-21
 
 The 0.5.2 development desktop at 824679d adds **Schematic… → Simulate AC**.

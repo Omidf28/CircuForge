@@ -2574,6 +2574,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "At 824679d, 168 targeted tests passed. The measured 595.619866 Hz crossing agreed with 595.620113 Hz analytically. Windows run 50815583813 verified 1201 samples in Setup. KiCad and wheel run 50815583999 passed."
+        },
+        {
+          "id": "P8-C66",
+          "owner": "Codex",
+          "title": "Edit custom PCB placements and inspect the linked 3D assembly",
+          "action": "Preserve independent PCB anchors and rotations, reject footprint conflicts and use the same geometry for both views and export.",
+          "deliverable": "Interactive placement and 3D tabs, persisted drawing and edited KiCad sample in the 0.5.3 preview.",
+          "acceptance": "Test drag, rotation, overlap, undo and reopen, verify native pad coordinates and render the five-part assembly from the installed build.",
+          "effort": 6,
+          "dependsOn": ["P8-C65"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "At 225bd5e, 156 unit/integration and 58 withdrawn checks passed. Verified 704 pad transforms. Native KiCad and wheel run 51074741008 and standalone run 51074740950 passed. Custom boards remain unrouted."
         }
       ]
     }

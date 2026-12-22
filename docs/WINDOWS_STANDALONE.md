@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.2 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.3 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -26,7 +26,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.2-x64-preview-Setup.exe --version 0.5.2 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.3-x64-preview-Setup.exe --version 0.5.3 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +45,8 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.2 installed check also measures the two-stage schematic with
+The 0.5.3 installed check renders all five packages offscreen, checks the
+R2 position and angle in KiCad export and measures the two-stage schematic with
 1,201 samples. It checks the reported crossing against the loaded ladder
 formula and compares fresh and upgraded results. See [AC guide](SCHEMATIC.md).
 Each launch runs random, grid and SciPy searches with four simulator calls

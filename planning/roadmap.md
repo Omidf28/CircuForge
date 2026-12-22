@@ -2756,6 +2756,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 824679d, 168 targeted tests passed. The measured 595.619866 Hz crossing agreed with 595.620113 Hz analytically. Windows run 50815583813 verified 1201 samples in Setup. KiCad and wheel run 50815583999 passed.
 
+#### P8-C66 · Codex · Edit custom PCB placements and inspect the linked 3D assembly
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Preserve independent PCB anchors and rotations, reject footprint conflicts and use the same geometry for both views and export.
+
+**Deliverable:** Interactive placement and 3D tabs, persisted drawing and edited KiCad sample in the 0.5.3 preview.
+
+**Acceptance:** Test drag, rotation, overlap, undo and reopen, verify native pad coordinates and render the five-part assembly from the installed build.
+
+**Depends on:** P8-C65
+
+**Evidence:** At 225bd5e, 156 unit/integration and 58 withdrawn checks passed. Verified 704 pad transforms. Native KiCad and wheel run 51074741008 and standalone run 51074740950 passed. Custom boards remain unrouted.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

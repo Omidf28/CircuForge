@@ -49,11 +49,41 @@ was −5.932126 dB at −72.199393°.
 3. Click one green terminal and then the other to reconnect. Click a
    connected terminal again as the start of a new wire to make a branch.
    A crossing alone never joins two wires. Esc cancels a pending wire.
-4. Choose **Preview PCB** to inspect the current placement. The dashed
-   lines are connection guides. Reopen the preview after edits.
+4. Choose **PCB / 3D…** to position the parts on a board. Dashed
+   lines follow the connected pins and serve as placement guides.
 5. Use **Save as…** for a drawing you can reopen, even if unfinished.
    **Export KiCad PCB…** creates a separate board. Pick a new filename
    for each save. Board export does not save the drawing.
+
+## Place parts on the board in 0.5.3
+
+Open [passive-placement.json](../examples/passive-placement.json) from
+the schematic window. The five components form the same low-pass ladder
+as the original example. The board uses a more compact arrangement with
+both capacitors rotated by 90°. Compare the
+[KiCad file](../examples/passive-placement.kicad_pcb).
+
+1. Choose **PCB / 3D…**. Drag a part in **PCB placement** for 0.1 mm
+   steps. Esc cancels a drag. For a precise move, select the reference,
+   enter X and Y in millimetres and choose **Apply position**. The origin
+   is the top left. The header anchor is pin 1. R and C use their centres.
+2. Use **Rotate 90°** for clockwise turns. A move or rotation that puts
+   the footprint courtyard outside the board or across another courtyard
+   is rejected. Use the component list to select a hidden part if later
+   schematic edits create an overlap. Resolve conflicts before export.
+3. Switch to **3D assembly**. Drag to orbit, use the right mouse button
+   to zoom, or choose Top, Bottom or Isometric. The models illustrate
+   0805 packages and a three-pin header. They are approximate mechanical
+   models. Adjust coordinates in the side panel to update the assembly.
+4. **Save drawing…** saves both views in one JSON file. Undo and Redo
+   share the schematic history. An explicitly positioned part keeps its
+   position when its symbol moves. **Follow schematic** restores grid
+   placement and zero rotation for the selected part.
+
+Older drawings without board positions use the grid automatically.
+Open drawings with explicit positions in 0.5.3 or newer. The KiCad PCB
+export uses the same anchors and transforms. The physical layout does
+not change the ideal AC model.
 
 ## Build a high-pass network from scratch
 
