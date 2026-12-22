@@ -120,6 +120,8 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             results[phase] = result["cutoff_hz"]
             if not baseline:
                 validate_methods(result["methods"], source)
+                if result["assembly"] != [f"{ref} package" for ref in ("C1", "C2", "J1", "R1", "R2")]:
+                    raise ValueError("Incomplete 3D assembly")
                 reference_hz = math.sqrt((math.sqrt(53) - 7) / 2) / (2 * math.pi * 1e-4)
                 if (result["ladder_points"] != 1201 or
                         not math.isclose(result["ladder_hz"], reference_hz, rel_tol=1e-5)):
@@ -142,7 +144,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
             "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
-            "ladder_points": result["ladder_points"]}
+            "ladder_points": result["ladder_points"], "assembly": result["assembly"]}
 
 
 if __name__ == "__main__":

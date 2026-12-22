@@ -1,7 +1,7 @@
 """Load the editable PCB through KiCad's native PCB API in the KiCad job."""
 import pytest
 
-from circuforge.domain.schematic import two_stage
+from circuforge.domain.schematic import Pose, two_stage
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -9,6 +9,8 @@ def test_editable_schematic_board(tmp_path):
     pcbnew = pytest.importorskip("pcbnew")
     sheet = two_stage().edit("R2", value="4.7k", cell=(4, 3))
     sheet = sheet.remove(("R1.2", "C1.1")).connect("J1.1", "C1.1")
+    sheet = sheet.place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+    sheet = sheet.place("J1", Pose(x_mm=12, y_mm=20, rotation_deg=270))
     path = tmp_path / "two-stage.kicad_pcb"
     export_schematic_board(sheet, path)
     for attempt in range(2):
@@ -18,7 +20,14 @@ def test_editable_schematic_board(tmp_path):
         assert len(parts) == 5
         assert parts["R2"].GetValue() == "4.7k"
         point = parts["R2"].GetPosition()
-        assert (pcbnew.ToMM(point.x), pcbnew.ToMM(point.y)) == (63, 49)
+        assert (pcbnew.ToMM(point.x), pcbnew.ToMM(point.y)) == pytest.approx((42.125, 21.25))
+        assert parts["R2"].GetOrientationDegrees() % 360 == pytest.approx(270)
+        for ref, expected in (("R2", [(42.125, 20.3375), (42.125, 22.1625)]),
+                              ("J1", [(12, 20), (14.54, 20), (17.08, 20)])):
+            for pad in parts[ref].Pads():
+                pos = pad.GetPosition()
+                assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == pytest.approx(
+                    expected[int(pad.GetNumber())-1])
         assert {f"{ref}.{pad.GetNumber()}": pad.GetNetname()
                 for ref, part in parts.items() for pad in part.Pads()} == {
             "J1.1": "VIN", "R1.1": "VIN", "C1.1": "VIN", "J1.2": "VOUT", "R2.2": "VOUT",

@@ -1,0 +1,265 @@
+"""Live PCB placement and package views for a passive drawing."""
+import tkinter as tk
+from tkinter import ttk
+
+from pydantic import ValidationError
+
+from circuforge.domain.board_placement import courtyard, placed_pads
+from circuforge.domain.schematic import BOARD, Pose
+
+SCALE, MARGIN = 9, 15
+INK = "#132c3b"
+WIDTH, HEIGHT = BOARD.width_mm, BOARD.height_mm
+
+
+def screen(x, y):
+    return MARGIN + x*SCALE, MARGIN + y*SCALE
+
+
+def draw_board(canvas, sheet, nets, selected=None):
+    canvas.delete("all")
+    canvas.create_rectangle(MARGIN, MARGIN, *screen(WIDTH, HEIGHT), fill="#074e4c", outline="#69c8b7")
+    for x in range(5, int(WIDTH), 5):
+        for y in range(5, int(HEIGHT), 5):
+            px, py = screen(x, y)
+            canvas.create_line(px-1, py, px+1, py, fill="#277670")
+    pads = {}
+    for part in sheet.parts:
+        footprint = part.footprint
+        x0, y0, x1, y1 = courtyard(footprint)
+        x, y = screen(x0, y0)
+        u, v = screen(x1, y1)
+        tag = "part:" + part.ref
+        active = part.ref == selected
+        canvas.create_rectangle(x, y, u, v, fill="#164341", tags=tag,
+                                outline="#ffe184" if active else "#b0d6cc", width=2 if active else 1)
+        canvas.create_text((x+u)/2, y-10, text=part.ref, fill="white",
+                           font=("Segoe UI", 10, "bold"), tags=tag)
+        canvas.create_text((x+u)/2, v+10, text=part.value, fill="#bef1df", tags=tag)
+        for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
+            px, py = screen(pad.x_mm, pad.y_mm)
+            pads[pin] = (px, py)
+            dx, dy = pad.width_mm*SCALE/2, pad.height_mm*SCALE/2
+            canvas.create_rectangle(px-dx, py-dy, px+dx, py+dy, tags=tag, outline="",
+                                    fill="#ffe097" if pin.endswith(".1") else "#d39650")
+            if pad.drill_mm:
+                radius = pad.drill_mm*SCALE/2
+                canvas.create_oval(px-radius, py-radius, px+radius, py+radius, fill=INK, tags=tag)
+    for a, b in sheet.wires:
+        color = {"VIN": "#ffcf86", "VOUT": "#88ebff", "GND": "#a3ffb7"}.get(nets.get(a), "#f4b7ff")
+        canvas.create_line(*pads[a], *pads[b], fill=color, dash=(5, 4), tags="airwire")
+
+
+def draw_assembly(axes, sheet, selected):
+    from circuforge.desktop.board_preview import _draw_package, _FrontLabel, _prism, _ring
+    from circuforge.desktop.package_mesh import BOARD_THICKNESS_MM, PIN_TOP
+
+    view = axes.elev, axes.azim, axes.roll
+    axes.clear()
+    axes.set_axis_off()
+    axes.set_proj_type("ortho")
+    _prism(axes, (0, 0, WIDTH, HEIGHT), -BOARD_THICKNESS_MM, 0, "#21604b", substrate=True)
+    for part in sheet.parts:
+        footprint = part.footprint
+        _draw_package(axes, footprint, False, ref=part.ref)
+        for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
+            x, y = pad.x_mm, pad.y_mm
+            if pad.drill_mm:
+                for layer in ("F.Cu", "B.Cu"):
+                    _ring(axes, (x, y), pad.width_mm, pad.drill_mm, layer, pin)
+            else:
+                dx, dy = pad.width_mm/2, pad.height_mm/2
+                _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
+        x0, y0, x1, y1 = courtyard(footprint)
+        axes.add_artist(_FrontLabel((x0+x1)/2, (y0+y1)/2, PIN_TOP+.5 if part.ref == "J1" else 1.5,
+                                    part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
+                                    fontsize=9, zorder=1000, color=INK,
+                                    bbox=dict(boxstyle="round,pad=0.2", ec="none",
+                                              fc="#ffe184" if part.ref == selected else "white")))
+    axes.set(xlim=(-2, WIDTH+2), ylim=(HEIGHT+2, -2), zlim=(-5, 11))
+    axes.set_box_aspect((WIDTH+4, HEIGHT+4, 16), zoom=1.18)
+    axes.view_init(*view)
+
+
+class SheetBoard(ttk.Frame):
+    def __init__(self, window, editor):
+        super().__init__(window, padding=10)
+        self.editor, self.window = editor, window
+        self.drag = self.figure_canvas = None
+        self.ref = tk.StringVar(self)
+        self.status = tk.StringVar(self)
+        self.x, self.y = tk.StringVar(self), tk.StringVar(self)
+        self.angle = tk.StringVar(self)
+        window.title("CircuForge   /   PCB placement   ·   70 × 56 mm")
+        self.pack(fill="both", expand=True)
+        self.tabs = ttk.Notebook(self)
+        self.tabs.grid(row=0, column=0, sticky="nsew")
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        planar = ttk.Frame(self.tabs)
+        self.solid = ttk.Frame(self.tabs)
+        self.tabs.add(planar, text="  PCB placement  ")
+        self.tabs.add(self.solid, text="  3D assembly  ")
+        self.canvas = tk.Canvas(planar, width=660, height=534, bg=INK, highlightthickness=0)
+        self.canvas.pack()
+        self.canvas.bind("<Button-1>", self.press)
+        self.canvas.bind("<B1-Motion>", self.motion)
+        self.canvas.bind("<ButtonRelease-1>", self.release)
+        self.canvas.bind("<Escape>", lambda _: self.refresh())
+        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
+        side = ttk.Frame(self, padding=(12, 6, 0, 0))
+        side.grid(row=0, column=1, sticky="ns")
+        ttk.Label(side, text="COMPONENT", foreground="#087868").pack(anchor="w")
+        self.choice = ttk.Combobox(side, state="readonly", width=18, textvariable=self.ref)
+        self.choice.pack(fill="x", pady=5)
+        self.choice.bind("<<ComboboxSelected>>", lambda _: self.refresh())
+        self.info = ttk.Label(side, width=24)
+        self.info.pack(anchor="w")
+        for name, var in (("X (mm)", self.x), ("Y (mm)", self.y)):
+            line = ttk.Frame(side)
+            line.pack(fill="x", pady=3)
+            ttk.Label(line, text=name).pack(side="left")
+            entry = ttk.Entry(line, width=10, textvariable=var)
+            entry.pack(side="right")
+            entry.bind("<Return>", lambda _: self.apply())
+        ttk.Button(side, text="Apply position", command=self.apply).pack(fill="x")
+        ttk.Button(side, textvariable=self.angle, command=self.rotate).pack(fill="x", pady=3)
+        ttk.Button(side, text="Follow schematic", command=lambda: self.commit(None)).pack(fill="x")
+        for name, src, dst in (("Undo", editor.undo, editor.redo), ("Redo", editor.redo, editor.undo)):
+            ttk.Button(side, text=name, command=lambda s=src, d=dst: editor.history(s, d)).pack(fill="x", pady=2)
+        ttk.Separator(side).pack(fill="x", pady=8)
+        ttk.Button(side, text="Save drawing…", command=editor.save).pack(fill="x")
+        ttk.Button(side, text="Export KiCad PCB…", command=editor.export).pack(fill="x", pady=4)
+        ttk.Label(side, text="Drag to place · 0.1 mm snap\nDashed lines are airwires.\nNo routed copper.",
+                  foreground="#40576c").pack(anchor="w", pady=6)
+        ttk.Label(self, textvariable=self.status, width=1, padding=6).grid(
+            row=1, column=0, columnspan=2, sticky="ew")
+        self.refresh()
+
+    @property
+    def part(self):
+        return next(p for p in self.editor.sheet.parts if p.ref == self.ref.get())
+
+    def refresh(self):
+        sheet = self.editor.sheet
+        if not sheet.parts:
+            self.window.destroy()
+            return
+        self.drag = None
+        refs = [p.ref for p in sheet.parts]
+        self.choice.configure(values=refs)
+        if self.ref.get() not in refs:
+            self.ref.set(refs[0])
+        part = self.part
+        x, y = part.position_mm
+        self.x.set(f"{x:g}")
+        self.y.set(f"{y:g}")
+        self.angle.set(f"Rotate 90°   ·   {part.footprint.rotation_deg}° now")
+        try:
+            nets = sheet.nets()
+            errors = sheet.placement_errors()
+            self.status.set(errors[0] if errors else "Placement valid   ·   Front side   ·   Positive angles clockwise")
+        except ValueError as exc:
+            nets = {}
+            self.status.set(str(exc))
+        pins = "   ".join(nets.get(pin, "—") for pin in part.pins)
+        self.info.configure(text=f"{part.value}\n{pins}")
+        draw_board(self.canvas, sheet, nets, self.ref.get())
+        if self.tabs.index("current") == 1:
+            self.render()
+
+    def render(self):
+        if self.figure_canvas is None:
+            from matplotlib.figure import Figure
+            from mpl_toolkits.mplot3d import Axes3D
+            from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+            fig = Figure(figsize=(6.5, 4.8), dpi=100, facecolor="#eef4f5")
+            self.axes = fig.add_axes((0, 0, 1, 1), axes_class=Axes3D, facecolor="#eef4f5")
+            self.axes.view_init(32, -55)
+            bar = ttk.Frame(self.solid)
+            bar.pack(fill="x")
+            for title, angle in (("Top", (90, -90)), ("Bottom", (-90, 90)), ("Isometric", (35.264, -45))):
+                ttk.Button(bar, text=title, command=lambda a=angle: self.view(a)).pack(side="left")
+            ttk.Label(bar, text="   Drag to orbit · right-drag to zoom").pack(side="left")
+            self.figure_canvas = EmbeddedFigureCanvas(fig, master=self.solid)
+            self.figure_canvas.get_tk_widget().pack(fill="both", expand=True)
+        draw_assembly(self.axes, self.editor.sheet, self.ref.get())
+        self.figure_canvas.draw_idle()
+
+    def view(self, angle):
+        self.axes.view_init(*angle)
+        self.figure_canvas.draw_idle()
+
+    def press(self, event):
+        self.canvas.focus_set()
+        for item in reversed(self.canvas.find_overlapping(event.x-2, event.y-2, event.x+2, event.y+2)):
+            for tag in self.canvas.gettags(item):
+                if tag.startswith("part:"):
+                    self.ref.set(tag[5:])
+                    self.refresh()
+                    self.drag = (event.x, event.y, self.part)
+                    return
+
+    def motion(self, event):
+        if self.drag:
+            x, y, part = self.drag
+            a, b = part.position_mm
+            self.x.set(str(round(a+(event.x-x)/SCALE, 1)))
+            self.y.set(str(round(b+(event.y-y)/SCALE, 1)))
+            try:
+                draft = self.editor.sheet.place(part.ref, self.pose())
+            except ValueError as exc:
+                self.status.set(self.reason(exc))
+                return
+            self.status.set("Release to place   ·   Esc cancels")
+            try:
+                nets = draft.nets()
+            except ValueError:
+                nets = {}
+            draw_board(self.canvas, draft, nets, part.ref)
+
+    def release(self, event):
+        if self.drag:
+            x, y, _ = self.drag
+            if (event.x, event.y) == (x, y):
+                self.refresh()
+            else:
+                self.motion(event)
+                self.apply()
+
+    @staticmethod
+    def reason(exc):
+        if isinstance(exc, ValidationError):
+            return "Enter coordinates on the board with at most three decimal places."
+        return str(exc)
+
+    def pose(self, turn=0):
+        try:
+            x, y = float(self.x.get()), float(self.y.get())
+        except ValueError as exc:
+            raise ValueError("Enter numeric X and Y coordinates in mm.") from exc
+        return Pose(x_mm=x, y_mm=y, rotation_deg=(self.part.footprint.rotation_deg+turn) % 360)
+
+    def apply(self, turn=0):
+        try:
+            self.commit(self.pose(turn))
+        except ValueError as exc:
+            self.refresh()
+            self.status.set(self.reason(exc))
+
+    def rotate(self):
+        self.apply(90)
+
+    def commit(self, pose):
+        try:
+            updated = self.editor.sheet.place(self.ref.get(), pose)
+        except ValueError as exc:
+            self.refresh()
+            self.status.set(self.reason(exc))
+            return
+        self.editor.change(lambda: updated, select=self.ref.get())
+
+    def destroy(self):
+        if self.figure_canvas is not None:
+            self.figure_canvas._cancel_pending_draw(None)
+        super().destroy()

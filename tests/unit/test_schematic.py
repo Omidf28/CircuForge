@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from circuforge.domain.schematic import Schematic, Symbol, two_stage
+from circuforge.domain.schematic import Pose, Schematic, Symbol, two_stage
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -14,6 +14,43 @@ def test_transitive_connections_and_rewiring():
     changed = sheet.remove(("R1.2", "C1.1")).connect("J1.1", "C1.1")
     assert changed.nets()["C1.1"] == "VIN"
     assert sheet.nets()["C1.1"] == "N1"
+
+
+def test_board_placement_persists_without_rewiring(tmp_path):
+    sheet = two_stage()
+    changed = sheet.place("R2", Pose(x_mm=37.125, y_mm=17.25, rotation_deg=90))
+    changed = changed.edit("R2", cell=(1, 3), value="4.7k")
+    path = tmp_path / "custom.json"
+    changed.save(path)
+    restored = Schematic.load(path)
+    assert restored == changed and restored.nets() == sheet.nets()
+    assert restored.parts[2].position_mm == (37.125, 17.25)
+    assert restored.place("R2", None).parts[2].position_mm == (21, 49)
+    pcb = tmp_path / "custom.kicad_pcb"
+    export_schematic_board(restored, pcb)
+    assert "(at 37.125 17.25 -90)" in pcb.read_text()
+    assert '(property "Value" "4.7k"' in pcb.read_text()
+
+
+@pytest.mark.parametrize("angle", [True, 1, 90.0, 45, 360])
+def test_invalid_pose_angles(angle):
+    with pytest.raises(ValueError):
+        Pose(x_mm=5, y_mm=5, rotation_deg=angle)
+
+
+def test_overlap_and_edges_rejected(tmp_path):
+    sheet = two_stage()
+    with pytest.raises(ValueError, match="overlaps"):
+        sheet.place("C2", Pose(x_mm=21, y_mm=7))
+    with pytest.raises(ValueError, match="outside"):
+        sheet.place("J1", Pose(x_mm=5, y_mm=20, rotation_deg=90))
+    # A schematic grid move can collide with an independently fixed footprint.
+    conflict = sheet.place("R1", Pose(x_mm=21, y_mm=21)).edit("C2", cell=(1, 1))
+    assert conflict.placement_errors()
+    path = tmp_path / "conflict.kicad_pcb"
+    with pytest.raises(ValueError, match="overlaps"):
+        export_schematic_board(conflict, path)
+    assert not path.exists()
 
 
 def test_draft_round_trip_and_cleanup(tmp_path):

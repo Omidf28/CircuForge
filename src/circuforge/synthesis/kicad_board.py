@@ -97,6 +97,8 @@ def export_schematic_board(sheet: Schematic, path: Path) -> None:
         raise ValueError("Choose a .kicad_pcb filename")
     sheet = Schematic.model_validate(sheet.model_dump())
     nets = sheet.nets()
+    if issues := sheet.placement_errors():
+        raise ValueError("Resolve PCB placement: " + ". ".join(issues))
     ids = {name: i for i, name in enumerate(sorted(set(nets.values())), 1)}
     lines = [
         '(kicad_pcb (version 20240108) (generator "circuforge")',
@@ -105,10 +107,8 @@ def export_schematic_board(sheet: Schematic, path: Path) -> None:
         *(f'  (net {number} "{name}")' for name, number in ids.items()),
     ]
     for part in sorted(sheet.parts, key=lambda p: p.ref):
-        x, y = part.position_mm
-        template = Placement(ref=part.ref[0] + "1", x_mm=x, y_mm=y)
         pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
-        lines.append(_render_footprint(template, part.ref, part.value, pads, None))
+        lines.append(_render_footprint(part.footprint, part.ref, part.value, pads, None))
     lines.extend((
         f'  (gr_rect (start 0 0) (end {PITCH_MM * COLS} {PITCH_MM * ROWS})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',

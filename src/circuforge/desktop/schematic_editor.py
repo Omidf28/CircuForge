@@ -5,8 +5,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from pydantic import ValidationError
 
-from circuforge.domain.board_placement import FOOTPRINTS
-from circuforge.domain.schematic import COLS, ROWS, PITCH_MM, PORTS, Schematic, two_stage
+from circuforge.desktop.schematic_board import SheetBoard, draw_board
+from circuforge.domain.schematic import COLS, ROWS, PORTS, Schematic, two_stage
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
@@ -17,6 +17,7 @@ class SchematicEditor(ttk.Frame):
     def __init__(self, window, on_run=None):
         super().__init__(window, padding=10)
         self.window = window
+        self.board = None
         self.on_run = on_run
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
@@ -35,7 +36,7 @@ class SchematicEditor(ttk.Frame):
         ):
             ttk.Button(tools, text=label, command=action, width=8).pack(side="left", padx=2)
         ttk.Button(tools, text="Export KiCad PCB…", command=self.export).pack(side="right")
-        ttk.Button(tools, text="Preview PCB", command=self.preview).pack(side="right", padx=5)
+        ttk.Button(tools, text="PCB / 3D…", command=self.preview).pack(side="right", padx=5)
         self.simulate_button = ttk.Button(tools, text="Simulate AC", command=self.simulate)
         if on_run is not None:
             self.simulate_button.pack(side="right", padx=4)
@@ -80,8 +81,13 @@ class SchematicEditor(ttk.Frame):
             self.listing.insert("end", f"  {a}  —  {b}")
         self.window.title("CircuForge   /   Passive schematic" + ("  *" if self.sheet != self.saved else ""))
         self.select(selected)
+        if self.board is not None and self.board.winfo_exists():
+            self.board.refresh()
         try:
             count = len(set(self.sheet.nets().values()))
+            if errors := self.sheet.placement_errors():
+                self.notice.set(errors[0])
+                return
             self.notice.set(f"{len(self.sheet.parts)} parts    /    {count} nets    ·    Ready for a 70 × 56 mm KiCad board")
         except ValueError as exc:
             self.notice.set(str(exc))
@@ -125,7 +131,8 @@ class SchematicEditor(ttk.Frame):
             self.draw()
             return
         if updated != self.sheet:
-            self.undo = self.undo[-99:] + [self.sheet]
+            self.undo.append(self.sheet)
+            del self.undo[:-100]
             self.redo.clear()
             self.sheet = updated
         self.refresh(select)
@@ -226,17 +233,14 @@ class SchematicEditor(ttk.Frame):
 
     def preview(self):
         try:
-            nets = self.sheet.nets()
+            self.sheet.nets()
         except ValueError as exc:
             self.notice.set(str(exc))
             return
-        window = tk.Toplevel(self.window)
-        window.title("CircuForge   /   Unrouted PCB snapshot")
-        ttk.Label(window, text="70 × 56 mm    /    Front view    ·    Dashed lines show connectivity only",
-                  padding=10).pack()
-        canvas = tk.Canvas(window, width=660, height=534, bg=INK, highlightthickness=0)
-        canvas.pack()
-        draw_board(canvas, self.sheet, nets)
+        if self.board is not None and self.board.winfo_exists():
+            self.board.window.lift()
+            return
+        self.board = SheetBoard(tk.Toplevel(self.window), self)
 
     def draw(self):
         c = self.canvas
@@ -317,11 +321,14 @@ class SchematicEditor(ttk.Frame):
         self.write(True)
 
     def write(self, pcb):
+        board = self.board if self.board is not None and self.board.winfo_exists() else None
         try:
             if pcb:
                 self.sheet.nets()
+                if issues := self.sheet.placement_errors():
+                    raise ValueError(issues[0])
             suffix = ".kicad_pcb" if pcb else ".json"
-            path = filedialog.asksaveasfilename(parent=self.window, defaultextension=suffix,
+            path = filedialog.asksaveasfilename(parent=board.window if board else self.window, defaultextension=suffix,
                 title="Choose a new filename", filetypes=[("KiCad board" if pcb else "Schematic", "*"+suffix)])
             if path:
                 if pcb:
@@ -333,37 +340,12 @@ class SchematicEditor(ttk.Frame):
                 self.notice.set("Saved " + Path(path).name)
         except (ValueError, OSError) as exc:
             self.notice.set(str(exc).splitlines()[0][:110])
+        if board:
+            board.status.set(self.notice.get())
 
     def close(self):
         if self.confirm_leave():
             self.window.destroy()
-
-
-def draw_board(canvas, sheet, nets):
-    """Draw the footprint centres and actual pad offsets used by the exporter."""
-    scale, margin = 9, 15
-    canvas.create_rectangle(margin, margin, margin+COLS*PITCH_MM*scale, margin+ROWS*PITCH_MM*scale,
-                            fill="#074e4c", outline="#69c8b7")
-    pads = {}
-    for part in sheet.parts:
-        x, y = part.position_mm
-        template = FOOTPRINTS[part.ref[0]+"1"]
-        cx, cy = margin+x*scale, margin+y*scale
-        x0, y0, x1, y1 = template.courtyard
-        canvas.create_rectangle(cx+x0*scale, cy+y0*scale, cx+x1*scale, cy+y1*scale, outline="#b0d6cc")
-        canvas.create_text(cx, cy+y0*scale-10, text=part.ref, fill="white", font=("Segoe UI", 10, "bold"))
-        canvas.create_text(cx, cy+y1*scale+10, text=part.value, fill="#bef1df")
-        for pin, pad in zip(part.pins, template.pads, strict=True):
-            px, py = cx+pad.x_mm*scale, cy+pad.y_mm*scale
-            pads[pin] = (px, py)
-            dx, dy = pad.width_mm*scale/2, pad.height_mm*scale/2
-            canvas.create_rectangle(px-dx, py-dy, px+dx, py+dy, fill="#ffc981", outline="")
-            if pad.drill_mm:
-                radius = pad.drill_mm*scale/2
-                canvas.create_oval(px-radius, py-radius, px+radius, py+radius, fill=INK)
-    for a, b in sheet.wires:
-        color = {"VIN": "#ffcf86", "VOUT": "#88ebff", "GND": "#a3ffb7"}.get(nets[a], "#f4b7ff")
-        canvas.create_line(*pads[a], *pads[b], fill=color, dash=(5, 4), tags="airwire")
 
 
 def build_schematic_editor(window, on_run=None):

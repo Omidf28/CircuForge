@@ -3,15 +3,31 @@ from pathlib import Path
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from circuforge.artifacts import write_new_text
+from circuforge.domain.board_placement import BoardSize, Placement, Rotation, courtyard
 from circuforge.domain.specs import Model
 
 COLS, ROWS, PITCH_MM = 5, 4, 14
+BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 Wire = tuple[str, str]
 Cell = tuple[int, int]
+
+
+class Pose(Model):
+    """Front-side anchor, in millimetres. Angles run clockwise from the top."""
+    x_mm: float = Field(strict=True, ge=0, le=BOARD.width_mm, multiple_of=.001)
+    y_mm: float = Field(strict=True, ge=0, le=BOARD.height_mm, multiple_of=.001)
+    rotation_deg: Rotation = 0
+
+    @field_validator("rotation_deg", mode="before")
+    @classmethod
+    def integer_angle(cls, value):
+        if type(value) is not int:
+            raise ValueError("Rotation requires a whole number of degrees")
+        return value
 
 
 class Symbol(Model):
@@ -19,6 +35,7 @@ class Symbol(Model):
     value: Annotated[str, Field(max_length=16)]
     col: Annotated[int, Field(strict=True, ge=0, lt=COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=ROWS)]
+    pcb: Pose | None = None
 
     @model_validator(mode="after")
     def check_value(self) -> Self:
@@ -41,9 +58,18 @@ class Symbol(Model):
 
     @property
     def position_mm(self) -> tuple[float, float]:
+        if self.pcb is not None:
+            return self.pcb.x_mm, self.pcb.y_mm
         # One 14 mm cell per footprint, with the header centred on pad 2.
         return ((self.col + .5) * PITCH_MM,
                 (self.row + .5) * PITCH_MM - (2.54 if self.ref == "J1" else 0))
+
+    @property
+    def footprint(self) -> Placement:
+        """Geometry template only. Electrical identity comes from ref and pins."""
+        x, y = self.position_mm
+        return Placement(ref=self.ref[0] + "1", x_mm=x, y_mm=y,
+                         rotation_deg=self.pcb.rotation_deg if self.pcb else 0)
 
 
 class Schematic(Model):
@@ -85,8 +111,31 @@ class Schematic(Model):
         if original is None:
             raise ValueError("Select an existing component")
         col, row = cell or original.cell
-        part = Symbol(ref=ref, value=original.value if value is None else value, col=col, row=row)
+        part = Symbol(ref=ref, value=original.value if value is None else value,
+                      col=col, row=row, pcb=original.pcb)
         return type(self)(parts=tuple(part if p.ref == ref else p for p in self.parts), wires=self.wires)
+
+    def placement_errors(self, only: str | None = None) -> tuple[str, ...]:
+        boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
+        issues = []
+        for i, (ref, box) in enumerate(boxes):
+            if only in (None, ref) and not BOARD.contains(box):
+                issues.append(f"{ref} extends outside the board")
+            x, y, right, bottom = box
+            for other, (u, v, end, lower) in boxes[:i]:
+                if only in (None, ref, other) and min(right, end) > max(x, u) + 1e-9 and (
+                        min(bottom, lower) > max(y, v) + 1e-9):
+                    issues.append(f"{ref} overlaps {other}")
+        return tuple(issues)
+
+    def place(self, ref: str, pose: Pose | None) -> Self:
+        if not any(p.ref == ref for p in self.parts):
+            raise ValueError("Unknown board component")
+        parts = tuple(Symbol(**{**p.model_dump(), "pcb": pose}) if p.ref == ref else p for p in self.parts)
+        updated = type(self)(parts=parts, wires=self.wires)
+        if errors := updated.placement_errors(ref):
+            raise ValueError(errors[0])
+        return updated
 
     def connect(self, a: str, b: str) -> Self:
         return type(self)(parts=self.parts, wires=(*self.wires, (a, b)))
@@ -131,7 +180,7 @@ class Schematic(Model):
         return result
 
     def save(self, path: Path):
-        write_new_text(path, self.model_dump_json(indent=2) + "\n", temporary_prefix=".cf-sheet-")
+        write_new_text(path, self.model_dump_json(indent=2, exclude_none=True) + "\n", temporary_prefix=".cf-sheet-")
 
     @classmethod
     def load(cls, path: Path) -> Self:

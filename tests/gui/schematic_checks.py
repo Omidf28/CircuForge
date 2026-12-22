@@ -97,3 +97,48 @@ def test_preview_uses_real_pin_offsets(editor):
     tracks = canvas.find_withtag("airwire")
     assert len(tracks) == 7
     assert canvas.coords(tracks[0]) == pytest.approx([78, 15+18.46*9, 15+20.0875*9, 78])
+
+
+def test_linked_board_drag_rotate_and_render(editor, monkeypatch, tmp_path):
+    original = tk.Toplevel
+
+    def hidden(*args, **kwargs):
+        window = original(*args, **kwargs)
+        window.withdraw()
+        return window
+
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    editor.preview()
+    board = editor.board
+    board.press(point(456, 78))
+    assert board.ref.get() == "R2"
+    board.motion(point(411, 168))
+    board.release(point(411, 168))
+    assert board.part.position_mm == (44, 17)
+    board.rotate()
+    assert board.part.footprint.rotation_deg == 90
+    assert board.canvas.coords(board.canvas.find_withtag("airwire")[1])[-2:] == pytest.approx(
+        [411, 168 - .9125*9])
+    board.x.set("21")
+    board.y.set("7")
+    board.apply()
+    assert "overlaps" in board.status.get() and board.part.position_mm == (44, 17)
+    board.tabs.select(board.solid)
+    board.update_idletasks()
+    board.render()
+    board.figure_canvas.draw()
+    assert not board.window.winfo_ismapped()
+    labels = {c.get_label() for c in board.axes.collections}
+    assert {"J1 package", "J1 tails", "R1 package", "R2 package", "C1 package", "C2 package"} <= labels
+    board.view((90, -90))
+    editor.history(editor.undo, editor.redo)
+    assert board.part.footprint.rotation_deg == 0
+    assert board.axes.elev == 90
+    editor.history(editor.redo, editor.undo)
+    assert board.part.footprint.rotation_deg == 90
+    path = tmp_path / "rotated.kicad_pcb"
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
+    editor.export()
+    assert "(at 44 17 -90)" in path.read_text()
+    board.window.destroy()
+    editor.refresh()

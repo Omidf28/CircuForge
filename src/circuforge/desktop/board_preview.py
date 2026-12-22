@@ -97,7 +97,7 @@ class _BackCopper(Poly3DCollection):
         return float("inf") if self.axes.elev % 360 < 180 else float("-inf")
 
 
-def _draw_package(axes, part: Placement, warning: bool):
+def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None):
     for rear in (False, True):
         surfaces = package_surfaces(part, rear=rear)
         if not surfaces:
@@ -106,7 +106,7 @@ def _draw_package(axes, part: Placement, warning: bool):
         colors = [_WARNING_COLOR if warning else surface.color
                   for surface in surfaces for _ in surface.faces]
         collection = _BackCopper if rear else Poly3DCollection
-        label = f"{part.ref} tails" if rear else f"{part.ref} package"
+        label = f"{ref or part.ref} tails" if rear else f"{ref or part.ref} package"
         light = LightSource(azdeg=70, altdeg=-45 if rear else 45)
         # Already a 3D artist. The camera owns the limits. Matplotlib 3.11
         # otherwise includes unused padding from mixed-size faces in autoscaling.
