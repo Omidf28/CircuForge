@@ -10,7 +10,8 @@ from circuforge.domain.board_placement import (
     FOOTPRINTS, BoardLayout, Keepout, MountingHole, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
-from circuforge.domain.rc_router import route_layout
+from circuforge.domain.rc_router import Route, route_layout
+from circuforge.domain.schematic_router import route_schematic
 from circuforge.domain.ground_plane import contour, fill
 from circuforge.domain.schematic import COLS, ROWS, PITCH_MM, Schematic
 
@@ -91,8 +92,8 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
     return "\n".join((*lines, "  )"))
 
 
-def export_schematic_board(sheet: Schematic, path: Path) -> None:
-    """Generate a two-layer board with actual sheet nets and no routed copper."""
+def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False) -> None:
+    """Generate a two-layer board, deriving any requested copper from this sheet."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
     sheet = Schematic.model_validate(sheet.model_dump())
@@ -109,6 +110,8 @@ def export_schematic_board(sheet: Schematic, path: Path) -> None:
     for part in sorted(sheet.parts, key=lambda p: p.ref):
         pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
         lines.append(_render_footprint(part.footprint, part.ref, part.value, pads, None))
+    if routed:
+        lines.extend(_tracks(route_schematic(sheet), ids))
     lines.extend((
         f'  (gr_rect (start 0 0) (end {PITCH_MM * COLS} {PITCH_MM * ROWS})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
@@ -173,12 +176,15 @@ def _ground_zone(layout, rules, prefix):
 
 
 def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
-    route = route_layout(layout, rules=rules)
+    return _tracks(route_layout(layout, rules=rules), _NET_IDS)
+
+
+def _tracks(route: Route, ids: Mapping[str, int]) -> list[str]:
     lines = [
         f'  (segment (start {_mm(trace.start[0])} {_mm(trace.start[1])})'
         f' (end {_mm(trace.end[0])} {_mm(trace.end[1])})'
         f' (width {_mm(trace.width_mm)}) (layer "{trace.layer}")'
-        f' (net {_NET_IDS[trace.net]}) (uuid "{_uuid(trace.key)}"))'
+        f' (net {ids[trace.net]}) (uuid "{_uuid(trace.key)}"))'
         for trace in route.require_traces()
     ]
     for via in route.vias:
@@ -186,7 +192,7 @@ def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
         lines.append(
             f'  (via (at {_mm(via.centre[0])} {_mm(via.centre[1])})'
             f' (size {_mm(via.diameter_mm)}) (drill {_mm(via.drill_mm)})'
-            f' (layers "F.Cu" "B.Cu") (net {_NET_IDS[via.net]}) (uuid "{identifier}"))'
+            f' (layers "F.Cu" "B.Cu") (net {ids[via.net]}) (uuid "{identifier}"))'
         )
     return lines
 

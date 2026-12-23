@@ -20,6 +20,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
     from circuforge.domain.schematic import Pose, two_stage
+    from circuforge.domain.schematic_router import route_schematic
     from circuforge.desktop.schematic_board import draw_assembly
     from circuforge.synthesis.kicad_board import export_schematic_board
     from matplotlib.figure import Figure
@@ -31,13 +32,22 @@ def smoke_test(archive: Path) -> dict:
         ladder = measure_sheet(sheet, Path(directory) / "ladder")
         ladder_hz, = ladder.crossings
         pcb = Path(directory) / "edited.kicad_pcb"
-        export_schematic_board(sheet, pcb)
+        route = route_schematic(sheet)
+        export_schematic_board(sheet, pcb, routed=True)
+        data = pcb.read_text("utf-8")
+        if data.count("(segment ") != len(route.traces) or data.count("(via ") != len(route.vias):
+            raise RuntimeError("Routed PCB lost copper")
         if "(at 42.125 21.25 -90)" not in pcb.read_text("utf-8"):
             raise RuntimeError("Edited R2 placement lost")
         figure = Figure(figsize=(5, 4))
         axes = figure.add_subplot(projection="3d")
-        draw_assembly(axes, sheet, "R2")
+        draw_assembly(axes, sheet, "R2", route)
         FigureCanvasAgg(figure).draw()
+        labels = [c.get_label() for c in axes.collections]
+        for face in ("F.Cu", "B.Cu"):
+            if not any(label.startswith(face+" ") for label in labels) or not any(
+                    label.startswith("Via "+face+" ") for label in labels):
+                raise RuntimeError("Missing 3D copper on "+face)
         packages = sorted(c.get_label() for c in axes.collections if c.get_label().endswith(" package"))
         root = tk.Tk()
         root.withdraw()
@@ -73,6 +83,7 @@ def smoke_test(archive: Path) -> dict:
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages,
+            "copper": {"segments": len(route.traces), "vias": len(route.vias)},
             "methods": methods, "fabrication": hashlib.sha256(archive.read_bytes()).hexdigest()}
 
 

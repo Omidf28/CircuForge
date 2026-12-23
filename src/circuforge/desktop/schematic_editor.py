@@ -18,6 +18,7 @@ class SchematicEditor(ttk.Frame):
         super().__init__(window, padding=10)
         self.window = window
         self.board = None
+        self.routed_sheet = None
         self.on_run = on_run
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
@@ -72,7 +73,7 @@ class SchematicEditor(ttk.Frame):
         tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white",
                  padx=10, pady=8).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         ttk.Label(self, text="Click two pins to wire   ·   Drag a symbol to move   ·   Crossings do not join"
-                  "   ·   Esc cancels   ·   PCB is unrouted").grid(row=3, column=0, columnspan=2, pady=(5, 0))
+                  "   ·   Esc cancels   ·   Autoroute in PCB / 3D").grid(row=3, column=0, columnspan=2, pady=(5, 0))
         self.refresh()
 
     def refresh(self, selected=None):
@@ -81,6 +82,8 @@ class SchematicEditor(ttk.Frame):
             self.listing.insert("end", f"  {a}  —  {b}")
         self.window.title("CircuForge   /   Passive schematic" + ("  *" if self.sheet != self.saved else ""))
         self.select(selected)
+        if self.routed_sheet != self.sheet:
+            self.routed_sheet = None
         if self.board is not None and self.board.winfo_exists():
             self.board.refresh()
         try:
@@ -88,7 +91,8 @@ class SchematicEditor(ttk.Frame):
             if errors := self.sheet.placement_errors():
                 self.notice.set(errors[0])
                 return
-            self.notice.set(f"{len(self.sheet.parts)} parts    /    {count} nets    ·    Ready for a 70 × 56 mm KiCad board")
+            mode = "Routed" if self.routed_sheet else "Unrouted"
+            self.notice.set(f"{len(self.sheet.parts)} parts    /    {count} nets    ·    {mode} 70 × 56 mm KiCad board")
         except ValueError as exc:
             self.notice.set(str(exc))
 
@@ -332,7 +336,7 @@ class SchematicEditor(ttk.Frame):
                 title="Choose a new filename", filetypes=[("KiCad board" if pcb else "Schematic", "*"+suffix)])
             if path:
                 if pcb:
-                    export_schematic_board(self.sheet, Path(path))
+                    export_schematic_board(self.sheet, Path(path), routed=self.routed_sheet == self.sheet)
                 else:
                     self.sheet.save(Path(path))
                     self.saved = self.sheet

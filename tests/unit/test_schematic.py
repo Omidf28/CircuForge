@@ -1,9 +1,12 @@
 import re
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from circuforge.domain.schematic import Pose, Schematic, Symbol, two_stage
 from circuforge.synthesis.kicad_board import export_schematic_board
+from circuforge.domain import schematic_router as router
 
 
 def test_transitive_connections_and_rewiring():
@@ -120,3 +123,46 @@ def test_board_carries_edits_and_is_deterministic(tmp_path):
     other = tmp_path / "copy.kicad_pcb"
     export_schematic_board(Schematic(parts=sheet.parts[::-1], wires=sheet.wires[::-1]), other)
     assert other.read_bytes() == path.read_bytes()
+
+
+def test_two_layer_crossing_is_repeatable(tmp_path):
+    sheet = Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json")
+    route = router.route_schematic(sheet)
+    assert len(route.vias) == 1 and route.vias[0].net == "VOUT"
+    assert {t.net for t in route.traces} == {"VIN", "VOUT", "N1", "GND"}
+    assert len(route.traces) == len({t.key for t in route.traces}) == 15
+    shuffled = Schematic(parts=sheet.parts[::-1], wires=sheet.wires[::-1])
+    assert router.route_schematic(shuffled) == route
+    path = tmp_path / "crossing.kicad_pcb"
+    export_schematic_board(sheet, path, routed=True)
+    text = path.read_text()
+    assert text.count("(segment ") == 15
+    assert '(layers "F.Cu" "B.Cu") (net 4)' in text
+    assert '(layer "F.Cu") (net 2)' in text
+
+
+@pytest.mark.parametrize("damage", ["crossing", "missing via", "via on pad"])
+def test_independent_check_blocks_bad_copper(tmp_path, monkeypatch, damage):
+    sheet = two_stage()
+    route = router.route_schematic(sheet)
+    if damage == "crossing":
+        other = replace(route.traces[0], net="N1")
+        route = replace(route, traces=route.traces+(other,))
+    elif damage == "missing via":
+        route = replace(route, vias=route.vias[1:])
+    else:
+        route = replace(route, vias=(replace(route.vias[0], centre=(7, 18.5)),))
+    router.route_schematic.cache_clear()
+    monkeypatch.setattr(router, "_route", lambda *args: route)
+    path = tmp_path / "invalid.kicad_pcb"
+    with pytest.raises(ValueError, match="clearance|loose end|incomplete"):
+        export_schematic_board(sheet, path, routed=True)
+    assert not path.exists()
+
+
+def test_route_follows_new_nets_and_rejects_open_pins():
+    sheet = two_stage().remove(("R1.2", "C1.1"))
+    with pytest.raises(ValueError, match="Connect"):
+        router.route_schematic(sheet)
+    changed = sheet.connect("J1.1", "C1.1")
+    assert router.route_schematic(changed) != router.route_schematic(two_stage())

@@ -1,11 +1,14 @@
 """Live PCB placement and package views for a passive drawing."""
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
+from math import dist
 from tkinter import ttk
 
 from pydantic import ValidationError
 
 from circuforge.domain.board_placement import courtyard, placed_pads
 from circuforge.domain.schematic import BOARD, Pose
+from circuforge.domain.schematic_router import route_schematic
 
 SCALE, MARGIN = 9, 15
 INK = "#132c3b"
@@ -16,7 +19,7 @@ def screen(x, y):
     return MARGIN + x*SCALE, MARGIN + y*SCALE
 
 
-def draw_board(canvas, sheet, nets, selected=None):
+def draw_board(canvas, sheet, nets, selected=None, route=None):
     canvas.delete("all")
     canvas.create_rectangle(MARGIN, MARGIN, *screen(WIDTH, HEIGHT), fill="#074e4c", outline="#69c8b7")
     for x in range(5, int(WIDTH), 5):
@@ -31,7 +34,7 @@ def draw_board(canvas, sheet, nets, selected=None):
         u, v = screen(x1, y1)
         tag = "part:" + part.ref
         active = part.ref == selected
-        canvas.create_rectangle(x, y, u, v, fill="#164341", tags=tag,
+        canvas.create_rectangle(x, y, u, v, fill="" if route else "#164341", tags=tag,
                                 outline="#ffe184" if active else "#b0d6cc", width=2 if active else 1)
         canvas.create_text((x+u)/2, y-10, text=part.ref, fill="white",
                            font=("Segoe UI", 10, "bold"), tags=tag)
@@ -45,12 +48,23 @@ def draw_board(canvas, sheet, nets, selected=None):
             if pad.drill_mm:
                 radius = pad.drill_mm*SCALE/2
                 canvas.create_oval(px-radius, py-radius, px+radius, py+radius, fill=INK, tags=tag)
+    if route:
+        for t in sorted(route.traces, key=lambda t: t.layer):
+            canvas.create_line(*screen(*t.start), *screen(*t.end), tags=("track", t.layer),
+                               width=t.width_mm*SCALE, capstyle="round",
+                               fill="#ffb060" if t.layer == "F.Cu" else "#72baff")
+        for via in route.vias:
+            x, y = screen(*via.centre)
+            r = via.diameter_mm*SCALE/2
+            canvas.create_oval(x-r, y-r, x+r, y+r, outline="#ffe699", fill=INK, width=2, tags="via")
+        canvas.tag_lower("track", "part:"+sheet.parts[0].ref)
+        return
     for a, b in sheet.wires:
         color = {"VIN": "#ffcf86", "VOUT": "#88ebff", "GND": "#a3ffb7"}.get(nets.get(a), "#f4b7ff")
         canvas.create_line(*pads[a], *pads[b], fill=color, dash=(5, 4), tags="airwire")
 
 
-def draw_assembly(axes, sheet, selected):
+def draw_assembly(axes, sheet, selected, route=None):
     from circuforge.desktop.board_preview import _draw_package, _FrontLabel, _prism, _ring
     from circuforge.desktop.package_mesh import BOARD_THICKNESS_MM, PIN_TOP
 
@@ -59,6 +73,17 @@ def draw_assembly(axes, sheet, selected):
     axes.set_axis_off()
     axes.set_proj_type("ortho")
     _prism(axes, (0, 0, WIDTH, HEIGHT), -BOARD_THICKNESS_MM, 0, "#21604b", substrate=True)
+    if route:
+        from circuforge.desktop.board_preview import _BackCopper, _trace_face, Poly3DCollection
+        for trace in route.traces:
+            back = trace.layer == "B.Cu"
+            collection = _BackCopper if back else Poly3DCollection
+            axes.add_collection3d(collection(
+                [_trace_face(trace)], facecolors="#72baff" if back else "#ffb060",
+                edgecolors="none", label=f"{trace.layer} {trace.net}"))
+        for via in route.vias:
+            for layer in ("F.Cu", "B.Cu"):
+                _ring(axes, via.centre, via.diameter_mm, via.drill_mm, layer, f"Via {layer} {via.net}")
     for part in sheet.parts:
         footprint = part.footprint
         _draw_package(axes, footprint, False, ref=part.ref)
@@ -86,6 +111,7 @@ class SheetBoard(ttk.Frame):
         super().__init__(window, padding=10)
         self.editor, self.window = editor, window
         self.drag = self.figure_canvas = None
+        self.job = None
         self.ref = tk.StringVar(self)
         self.status = tk.StringVar(self)
         self.x, self.y = tk.StringVar(self), tk.StringVar(self)
@@ -130,7 +156,11 @@ class SheetBoard(ttk.Frame):
         ttk.Separator(side).pack(fill="x", pady=8)
         ttk.Button(side, text="Save drawing…", command=editor.save).pack(fill="x")
         ttk.Button(side, text="Export KiCad PCB…", command=editor.export).pack(fill="x", pady=4)
-        ttk.Label(side, text="Drag to place · 0.1 mm snap\nDashed lines are airwires.\nNo routed copper.",
+        self.auto = ttk.Button(side, text="Autoroute", command=self.autoroute)
+        self.auto.pack(fill="x")
+        self.clear = ttk.Button(side, text="Clear copper", command=self.clear_route)
+        self.clear.pack(fill="x", pady=3)
+        ttk.Label(side, text="Orange front · Blue back\nEdits clear copper.\nJSON saves placement only.",
                   foreground="#40576c").pack(anchor="w", pady=6)
         ttk.Label(self, textvariable=self.status, width=1, padding=6).grid(
             row=1, column=0, columnspan=2, sticky="ew")
@@ -139,6 +169,37 @@ class SheetBoard(ttk.Frame):
     @property
     def part(self):
         return next(p for p in self.editor.sheet.parts if p.ref == self.ref.get())
+
+    def autoroute(self):
+        if self.job is not None:
+            return
+        sheet = self.editor.sheet
+        self.auto.configure(state="disabled")
+        self.status.set("Routing both layers…")
+        pool = ThreadPoolExecutor(max_workers=1)
+        self.job = pool.submit(route_schematic, sheet)
+        pool.shutdown(wait=False)
+        self.after(25, self.finish_route, sheet)
+
+    def finish_route(self, sheet):
+        if not self.job.done():
+            self.after(25, self.finish_route, sheet)
+            return
+        job, self.job = self.job, None
+        self.auto.configure(state="normal")
+        if self.editor.sheet != sheet:
+            return
+        try:
+            job.result()
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.editor.routed_sheet = sheet
+        self.editor.refresh()
+
+    def clear_route(self):
+        self.editor.routed_sheet = None
+        self.editor.refresh()
 
     def refresh(self):
         sheet = self.editor.sheet
@@ -164,7 +225,13 @@ class SheetBoard(ttk.Frame):
             self.status.set(str(exc))
         pins = "   ".join(nets.get(pin, "—") for pin in part.pins)
         self.info.configure(text=f"{part.value}\n{pins}")
-        draw_board(self.canvas, sheet, nets, self.ref.get())
+        route = route_schematic(sheet) if self.editor.routed_sheet == sheet else None
+        self.clear.configure(state="normal" if route else "disabled")
+        self.auto.configure(state="disabled" if route or self.job else "normal")
+        if route:
+            length = sum(dist(t.start, t.end) for t in route.traces)
+            self.status.set(f"Routed   ·   {len(route.traces)} segments   ·   {length:g} mm   ·   {len(route.vias)} vias")
+        draw_board(self.canvas, sheet, nets, self.ref.get(), route)
         if self.tabs.index("current") == 1:
             self.render()
 
@@ -183,7 +250,9 @@ class SheetBoard(ttk.Frame):
             ttk.Label(bar, text="   Drag to orbit · right-drag to zoom").pack(side="left")
             self.figure_canvas = EmbeddedFigureCanvas(fig, master=self.solid)
             self.figure_canvas.get_tk_widget().pack(fill="both", expand=True)
-        draw_assembly(self.axes, self.editor.sheet, self.ref.get())
+        sheet = self.editor.sheet
+        draw_assembly(self.axes, sheet, self.ref.get(),
+                      route_schematic(sheet) if self.editor.routed_sheet == sheet else None)
         self.figure_canvas.draw_idle()
 
     def view(self, angle):

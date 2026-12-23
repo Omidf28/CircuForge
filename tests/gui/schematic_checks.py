@@ -1,6 +1,8 @@
 """Exercise editor callbacks on withdrawn Tk widgets without OS input."""
 from types import SimpleNamespace
 import tkinter as tk
+import time
+from pathlib import Path
 
 import pytest
 
@@ -142,3 +144,43 @@ def test_linked_board_drag_rotate_and_render(editor, monkeypatch, tmp_path):
     assert "(at 44 17 -90)" in path.read_text()
     board.window.destroy()
     editor.refresh()
+
+
+def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
+    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+    window = tk.Toplevel(editor.window)
+    window.withdraw()
+    board = editor.board = ui.SheetBoard(window, editor)
+
+    def run():
+        board.auto.invoke()
+        deadline = time.monotonic()+8
+        while board.job is not None and time.monotonic() < deadline:
+            window.update()
+            time.sleep(.01)
+        assert editor.routed_sheet == editor.sheet, board.status.get()
+
+    run()
+    assert not board.canvas.find_withtag("airwire")
+    assert len(board.canvas.find_withtag("track")) == 15
+    assert len(board.canvas.find_withtag("via")) == 1
+    board.tabs.select(board.solid)
+    board.render()
+    board.view((-90, 90))
+    board.figure_canvas.draw()
+    assert not window.winfo_ismapped()
+    labels = {c.get_label() for c in board.axes.collections}
+    assert {"F.Cu N1", "B.Cu VOUT", "Via F.Cu VOUT", "Via B.Cu VOUT"} <= labels
+    path = tmp_path / "routed.kicad_pcb"
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
+    editor.export()
+    assert "(via " in path.read_text()
+    board.clear.invoke()
+    assert len(board.canvas.find_withtag("airwire")) == 7
+    run()
+    board.rotate()
+    assert editor.routed_sheet is None
+    assert not board.canvas.find_withtag("track")
+    path = tmp_path / "edited.kicad_pcb"
+    editor.export()
+    assert "(segment " not in path.read_text()

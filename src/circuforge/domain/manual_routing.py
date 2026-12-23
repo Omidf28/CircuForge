@@ -50,14 +50,16 @@ def _warning(label, gap, required):
     return ""
 
 
-def _boundary(layout, a, b, radius, clearance):
+def _boundary(size, layout, a, b, radius, clearance):
     # A centreline starting inside cannot leave a simple polygon without
     # intersecting an edge. Check the entire segment, even between grid points.
-    edge = min(segment_gap(a, b, p, q) for p, q in edges(layout.size.perimeter))
-    if not layout.size.contains((a[0]-radius, a[1]-radius, a[0]+radius, a[1]+radius)):
+    edge = min(segment_gap(a, b, p, q) for p, q in edges(size.perimeter))
+    if not size.contains((a[0]-radius, a[1]-radius, a[0]+radius, a[1]+radius)):
         return "Copper outside the board outline"
     if warning := _warning("Board edge", edge-radius, .5):
         return warning
+    if layout is None:
+        return ""
     for i, area in enumerate(layout.exclusions, 1):
         hole = i - len(layout.keepouts)
         label = f"H{hole} margin" if hole > 0 else f"Keep-out {i}"
@@ -70,40 +72,44 @@ def clearance_issue(layout: BoardLayout, copper: ManualCopper, rules: RoutingRul
     """Report the first conflict. Pad rectangles conservatively bound rounded corners."""
     if issues := geometry_issues(layout):
         return issues[0]
-    pads = pins(layout)
+    return check_spacing(layout.size, pins(layout), copper.tracks, copper.vias, rules, layout)
+
+
+def check_spacing(size, pads, tracks, vias, rules, layout=None):
+    """Continuous copper and edge checks, optionally including layout exclusions."""
     gap, half = rules.clearance_mm, rules.width_mm/2
     for name, pad in pads.items():
         corners = _corners(pad)
-        if not layout.size.contains((*corners[0], *corners[2]), .5):
+        if not size.contains((*corners[0], *corners[2]), .5):
             return f"Keep {name} at least 0.5 mm from the board edge."
-    for index, (_, centre) in enumerate(copper.vias):
+    for index, (_, centre) in enumerate(vias):
         if not rules.allow_via:
             return "The active profile does not allow a via."
         radius = rules.via_mm/2
-        for _, other in copper.vias[:index]:
+        for _, other in vias[:index]:
             if issue := _warning("Via to via", dist(centre, other)-rules.via_mm, gap):
                 return issue
-        if issue := _boundary(layout, centre, centre, radius, gap):
+        if issue := _boundary(size, layout, centre, centre, radius, gap):
             return issue
         for name, pad in pads.items():
             if issue := _warning(f"Via to {name}", _box_gap(centre, centre, _corners(pad))-radius, gap):
                 return issue
-    for i, track in enumerate(copper.tracks):
+    for i, track in enumerate(tracks):
         a, b = track.start, track.end
         if dist(a, b) < .001:
             return "Use distinct track endpoints at least 0.001 mm apart."
-        if issue := _boundary(layout, a, b, half, gap):
+        if issue := _boundary(size, layout, a, b, half, gap):
             return issue
         for name, pad in pads.items():
             if pad.net == track.net or (track.layer == "B.Cu" and not pad.drill_mm):
                 continue
             if issue := _warning(f"{track.net} to {name}", _box_gap(a, b, _corners(pad))-half, gap):
                 return issue
-        for net, centre in copper.vias:
+        for net, centre in vias:
             if net != track.net:
                 if issue := _warning(f"{track.net} to via", point_gap(centre, a, b)-half-rules.via_mm/2, gap):
                     return issue
-        for other in copper.tracks[:i]:
+        for other in tracks[:i]:
             if other.layer != track.layer:
                 continue
             if other.net == track.net:
@@ -123,17 +129,21 @@ def on_pad(point, pad):
 
 def net_issue(layout: BoardLayout, copper: ManualCopper, net: str) -> str:
     """Require one connected, terminated graph per net with explicit layer transitions."""
-    terminals = {key: p for key, p in pins(layout).items() if p.net == net}
+    return check_net(pins(layout), copper.tracks, copper.vias, net)
+
+
+def check_net(pads, tracks, vias, net):
+    terminals = {key: p for key, p in pads.items() if p.net == net}
     graph = defaultdict(set)
 
     def link(a, b):
         graph[a].add(b)
         graph[b].add(a)
 
-    for t in copper.tracks:
+    for t in tracks:
         if t.net == net:
             link((t.layer, t.start), (t.layer, t.end))
-    for via_net, centre in copper.vias:
+    for via_net, centre in vias:
         if via_net == net:
             link(("F.Cu", centre), ("B.Cu", centre))
     for node in list(graph):

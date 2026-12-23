@@ -1,7 +1,11 @@
 """Load the editable PCB through KiCad's native PCB API in the KiCad job."""
 import pytest
+import json
+import subprocess
+from pathlib import Path
 
-from circuforge.domain.schematic import Pose, two_stage
+from circuforge.domain.schematic import Pose, Schematic, two_stage
+from circuforge.domain.schematic_router import route_schematic
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -36,3 +40,31 @@ def test_editable_schematic_board(tmp_path):
         if not attempt:
             path = tmp_path / "reopened.kicad_pcb"
             pcbnew.SaveBoard(str(path), board)
+
+
+@pytest.mark.parametrize("case", ["spread", "compact", "rotated"])
+def test_native_routed_ladder(tmp_path, case):
+    pcbnew = pytest.importorskip("pcbnew")
+    sheet = two_stage()
+    if case == "compact":
+        sheet = Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json")
+    elif case == "rotated":
+        sheet = sheet.place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+    route = route_schematic(sheet)
+    path = tmp_path / "ladder.kicad_pcb"
+    export_schematic_board(sheet, path, routed=True)
+    board = pcbnew.LoadBoard(str(path))
+    tracks = list(board.GetTracks())
+    assert len(tracks) == len(route.traces)+len(route.vias)
+    assert {track.GetNetname() for track in tracks} == set(sheet.nets().values())
+    assert sum(isinstance(t, pcbnew.PCB_VIA) for t in tracks) == len(route.vias) > 0
+    for name in ("original", "reopened"):
+        if name == "reopened":
+            path = tmp_path / "saved.kicad_pcb"
+            pcbnew.SaveBoard(str(path), board)
+        report = tmp_path / (name+".json")
+        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all",
+                        "-o", str(report), str(path)], check=True, timeout=60)
+        data = json.loads(report.read_text("utf-8"))
+        assert not data["unconnected_items"]
+        assert not [v for v in data["violations"] if v["severity"] == "error"]
