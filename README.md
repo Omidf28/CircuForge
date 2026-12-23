@@ -12,12 +12,13 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.3 development desktop, use **Schematic… → Simulate AC** to
+In the 0.5.4 development desktop, use **Schematic… → Simulate AC** to
 measure a custom resistor and capacitor network with ngspice. Choose
-**PCB / 3D…** to move and rotate footprints, inspect the assembly and
-export an unrouted two-layer KiCad PCB. Start with the
-[two-stage filter](docs/SCHEMATIC.md). Routing and manufacturing tools
-still use the reference board.
+**PCB / 3D… → Autoroute** to connect the placed parts across two layers.
+Inspect copper and vias in **3D assembly**, then export an editable KiCad
+PCB. Try the [two-stage filter](docs/SCHEMATIC.md) or open its
+[routed board](examples/passive-routed.kicad_pcb). Manual copper editing
+and manufacturing tools still use the reference board.
 
 [Windows setup](docs/WINDOWS_QUICKSTART.md) · [Board tutorial](docs/BOARD_PLACEMENT.md) · [Simulation guide](docs/OPERATIONS.md) · [Roadmap](planning/roadmap.md)
 

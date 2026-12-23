@@ -85,6 +85,30 @@ Open drawings with explicit positions in 0.5.3 or newer. The KiCad PCB
 export uses the same anchors and transforms. The physical layout does
 not change the ideal AC model.
 
+## Route the board in 0.5.4
+
+1. Open [passive-placement.json](../examples/passive-placement.json).
+   Select **PCB / 3D… → Autoroute**. Wait for the length and via count.
+   The compact example has four nets, 15 segments totalling 86 mm and
+   one VOUT via at (32, 28) mm. The initial grid example has longer runs.
+2. Inspect the orange front tracks and blue back tracks. In **3D assembly**
+   use **Bottom** to follow VOUT from J1.2 to the via. Use **Top** to
+   follow the same connection to R2 and C2.
+3. Choose **Export KiCad PCB…** for the [routed result](../examples/passive-routed.kicad_pcb).
+   **Clear copper** restores airwires and placement-only export.
+   Changes to the drawing clear routing. JSON stores parts, placement
+   and wires. Run **Autoroute** again after reopening a drawing.
+
+The router grows each net on a 0.25 mm orthogonal grid with A* search.
+It penalizes turns and layer changes. Plated header pins connect both
+layers directly. Tracks use 0.25 mm width and clearance, with a 0.5 mm
+edge margin and 0.8 mm vias drilled to 0.4 mm. Each via must clear all
+pads. Separate geometric and connectivity checks reject collisions,
+open ends and disconnected branches before displaying or exporting copper.
+Search has a shared 350,000 expansion limit and can retry in reverse net
+order. A failure may mean a different placement is needed. Minimum length
+and minimum via count are not guaranteed.
+
 ## Build a high-pass network from scratch
 
 Click **New**. Select **Header**, then click an empty cell on the left.
@@ -112,8 +136,8 @@ p, n, u or m for capacitors. Values are transferred as KiCad labels.
 The editor checks for disconnected pins, shorted passives or ports,
 and isolated groups. The ideal simulation does not check part ratings,
 parasitics or tolerances. Only explicit pin pairs determine nets. Internal nets are
-named N1, N2 and so on. The PCB has no routed copper. Continue placement,
-routing and design-rule checks in KiCad.
+named N1, N2 and so on. Use KiCad for further editing and check your
+fabricator's design rules before manufacture.
 
 The JSON is a CircuForge drawing. The export does not include a linked
 KiCad schematic. Custom networks cannot be opened in the separate fixed

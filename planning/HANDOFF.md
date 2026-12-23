@@ -1,5 +1,46 @@
 # CircuForge — portable handoff
 
+## P8-C67 Two-layer routing for passive drawings — 2026-12-23
+
+The 0.5.4 preview at 9dad2cd adds **PCB / 3D… → Autoroute**.
+The [guide](../docs/SCHEMATIC.md) covers routing, rerouting after edits,
+and the [compact example](../examples/passive-routed.kicad_pcb).
+The router resolves actual pin nets, searches both faces and validates
+continuous spacing and electrical connectivity before returning a result.
+The worker discards results for changed sheets. JSON keeps placement only.
+Routed KiCad export uses the same validated result as the 2D and 3D views.
+
+Local checks passed 235 unit/integration tests and 59 withdrawn GUI checks.
+The tests injected overlapping copper, a missing via and a via on a pad.
+Each blocked export. No visible desktop session or native pixel QA was used.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+```
+
+The compact ladder routed 86 mm over 15 segments with a single VOUT via.
+Its sample matched a fresh export byte for byte. With the example's J1
+anchor, 16 of 64 quarter-turn combinations of J1, R2 and C2 overlapped
+R1 and were rejected. Moving J1 to X = 18 mm and repeating the Cartesian
+sweep produced 64 checked exports. The counts for zero through three vias
+were 17, 23, 3 and 21. This sweep used internal checks only.
+
+The [native KiCad job](https://github.com/Omidf28/CircuForge/actions/runs/51333565430)
+tested the original grid, compact layout and R2 at (42.125, 21.25) mm
+rotated 90°. Each had zero DRC errors and zero unconnected items before
+and after native save. Warnings were permitted. No manufacturing approval
+or optimality claim is implied.
+
+The Windows wheel job and [standalone CI](https://github.com/Omidf28/CircuForge/actions/runs/51333565556)
+passed. The [standalone procedure](../docs/WINDOWS_STANDALONE.md) used
+0.5.3 locally and 0.5.0 in CI. The receipts matched except for those
+baseline versions and Setup hashes. Both verified 20 segments and four
+vias for the rotated R2 fixture, measured 595.619866 Hz over 1,201 points
+and preserved the saved layout through upgrade and uninstall.
+Local unsigned Setup SHA-256 was
+`9156960fe2e7aa321c5d673b785c85e6ac787e7a7100c784e8a1f8630a472514`.
+
 ## P8-C66 Custom placement and 3D assembly — 2026-12-22
 
 The 0.5.3 preview at 225bd5e replaces the static schematic board snapshot

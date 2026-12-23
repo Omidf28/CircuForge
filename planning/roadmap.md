@@ -2770,6 +2770,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 225bd5e, 156 unit/integration and 58 withdrawn checks passed. Verified 704 pad transforms. Native KiCad and wheel run 51074741008 and standalone run 51074740950 passed. Custom boards remain unrouted.
 
+#### P8-C67 · Codex · Autoroute custom passive boards on two copper layers
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Route resolved pad nets with obstacle avoidance and plated vias, validate continuity and clearance, display both layers in 3D and export editable copper.
+
+**Deliverable:** Desktop Autoroute and Clear copper controls, routed KiCad ladder and 0.5.4 Windows preview.
+
+**Acceptance:** Reject collisions and opens, verify the two-stage ladder before and after native KiCad save and check packaged 3D copper and upgrade.
+
+**Depends on:** P8-C66
+
+**Evidence:** At 9dad2cd, 235 unit/integration and 59 withdrawn checks passed. KiCad job 51333565430 checked three routed placements twice with no DRC errors or open connections. Local 0.5.3 upgrade preserved layout. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
