@@ -61,6 +61,37 @@ def shortcuts(a: Point, b: Point):
     yield (a, (b[0] - x, b[1] - y), b)
 
 
+def bevel_corners(traces: tuple[Trace, ...], pads: list[Pad], vias: tuple[Via, ...],
+                  terminals: set[Point], clearance: float, *, step: float) -> tuple[Trace, ...]:
+    """Clip right-angle turns without removing a pad, via or branch endpoint."""
+    degree = Counter((t.net, t.layer, p) for t in traces for p in (t.start, t.end))
+    fixed = terminals.union(v.centre for v in vias)
+    result = list(traces)
+    # Walk backwards so inserting a new bevel leaves earlier indices intact.
+    for i in range(len(result)-2, -1, -1):
+        a, b = result[i:i+2]
+        p = a.end
+        if (p != b.start or (a.net, a.layer) != (b.net, b.layer)
+                or p in fixed or degree[a.net, a.layer, p] != 2):
+            continue
+        dx, dy = a.start[0]-p[0], a.start[1]-p[1]
+        ux, uy = b.end[0]-p[0], b.end[1]-p[1]
+        if dx*ux + dy*uy != 0:
+            continue
+        # The incident arms are axial or diagonal. Equal grid offsets thus
+        # produce another legal 45-degree or axial edge. Leave both arms intact.
+        reach = min(max(abs(dx), abs(dy)), max(abs(ux), abs(uy)))
+        for count in range(min(4, int(reach/step)-1), 0, -1):
+            cut = count*step
+            start = (p[0]+(copysign(cut, dx) if dx else 0), p[1]+(copysign(cut, dy) if dy else 0))
+            end = (p[0]+(copysign(cut, ux) if ux else 0), p[1]+(copysign(cut, uy) if uy else 0))
+            bevel = replace(a, start=start, end=end, key=f"bevel:{a.layer}:{a.net}:{start}:{end}")
+            if _clear(bevel, result[:i]+result[i+2:], pads, vias, clearance):
+                result[i:i+2] = replace(a, end=start), bevel, replace(b, start=end)
+                break
+    return tuple(result)
+
+
 def shorten_traces(traces: tuple[Trace, ...], pads: list[Pad], vias: tuple[Via, ...],
                    terminals: set[Point], clearance: float, keepouts: tuple[Keepout, ...] = (),
                    size: BoardSize | None = None) -> tuple[Trace, ...]:

@@ -20,7 +20,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
     from circuforge.domain.schematic import Pose, two_stage
-    from circuforge.domain.schematic_router import route_schematic
+    from circuforge.domain.schematic_router import length_mm, route_schematic
     from circuforge.desktop.schematic_board import draw_assembly
     from circuforge.synthesis.kicad_board import export_schematic_board
     from matplotlib.figure import Figure
@@ -83,7 +83,9 @@ def smoke_test(archive: Path) -> dict:
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages,
-            "copper": {"segments": len(route.traces), "vias": len(route.vias)},
+            "copper": {"segments": len(route.traces), "vias": len(route.vias),
+                       "length_mm": round(length_mm(route), 6), "diagonals": route.diagonals,
+                       "orthogonal_mm": route.original_mm, "orthogonal_vias": route.original_vias},
             "methods": methods, "fabrication": hashlib.sha256(archive.read_bytes()).hexdigest()}
 
 

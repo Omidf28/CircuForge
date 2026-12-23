@@ -1,6 +1,7 @@
 """Load the editable PCB through KiCad's native PCB API in the KiCad job."""
 import pytest
 import json
+from math import dist, fsum
 import subprocess
 from pathlib import Path
 
@@ -57,11 +58,28 @@ def test_native_routed_ladder(tmp_path, case):
     tracks = list(board.GetTracks())
     assert len(tracks) == len(route.traces)+len(route.vias)
     assert {track.GetNetname() for track in tracks} == set(sheet.nets().values())
-    assert sum(isinstance(t, pcbnew.PCB_VIA) for t in tracks) == len(route.vias) > 0
+    expected = {"compact": (82.183766, 0, 8), "spread": (219.617532, 0, 10),
+                "rotated": (183.195959, 1, 11)}[case]
     for name in ("original", "reopened"):
         if name == "reopened":
             path = tmp_path / "saved.kicad_pcb"
             pcbnew.SaveBoard(str(path), board)
+            board = pcbnew.LoadBoard(str(path))
+        lines = []
+        vias = 0
+        diagonals = 0
+        for track in board.GetTracks():
+            if isinstance(track, pcbnew.PCB_VIA):
+                vias += 1
+                assert track.GetNetname() == "VOUT"
+                continue
+            a, b = track.GetStart(), track.GetEnd()
+            dx, dy = abs(a.x-b.x), abs(a.y-b.y)
+            assert max(dx, dy) and (dx == dy or min(dx, dy) == 0)
+            diagonals += int(dx == dy)
+            lines.append(dist((a.x, a.y), (b.x, b.y))/1_000_000)
+        assert fsum(lines) == pytest.approx(expected[0], abs=1e-6)
+        assert (vias, diagonals) == expected[1:]
         report = tmp_path / (name+".json")
         subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all",
                         "-o", str(report), str(path)], check=True, timeout=60)

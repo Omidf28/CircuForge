@@ -121,8 +121,11 @@ def _segments(net: str, paths: list[list[Cell]], width: float) -> list[Trace]:
     for path in paths:
         start = path[0]
         for i, end in enumerate(path[1:], 1):
-            if end not in junctions and (path[i - 1][0] == path[i + 1][0] or path[i - 1][1] == path[i + 1][1]):
-                continue
+            if end not in junctions:
+                # Grid paths have unit steps, including 45-degree moves.
+                a, b = path[i-1], path[i+1]
+                if (a[0]+b[0], a[1]+b[1]) == (2*end[0], 2*end[1]):
+                    continue
             traces.append(Trace(f"auto:{net}:{start}:{end}", net,
                                 (start[0] * _STEP, start[1] * _STEP),
                                 (end[0] * _STEP, end[1] * _STEP), width))

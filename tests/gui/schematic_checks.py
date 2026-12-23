@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from circuforge.desktop import schematic_editor as ui
-from circuforge.domain.schematic import Schematic, two_stage
+from circuforge.domain.schematic import Pose, Schematic, two_stage
 
 
 @pytest.fixture
@@ -162,7 +162,16 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
 
     run()
     assert not board.canvas.find_withtag("airwire")
-    assert len(board.canvas.find_withtag("track")) == 15
+    assert len(board.canvas.find_withtag("track")) == 14
+    assert not board.canvas.find_withtag("via")
+    assert "82.18 mm" in board.status.get() and "86.00 mm" in board.status.get()
+    assert "8 of 14 segments at 45°" in board.status.get()
+    path = tmp_path / "compact.kicad_pcb"
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
+    editor.export()
+    assert "(via " not in path.read_text()
+    editor.replace(two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90)))
+    run()
     assert len(board.canvas.find_withtag("via")) == 1
     board.tabs.select(board.solid)
     board.render()
@@ -184,3 +193,16 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
     path = tmp_path / "edited.kicad_pcb"
     editor.export()
     assert "(segment " not in path.read_text()
+
+
+def test_close_cancels_pending_route_callback(editor):
+    window = tk.Toplevel(editor.window)
+    window.withdraw()
+    board = editor.board = ui.SheetBoard(window, editor)
+    board.auto.invoke()
+    timer = board.route_timer
+    assert timer in editor.tk.call("after", "info")
+    window.destroy()
+    assert timer not in editor.tk.call("after", "info")
+    board.job.result(timeout=8)
+    assert editor.routed_sheet is None

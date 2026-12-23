@@ -120,7 +120,8 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             results[phase] = result["cutoff_hz"]
             if not baseline:
                 validate_methods(result["methods"], source)
-                if result["copper"] != {"segments": 20, "vias": 4}:
+                if result["copper"] != {"segments": 22, "vias": 1, "length_mm": 183.195959,
+                                        "diagonals": 11, "orthogonal_mm": 211.25, "orthogonal_vias": 4}:
                     raise ValueError("Unexpected two-layer routing for rotated R2")
                 if result["assembly"] != [f"{ref} package" for ref in ("C1", "C2", "J1", "R1", "R2")]:
                     raise ValueError("Incomplete 3D assembly")

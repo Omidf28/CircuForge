@@ -1,14 +1,14 @@
 """Live PCB placement and package views for a passive drawing."""
+import gc
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
-from math import dist
 from tkinter import ttk
 
 from pydantic import ValidationError
 
 from circuforge.domain.board_placement import courtyard, placed_pads
 from circuforge.domain.schematic import BOARD, Pose
-from circuforge.domain.schematic_router import route_schematic
+from circuforge.domain.schematic_router import length_mm, route_schematic
 
 SCALE, MARGIN = 9, 15
 INK = "#132c3b"
@@ -112,6 +112,7 @@ class SheetBoard(ttk.Frame):
         self.editor, self.window = editor, window
         self.drag = self.figure_canvas = None
         self.job = None
+        self.route_timer = None
         self.ref = tk.StringVar(self)
         self.status = tk.StringVar(self)
         self.x, self.y = tk.StringVar(self), tk.StringVar(self)
@@ -156,7 +157,7 @@ class SheetBoard(ttk.Frame):
         ttk.Separator(side).pack(fill="x", pady=8)
         ttk.Button(side, text="Save drawing…", command=editor.save).pack(fill="x")
         ttk.Button(side, text="Export KiCad PCB…", command=editor.export).pack(fill="x", pady=4)
-        self.auto = ttk.Button(side, text="Autoroute", command=self.autoroute)
+        self.auto = ttk.Button(side, text="Autoroute · 45°", command=self.autoroute)
         self.auto.pack(fill="x")
         self.clear = ttk.Button(side, text="Clear copper", command=self.clear_route)
         self.clear.pack(fill="x", pady=3)
@@ -175,16 +176,20 @@ class SheetBoard(ttk.Frame):
             return
         sheet = self.editor.sheet
         self.auto.configure(state="disabled")
-        self.status.set("Routing both layers…")
+        self.status.set("Comparing copper length and vias across both layers…")
+        # A search allocates many nodes. Finalize unreachable Tk objects from
+        # earlier windows on the UI thread before those allocations trigger GC.
+        gc.collect()
         pool = ThreadPoolExecutor(max_workers=1)
         self.job = pool.submit(route_schematic, sheet)
         pool.shutdown(wait=False)
-        self.after(25, self.finish_route, sheet)
+        self.route_timer = self.after(25, self.finish_route, sheet)
 
     def finish_route(self, sheet):
         if not self.job.done():
-            self.after(25, self.finish_route, sheet)
+            self.route_timer = self.after(25, self.finish_route, sheet)
             return
+        self.route_timer = None
         job, self.job = self.job, None
         self.auto.configure(state="normal")
         if self.editor.sheet != sheet:
@@ -229,8 +234,11 @@ class SheetBoard(ttk.Frame):
         self.clear.configure(state="normal" if route else "disabled")
         self.auto.configure(state="disabled" if route or self.job else "normal")
         if route:
-            length = sum(dist(t.start, t.end) for t in route.traces)
-            self.status.set(f"Routed   ·   {len(route.traces)} segments   ·   {length:g} mm   ·   {len(route.vias)} vias")
+            summary = (f"Routed   ·   {length_mm(route):.2f} mm   ·   Vias: {len(route.vias)}"
+                       f"   ·   {route.diagonals} of {len(route.traces)} segments at 45°")
+            if route.original_mm is not None:
+                summary += f"   |   Orthogonal: {route.original_mm:.2f} mm, vias: {route.original_vias}"
+            self.status.set(summary)
         draw_board(self.canvas, sheet, nets, self.ref.get(), route)
         if self.tabs.index("current") == 1:
             self.render()
@@ -329,6 +337,9 @@ class SheetBoard(ttk.Frame):
         self.editor.change(lambda: updated, select=self.ref.get())
 
     def destroy(self):
+        if self.route_timer is not None:
+            self.after_cancel(self.route_timer)
+            self.route_timer = None
         if self.figure_canvas is not None:
             self.figure_canvas._cancel_pending_draw(None)
         super().destroy()

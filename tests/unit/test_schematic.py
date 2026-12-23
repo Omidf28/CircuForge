@@ -1,4 +1,5 @@
 import re
+from math import dist, fsum
 from dataclasses import replace
 from pathlib import Path
 
@@ -125,37 +126,100 @@ def test_board_carries_edits_and_is_deterministic(tmp_path):
     assert other.read_bytes() == path.read_bytes()
 
 
-def test_two_layer_crossing_is_repeatable(tmp_path):
+def test_diagonal_routing_is_repeatable(tmp_path):
     sheet = Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json")
     route = router.route_schematic(sheet)
-    assert len(route.vias) == 1 and route.vias[0].net == "VOUT"
+    assert not route.vias and all(t.layer == "F.Cu" for t in route.traces)
     assert {t.net for t in route.traces} == {"VIN", "VOUT", "N1", "GND"}
-    assert len(route.traces) == len({t.key for t in route.traces}) == 15
+    assert len(route.traces) == len({t.key for t in route.traces}) == 14
     shuffled = Schematic(parts=sheet.parts[::-1], wires=sheet.wires[::-1])
     assert router.route_schematic(shuffled) == route
     path = tmp_path / "crossing.kicad_pcb"
     export_schematic_board(sheet, path, routed=True)
     text = path.read_text()
-    assert text.count("(segment ") == 15
-    assert '(layers "F.Cu" "B.Cu") (net 4)' in text
+    assert text.count("(segment ") == 14
+    assert "(via " not in text
     assert '(layer "F.Cu") (net 2)' in text
+    assert text == (Path(__file__).parents[2] / "examples/passive-routed.kicad_pcb").read_text()
 
 
-@pytest.mark.parametrize("damage", ["crossing", "missing via", "via on pad"])
+def rotated_ladder():
+    return two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+
+
+@pytest.mark.parametrize("sheet,baseline,expected", [
+    (two_stage(), (243.25, 5), (219.617532, 0, 10)),
+    (Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"),
+     (86.0, 1), (82.183766, 0, 8)),
+    (rotated_ladder(), (211.25, 4), (183.195959, 1, 11)),
+])
+def test_ladder_shorter_and_fewer_vias(sheet, baseline, expected):
+    route = router.route_schematic(sheet)
+    assert (route.original_mm, route.original_vias) == baseline
+    length = fsum(dist(t.start, t.end) for t in route.traces)
+    assert length < baseline[0] and len(route.vias) < baseline[1]
+    assert length == pytest.approx(expected[0], abs=1e-6)
+    assert (len(route.vias), route.diagonals) == expected[1:]
+    for t in route.traces:
+        dx, dy = (abs(a-b) for a, b in zip(t.start, t.end))
+        assert max(dx, dy) > 0 and (dx == dy or min(dx, dy) == 0)
+
+
+def test_diagonal_cannot_clip_blocked_corner():
+    start, goal = (10, 10, 0), (11, 11, 0)
+    path = router._connect({start}, {goal}, [{(11, 10)}, set()], set(), [10], router._FRONT)
+    assert path == [start, (10, 11, 0), goal]
+
+
+def test_optional_search_failure_keeps_checked_route(monkeypatch):
+    original = router._route
+
+    def limited(pads, order, budget, search):
+        if search.diagonal:
+            budget[0] = 0
+            raise ValueError("Limit")
+        return original(pads, order, budget, search)
+
+    monkeypatch.setattr(router, "_route", limited)
+    sheet = two_stage().edit("R1", value="3k")
+    route = router.route_schematic(sheet)
+    assert router.length_mm(route) <= route.original_mm
+    assert len(route.vias) == route.original_vias == 5
+
+
+def test_bevel_preserves_junctions_and_clips_free_corner():
+    from circuforge.domain.board_routing import Trace
+    from circuforge.domain.trace_shortcuts import bevel_corners
+    first = Trace("a", "N1", (5, 5), (5, 10))
+    second = Trace("b", "N1", (5, 10), (10, 10))
+    branch = Trace("c", "N1", (5, 10), (5, 15))
+    for arms, fixed in [((first, second, branch), set()), ((first, second), {first.end})]:
+        assert bevel_corners(arms, [], (), fixed, .25, step=.25) == arms
+    result = bevel_corners((first, second), [], (), set(), .25, step=.25)
+    assert [(t.start, t.end) for t in result] == [
+        ((5, 5), (5, 9)), ((5, 9), (6, 10)), ((6, 10), (10, 10))]
+
+
+@pytest.mark.parametrize("damage", ["crossing", "missing via", "via on pad", "bad angle"])
 def test_independent_check_blocks_bad_copper(tmp_path, monkeypatch, damage):
-    sheet = two_stage()
+    sheet = rotated_ladder()
     route = router.route_schematic(sheet)
     if damage == "crossing":
-        other = replace(route.traces[0], net="N1")
+        t = next(t for t in route.traces if t.net != "VIN"
+                 and abs(t.start[0]-t.end[0]) == abs(t.start[1]-t.end[1]) > 4)
+        x, y = ((a+b)/2 for a, b in zip(t.start, t.end))
+        other = replace(t, net="VIN", start=(x-1, y), end=(x+1, y))
         route = replace(route, traces=route.traces+(other,))
     elif damage == "missing via":
         route = replace(route, vias=route.vias[1:])
+    elif damage == "bad angle":
+        route = replace(route, traces=(replace(route.traces[0], end=(11, 12.25)),)+route.traces[1:])
     else:
         route = replace(route, vias=(replace(route.vias[0], centre=(7, 18.5)),))
     router.route_schematic.cache_clear()
     monkeypatch.setattr(router, "_route", lambda *args: route)
     path = tmp_path / "invalid.kicad_pcb"
-    with pytest.raises(ValueError, match="clearance|loose end|incomplete"):
+    with pytest.raises(ValueError, match="clearance|loose end|incomplete|45 degrees"):
         export_schematic_board(sheet, path, routed=True)
     assert not path.exists()
 

@@ -1,4 +1,4 @@
-# CircuForge 0.5.4 Windows build
+# CircuForge 0.5.5 Windows build
 
 Extract the ZIP and open PowerShell in the extracted folder. Use Python 3.12
 with Tk support for the desktop.
@@ -14,10 +14,10 @@ $wheel = Get-Item -Path './circuforge-*-py3-none-any.whl'
 
 To upgrade from an earlier build, close CircuForge and use the Python executable
 from the existing environment. Run these commands from the extracted
-0.5.4 folder with `$cfPython` pointing to that executable.
+0.5.5 folder with `$cfPython` pointing to that executable.
 
 ```powershell
-$wheel = Get-Item -Path './circuforge-0.5.4-py3-none-any.whl'
+$wheel = Get-Item -Path './circuforge-0.5.5-py3-none-any.whl'
 & $cfPython -m pip install --upgrade "$($wheel.FullName)[gui]"
 & $cfPython -m pip check
 & $cfPython -m circuforge.desktop
