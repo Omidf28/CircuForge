@@ -1,5 +1,68 @@
 # CircuForge — portable handoff
 
+## P8-C68 Shorter 45° routes for passive boards — 2026-12-23
+
+The 0.5.5 preview at 86ab2f0 compares each drawing against the orthogonal
+router before selecting copper. See [placement results and usage](../docs/SCHEMATIC.md#route-the-board-in-055).
+The [current compact PCB](../examples/passive-routed.kicad_pcb) matches a
+fresh routed export. The [prior PCB](https://github.com/Omidf28/CircuForge/blob/45dd571/examples/passive-routed.kicad_pcb)
+remains available for comparison. No change to placement, netlist or
+clearance was needed. The score charges 6 mm per via and both length and
+via count are bounded by the valid orthogonal result when available.
+Search remains heuristic. Board manufacturing checks remain out of scope.
+
+The following local commands passed 344, 68 and 60 tests respectively.
+The last command runs only withdrawn widgets. Earlier grouped execution
+exposed Tk finalizers on the worker during a search. The UI now collects
+stale objects before starting the thread and cancels pending polling on
+close. The rerun promoted unraisable exceptions to errors.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py
+python -m pytest -q -p no:cacheprovider tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+```
+
+An additional local sweep measured all 64 quarter-turn triples of J1, R2
+and C2 on the compact board with J1 at X = 18 mm. The control reproduced
+the per-case lengths and via counts recorded at 45dd571 before editing.
+All 64 lengths decreased, from 6,997.25 to 6,295.01 mm in total. Via count
+decreased in 35 cases and stayed equal in 29, from 92 to 32 in total.
+This sweep used the internal geometry and connectivity checks. To repeat
+from the project root in the installed environment, run the following Python.
+
+```python
+from itertools import product
+from pathlib import Path
+from circuforge.domain.schematic import Pose, Schematic
+from circuforge.domain.schematic_router import length_mm, route_schematic
+
+base = Schematic.load(Path("examples/passive-placement.json"))
+for angles in product((0, 90, 180, 270), repeat=3):
+    sheet = base
+    for ref, angle in zip(("J1", "R2", "C2"), angles, strict=True):
+        x, y = next(p.position_mm for p in sheet.parts if p.ref == ref)
+        sheet = sheet.place(ref, Pose(x_mm=18 if ref == "J1" else x, y_mm=y, rotation_deg=angle))
+    result = route_schematic(sheet)
+    assert length_mm(result) < result.original_mm and len(result.vias) <= result.original_vias
+    print(angles, result.original_mm, length_mm(result), result.original_vias, len(result.vias))
+```
+
+[KiCad and Windows wheel CI](https://github.com/Omidf28/CircuForge/actions/runs/51336277737)
+passed. KiCad 9 measured the exported segments and via counts for the
+compact, default and rotated R2 ladders before and after native save.
+All six DRC checks had zero errors and zero open connections. Warnings
+were allowed. These checks do not certify a board for manufacture.
+
+[Standalone CI](https://github.com/Omidf28/CircuForge/actions/runs/51336277766)
+and the [local installer procedure](../docs/WINDOWS_STANDALONE.md) passed.
+The local upgrade used 0.5.4, CI used 0.5.0. The downloaded and local
+receipts matched apart from baseline versions and installer hashes.
+The rotated fixture measured 183.195959 mm, 11 diagonals and one via.
+The bundled ngspice analysis measured 595.619866 Hz over 1,201 points.
+The saved layout survived upgrade and removal. The local unsigned Setup
+SHA-256 was `1ac21d77f333c636e438c591b3fe57e89596ebc73753973fca0eeafc6cf6c23f`.
+
 ## P8-C67 Two-layer routing for passive drawings — 2026-12-23
 
 The 0.5.4 preview at 9dad2cd adds **PCB / 3D… → Autoroute**.

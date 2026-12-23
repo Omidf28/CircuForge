@@ -85,29 +85,50 @@ Open drawings with explicit positions in 0.5.3 or newer. The KiCad PCB
 export uses the same anchors and transforms. The physical layout does
 not change the ideal AC model.
 
-## Route the board in 0.5.4
+## Route the board in 0.5.5
 
 1. Open [passive-placement.json](../examples/passive-placement.json).
-   Select **PCB / 3D… → Autoroute**. Wait for the length and via count.
-   The compact example has four nets, 15 segments totalling 86 mm and
-   one VOUT via at (32, 28) mm. The initial grid example has longer runs.
-2. Inspect the orange front tracks and blue back tracks. In **3D assembly**
-   use **Bottom** to follow VOUT from J1.2 to the via. Use **Top** to
-   follow the same connection to R2 and C2.
+   Select **PCB / 3D… → Autoroute · 45°**. The status line shows the
+   selected length, via count and number of diagonal segments. When the
+   orthogonal search succeeds, its length and via count appear alongside.
+2. In **3D assembly → Top**, follow the orange VOUT connection from J1.2
+   between the pads of C1 to R2 and C2. All 14 segments fit on the front.
+   **Bottom** shows the plated header pads. To see a back trace, start
+   from **Example**, set R2 to X = 42.125 and Y = 21.25 mm, apply the
+   position, rotate R2 clockwise 90° and rerun routing. The blue VOUT
+   trace connects the header to a via at (40.75, 21.25) mm.
 3. Choose **Export KiCad PCB…** for the [routed result](../examples/passive-routed.kicad_pcb).
    **Clear copper** restores airwires and placement-only export.
    Changes to the drawing clear routing. JSON stores parts, placement
    and wires. Run **Autoroute** again after reopening a drawing.
 
-The router grows each net on a 0.25 mm orthogonal grid with A* search.
-It penalizes turns and layer changes. Plated header pins connect both
+### Same circuit, three placements
+
+| Placement | Orthogonal length | Selected length | Vias before → after | 45° segments |
+| --- | ---: | ---: | ---: | ---: |
+| Compact drawing | 86.00 mm | 82.18 mm | 1 → 0 | 8 of 14 |
+| Default grid | 243.25 mm | 219.62 mm | 5 → 0 | 10 of 22 |
+| Default with R2 moved and rotated | 211.25 mm | 183.20 mm | 4 → 1 | 11 of 22 |
+
+Lengths sum the copper centrelines on both faces and exclude vertical
+via barrels. Positions, pin connections and design rules stay fixed.
+The router first tries the 0.5.4 orthogonal search. It then tries
+eight-direction A* on the same 0.25 mm grid with different net and pad
+orders, including passes without layer changes. Diagonals must clear
+both neighbouring cells. Shortcuts and bevels preserve pads, branches
+and vias. Each complete candidate is checked for spacing and connectivity.
+
+With a valid orthogonal route, a replacement must fit within **both**
+its copper length and via count. The score adds 6 mm per via to the
+actual length to discourage extra holes. This is a search preference.
+The displayed length excludes the penalty. Plated header pins connect both
 layers directly. Tracks use 0.25 mm width and clearance, with a 0.5 mm
 edge margin and 0.8 mm vias drilled to 0.4 mm. Each via must clear all
 pads. Separate geometric and connectivity checks reject collisions,
 open ends and disconnected branches before displaying or exporting copper.
-Search has a shared 350,000 expansion limit and can retry in reverse net
-order. A failure may mean a different placement is needed. Minimum length
-and minimum via count are not guaranteed.
+All attempts share 350,000 node expansions. If the budget runs out, the
+best complete checked route is retained. If none exists, try a different
+placement. The search cannot guarantee a global minimum.
 
 ## Build a high-pass network from scratch
 

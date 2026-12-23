@@ -2784,6 +2784,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 9dad2cd, 235 unit/integration and 59 withdrawn checks passed. KiCad job 51333565430 checked three routed placements twice with no DRC errors or open connections. Local 0.5.3 upgrade preserved layout. See planning/HANDOFF.md.
 
+#### P8-C68 · Codex · Optimize passive PCB copper length and via count with 45-degree routing
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Compare bounded eight-direction searches and safe corner shortcuts against orthogonal routes at the same placement and clearance.
+
+**Deliverable:** Desktop comparison, editable compact KiCad example and 0.5.5 Windows preview.
+
+**Acceptance:** Reduce length and vias on all three ladder fixtures. Verify geometry and DRC in KiCad before and after save, preserve connectivity and check the installed build.
+
+**Depends on:** P8-C67
+
+**Evidence:** At 86ab2f0, 412 unit/integration and 60 withdrawn checks passed. KiCad job 51336277737 verified three boards twice. The compact board used 82.18 mm and zero vias. Local 0.5.4 upgrade preserved layout. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
