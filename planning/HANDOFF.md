@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## P8-C70 Custom board fabrication — 2026-12-26
+
+The 0.5.7 preview at 2785bd0 provides a [Gerber / DFM tab](../docs/SCHEMATIC.md#export-fabrication-files-in-057)
+for routed passive schematics. It reuses the RC artwork writer and viewer.
+The assembly records use actual references, values, footprints and angles.
+Local checks block invalid geometry and archive creation is exclusive.
+Externally opened artwork stays read-only. Changing routing settings or
+editing the drawing invalidates the current preview before export.
+
+The following commands passed 442 unit/integration and 63 withdrawn widget
+tests. No visible desktop QA or fabricator approval is claimed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+```
+
+The [KiCad job](https://github.com/Omidf28/CircuForge/actions/runs/51953458734)
+reported 105 project tests without skips or failures. Native tests
+compared copper endpoints, widths and layers, drill locations and sizes,
+component values, centroids and angles for two 500 mA stitched ladders.
+The compact drawing used the original values. The second used R2 at
+(42.125, 21.25) mm rotated 90°, R2 = 4.7 kΩ and C2 = 47 nF. Both
+downloaded ZIPs matched local files byte for byte.
+
+| Fixture | SHA-256 |
+| --- | --- |
+| Compact | `632dbd782eb41547d4985bfbf69a9aa1f49b02d42b03a0a77fcd6d6477ebf6c8` |
+| Edited | `c21d96c1e659d9a528f6ab2d17778dd643a949a0c178c842554de86fe23b5e43` |
+
+The 64 quarter-turn combinations described under P8-C69 were exported
+locally and reopened. Each had seven readable layers, matching trace
+geometry, drill counts, BOM values and angles, with 11 passing checks.
+An additional high-pass drawing and ten-resistor divider exercised
+other wiring and a two-digit part reference.
+
+The wheel and [standalone Windows checks](https://github.com/Omidf28/CircuForge/actions/runs/51953458777)
+passed. Local upgrade testing started with 0.5.6 and CI with 0.5.0.
+The installed application exported the reference board and the rotated
+ladder with its original values. Every ZIP member matched the source
+implementation. Both receipts agreed except for the baseline version
+and Setup hash. The saved layout survived upgrade and uninstall.
+Local unsigned 0.5.7 Setup SHA-256 was
+`c1ca75a06dd040a9dcd34fff6110aea1f314a85252f8dfec23adb88c5d8edf2a`.
+
 ## P8-C69 Ground planes and current presets — 2026-12-26
 
 The 0.5.6 preview at cd6a4d9 adds optional connected rear ground copper

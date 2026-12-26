@@ -170,6 +170,44 @@ are session settings. They survive closing and reopening the PCB window.
 Changing one clears the current copper. Save an editable PCB to preserve
 the result. Drawing JSON retains the schematic and placement only.
 
+## Export fabrication files in 0.5.7
+
+1. Open [the compact example](../examples/passive-placement.json) and
+   choose **PCB / 3D…**. To reproduce the stitched sample, enable both
+   ground options and enter 500 in the port preset.
+2. Run **Autoroute · 45°**, then open **Gerber / DFM**. Toggle individual
+   copper, mask, paste, silkscreen and outline layers. The viewer reads
+   the generated Gerber commands. Both faces use the same top view.
+3. Review the local checks. A failed check blocks ZIP export. If you
+   open an existing ZIP or GBR, select **Current board** to return to
+   live results. Drawing and routing edits require a new route.
+4. Select **Export fabrication ZIP…** and choose a new filename.
+   Keep the drawing and editable KiCad PCB separately. Changes made
+   externally in KiCad are outside this export.
+
+| Files in the compact ZIP | Contents |
+| --- | --- |
+| `rc-F.Cu.gbr`, `rc-B.Cu.gbr` | Tracks at their actual widths, pads, via lands and the optional connected ground pour |
+| `rc-F.Mask.gbr`, `rc-B.Mask.gbr` | Pad openings at nominal size with vias tented on both faces |
+| `rc-F.Paste.gbr` | Paste for the eight surface-mount pads only |
+| `rc-F.SilkS.gbr`, `rc-Edge.Cuts.gbr` | Part references where space permits and the 70 × 56 mm perimeter |
+| `rc-PTH.drl` | Metric Excellon with three 1 mm header holes and three 0.4 mm via drills |
+| `BOM.csv`, `PickPlace.csv` | One row per actual component, including the through-hole header |
+| `DFM.csv` | Eleven local checks with the ground plane enabled, ten without it |
+
+Gerber coordinates use millimetres at 4.6 precision. Artwork, drills and
+placement use the board's top-left origin with negative Y below it.
+Placement uses the pad centroid, counterclockwise degrees from library
+orientation and the top side. J1 uses its middle pin for the centroid.
+Check the assembly service's origin, rotation and through-hole conventions.
+The exporter omits the silk file if no reference fits.
+
+Checks cover connectivity, route geometry, pad spacing, width, clearance
+setting, rings, drills, hole wall gaps, edge distance, mask webs and
+optional plane area. A pass applies to the local profile. Confirm the
+fabricator's stackup, mask, paste and drill requirements independently.
+The BOM has no supplier part numbers or component ratings.
+
 ## Build a high-pass network from scratch
 
 Click **New**. Select **Header**, then click an empty cell on the left.

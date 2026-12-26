@@ -2812,6 +2812,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At cd6a4d9, 439 unit/integration and 62 withdrawn tests passed. KiCad run 51952275257 verified two stitched placements before and after refill. All 64 local rotations had two ground stitches. The 0.5.5 upgrade preserved the saved layout. See planning/HANDOFF.md.
 
+#### P8-C70 · Codex · Preview and export fabrication data for custom passive boards
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Generate Gerber layers, plated drills, BOM and placement rows from the actual routed drawing. Show local DFM checks and block stale or failed exports.
+
+**Deliverable:** Gerber / DFM tab and reproducible fabrication ZIP in the 0.5.7 Windows preview.
+
+**Acceptance:** Match native KiCad geometry, drills and parts for compact and edited ladders. Verify viewer and ZIP consistency, rejected checks, and installed output after upgrade.
+
+**Depends on:** P8-C69
+
+**Evidence:** At 2785bd0, 442 unit/integration and 63 withdrawn tests passed. KiCad run 51953458734 matched both fabrication ZIPs. All 64 rotation exports reopened. Local 0.5.6 upgrade preserved layout. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.6 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.7 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -26,7 +26,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.6-x64-preview-Setup.exe --version 0.5.6 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.7-x64-preview-Setup.exe --version 0.5.7 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +45,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.6 installed check routes the rotated R2 fixture and verifies
+The 0.5.7 installed check routes the rotated R2 fixture and verifies
 22 segments including 11 diagonals, 183.195959 mm of copper and one via.
 The orthogonal control uses 211.25 mm and four vias. A second route
 uses the 500 mA port preset, a 3,748.75 mm² connected rear pour, two
@@ -61,8 +61,10 @@ apiece and the analytical method with one. The seed is 42. Bounds are
 500–2000 Ω and 50–200 nF. The checker recalculates the best candidates'
 cutoffs and verifies their reported target status. A valid measurement
 can miss the target. Grid and analytical must reach it on this fixture.
-The checker compares all 11 members of the reference manufacturing ZIP
-with the source implementation and requires the same results after
+The checker compares all 11 members of each manufacturing ZIP (reference
+RC and rotated two-stage board) with the source implementation. The
+installed application reopens the seven Gerber layers in the two-stage
+archive. The checker requires the same results after
 reinstall. The upgrade check independently installs and runs the older
 release, places a copy of the two-via ground-plane board in the program
 directory, and installs the new version there. It verifies the updated
