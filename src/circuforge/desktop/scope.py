@@ -6,6 +6,7 @@ from matplotlib.figure import Figure
 import numpy as np
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.desktop.scope_controls import ScopeControls, set_grid
 from circuforge.desktop.spectrum import show_spectrum, thd_text
 from circuforge.simulation.transient import Capture
 
@@ -37,9 +38,22 @@ def scope_figure(data: Capture):
     ax.tick_params(colors="#c5dae4")
     ax.set_xlabel(f"Time ({unit})", color="white")
     ax.set_ylabel("Voltage (V)", color="white")
-    ax.set_xlim(0, times[-1])
+    set_grid(ax, (0., times[-1]), ax.get_ylim())
     ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=1, fontsize=9, labelcolor="linecolor", frameon=False)
     return fig, ax
+
+
+def phase_label(data: Capture) -> str:
+    spectrum = data.spectrum
+    if spectrum is None:
+        return "No spectrum"
+    delta = spectrum.phase_difference_deg
+    if delta is None:
+        channel = spectrum.vin if spectrum.vin.reason else spectrum.vout
+        name = "VIN" if channel is spectrum.vin else "VOUT"
+        return f"H1 phase unavailable   ·   {name}   ·   {channel.reason}"
+    start = max(spectrum.vin.stable_from_cycle, spectrum.vout.stable_from_cycle)
+    return f"H1 phase (VOUT − VIN)  {delta:+.3f}°   ·   Both channels stable from cycle {start}"
 
 
 def show_scope(parent, data: Capture, output, open_path):
@@ -51,7 +65,7 @@ def show_scope(parent, data: Capture, output, open_path):
         if g.waveform == "Pulse":
             title += f"    duty {g.duty_percent:g}%"
     window.title(title)
-    window.minsize(680, 410)
+    window.minsize(860, 490)
     bar = ttk.Frame(window, padding=10)
     bar.pack(fill="x")
     ttk.Label(bar, text=f"Full capture   ·   {len(data.vin):,} samples   ·   VOUT"
@@ -60,10 +74,14 @@ def show_scope(parent, data: Capture, output, open_path):
     ttk.Label(window, textvariable=hint, padding=10).pack(side="bottom")
     fig, ax = scope_figure(data)
     canvas = EmbeddedFigureCanvas(fig, master=window)
+    times, unit = _time_axis(data)
+    controls = ScopeControls(window, data, times, unit, ax, hint, canvas.draw_idle)
+    controls.pack(fill="x")
+    ttk.Label(window, text=f"{phase_label(data)}    ·    {times[-1]:.6g} {unit} capture",
+              padding=(12, 5)).pack(anchor="w")
     canvas.get_tk_widget().pack(fill="both", expand=True)
     cursors = [ax.axvline(0, color="white", ls="--", lw=1, visible=False) for _ in range(2)]
     marks = []
-    times, unit = _time_axis(data)
 
     def inspect(event):
         if event.xdata is None:
@@ -86,13 +104,13 @@ def show_scope(parent, data: Capture, output, open_path):
 
     def zoom():
         if len(marks) == 2 and marks[0] != marks[1]:
-            ax.set_xlim(*sorted(times[marks]))
+            set_grid(ax, sorted(times[marks]), ax.get_ylim())
             canvas.draw_idle()
         else:
             hint.set("Click two different times on the trace to select a zoom interval.")
 
     def reset():
-        ax.set_xlim(0, times[-1])
+        controls.reset()
         marks.clear()
         for line in cursors:
             line.set_visible(False)

@@ -22,7 +22,7 @@ def _source(g: Generator) -> str:
         # Explicit breakpoints guarantee a finite return ramp and exact peaks.
         rise = .5 if g.waveform == "Triangle" else .995
         points = [f"0 {o-a:.15g}"]
-        for cycle in range(4):
+        for cycle in range(g.cycles):
             points.append(f"{(cycle+rise)*period:.15g} {o+a:.15g}")
             points.append(f"{(cycle+1)*period:.15g} {o-a:.15g}")
         return "PWL(" + " ".join(points) + ")"
@@ -73,7 +73,7 @@ def transient_netlist(sheet: Schematic, drive: Generator | str) -> str:
     step = g.period / 500
     parts = branches(sheet, transient=True)
     lines = ["CircuForge transient", f"V1 in 0 {_source(g)}", *component_lines(parts),
-             ".options numdgt=15 width=200", f".tran {step:.15g} {4*g.period:.15g} 0 {step:.15g}",
+             ".options numdgt=15 width=200", f".tran {step:.15g} {g.cycles*g.period:.15g} 0 {step:.15g}",
              ".print tran v(in) v(out)", ".end"]
     return "\n".join(lines) + "\n"
 
@@ -91,12 +91,12 @@ def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
             if len(fields) != 4 or int(fields[0]) != len(rows) or len(rows) >= 50000:
                 raise ValueError("Malformed or excessive transient rows")
             rows.append(tuple(map(float, fields[1:])))
-    if len(rows) < 2001 or not np.isfinite(rows).all():
+    g = validated_generator(drive)
+    if len(rows) < g.cycles * 500 + 1 or not np.isfinite(rows).all():
         raise ValueError("Incomplete or nonfinite waveform")
     t, vin, vout = np.array(rows).T
-    g = validated_generator(drive)
     phase = t * g.frequency_hz
-    if (t[0] != 0 or abs(phase[-1] - 4) > 3e-6 or np.any(np.diff(t) <= 0)
+    if (t[0] != 0 or abs(phase[-1] - g.cycles) > g.cycles * 6e-7 or np.any(np.diff(t) <= 0)
             or np.max(np.diff(phase)) > .00202):
         raise ValueError("Unexpected transient time grid")
     if g.waveform == "Sine":
@@ -113,6 +113,10 @@ def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
         # The time printed by ngspice is rounded even on a steep edge.
         tolerance = .001
     expected = g.offset_v + g.amplitude_v * normalized
+    # For longer recordings the same number of printed time digits spans
+    # more periods. Bound the induced error by the normalized edge slope.
+    slope = {"Sine": 2*np.pi, "Triangle": 4., "Pulse": 400., "Sawtooth": 400.}
+    tolerance = max(tolerance, slope[g.waveform] * g.cycles * 5.1e-7)
     # ngspice's fixed-width table uses six significant digits for negative
     # voltages and seven for positive ones. Allow half a final printed unit.
     decade = 10. ** np.floor(np.log10(np.maximum(np.abs(vin), 1e-15)))
@@ -141,12 +145,12 @@ def measure_transient(sheet: Schematic, output: Path, executable: str | None = N
         raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
     np.savetxt(output / "waveform.csv", np.column_stack((t, vin, vout)), delimiter=",",
                header="time_s,vin_v,vout_v", comments="")
-    spectrum = analyze(t, vin, vout, g.frequency_hz)
+    spectrum = analyze(t, vin, vout, g.frequency_hz, cycles=g.cycles)
     spectrum.save(output / "spectrum.csv")
     capture = Capture(sheet, g.waveform, t, vin, vout, g, spectrum)
     report = {"analysis": "transient", "ngspice": info.version, "source": _source(g),
               "spectrum": spectrum.summary(), "generator": g.model_dump(), "channels": capture.measurements,
-              "samples": len(t), "stop_s": 4*g.period, "vout_min": float(vout.min()),
+              "samples": len(t), "stop_s": g.cycles*g.period, "vout_min": float(vout.min()),
               "vout_max": float(vout.max()), "input_checked": True}
     (output / "measurement.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return capture

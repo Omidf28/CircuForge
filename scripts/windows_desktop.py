@@ -33,6 +33,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.domain.generator import Generator
     from circuforge.desktop.scope import scope_figure
     from circuforge.desktop.spectrum import spectrum_figure
+    from circuforge.desktop.scope_controls import trigger_time
     import numpy as np
 
     with tempfile.TemporaryDirectory() as directory:
@@ -54,6 +55,11 @@ def smoke_test(archive: Path) -> dict:
             capture = measure_transient(divider, Path(directory) / ("custom-" + drive.waveform), drive=drive)
             readings[drive.waveform] = capture.measurements
         spectra = {}
+        settled = measure_transient(two_stage(), Path(directory) / "settled",
+                                    drive=Generator(waveform="Triangle", cycles=8, amplitude_v=2, offset_v=1))
+        scope_check = {"phase_deg": settled.spectrum.phase_difference_deg,
+                       "stable_cycle": settled.spectrum.vout.stable_from_cycle,
+                       "trigger_s": trigger_time(settled.time_s, settled.vin, 1., "Rising", .001)}
         for kind in ("Triangle", "Sawtooth"):
             drive = Generator(waveform=kind, frequency_hz=2500, amplitude_v=2, offset_v=1)
             capture = measure_transient(divider, Path(directory) / kind, drive=drive)
@@ -140,6 +146,7 @@ def smoke_test(archive: Path) -> dict:
             "transient": traces,
             "readings": readings,
             "spectra": spectra,
+            "scope_check": scope_check,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),

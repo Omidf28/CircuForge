@@ -12,6 +12,7 @@ WAVEFORMS = get_args(Waveform)
 
 class Generator(Model):
     waveform: Waveform = "Sine"
+    cycles: int = Field(default=4, strict=True, ge=4, le=16)
     frequency_hz: float = Field(default=1000, strict=True, ge=1, le=1e6, allow_inf_nan=False)
     amplitude_v: float = Field(default=5, strict=True, ge=.001, le=10, allow_inf_nan=False)
     offset_v: float = Field(default=0, strict=True, ge=-10, le=10, allow_inf_nan=False)

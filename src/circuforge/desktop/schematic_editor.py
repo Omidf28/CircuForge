@@ -274,7 +274,7 @@ class SchematicEditor(ttk.Frame):
         self.simulate_button.configure(state="disabled", text="Running…")
         self.transient.configure(state="disabled")
         if drive:
-            self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   4 cycles   ·   AC bias ignored")
+            self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   {drive.cycles} cycles / {drive.cycles * drive.period:.5g} s   ·   AC bias ignored")
             return
         self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 

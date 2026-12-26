@@ -8,6 +8,7 @@ from circuforge.domain.generator import Generator, WAVEFORMS
 
 
 FIELDS = {
+    "cycles": ("Cycles", "Enter a whole number of cycles from 4 to 16"),
     "frequency_hz": ("Hz", "Frequency must be 1 to 1,000,000 Hz"),
     "amplitude_v": ("Amp (Vp)", "Amplitude must be 0.001 to 10 V"),
     "offset_v": ("Offset V", "Offset must be between -10 and +10 V"),
@@ -30,7 +31,7 @@ class GeneratorBar(ttk.Frame):
         self.entries = {}
         for key, (label, _) in FIELDS.items():
             ttk.Label(self, text=label).pack(side="left", padx=(9, 3))
-            entry = ttk.Entry(self, width=10 if key == "frequency_hz" else 7)
+            entry = ttk.Entry(self, width={"frequency_hz": 9, "cycles": 3}.get(key, 6))
             entry.pack(side="left")
             self.entries[key] = entry
         self.run = ttk.Button(self, text="Transient", command=run)
@@ -55,7 +56,7 @@ class GeneratorBar(ttk.Frame):
         values = {}
         for key, variable in self.settings[kind].items():
             try:
-                values[key] = float(variable.get())
+                values[key] = int(variable.get()) if key == "cycles" else float(variable.get())
             except ValueError:
                 raise ValueError(FIELDS[key][1]) from None
         try:

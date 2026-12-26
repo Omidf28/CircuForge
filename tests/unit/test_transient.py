@@ -103,3 +103,32 @@ def test_ramp_models_cannot_override_duty(shape):
 
     with pytest.raises(ValueError, match="Pulse only"):
         Generator(waveform=shape, duty_percent=80)
+
+
+@pytest.mark.parametrize("cycles", [True, 3, 17, "8", 8.5, 1e6])
+def test_bounded_recording_duration(cycles):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic import two_stage
+    from circuforge.simulation.transient import transient_netlist
+
+    with pytest.raises(ValueError):
+        transient_netlist(two_stage(), Generator().model_copy(update={"cycles": cycles}))
+
+
+@pytest.mark.parametrize("degrees", [-170, -90, 0, 30, 179, 270])
+def test_relative_phase_stable_suffix_and_wrap(degrees):
+    from circuforge.simulation.spectrum import analyze
+
+    t = np.linspace(0, 8, 16001)
+    angle = 2*np.pi*t + .75
+    vin = 1 + np.sin(angle)
+    vout = -1 + .3*np.sin(angle + np.deg2rad(degrees))
+    vout[t < 2] = 0.
+    spec = analyze(t, vin, vout, 1, cycles=8)
+    assert spec.vin.stable_from_cycle == 1
+    assert spec.vout.stable_from_cycle == 3
+    assert spec.phase_difference_deg == pytest.approx((degrees+180) % 360-180, abs=1e-7)
+    vout[t >= 7] += .1
+    drift = analyze(t, vin, vout, 1, cycles=8)
+    assert drift.phase_difference_deg is None and drift.vout.stable_from_cycle is None
+    assert analyze(t, vin, np.ones_like(vin), 1, cycles=8).phase_difference_deg is None

@@ -213,7 +213,7 @@ def test_custom_generator_and_snapshot(desktop, tmp_path):
     assert "2500 Hz" in windows[-1].title() and "25%" in windows[-1].title()
     report, = tmp_path.glob("*/measurement.json")
     saved = json.loads(report.read_text())
-    assert saved["generator"] == dict(waveform="Pulse", frequency_hz=2500,
+    assert saved["generator"] == dict(waveform="Pulse", frequency_hz=2500, cycles=4,
                                       offset_v=1, amplitude_v=2, duty_percent=25)
     assert saved["channels"]["vin"]["vpp_v"] == 4
     assert bar.snapshot().frequency_hz == 1000
@@ -260,3 +260,24 @@ def test_scope_fft_button_and_readout(desktop, tmp_path, shape, monkeypatch):
     canvas.callbacks.process(event.name, event)
     hint = windows[-1].winfo_children()[1].cget("text")
     assert "H3" in hint and "7500 Hz" in hint and "VIN" in hint and "VOUT" in hint
+
+
+def test_cycle_setting_and_measured_phase(desktop, tmp_path):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    bar = editor.generator
+    bar.select("Triangle")
+    bar.settings["Triangle"]["cycles"].set("4.5")
+    bar.run.invoke()
+    assert not app.controller.busy and "cycles" in editor.notice.get()
+    bar.settings["Triangle"]["cycles"].set("8")
+    bar.run.invoke()
+    wait_for_run(app)
+    assert "Transient captured" in editor.notice.get()
+    labels = [w.cget("text") for w in windows[-1].winfo_children() if w.winfo_class() == "TLabel"]
+    assert any("-72.200°" in line and "8 ms capture" in line for line in labels)
+    bar.reset()
+    assert bar.snapshot().cycles == 4

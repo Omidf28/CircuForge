@@ -103,3 +103,32 @@ def test_ramp_fourier_coefficients(tmp_path, shape, rise, hz):
     data = np.loadtxt(out / "spectrum.csv", delimiter=",", skiprows=1)
     np.testing.assert_array_equal(data.T, [spec.frequency_hz, spec.vin.rms_v, spec.vout.rms_v])
     np.testing.assert_allclose(data[3::3, 0], n*hz)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("wave", ["Sine", "Triangle", "Sawtooth", "Pulse"])
+def test_longer_capture_recovers_loaded_rc_phase(tmp_path, wave):
+    import json
+    from circuforge.domain.generator import Generator
+
+    try:
+        spice = executable_path()
+    except SimulationError:
+        pytest.skip("Requires ngspice")
+    for count in (8, 16):
+        drive = Generator(waveform=wave, cycles=count, amplitude_v=2, offset_v=1)
+        dest = tmp_path / str(count)
+        r = measure_transient(two_stage(), dest, spice, drive=drive)
+        assert r.time_s[-1] == pytest.approx(count / 1000)
+        s = 2j*np.pi*1000*1e-4
+        phase = np.angle(1/(1+3*s+s*s), deg=True)
+        assert r.spectrum.phase_difference_deg == pytest.approx(phase, abs=.005)
+        assert r.spectrum.vout.stable_from_cycle <= count - 2
+        saved = json.loads((dest / "measurement.json").read_text())
+        assert saved["spectrum"]["phase_vout_minus_vin_deg"] == r.spectrum.phase_difference_deg
+        assert saved["generator"]["cycles"] == count
+    if wave == "Triangle":
+        short = measure_transient(two_stage(), tmp_path / "short", spice,
+                                  drive=Generator(waveform=wave, amplitude_v=2, offset_v=1))
+        assert short.spectrum.phase_difference_deg is None
+        assert short.spectrum.vout.thd_percent is None

@@ -147,6 +147,11 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                                 or not math.isclose(ch["fundamental_rms_v"], h1*scale, abs_tol=2e-6)
                                 or not math.isclose(ch["thd_percent"], thd, abs_tol=.001)):
                             raise ValueError(f"Unexpected {kind} spectrum for {name}")
+                controls = result["scope_check"]
+                if (controls["stable_cycle"] != 3
+                        or not math.isclose(controls["phase_deg"], -72.19939, abs_tol=.005)
+                        or not math.isclose(controls["trigger_s"], .00625, abs_tol=1e-8)):
+                    raise ValueError("Unexpected settled phase or edge position")
                 for kind, gain in expected_gains.items():
                     model = result["models"][kind]
                     if model["points"] != 1201 or not math.isclose(model["gain_1khz"], gain, rel_tol=2e-5):
@@ -184,6 +189,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             "transient": result["transient"],
             "readings": result["readings"],
             "spectra": result["spectra"],
+            "scope_check": result["scope_check"],
             "models": result["models"], "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
@@ -206,7 +212,7 @@ if __name__ == "__main__":
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
                                                         "ladder_hz", "ladder_points", "ladder_zip", "models",
-                                                        "transient", "readings", "spectra")):
+                                                        "transient", "readings", "spectra", "scope_check")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}
