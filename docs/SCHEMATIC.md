@@ -6,6 +6,58 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Scope controls and phase in 0.5.12
+
+Open **Schematic… → Examples → Two-stage RC**. Select **Sine** at
+1,000 Hz, 2 V peak, +1 V offset. Set **Cycles** to 8 and click
+**Transient**. The duration is cycles divided by frequency, here 8 ms.
+Each waveform accepts 4 to 16 whole cycles. **Defaults** restores
+four cycles. The scope shows the captured duration and the generator
+settings for this run.
+
+### Align a trace
+
+Set **Trigger** to VIN, **Edge** to Rising, **Level V** to 1, **ms/div**
+to 0.2 and **V/div** to 1. Choose **Apply**. The pink marker should
+appear at 6 ms. Switch to VOUT and apply again to see the crossing
+at about 6.201 ms. No new simulation is needed.
+
+- Trigger works on the recorded samples. It interpolates the last
+  crossing that fits with two divisions of pretrigger history and
+  eight divisions after the crossing. If none fit, the last crossing
+  is used and the view stays inside the recording. A missing crossing
+  leaves the existing view unchanged. Off aligns the end of the trace.
+- Ten horizontal divisions use the time unit in the label. Auto shows
+  the whole capture. You can type a value from duration/5000 through
+  duration/10. Eight vertical divisions share one scale on both channels.
+  Auto fits the data. A numeric V/div centers the display on zero and
+  can clip the visible peaks. Reset restores both scales and clears
+  the trigger and cursors.
+- Trigger, zoom and display scales leave the captured data, meters
+  and spectral window unchanged. Recorded time is always absolute.
+
+### Interpret the phase
+
+The scope reports H1 phase as VOUT minus VIN in the range [−180°, 180°).
+A negative reading means the output lags within that interval. It uses
+the two complex FFT coefficients at the generator frequency over the
+final three periods. The sine example measured −72.200°, consistent
+with its 200.56 µs delay and the loaded ladder transfer function.
+For nonsinusoidal signals this phase describes only the fundamental.
+
+The automatic check compares consecutive periods over the full record.
+It finds the earliest cycle of the final run of at least three matching
+cycles on both channels. Cycle numbers start at 1. A matching pair
+differs by at most 1% of that channel's H1 RMS in RMS voltage. If a
+fundamental is unresolved or cycles are still drifting, phase is
+unavailable. Increase Cycles and rerun if needed. The app never extends
+a run silently. At very slow settling rates even 16 cycles may be
+insufficient. This is a repeatability check, not a proof of stability.
+
+The measurement JSON records generator.cycles and stop_s, plus
+spectrum.phase_vout_minus_vin_deg and stable_from_cycle on each
+channel. The spectrum.cycles field remains 3 for the FFT window.
+
 ## FFT and THD in 0.5.11
 
 1. Open **Schematic… → Examples → Two-stage RC**. Choose **Triangle**,
@@ -35,7 +87,7 @@ present in the source and does not establish nonlinear distortion.
 ### Frequency window and accuracy
 
 The scope meters for RMS and Vpp still cover the entire recording.
-Spectral analysis drops the first period to reduce startup effects.
+Spectral analysis excludes earlier periods to reduce startup effects.
 It linearly resamples the final three periods at 10,000 positions per
 period, excluding the duplicate right endpoint. The FFT uses a rectangular
 window aligned to the source, giving a bin spacing of one third of the
@@ -60,8 +112,7 @@ For example, changing the two-stage triangle test above from 500 Hz
 to 1 kHz halves the capture time. In the 1 kHz run the output still
 showed startup drift, so the scope withheld VOUT THD. The input
 reading remained available. Use 500 Hz to reproduce the table.
-To study that same circuit at 1 kHz you would need a longer recording
-to establish steady state. This preview records exactly four periods.
+Set Cycles to 8 to recover the 1 kHz reading in 0.5.12.
 
 **Open results** includes `spectrum.csv` with 121 one-sided bins from
 DC through H40 in Hz and volts RMS. The DC row contains magnitude.
@@ -90,7 +141,7 @@ For a 0–5 V pulse with 25% duty use **Pulse**, **400 Hz**, **2.5 Vp**,
 the midpoint even when the average differs. Each rising and falling
 edge takes 0.5% of a period. The pulse starts at 10% of a period or
 half of the low fraction, whichever is smaller. The simulator records
-four periods and limits the step to 1/500 of a period.
+four periods by default and limits the step to 1/500 of a period.
 
 ### Read the meters
 
@@ -114,7 +165,7 @@ Drawing JSON stores the circuit. Reopening it starts with presets.
 ## Transient oscilloscope in 0.5.9
 
 Open **Schematic… → Examples** and choose a circuit. The **Transient**
-button captures four cycles at the selected frequency, initially 1 kHz.
+button defaults to four cycles at the selected frequency, initially 1 kHz.
 The AC bias selector applies only to **Simulate AC**. Transient analysis
 starts at the DC operating point of its own waveform. VIN has zero
 source resistance and VOUT has no external load.

@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.11 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.12 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -26,7 +26,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.11-x64-preview-Setup.exe --version 0.5.11 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.12-x64-preview-Setup.exe --version 0.5.12 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +45,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.11 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.12 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and
@@ -58,6 +58,9 @@ the triangle and sawtooth examples at 2.5 kHz with 2 V peak and a +1 V
 offset, renders both [FFT plots](SCHEMATIC.md#fft-and-thd-in-0511)
 offscreen, and compares H1 and H2–H40 THD to Fourier-series references
 on both channels. Limits are 2 µV RMS and 0.001 percentage points.
+The eight-cycle triangle test measures the loaded RC ladder phase
+at 1 kHz, detects agreement from cycle 3 and locates the last rising
+1 V input crossing with a full 1 ms trigger window at 6.25 ms.
 It also routes the rotated R2 fixture and verifies
 22 segments including 11 diagonals, 183.195959 mm of copper and one via.
 The orthogonal control uses 211.25 mm and four vias. A second route

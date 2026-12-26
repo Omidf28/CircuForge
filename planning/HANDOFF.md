@@ -1,5 +1,66 @@
 # CircuForge — portable handoff
 
+## P8-C75 Recording length, trigger, scales and phase — 2026-12-26
+
+[Scope controls](../docs/SCHEMATIC.md#scope-controls-and-phase-in-0512)
+in 0e2eac5 support 4 to 16 complete input periods. The three-period
+spectral window is unchanged. The detector compares every adjacent
+pair and reports the start of the final matching run, requiring at
+least three cycles. VOUT minus VIN H1 phase is wrapped to [−180°, 180°).
+Missing or drifting fundamentals suppress the phase result. The trigger
+operates on recorded data with linear crossing interpolation. Both
+channels use a shared 10 × 8 grid with a zero-centered manual V/div.
+
+The ngspice 47 two-stage ladder used 1 kHz, 2 V peak and +1 V offset.
+For the pulse the duty cycle was 50%. Default parts were 1 kΩ and
+100 nF. Six archived recordings reproduced the generated circuit,
+raw table, CSV and spectral summaries after ZIP readback.
+
+| Drive | Cycles | Stable from | Phase (degrees) |
+| --- | ---: | ---: | ---: |
+| Sine | 8 | 3 | −72.19988 |
+| Triangle | 4 | unavailable | unavailable |
+| Triangle | 8 | 3 | −72.19987 |
+| Triangle | 16 | 3 | −72.19987 |
+| Pulse | 8 | 2 | −72.19842 |
+| Sawtooth | 8 | 3 | −72.19842 |
+
+For the 8-cycle sine, rising 1 V crossings with a 2 ms window were
+6.000000 and 6.200555 ms. The measured delay predicts −72.19990°.
+The independent ladder reference uses arg(1 / (1 + 3x + x²)), where
+x = j2πfRC. Tests used 0.005° tolerance at 1 kHz. An additional
+16-cycle sine check ran at 10, 50, 100, 250, 500, 750, 1000, 1250,
+1500, 2000, 2500, 3000, 5000, 10000 and 100000 Hz. Through 5 kHz
+the absolute phase error stayed below 0.0006°. At 10 kHz the final
+three periods passed but the error reached 0.03345°. At 100 kHz
+the check withheld phase. Passing the cycle check does not guarantee
+an exact steady-state result.
+
+After a repeated Tk initialization error, the scope tests reused one
+withdrawn interpreter with isolated child windows. The following groups
+passed 532 unit/integration and 81 withdrawn widget tests. No visible
+desktop inspection was performed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py
+python scripts/build_standalone.py --output rc16 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc16/CircuForge-0.5.12-x64-preview-Setup.exe --version 0.5.12 --previous previous/CircuForge-0.5.11-x64-preview-Setup.exe --previous-version 0.5.11
+```
+
+Fresh installation, reinstall, upgrade and uninstall passed in temporary
+directories and preserved the saved layout. The unsigned local Setup
+SHA-256 was `a3f7476d939559b628a6c171753c0bf05b5478c4bd61e3a3c274b8c63f975644`.
+No public installer release was made.
+
+The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/51995607905)
+and [Windows installer checks](https://github.com/Omidf28/CircuForge/actions/runs/51995607888)
+passed. Both reports recorded −72.19987163543544°, cycle 3 and a
+6.25 ms rising crossing on the 8-cycle triangle fixture with a 1 ms
+trigger window. Reports differed in the Setup hash, previous version
+(0.5.11 locally, 0.5.0 in CI) and 4.44e-16 V of rounding in the separate
+sine divider input RMS.
+
 ## P8-C74 Triangle, sawtooth and FFT — 2026-12-26
 
 The [0.5.11 scope](../docs/SCHEMATIC.md#fft-and-thd-in-0511) at a5c7320

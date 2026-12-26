@@ -2691,6 +2691,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "a5c7320 passed 516 unit/integration and 78 withdrawn UI tests. Both divider channels matched H1–H40. The installed preview passed fresh, reinstall and upgrade from 0.5.10. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C75",
+          "owner": "Codex",
+          "title": "Control recording length, trigger and scope scales and measure phase",
+          "action": "Select 4–16 cycles, compare adjacent periods, measure settled fundamental phase and align captured channels on rising or falling edges with time and voltage scales.",
+          "deliverable": "Scope controls, stable-cycle index and phase reporting in the 0.5.12 Windows preview.",
+          "acceptance": "Check all generator shapes against the loaded RC transfer, reject unresolved phase, verify trigger placement, zoom, graticule, reset and installed measurements.",
+          "effort": 5,
+          "dependsOn": ["P8-C74"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "0e2eac5 passed 532 unit/integration and 81 withdrawn widget tests. Eight-cycle sine phase measured −72.19988° with a 200.56 µs delay. See planning/HANDOFF.md."
         }
       ]
     }

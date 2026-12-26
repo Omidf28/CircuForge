@@ -12,7 +12,13 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.11 development desktop, open **Schematic…** and select
+The 0.5.12 desktop adds [scope controls and phase](docs/SCHEMATIC.md#scope-controls-and-phase-in-0512).
+Try **Schematic… → Examples → Two-stage RC** at 1 kHz with eight cycles, then
+choose **Transient**. Set the trigger source, level, edge and horizontal
+and vertical scales. The scope checks settling before reporting the
+fundamental phase difference.
+
+For harmonic analysis, open **Schematic…** and select
 **Triangle** or **Sawtooth**. Try 500 Hz, 2 V peak and 1 V offset on the
 two-stage RC example. Click **Transient** and then **FFT…** to compare
 the [VIN and VOUT spectra](docs/SCHEMATIC.md#fft-and-thd-in-0511)
@@ -21,7 +27,7 @@ and read THD through the 40th harmonic.
 For nonlinear examples, select **Schematic… → Examples →
 Half-wave rectifier** or **NPN switch** and click **Transient**.
 The [two-channel scope](docs/SCHEMATIC.md#transient-oscilloscope-in-059)
-shows VIN and VOUT over four cycles. Use two cursors to measure
+shows VIN and VOUT over the selected capture. Use two cursors to measure
 time and voltage, zoom into an edge or open the recorded CSV.
 The [function generator](docs/SCHEMATIC.md#function-generator-and-meters-in-0510)
 controls frequency, amplitude, offset and pulse duty. Both channels show

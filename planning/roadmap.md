@@ -2882,6 +2882,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** a5c7320 passed 516 unit/integration and 78 withdrawn UI tests. Both divider channels matched H1–H40. The installed preview passed fresh, reinstall and upgrade from 0.5.10. See planning/HANDOFF.md.
 
+#### P8-C75 · Codex · Control recording length, trigger and scope scales and measure phase
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Select 4–16 cycles, compare adjacent periods, measure settled fundamental phase and align captured channels on rising or falling edges with time and voltage scales.
+
+**Deliverable:** Scope controls, stable-cycle index and phase reporting in the 0.5.12 Windows preview.
+
+**Acceptance:** Check all generator shapes against the loaded RC transfer, reject unresolved phase, verify trigger placement, zoom, graticule, reset and installed measurements.
+
+**Depends on:** P8-C74
+
+**Evidence:** 0e2eac5 passed 532 unit/integration and 81 withdrawn widget tests. Eight-cycle sine phase measured −72.19988° with a 200.56 µs delay. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
