@@ -5,7 +5,7 @@ from functools import lru_cache
 from math import ceil, floor
 
 from circuforge.domain.board_outline import spans
-from circuforge.domain.board_placement import BoardLayout, Bounds
+from circuforge.domain.board_placement import BoardLayout, BoardSize, Bounds, Keepout, Pad
 from circuforge.domain.manual_routing import pins
 from circuforge.domain.rc_router import Route
 from circuforge.domain.routing_rules import RoutingRules
@@ -14,10 +14,10 @@ STEP = .25
 EDGE = .5
 
 
-def _obstacles(layout, route, clearance):
-    for area in layout.exclusions:
+def _obstacles(exclusions, pads, route, clearance):
+    for area in exclusions:
         yield (area.left, area.top), (area.right, area.bottom), clearance, True
-    for pad in pins(layout).values():
+    for pad in pads.values():
         if pad.drill_mm and pad.net != "GND":
             x, y = pad.x_mm, pad.y_mm
             w, h = pad.width_mm/2, pad.height_mm/2
@@ -48,9 +48,16 @@ def fill(layout: BoardLayout, route: Route, rules: RoutingRules) -> tuple[Bounds
     """Return disjoint rectangles reachable from J1.3 by shared cell edges."""
     if not layout.ground_plane or route.error:
         return ()
-    size = layout.size
-    obstacles = tuple(_obstacles(layout, route, rules.clearance_mm))
-    pad = pins(layout)["J1.3"]
+    return connected_fill(layout.size, pins(layout), route, rules.clearance_mm, layout.exclusions)
+
+
+def connected_fill(size: BoardSize, pads: dict[str, Pad], route: Route, clearance: float,
+                   exclusions: tuple[Keepout, ...] = ()) -> tuple[Bounds, ...]:
+    """Flood B.Cu from the plated ground pin using the resolved pad nets."""
+    pad = pads.get("J1.3")
+    if route.error or pad is None or pad.net != "GND" or not pad.drill_mm:
+        return ()
+    obstacles = tuple(_obstacles(exclusions, pads, route, clearance))
     seed = None
     neighbors = {}
     previous = []

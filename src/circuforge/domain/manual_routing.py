@@ -77,7 +77,7 @@ def clearance_issue(layout: BoardLayout, copper: ManualCopper, rules: RoutingRul
 
 def check_spacing(size, pads, tracks, vias, rules, layout=None):
     """Continuous copper and edge checks, optionally including layout exclusions."""
-    gap, half = rules.clearance_mm, rules.width_mm/2
+    gap = rules.clearance_mm
     for name, pad in pads.items():
         corners = _corners(pad)
         if not size.contains((*corners[0], *corners[2]), .5):
@@ -95,6 +95,9 @@ def check_spacing(size, pads, tracks, vias, rules, layout=None):
             if issue := _warning(f"Via to {name}", _box_gap(centre, centre, _corners(pad))-radius, gap):
                 return issue
     for i, track in enumerate(tracks):
+        # Reference editor tracks inherit their profile. Schematic traces
+        # carry individual widths that must be checked on both sides.
+        half = getattr(track, "width_mm", rules.width_mm) / 2
         a, b = track.start, track.end
         if dist(a, b) < .001:
             return "Use distinct track endpoints at least 0.001 mm apart."
@@ -116,7 +119,8 @@ def check_spacing(size, pads, tracks, vias, rules, layout=None):
                 if {a, b} == {other.start, other.end}:
                     return f"Duplicate {track.net} segment"
                 continue
-            space = segment_gap(a, b, other.start, other.end) - rules.width_mm
+            other_half = getattr(other, "width_mm", rules.width_mm) / 2
+            space = segment_gap(a, b, other.start, other.end) - (half + other_half)
             if issue := _warning(f"{track.net} to {other.net}", space, gap):
                 return issue
     return ""

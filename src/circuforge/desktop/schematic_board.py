@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from circuforge.domain.board_placement import courtyard, placed_pads
 from circuforge.domain.schematic import BOARD, Pose
-from circuforge.domain.schematic_router import length_mm, route_schematic
+from circuforge.domain.schematic_router import RoutingOptions, length_mm, route_schematic
 
 SCALE, MARGIN = 9, 15
 INK = "#132c3b"
@@ -22,6 +22,9 @@ def screen(x, y):
 def draw_board(canvas, sheet, nets, selected=None, route=None):
     canvas.delete("all")
     canvas.create_rectangle(MARGIN, MARGIN, *screen(WIDTH, HEIGHT), fill="#074e4c", outline="#69c8b7")
+    if route:
+        for x, y, u, v in route.plane:
+            canvas.create_rectangle(*screen(x, y), *screen(u, v), fill="#265581", outline="", tags="plane")
     for x in range(5, int(WIDTH), 5):
         for y in range(5, int(HEIGHT), 5):
             px, py = screen(x, y)
@@ -75,6 +78,11 @@ def draw_assembly(axes, sheet, selected, route=None):
     _prism(axes, (0, 0, WIDTH, HEIGHT), -BOARD_THICKNESS_MM, 0, "#21604b", substrate=True)
     if route:
         from circuforge.desktop.board_preview import _BackCopper, _trace_face, Poly3DCollection
+        if route.plane:
+            z = -BOARD_THICKNESS_MM - .005
+            faces = [[(x, y, z), (u, y, z), (u, v, z), (x, v, z)] for x, y, u, v in route.plane]
+            axes.add_collection3d(_BackCopper(faces, facecolors="#265581", edgecolors="none",
+                                              label="B.Cu GND plane"))
         for trace in route.traces:
             back = trace.layer == "B.Cu"
             collection = _BackCopper if back else Poly3DCollection
@@ -112,6 +120,7 @@ class SheetBoard(ttk.Frame):
         self.editor, self.window = editor, window
         self.drag = self.figure_canvas = None
         self.job = None
+        self.job_sheet = None
         self.route_timer = None
         self.ref = tk.StringVar(self)
         self.status = tk.StringVar(self)
@@ -119,10 +128,11 @@ class SheetBoard(ttk.Frame):
         self.angle = tk.StringVar(self)
         window.title("CircuForge   /   PCB placement   ·   70 × 56 mm")
         self.pack(fill="both", expand=True)
+        self.routing_controls()
         self.tabs = ttk.Notebook(self)
-        self.tabs.grid(row=0, column=0, sticky="nsew")
+        self.tabs.grid(row=1, column=0, sticky="nsew")
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
         planar = ttk.Frame(self.tabs)
         self.solid = ttk.Frame(self.tabs)
         self.tabs.add(planar, text="  PCB placement  ")
@@ -135,7 +145,7 @@ class SheetBoard(ttk.Frame):
         self.canvas.bind("<Escape>", lambda _: self.refresh())
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
         side = ttk.Frame(self, padding=(12, 6, 0, 0))
-        side.grid(row=0, column=1, sticky="ns")
+        side.grid(row=1, column=1, sticky="ns")
         ttk.Label(side, text="COMPONENT", foreground="#087868").pack(anchor="w")
         self.choice = ttk.Combobox(side, state="readonly", width=18, textvariable=self.ref)
         self.choice.pack(fill="x", pady=5)
@@ -161,38 +171,87 @@ class SheetBoard(ttk.Frame):
         self.auto.pack(fill="x")
         self.clear = ttk.Button(side, text="Clear copper", command=self.clear_route)
         self.clear.pack(fill="x", pady=3)
-        ttk.Label(side, text="Orange front · Blue back\nEdits clear copper.\nJSON saves placement only.",
+        ttk.Label(side, text="Orange front · Blue back\nWidth is a design preset.\nEdits clear copper.\nJSON saves placement only.",
                   foreground="#40576c").pack(anchor="w", pady=6)
         ttk.Label(self, textvariable=self.status, width=1, padding=6).grid(
-            row=1, column=0, columnspan=2, sticky="ew")
+            row=2, column=0, columnspan=2, sticky="ew")
         self.refresh()
+
+    def routing_controls(self):
+        bar = ttk.Frame(self, padding=(0, 0, 0, 6))
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        options = self.editor.routing_options
+        self.ground_plane = tk.BooleanVar(self, options.ground_plane)
+        self.stitch = tk.BooleanVar(self, options.stitch)
+        self.current_ma = tk.StringVar(self, str(options.current_ma))
+        ttk.Checkbutton(bar, text="B.Cu GND plane", variable=self.ground_plane).pack(side="left")
+        self.stitch_toggle = ttk.Checkbutton(bar, text="Stitch GND", variable=self.stitch)
+        self.stitch_toggle.pack(side="left", padx=12)
+        ttk.Label(bar, text="Port current preset (mA)").pack(side="left")
+        ttk.Entry(bar, textvariable=self.current_ma, width=6).pack(side="left", padx=5)
+        self.width_hint = ttk.Label(bar, foreground="#087868")
+        self.width_hint.pack(side="left")
+        self.update_preset()
+        self.option_traces = [(var, var.trace_add("write", self.options_changed))
+                              for var in (self.ground_plane, self.stitch, self.current_ma)]
+
+    def update_preset(self):
+        plane = self.ground_plane.get()
+        self.stitch_toggle.configure(state="normal" if plane else "disabled")
+        current = self.current_ma.get().strip()
+        try:
+            if len(current) > 4 or not current.isascii() or not current.isdecimal():
+                raise ValueError
+            options = RoutingOptions(ground_plane=plane, stitch=self.stitch.get(), current_ma=int(current))
+        except ValueError:
+            self.width_hint.configure(text="Enter 0–1000 mA", foreground="#b9421f")
+            self.options_valid = False
+        else:
+            self.editor.routing_options = options
+            self.width_hint.configure(text=f"VIN / VOUT / GND   {options.port_width_mm:.2f} mm",
+                                      foreground="#087868")
+            self.options_valid = True
+
+    def options_changed(self, *_):
+        if not self.ground_plane.get() and self.stitch.get():
+            self.stitch.set(False)
+            return
+        self.job_sheet = None
+        self.update_preset()
+        if self.editor.routed_sheet is not None:
+            self.clear_route()
+        else:
+            self.auto.configure(state="normal" if self.options_valid and not self.job else "disabled")
+        self.status.set("Routing settings changed   ·   Run Autoroute to update copper."
+                        if self.options_valid else "Enter a whole current from 0 to 1000 mA.")
 
     @property
     def part(self):
         return next(p for p in self.editor.sheet.parts if p.ref == self.ref.get())
 
     def autoroute(self):
-        if self.job is not None:
+        if self.job is not None or not self.options_valid:
             return
-        sheet = self.editor.sheet
+        self.job_sheet = self.editor.sheet
         self.auto.configure(state="disabled")
         self.status.set("Comparing copper length and vias across both layers…")
         # A search allocates many nodes. Finalize unreachable Tk objects from
         # earlier windows on the UI thread before those allocations trigger GC.
         gc.collect()
         pool = ThreadPoolExecutor(max_workers=1)
-        self.job = pool.submit(route_schematic, sheet)
+        self.job = pool.submit(route_schematic, self.job_sheet, self.editor.routing_options)
         pool.shutdown(wait=False)
-        self.route_timer = self.after(25, self.finish_route, sheet)
+        self.route_timer = self.after(25, self.finish_route)
 
-    def finish_route(self, sheet):
+    def finish_route(self):
         if not self.job.done():
-            self.route_timer = self.after(25, self.finish_route, sheet)
+            self.route_timer = self.after(25, self.finish_route)
             return
         self.route_timer = None
         job, self.job = self.job, None
-        self.auto.configure(state="normal")
-        if self.editor.sheet != sheet:
+        sheet, self.job_sheet = self.job_sheet, None
+        self.auto.configure(state="normal" if self.options_valid else "disabled")
+        if self.editor.sheet is not sheet:
             return
         try:
             job.result()
@@ -208,6 +267,8 @@ class SheetBoard(ttk.Frame):
 
     def refresh(self):
         sheet = self.editor.sheet
+        if sheet is not self.job_sheet:
+            self.job_sheet = None
         if not sheet.parts:
             self.window.destroy()
             return
@@ -230,18 +291,25 @@ class SheetBoard(ttk.Frame):
             self.status.set(str(exc))
         pins = "   ".join(nets.get(pin, "—") for pin in part.pins)
         self.info.configure(text=f"{part.value}\n{pins}")
-        route = route_schematic(sheet) if self.editor.routed_sheet == sheet else None
+        route = self.active_route()
         self.clear.configure(state="normal" if route else "disabled")
-        self.auto.configure(state="disabled" if route or self.job else "normal")
+        self.auto.configure(state="disabled" if route or self.job or not self.options_valid else "normal")
         if route:
-            summary = (f"Routed   ·   {length_mm(route):.2f} mm   ·   Vias: {len(route.vias)}"
-                       f"   ·   {route.diagonals} of {len(route.traces)} segments at 45°")
+            summary = f"Routed   ·   {length_mm(route):.2f} mm   ·   Vias: {len(route.vias)-route.stitches}"
+            if route.plane:
+                summary += f"   ·   GND plane + {route.stitches} stitches"
+            summary += f"   ·   {route.diagonals} of {len(route.traces)} segments at 45°"
             if route.original_mm is not None:
                 summary += f"   |   Orthogonal: {route.original_mm:.2f} mm, vias: {route.original_vias}"
             self.status.set(summary)
         draw_board(self.canvas, sheet, nets, self.ref.get(), route)
         if self.tabs.index("current") == 1:
             self.render()
+
+    def active_route(self):
+        if self.editor.routed_sheet == self.editor.sheet:
+            return route_schematic(self.editor.sheet, self.editor.routing_options)
+        return None
 
     def render(self):
         if self.figure_canvas is None:
@@ -259,8 +327,7 @@ class SheetBoard(ttk.Frame):
             self.figure_canvas = EmbeddedFigureCanvas(fig, master=self.solid)
             self.figure_canvas.get_tk_widget().pack(fill="both", expand=True)
         sheet = self.editor.sheet
-        draw_assembly(self.axes, sheet, self.ref.get(),
-                      route_schematic(sheet) if self.editor.routed_sheet == sheet else None)
+        draw_assembly(self.axes, sheet, self.ref.get(), self.active_route())
         self.figure_canvas.draw_idle()
 
     def view(self, angle):
@@ -337,6 +404,8 @@ class SheetBoard(ttk.Frame):
         self.editor.change(lambda: updated, select=self.ref.get())
 
     def destroy(self):
+        for var, name in self.option_traces:
+            var.trace_remove("write", name)
         if self.route_timer is not None:
             self.after_cancel(self.route_timer)
             self.route_timer = None

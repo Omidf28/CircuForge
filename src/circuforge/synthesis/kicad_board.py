@@ -7,13 +7,13 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_outline import edges
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, Keepout, MountingHole, Placement, Ref, geometry_issues,
+    FOOTPRINTS, BoardLayout, BoardSize, Bounds, Keepout, MountingHole, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import Route, route_layout
-from circuforge.domain.schematic_router import route_schematic
+from circuforge.domain.schematic_router import RoutingOptions, route_schematic
 from circuforge.domain.ground_plane import contour, fill
-from circuforge.domain.schematic import COLS, ROWS, PITCH_MM, Schematic
+from circuforge.domain.schematic import BOARD, Schematic
 
 _NET_IDS = {"VIN": 1, "VOUT": 2, "GND": 3}
 REFERENCE_VALUES = {"R1": "1k", "C1": "100n", "J1": "Signal ports"}
@@ -92,7 +92,8 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
     return "\n".join((*lines, "  )"))
 
 
-def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False) -> None:
+def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False,
+                           options: RoutingOptions = RoutingOptions()) -> None:
     """Generate a two-layer board, deriving any requested copper from this sheet."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
@@ -111,9 +112,12 @@ def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False
         pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
         lines.append(_render_footprint(part.footprint, part.ref, part.value, pads, None))
     if routed:
-        lines.extend(_tracks(route_schematic(sheet), ids))
+        route = route_schematic(sheet, options)
+        lines.extend(_tracks(route, ids))
+        if options.ground_plane:
+            lines.extend(_ground_zone(BOARD, route.plane, DEFAULT_RULES, ids["GND"]))
     lines.extend((
-        f'  (gr_rect (start 0 0) (end {PITCH_MM * COLS} {PITCH_MM * ROWS})',
+        f'  (gr_rect (start 0 0) (end {_mm(BOARD.width_mm)} {_mm(BOARD.height_mm)})',
         '    (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts")',
         f'    (uuid "{_uuid("sheet-outline")}"))', ')',
     ))
@@ -153,8 +157,9 @@ def _rule_area(index: int, area: Keepout) -> str:
     ))
 
 
-def _ground_zone(layout, rules, prefix):
-    rectangles = fill(layout, route_layout(layout, rules=rules), rules)
+def _ground_zone(size: BoardSize, rectangles: tuple[Bounds, ...], rules: RoutingRules,
+                 net_id: int, prefix: str = "") -> list[str]:
+    """Export an editable B.Cu zone and the connected copper for its initial fill."""
     if not rectangles:
         raise ValueError("No connected B.Cu ground pour. Check J1.3 and the board margins.")
 
@@ -162,21 +167,17 @@ def _ground_zone(layout, rules, prefix):
         return " ".join(f"(xy {_mm(x)} {_mm(y)})" for x, y in vertices)
 
     lines = [
-        f'  (zone (net {_NET_IDS["GND"]}) (net_name "{prefix}GND") (layer "B.Cu")',
+        f'  (zone (net {net_id}) (net_name "{prefix}GND") (layer "B.Cu")',
         f'    (uuid "{_uuid("ground-plane")}") (name "CircuForge GND")',
         f'    (hatch edge 0.5) (connect_pads yes (clearance {_mm(rules.clearance_mm)}))',
         # Cached points are copper boundaries. Legacy stroked fills add 0.125 mm per side.
         '    (min_thickness 0.25) (filled_areas_thickness no)',
         '    (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))',
-        f'    (polygon (pts {points(layout.size.perimeter)}))',
+        f'    (polygon (pts {points(size.perimeter)}))',
     ]
     polygon = points(contour(rectangles))
     lines.append(f'    (filled_polygon (layer "B.Cu") (pts {polygon}))')
     return lines + ["  )"]
-
-
-def _reference_tracks(layout: BoardLayout, rules: RoutingRules) -> list[str]:
-    return _tracks(route_layout(layout, rules=rules), _NET_IDS)
 
 
 def _tracks(route: Route, ids: Mapping[str, int]) -> list[str]:
@@ -231,9 +232,13 @@ def export_reference_board(layout: BoardLayout, path: Path, *,
         *_outline(layout),
         *(_mounting_hole(i, h) for i, h in enumerate(layout.holes, 1)),
         *(_rule_area(i, k) for i, k in enumerate(layout.keepouts, 1)),
-        *(_reference_tracks(layout, rules) if routed else ()),
-        *(_ground_zone(layout, rules, net_prefix) if routed and layout.ground_plane else ()),
-        ')',
     ]
+    if routed:
+        route = route_layout(layout, rules=rules)
+        lines.extend(_tracks(route, _NET_IDS))
+        if layout.ground_plane:
+            rectangles = fill(layout, route, rules)
+            lines.extend(_ground_zone(layout.size, rectangles, rules, _NET_IDS["GND"], net_prefix))
+    lines.append(')')
     write_new_text(path.parent.resolve() / path.name, "\n".join(lines) + "\n",
                    temporary_prefix=".circuforge-pcb-")

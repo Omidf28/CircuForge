@@ -1,12 +1,14 @@
 """Load the editable PCB through KiCad's native PCB API in the KiCad job."""
-import pytest
 import json
-from math import dist, fsum
 import subprocess
+from collections import Counter
+from math import dist, fsum
 from pathlib import Path
 
+import pytest
+
 from circuforge.domain.schematic import Pose, Schematic, two_stage
-from circuforge.domain.schematic_router import route_schematic
+from circuforge.domain.schematic_router import RoutingOptions, route_schematic
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -43,14 +45,29 @@ def test_editable_schematic_board(tmp_path):
             pcbnew.SaveBoard(str(path), board)
 
 
-@pytest.mark.parametrize("case", ["spread", "compact", "rotated"])
-def test_native_routed_ladder(tmp_path, case):
-    pcbnew = pytest.importorskip("pcbnew")
+def _ladder(case):
     sheet = two_stage()
     if case == "compact":
         sheet = Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json")
     elif case == "rotated":
         sheet = sheet.place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+    return sheet
+
+
+def _check_drc(path):
+    report = path.with_suffix(".json")
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all",
+                    "-o", str(report), str(path)], check=True, timeout=60)
+    data = json.loads(report.read_text("utf-8"))
+    assert not data["unconnected_items"]
+    assert not [v for v in data["violations"] if v["severity"] == "error"]
+    assert not [v for v in data["violations"] if v["type"] == "via_dangling"]
+
+
+@pytest.mark.parametrize("case", ["spread", "compact", "rotated"])
+def test_native_routed_ladder(tmp_path, case):
+    pcbnew = pytest.importorskip("pcbnew")
+    sheet = _ladder(case)
     route = route_schematic(sheet)
     path = tmp_path / "ladder.kicad_pcb"
     export_schematic_board(sheet, path, routed=True)
@@ -80,9 +97,43 @@ def test_native_routed_ladder(tmp_path, case):
             lines.append(dist((a.x, a.y), (b.x, b.y))/1_000_000)
         assert fsum(lines) == pytest.approx(expected[0], abs=1e-6)
         assert (vias, diagonals) == expected[1:]
-        report = tmp_path / (name+".json")
-        subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all",
-                        "-o", str(report), str(path)], check=True, timeout=60)
-        data = json.loads(report.read_text("utf-8"))
-        assert not data["unconnected_items"]
-        assert not [v for v in data["violations"] if v["severity"] == "error"]
+        _check_drc(path)
+
+
+@pytest.mark.parametrize("case", ["compact", "rotated"])
+def test_native_stitched_ladder_before_and_after_refill(tmp_path, case):
+    pcbnew = pytest.importorskip("pcbnew")
+    sheet = _ladder(case)
+    options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+    route = route_schematic(sheet, options)
+    path = tmp_path / "stitched.kicad_pcb"
+    export_schematic_board(sheet, path, routed=True, options=options)
+    assert route.stitches == 2
+    assert {t.net: t.width_mm for t in route.traces} == {
+        "VIN": .4, "VOUT": .4, "GND": .4, "N1": .25}
+    expected = Counter((t.net, t.layer, pcbnew.FromMM(t.width_mm), frozenset((t.start, t.end)))
+                       for t in route.traces)
+    vias = Counter((v.net, v.centre, pcbnew.FromMM(v.diameter_mm), pcbnew.FromMM(v.drill_mm))
+                   for v in route.vias)
+
+    def mm(point):
+        return pcbnew.ToMM(point.x), pcbnew.ToMM(point.y)
+
+    for stage in ("generated", "refilled"):
+        board = pcbnew.LoadBoard(str(path))
+        zone, = board.Zones()
+        assert not zone.GetIsRuleArea()
+        assert zone.GetNetname() == "GND" and zone.GetLayer() == pcbnew.B_Cu
+        assert zone.GetFilledPolysList(pcbnew.B_Cu).OutlineCount() == 1
+        tracks = list(board.GetTracks())
+        assert Counter((t.GetNetname(), board.GetLayerName(t.GetLayer()), t.GetWidth(),
+                        frozenset((mm(t.GetStart()), mm(t.GetEnd()))))
+                       for t in tracks if t.GetClass() == "PCB_TRACK") == expected
+        assert Counter((t.GetNetname(), mm(t.GetPosition()), t.GetWidth(), t.GetDrillValue())
+                       for t in tracks if t.GetClass() == "PCB_VIA") == vias
+        _check_drc(path)
+        if stage == "generated":
+            board.BuildConnectivity()
+            pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+            path = tmp_path / "refilled.kicad_pcb"
+            assert pcbnew.SaveBoard(str(path), board)

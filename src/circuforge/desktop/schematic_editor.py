@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.domain.schematic import COLS, ROWS, PORTS, Schematic, two_stage
+from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
@@ -19,6 +20,7 @@ class SchematicEditor(ttk.Frame):
         self.window = window
         self.board = None
         self.routed_sheet = None
+        self.routing_options = RoutingOptions()
         self.on_run = on_run
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
@@ -306,6 +308,7 @@ class SchematicEditor(ttk.Frame):
     def replace(self, sheet):
         if self.confirm_leave():
             self.sheet = self.saved = sheet
+            self.routed_sheet = None
             self.redo.clear()
             self.undo.clear()
             self.refresh()
@@ -328,6 +331,10 @@ class SchematicEditor(ttk.Frame):
         board = self.board if self.board is not None and self.board.winfo_exists() else None
         try:
             if pcb:
+                if board and board.job is not None:
+                    raise ValueError("Wait for routing to finish before exporting the PCB.")
+                if board and not board.options_valid:
+                    raise ValueError("Enter a whole current from 0 to 1000 mA before exporting the PCB.")
                 self.sheet.nets()
                 if issues := self.sheet.placement_errors():
                     raise ValueError(issues[0])
@@ -336,7 +343,8 @@ class SchematicEditor(ttk.Frame):
                 title="Choose a new filename", filetypes=[("KiCad board" if pcb else "Schematic", "*"+suffix)])
             if path:
                 if pcb:
-                    export_schematic_board(self.sheet, Path(path), routed=self.routed_sheet == self.sheet)
+                    export_schematic_board(self.sheet, Path(path), routed=self.routed_sheet == self.sheet,
+                                           options=self.routing_options)
                 else:
                     self.sheet.save(Path(path))
                     self.saved = self.sheet

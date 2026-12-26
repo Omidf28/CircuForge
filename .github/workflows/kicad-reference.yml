@@ -22,6 +22,9 @@ on:
       - tests/**/test_kicad_reference.py
       - tests/**/test_kicad_board.py
       - tests/**/test_schematic.py
+      - tests/unit/test_schematic_plane.py
+      - examples/passive-placement.json
+      - examples/passive-stitched.kicad_pcb
       - tests/**/test_kicad_placement_check.py
       - tests/**/test_kicad_placement_import.py
       - tests/**/test_kicad_project.py
@@ -62,7 +65,7 @@ jobs:
           mkdir -p evidence
           .venv/bin/python -m pytest -q -ra --junitxml evidence/pcb-tests.xml tests/unit/test_kicad_board.py tests/unit/test_kicad_placement_import.py tests/integration/test_kicad_board.py
           cmp examples/rc-lowpass.kicad_pcb evidence/rc-lowpass.kicad_pcb
-          .venv/bin/python -m pytest -q -ra tests/unit/test_schematic.py tests/integration/test_schematic.py
+          .venv/bin/python -m pytest -q -ra --junitxml evidence/schematic-tests.xml tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/integration/test_schematic.py
       - name: Run design rules on the unrouted reference board
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence

@@ -174,11 +174,11 @@ def test_diagonal_cannot_clip_blocked_corner():
 def test_optional_search_failure_keeps_checked_route(monkeypatch):
     original = router._route
 
-    def limited(pads, order, budget, search):
+    def limited(pads, order, budget, search, options):
         if search.diagonal:
             budget[0] = 0
             raise ValueError("Limit")
-        return original(pads, order, budget, search)
+        return original(pads, order, budget, search, options)
 
     monkeypatch.setattr(router, "_route", limited)
     sheet = two_stage().edit("R1", value="3k")
@@ -230,3 +230,47 @@ def test_route_follows_new_nets_and_rejects_open_pins():
         router.route_schematic(sheet)
     changed = sheet.connect("J1.1", "C1.1")
     assert router.route_schematic(changed) != router.route_schematic(two_stage())
+
+
+@pytest.mark.parametrize("ma,width", [
+    (0, .25), (1, .30), (250, .30), (251, .40), (500, .40), (501, .50), (1000, .50)])
+def test_port_presets(ma, width):
+    options = router.RoutingOptions(current_ma=ma)
+    assert options.width_for("N1") == .25
+    assert all(options.width_for(n) == width for n in ("GND", "VIN", "VOUT"))
+
+
+@pytest.mark.parametrize("settings", [
+    {"current_ma": v} for v in (True, -1, 1001, "500", 250.0)
+] + [{"stitch": True}, {"stitch": 1}, {"ground_plane": 1}])
+def test_reject_invalid_routing_options(settings):
+    with pytest.raises(ValueError):
+        router.RoutingOptions(**settings)
+
+
+def test_mixed_width_clearance_uses_both_radii():
+    from circuforge.domain.board_routing import Trace
+    a = Trace("a", "VIN", (5, 5), (10, 5), .5)
+    b = Trace("b", "N1", (5, 5.6), (10, 5.6), .25)
+    for pair in ((a, b), (b, a)):
+        assert "clearance" in router.check_spacing(router.BOARD, {}, pair, (), router.RULES)
+    b = replace(b, start=(5, 5.625), end=(10, 5.625))
+    assert not router.check_spacing(router.BOARD, {}, (a, b), (), router.RULES)
+
+
+def test_compact_stitched_sample_and_options_isolation(tmp_path):
+    examples = Path(__file__).parents[2] / "examples"
+    sheet = Schematic.load(examples / "passive-placement.json")
+    options = router.RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+    route = router.route_schematic(sheet, options)
+    plain = router.route_schematic(sheet, replace(options, stitch=False))
+    assert route.stitches == 2 and len(route.vias) == 3
+    assert route.plane == plain.plane
+    assert len(route.traces) == len(plain.traces)+2
+    assert router.length_mm(route) == pytest.approx(router.length_mm(plain))
+    assert not router.route_schematic(sheet).plane
+    path = tmp_path / "stitched.kicad_pcb"
+    export_schematic_board(sheet, path, routed=True, options=options)
+    assert path.read_text() == (examples / "passive-stitched.kicad_pcb").read_text()
+    assert path.read_text().count("(zone ") == 1
+    assert len(set(re.findall(r'\(uuid "([^"]+)"', path.read_text()))) == 54

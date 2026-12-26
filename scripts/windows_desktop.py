@@ -20,7 +20,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
     from circuforge.domain.schematic import Pose, two_stage
-    from circuforge.domain.schematic_router import length_mm, route_schematic
+    from circuforge.domain.schematic_router import RoutingOptions, length_mm, route_schematic
     from circuforge.desktop.schematic_board import draw_assembly
     from circuforge.synthesis.kicad_board import export_schematic_board
     from matplotlib.figure import Figure
@@ -49,6 +49,22 @@ def smoke_test(archive: Path) -> dict:
                     label.startswith("Via "+face+" ") for label in labels):
                 raise RuntimeError("Missing 3D copper on "+face)
         packages = sorted(c.get_label() for c in axes.collections if c.get_label().endswith(" package"))
+        options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+        stitched = route_schematic(sheet, options)
+        plane_path = Path(directory) / "stitched.kicad_pcb"
+        export_schematic_board(sheet, plane_path, routed=True, options=options)
+        copper = plane_path.read_text("utf-8")
+        if ('(zone (net 1) (net_name "GND") (layer "B.Cu")' not in copper
+                or '(filled_polygon (layer "B.Cu")' not in copper
+                or copper.count("(via ") != len(stitched.vias)
+                or copper.count("(segment ") != len(stitched.traces)):
+            raise RuntimeError("Stitched ground export lost copper")
+        draw_assembly(axes, sheet, "R2", stitched)
+        axes.view_init(-90, 90)
+        FigureCanvasAgg(figure).draw()
+        labels = [c.get_label() for c in axes.collections]
+        if "B.Cu GND plane" not in labels or labels.count("Via B.Cu GND") != stitched.stitches:
+            raise RuntimeError("Missing ground plane or stitching vias in 3D")
         root = tk.Tk()
         root.withdraw()
         try:
@@ -83,6 +99,9 @@ def smoke_test(archive: Path) -> dict:
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages,
+            "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),
+                      "stitches": stitched.stitches, "vias": len(stitched.vias),
+                      "widths_mm": {t.net: t.width_mm for t in stitched.traces}},
             "copper": {"segments": len(route.traces), "vias": len(route.vias),
                        "length_mm": round(length_mm(route), 6), "diagonals": route.diagonals,
                        "orthogonal_mm": route.original_mm, "orthogonal_vias": route.original_vias},

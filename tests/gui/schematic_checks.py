@@ -146,18 +146,29 @@ def test_linked_board_drag_rotate_and_render(editor, monkeypatch, tmp_path):
     editor.refresh()
 
 
-def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
-    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+def hidden_board(editor):
     window = tk.Toplevel(editor.window)
     window.withdraw()
-    board = editor.board = ui.SheetBoard(window, editor)
+    editor.board = ui.SheetBoard(window, editor)
+    return editor.board
+
+
+def wait_for_route(board):
+    deadline = time.monotonic()+8
+    while board.job is not None and time.monotonic() < deadline:
+        board.window.update()
+        time.sleep(.01)
+    assert board.job is None, board.status.get()
+    assert not board.window.winfo_ismapped()
+
+
+def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
+    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+    board = hidden_board(editor)
 
     def run():
         board.auto.invoke()
-        deadline = time.monotonic()+8
-        while board.job is not None and time.monotonic() < deadline:
-            window.update()
-            time.sleep(.01)
+        wait_for_route(board)
         assert editor.routed_sheet == editor.sheet, board.status.get()
 
     run()
@@ -177,7 +188,7 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
     board.render()
     board.view((-90, 90))
     board.figure_canvas.draw()
-    assert not window.winfo_ismapped()
+    assert not board.window.winfo_ismapped()
     labels = {c.get_label() for c in board.axes.collections}
     assert {"F.Cu N1", "B.Cu VOUT", "Via F.Cu VOUT", "Via B.Cu VOUT"} <= labels
     path = tmp_path / "routed.kicad_pcb"
@@ -196,13 +207,77 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
 
 
 def test_close_cancels_pending_route_callback(editor):
-    window = tk.Toplevel(editor.window)
-    window.withdraw()
-    board = editor.board = ui.SheetBoard(window, editor)
+    board = hidden_board(editor)
     board.auto.invoke()
     timer = board.route_timer
     assert timer in editor.tk.call("after", "info")
-    window.destroy()
+    board.window.destroy()
     assert timer not in editor.tk.call("after", "info")
     board.job.result(timeout=8)
     assert editor.routed_sheet is None
+
+
+def test_plane_stitches_and_width_survive_pcb_reopen(editor, monkeypatch, tmp_path):
+    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+    board = hidden_board(editor)
+    assert board.stitch_toggle.instate(["disabled"])
+    assert "0.25 mm" in board.width_hint.cget("text")
+    board.ground_plane.set(True)
+    board.stitch_toggle.invoke()
+    board.current_ma.set("500")
+    assert "0.40 mm" in board.width_hint.cget("text")
+    board.auto.invoke()
+    wait_for_route(board)
+    route = board.active_route()
+    assert route is not None, board.status.get()
+    assert route.stitches > 0 and route.plane
+    assert len(board.canvas.find_withtag("plane")) == len(route.plane)
+    assert len(board.canvas.find_withtag("via")) == len(route.vias)
+    assert f"GND plane + {route.stitches} stitches" in board.status.get()
+    board.tabs.select(board.solid)
+    board.render()
+    board.view((-90, 90))
+    board.figure_canvas.draw()
+    labels = {c.get_label() for c in board.axes.collections}
+    assert {"B.Cu GND plane", "Via F.Cu GND", "Via B.Cu GND"} <= labels
+    board.window.destroy()
+    path = tmp_path / "stitched.kicad_pcb"
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
+    editor.export()
+    data = path.read_text()
+    assert '(net_name "GND") (layer "B.Cu")' in data
+    assert data.count("(via ") == len(route.vias)
+    assert "(width 0.4)" in data and "(width 0.25)" in data
+    board = hidden_board(editor)
+    assert board.active_route() == route
+    assert board.ground_plane.get() and board.stitch.get() and board.current_ma.get() == "500"
+    board.ground_plane.set(False)
+    assert not board.stitch.get() and board.stitch_toggle.instate(["disabled"])
+    assert editor.routed_sheet is None and not board.canvas.find_withtag("plane")
+    path = tmp_path / "cleared.kicad_pcb"
+    editor.export()
+    assert "(zone " not in path.read_text() and "(via " not in path.read_text()
+
+
+def test_invalid_and_inflight_preset_changes(editor, monkeypatch):
+    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+    board = hidden_board(editor)
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: pytest.fail("invalid or pending export"))
+    for bad in ("", "1.2", "-1", "1001", "5mA", "1e2"):
+        board.current_ma.set(bad)
+        assert board.auto.instate(["disabled"])
+        assert "1000" in board.width_hint.cget("text")
+        board.auto.invoke()
+        editor.export()
+        assert "1000 mA" in editor.notice.get()
+    board.current_ma.set("250")
+    assert board.auto.instate(["!disabled"])
+    assert "0.30 mm" in board.width_hint.cget("text")
+    board.auto.invoke()
+    editor.export()
+    assert "Wait for routing" in editor.notice.get()
+    board.current_ma.set("1000")
+    assert "0.50 mm" in board.width_hint.cget("text")
+    wait_for_route(board)
+    assert editor.routed_sheet is None and not board.canvas.find_withtag("track")
+    assert board.auto.instate(["!disabled"])
