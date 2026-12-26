@@ -13,8 +13,8 @@ COLS, ROWS, PITCH_MM = 5, 4, 14
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
-            "D": "Silicon", "Q": "NPN", "U": "Op amp"}
-TERMINALS = {"D": ("A", "K"), "Q": ("C", "B", "E"), "U": ("+", "−", "OUT")}
+            "D": "Silicon", "Q": "NPN", "U": "Op amp", "P": "+5 V"}
+TERMINALS = {"P": ("+5 V",), "D": ("A", "K"), "Q": ("C", "B", "E"), "U": ("+", "−", "OUT")}
 Wire = tuple[str, str]
 Cell = tuple[int, int]
 
@@ -34,7 +34,7 @@ class Pose(Model):
 
 
 class Symbol(Model):
-    ref: Annotated[str, Field(pattern=r"^(J1|[RCLDQU]([1-9]|1[0-9]))$")]
+    ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQU]([1-9]|1[0-9]))$")]
     value: Annotated[str, Field(max_length=16)]
     col: Annotated[int, Field(strict=True, ge=0, lt=COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=ROWS)]
@@ -43,9 +43,9 @@ class Symbol(Model):
     @model_validator(mode="after")
     def check_value(self) -> Self:
         kind = self.ref[0]
-        if kind in "LDQU" and self.pcb is not None:
+        if kind in "LDQUP" and self.pcb is not None:
             raise ValueError("Simulation models have no PCB footprint")
-        if kind in "JDQU":
+        if kind in "JDQUP":
             if self.value != DEFAULTS[kind]:
                 raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:
@@ -133,10 +133,10 @@ class Schematic(Model):
         if kind not in DEFAULTS:
             raise ValueError("Choose a component from the library")
         used = {p.ref for p in self.parts}
-        ref = next((f"{kind}{i}" for i in range(1, 2 if kind == "J" else 20)
+        ref = next((f"{kind}{i}" for i in range(1, 2 if kind in ("J", "P") else 20)
                     if f"{kind}{i}" not in used), None)
         if not ref:
-            raise ValueError("Only one J1 and up to 19 parts per component type are supported")
+            raise ValueError("Only one J1, one P1 and up to 19 parts per component type are supported")
         part = Symbol(ref=ref, value=DEFAULTS[kind],
                       col=cell[0], row=cell[1])
         return type(self)(parts=(*self.parts, part), wires=self.wires, bias_mv=self.bias_mv)
@@ -210,6 +210,11 @@ class Schematic(Model):
             name = PORTS[ports[0]] if ports else f"N{count}"
             result.update(dict.fromkeys(group, name))
         outputs = set()
+        if "P1.1" in result:
+            supply = result["P1.1"]
+            if supply in PORTS.values():
+                raise ValueError("Do not connect the +5 V supply directly to a signal port")
+            outputs.add(supply)
         for part in self.parts:
             nodes = tuple(result[p] for p in part.pins)
             if part.ref.startswith("U"):

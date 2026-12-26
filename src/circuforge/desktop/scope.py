@@ -1,0 +1,91 @@
+"""Two-channel virtual oscilloscope for a completed ngspice capture."""
+import tkinter as tk
+from tkinter import ttk
+
+from matplotlib.figure import Figure
+import numpy as np
+
+from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.simulation.transient import Capture
+
+
+def scope_figure(data: Capture):
+    fig = Figure(figsize=(8.6, 4.4), facecolor="#102432", layout="constrained")
+    ax = fig.subplots()
+    ax.set_facecolor("#091c28")
+    for channel, values, color in (("CH1   VIN", data.vin, "#ffc45a"),
+                                   ("CH2   VOUT", data.vout, "#4fe4ca")):
+        ax.plot(data.time_s * 1000, values, color=color, lw=1.8, label=channel)
+    ax.grid(color="#254252")
+    ax.axhline(0, color="#718b98", lw=.8, zorder=1)
+    ax.tick_params(colors="#c5dae4")
+    ax.set_xlabel("Time (ms)", color="white")
+    ax.set_ylabel("Voltage (V)", color="white")
+    ax.set_xlim(0, 4)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=2, labelcolor="linecolor", frameon=False)
+    return fig, ax
+
+
+def show_scope(parent, data: Capture, output, open_path):
+    window = tk.Toplevel(parent)
+    window.title(f"CircuForge   /   Oscilloscope   /   {data.drive} 1 kHz")
+    window.minsize(680, 410)
+    bar = ttk.Frame(window, padding=10)
+    bar.pack(fill="x")
+    ttk.Label(bar, text=f"{len(data.vin):,} samples    ·    VOUT {np.ptp(data.vout):.4g} Vpp"
+              f"    ·    {data.vout.min():.4g} to {data.vout.max():.4g} V").pack(side="left")
+    hint = tk.StringVar(window, value="Move to read both channels. Click twice to measure an interval.")
+    ttk.Label(window, textvariable=hint, padding=10).pack(side="bottom")
+    fig, ax = scope_figure(data)
+    canvas = EmbeddedFigureCanvas(fig, master=window)
+    canvas.get_tk_widget().pack(fill="both", expand=True)
+    cursors = [ax.axvline(0, color="white", ls="--", lw=1, visible=False) for _ in range(2)]
+    marks = []
+    times = data.time_s * 1000
+
+    def inspect(event):
+        if event.xdata is None:
+            return
+        i = int(np.argmin(abs(times - event.xdata)))
+        if event.name == "button_press_event":
+            if len(marks) == 2:
+                marks.clear()
+                cursors[1].set_visible(False)
+            line = cursors[len(marks)]
+            marks.append(i)
+            line.set_xdata([times[i]] * 2)
+            line.set_visible(True)
+            canvas.draw_idle()
+        text = f"{times[i]:.5f} ms   ·   VIN {data.vin[i]:+.4f} V   ·   VOUT {data.vout[i]:+.4f} V"
+        if marks:
+            a, b = marks[0], marks[1] if len(marks) == 2 else i
+            text += f"   |   Δt {abs(times[b]-times[a])*1000:.2f} µs   ·   ΔVOUT {data.vout[b]-data.vout[a]:+.4f} V"
+        hint.set(text)
+
+    def zoom():
+        if len(marks) == 2 and marks[0] != marks[1]:
+            ax.set_xlim(*sorted(times[marks]))
+            canvas.draw_idle()
+        else:
+            hint.set("Click two different times on the trace to select a zoom interval.")
+
+    def reset():
+        ax.set_xlim(0, 4)
+        marks.clear()
+        for line in cursors:
+            line.set_visible(False)
+        hint.set("Click twice to measure an interval.")
+        canvas.draw_idle()
+
+    def results():
+        try:
+            open_path(output)
+        except OSError as exc:
+            hint.set(str(exc)[:80])
+
+    for label, action in (("Open results", results), ("Reset", reset), ("Zoom A–B", zoom)):
+        ttk.Button(bar, text=label, command=action).pack(side="right", padx=2)
+    canvas.mpl_connect("motion_notify_event", inspect)
+    canvas.mpl_connect("button_press_event", inspect)
+    canvas.draw()
+    return window

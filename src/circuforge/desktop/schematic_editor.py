@@ -23,6 +23,7 @@ class SchematicEditor(ttk.Frame):
         self.routed_sheet = None
         self.routing_options = RoutingOptions()
         self.on_run = on_run
+        self.run_drive = None
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
         self.selected = self.pending = self.tool = self.drag = None
@@ -72,9 +73,9 @@ class SchematicEditor(ttk.Frame):
         for i, (kind, title) in enumerate((("R", "Resistor"), ("C", "Capacitor"),
                                             ("L", "Inductor"), ("D", "Diode"),
                                             ("Q", "NPN"), ("U", "Op amp"),
-                                            ("J", "Signal header"))):
+                                            ("J", "Header"), ("P", "+5 V rail"))):
             button = ttk.Button(library, text="+ " + title, width=10, command=lambda k=kind: self.arm(k))
-            button.grid(row=i//2, column=i%2, columnspan=2 if kind == "J" else 1,
+            button.grid(row=i//2, column=i%2,
                         sticky="ew", pady=2, padx=1)
             self.components[kind] = button
         ttk.Label(side, text="VALUE   /   Ω, F or H", foreground=GREEN).pack(anchor="w", pady=(12, 3))
@@ -85,13 +86,21 @@ class SchematicEditor(ttk.Frame):
         self.apply.pack(fill="x", pady=2)
         bias_row = ttk.Frame(side)
         bias_row.pack(fill="x", pady=(6, 0))
-        ttk.Label(bias_row, text="VIN DC (V)", foreground=GREEN).pack(side="left")
+        ttk.Label(bias_row, text="AC bias (V)", foreground=GREEN).pack(side="left")
         self.bias = ttk.Combobox(bias_row, width=5, state="disabled",
                                  values=tuple(f"{i/10:.1f}" for i in range(11)))
         self.bias.pack(side="right")
         self.bias.bind("<<ComboboxSelected>>", self.apply_bias)
+        scope = ttk.Frame(side)
+        if on_run is not None:
+            scope.pack(fill="x", pady=(6, 0))
+        self.drive = ttk.Combobox(scope, width=6, values=("Sine", "Pulse"), state="readonly")
+        self.drive.current(0)
+        self.drive.pack(side="left")
+        self.transient = ttk.Button(scope, text="Transient", command=lambda: self.simulate(self.drive.get()))
+        self.transient.pack(side="right")
         ttk.Label(side, text="WIRES", foreground=GREEN).pack(anchor="w", pady=(12, 3))
-        self.listing = tk.Listbox(side, width=21, height=5, exportselection=False,
+        self.listing = tk.Listbox(side, width=21, height=4, exportselection=False,
                                   activestyle="none", selectbackground=GREEN, relief="flat")
         self.listing.pack(fill="both", expand=True)
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
@@ -119,6 +128,9 @@ class SchematicEditor(ttk.Frame):
             self.board.refresh()
         try:
             count = len(set(self.sheet.nets().values()))
+            if any(p.ref == "P1" for p in self.sheet.parts):
+                self.notice.set("Transient only   ·   +5 V rail   ·   Choose Pulse for switching")
+                return
             if not self.sheet.supports_pcb:
                 self.notice.set(f"Simulation only   ·   {count} nets   ·   1 V small-signal AC"
                                 f" on {self.sheet.bias_v} V DC   ·   No PCB footprints")
@@ -243,33 +255,43 @@ class SchematicEditor(ttk.Frame):
             self.drag = None
             self.change(self.sheet.edit, ref, cell=self.cell(event), select=ref)
 
-    def simulate(self):
+    def simulate(self, drive=None):
         if self.on_run is None:
             return
         selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
         if selected and self.value.get().strip() != selected.value:
             self.notice.set("Apply the edited value before running the sweep.")
             return
+        self.run_drive = drive
         try:
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
             self.notice.set(str(exc).splitlines()[0][:108])
             return
         self.simulate_button.configure(state="disabled", text="Running…")
+        self.transient.configure(state="disabled")
+        if drive:
+            self.notice.set(f"Transient   ·   {drive} at 1 kHz   ·   4 ms   ·   AC bias ignored")
+            return
         self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 
     def finish_run(self, event, open_path):
         self.simulate_button.configure(state="normal", text="Simulate AC")
+        self.transient.configure(state="normal")
+        mode = "Transient" if self.run_drive else "AC"
         if event.error:
-            self.notice.set("AC failed — " + " ".join(event.error.split())[:108])
+            self.notice.set(mode + " failed — " + " ".join(event.error.split())[:108])
             return
         if self.sheet != event.measurement.sheet:
             self.notice.set("Schematic changed during simulation. Run again to see the current response.")
             return
         from circuforge.desktop.schematic_plot import show_measurement
-        self.notice.set(f"AC verified    ·    Results saved in {event.output.name}")
+        from circuforge.desktop.scope import show_scope
+        label = "Transient captured" if self.run_drive else "AC verified"
+        self.notice.set(f"{label}    ·    Results saved in {event.output.name}")
         try:
-            show_measurement(self.window, event.measurement, event.output, open_path)
+            plot = show_scope if self.run_drive else show_measurement
+            plot(self.window, event.measurement, event.output, open_path)
         except (tk.TclError, OSError, ValueError, ImportError) as exc:
             self.notice.set(f"Saved in {event.output.name}. Plot failed — {str(exc)[:56]}")
 
@@ -309,6 +331,10 @@ class SchematicEditor(ttk.Frame):
                     py = y + (i-1)*28
                     pins[pin] = x+51, py
                     c.create_text(x+12, py, text=PORTS[pin], fill=color, tags=tag)
+            elif part.ref == "P1":
+                pins["P1.1"] = x+51, y
+                c.create_text(x, y-15, text="P1", fill=color, tags=tag)
+                c.create_text(x, y+9, text="+5 V DC", fill=GREEN, tags=tag)
             elif part.ref[0] in ("Q", "U"):
                 amp = part.ref.startswith("U")
                 offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
@@ -376,6 +402,7 @@ class SchematicEditor(ttk.Frame):
     def replace(self, sheet):
         if self.confirm_leave():
             self.sheet = self.saved = sheet
+            self.drive.set("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
             self.redo.clear()
             self.undo.clear()

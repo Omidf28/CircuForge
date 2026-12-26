@@ -124,3 +124,19 @@ def test_bias_survives_edits_and_is_cleared_with_last_junction(tmp_path):
     assert "V1 in 0 DC 0.6 AC 1" in schematic_netlist(diode_clamp().with_bias(600))
     with pytest.raises(ValueError, match="requires"):
         two_stage().with_bias(500)
+
+
+def test_transient_safety_and_supply_conflicts():
+    from circuforge.domain.schematic_examples import npn_switch
+    from circuforge.simulation.transient import transient_netlist
+
+    sheet = npn_switch()
+    with pytest.raises(ValueError):
+        transient_netlist(sheet, "Pulse\n.control")
+    with pytest.raises(ValueError, match="Transient"):
+        schematic_netlist(sheet)
+    with pytest.raises(ValueError, match="supply"):
+        transient_netlist(sheet.connect("P1.1", "J1.1"), "Pulse")
+    with pytest.raises(ValueError):
+        sheet.add("P", (4, 3))
+    assert "Vrail" in transient_netlist(sheet, "Pulse")

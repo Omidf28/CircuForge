@@ -112,3 +112,45 @@ def test_edited_operating_point(spice, tmp_path, factory, gain):
     data = measure_sheet(sheet, tmp_path / "biased", spice)
     np.testing.assert_allclose(data.response.transfer, gain, rtol=2e-5)
     assert json.loads((tmp_path / "biased/measurement.json").read_text())["source_v_dc"] == .6
+
+
+@pytest.mark.integration
+def test_half_wave_all_samples(spice, tmp_path):
+    from circuforge.domain.schematic_examples import half_wave
+    from circuforge.simulation.transient import measure_transient
+
+    output = tmp_path / "rectified"
+    r = measure_transient(half_wave(), output, spice, drive="Sine")
+    # Invert Vin = Vload + Vdiode for 1 kOhm and the ideal Shockley diode.
+    lo, hi = np.zeros_like(r.vin), np.maximum(r.vin, 0)
+    for _ in range(50):
+        v = (lo + hi) / 2
+        source = v + 8.617333262e-5 * 300.15 * np.log1p(v / 1e-11)
+        lo, hi = np.where(source < r.vin, v, lo), np.where(source < r.vin, hi, v)
+    np.testing.assert_allclose(r.vout, hi, atol=1e-5)
+    assert np.max(np.abs(r.vout[r.vin < 0])) < 1e-7
+    assert max(r.vout) == pytest.approx(4.307, abs=.001)
+    saved = np.loadtxt(output / "waveform.csv", delimiter=",", skiprows=1)
+    np.testing.assert_array_equal(saved.T, [r.time_s, r.vin, r.vout])
+    with pytest.raises(FileExistsError):
+        measure_transient(half_wave(), output, spice, drive="Sine")
+
+
+@pytest.mark.integration
+def test_switch_all_cycles_and_corrupt_capture(spice, tmp_path):
+    from circuforge.domain.schematic_examples import npn_switch
+    from circuforge.simulation.transient import measure_transient, parse_trace
+
+    output = tmp_path / "inverter"
+    r = measure_transient(npn_switch(), output, spice, drive="Pulse")
+    assert np.count_nonzero(np.diff(r.vout > 2.5)) == 8
+    assert np.all(r.vout[r.vin == 5] < .1)
+    assert np.all(r.vout[r.vin == 0] > 4.99)
+    for cycle in range(4):
+        assert np.interp((cycle+.25)/1000, r.time_s, r.vout) == pytest.approx(.0704, abs=.001)
+        assert np.interp((cycle+.75)/1000, r.time_s, r.vout) == pytest.approx(5)
+    raw = (output / "stdout.log").read_text()
+    with pytest.raises(ValueError):
+        parse_trace(raw[:len(raw)//2], "Pulse")
+    with pytest.raises(ValueError, match="input"):
+        parse_trace(raw, "Sine")

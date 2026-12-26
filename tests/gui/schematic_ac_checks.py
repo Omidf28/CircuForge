@@ -166,3 +166,21 @@ def test_dc_bias_selection_and_undo(desktop):
     assert editor.sheet.bias_v == .6
     editor.history(editor.undo, editor.redo)
     assert editor.sheet.bias_v == 1 and editor.bias.current() == 10
+
+
+@pytest.mark.parametrize("example,drive", [("Half-wave rectifier", "Sine"), ("NPN switch", "Pulse")])
+def test_transient_scope(desktop, tmp_path, example, drive):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.examples.invoke(example)
+    assert editor.drive.get() == drive
+    editor.transient.invoke()
+    assert editor.simulate_button.instate(["disabled"])
+    wait_for_run(app)
+    assert "Transient captured" in editor.notice.get()
+    assert "Oscilloscope" in windows[-1].title()
+    assert not editor.transient.instate(["disabled"])
+    assert len(list(tmp_path.glob("*/waveform.csv"))) == 1

@@ -30,5 +30,19 @@ def noninverting_amp() -> Schematic:
         ("R2.1", "U1.2"), ("U1.2", "R1.2"), ("R1.1", "J1.3")))
 
 
+def half_wave() -> Schematic:
+    sheet = Schematic().add("J", (0, 1)).add("D", (2, 0)).add("R", (3, 2))
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "D1.1"), ("D1.2", "J1.2"), ("J1.2", "R1.1"), ("J1.3", "R1.2")))
+
+
+def npn_switch() -> Schematic:
+    sheet = emitter_follower().add("P", (1, 0))
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "R1.1"), ("R1.2", "Q1.2"), ("Q1.3", "J1.3"),
+        ("P1.1", "R2.1"), ("R2.2", "Q1.1"), ("Q1.1", "J1.2")))
+
+
 EXAMPLES = {"Two-stage RC": two_stage, "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
-            "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp}
+            "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp,
+            "Half-wave rectifier": half_wave, "NPN switch": npn_switch}

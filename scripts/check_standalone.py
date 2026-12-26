@@ -106,6 +106,11 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             baseline = phase == "baseline"
             execute(previous if baseline else setup, f"/S /D={install}")
             if not baseline:
+                for drive, reference in (("Sine", (4.307, 0)), ("Pulse", (.0704, 5))):
+                    values = result["transient"][drive]
+                    if len(values) != 2 or not all(math.isclose(v, ref, abs_tol=.002)
+                                                   for v, ref in zip(values, reference)):
+                        raise ValueError(f"Unexpected {drive} transient response")
                 check_resources(install / "CircuForge.exe", version)
                 check_resources(install / "Uninstall-CircuForge.exe", version)
             receipt = d / f"{phase}.json"
@@ -160,6 +165,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
         if list(install.iterdir()) != [saved] or saved.read_bytes() != original:
             raise ValueError("Unexpected content after uninstall")
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
+            "transient": result["transient"],
             "models": result["models"], "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
@@ -181,7 +187,8 @@ if __name__ == "__main__":
         upgrade = verify(current, args.version, previous=args.previous.resolve(),
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
-                                                        "ladder_hz", "ladder_points", "ladder_zip", "models")):
+                                                        "ladder_hz", "ladder_points", "ladder_zip", "models",
+                                                        "transient")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}

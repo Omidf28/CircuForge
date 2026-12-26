@@ -28,11 +28,21 @@ def smoke_test(archive: Path) -> dict:
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from circuforge.simulation.schematic import measure_sheet
+    from circuforge.domain.schematic_examples import half_wave, npn_switch
+    from circuforge.simulation.transient import measure_transient
+    from circuforge.desktop.scope import scope_figure
+    import numpy as np
 
     with tempfile.TemporaryDirectory() as directory:
         sheet = two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
         ladder = measure_sheet(sheet, Path(directory) / "ladder")
         ladder_hz, = ladder.crossings
+        traces = {}
+        for factory, drive in ((half_wave, "Sine"), (npn_switch, "Pulse")):
+            capture = measure_transient(factory(), Path(directory) / drive, drive=drive)
+            fig, _ = scope_figure(capture)
+            FigureCanvasAgg(fig).draw()
+            traces[drive] = np.interp([.00025, .00075], capture.time_s, capture.vout).tolist()
         models = {}
         for kind, factory in (("D", diode_clamp), ("Q", emitter_follower),
                               ("L", rl_lowpass), ("U", noninverting_amp)):
@@ -110,6 +120,7 @@ def smoke_test(archive: Path) -> dict:
         raise RuntimeError("Incomplete two-stage Gerber artwork")
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "models": models,
+            "transient": traces,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),

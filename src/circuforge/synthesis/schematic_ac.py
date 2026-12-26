@@ -21,7 +21,7 @@ class Branch:
         return self.ref[0]
 
 
-def branches(sheet: Schematic) -> tuple[Branch, ...]:
+def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]:
     # Revalidate even if a caller bypassed Pydantic via model_copy/update.
     sheet = Schematic.model_validate(sheet.model_dump())
     nets = sheet.nets()
@@ -31,7 +31,9 @@ def branches(sheet: Schematic) -> tuple[Branch, ...]:
         if part.ref == "J1":
             continue
         nodes = tuple(names.get(nets[pin], nets[pin]) for pin in part.pins)
-        if part.ref[0] in "DQU":
+        if part.ref == "P1" and not transient:
+            raise ValueError("Use Transient for the +5 V supply")
+        if part.ref[0] in "DQUP":
             elements.append(Branch(part.ref, nodes))
             continue
         suffix = part.value[-1]
@@ -46,19 +48,19 @@ def branches(sheet: Schematic) -> tuple[Branch, ...]:
         elements.append(Branch(part.ref, nodes, value))
 
     # Ground is a fixed potential, never a signal path from VIN to VOUT.
+    fixed = {"0"} | {e.nodes[0] for e in elements if e.kind == "P"}
     reached = {"in"}
     for _ in elements:
         for item in elements:
             if reached.intersection(item.nodes):
-                reached.update(set(item.nodes) - {"0"})
+                reached.update(set(item.nodes) - fixed)
     if "out" not in reached:
         raise ValueError("No signal path from VIN to VOUT without passing through GND")
     return tuple(elements)
 
 
-def schematic_netlist(sheet: Schematic) -> str:
-    elements = branches(sheet)
-    lines = ["CircuForge schematic AC", f"V1 in 0 DC {sheet.bias_v:g} AC 1"]
+def component_lines(elements: tuple[Branch, ...]) -> list[str]:
+    lines = []
     kinds = {part.kind for part in elements}
     if "D" in kinds:
         lines.append(".model CFSI D(IS=1e-14 N=1)")
@@ -67,7 +69,9 @@ def schematic_netlist(sheet: Schematic) -> str:
     for part in elements:
         ref = part.ref
         nodes = " ".join(part.nodes)
-        if part.kind == "U":
+        if part.kind == "P":
+            lines.append(f"Vrail {nodes} 0 DC 5")
+        elif part.kind == "U":
             plus, minus, out = part.nodes
             # 100 dB open loop, 10 Hz pole, ideal output buffer.
             lines.extend((f"E{ref}gain g{ref} 0 {plus} {minus} 100000",
@@ -81,6 +85,13 @@ def schematic_netlist(sheet: Schematic) -> str:
             lines.append(f"{ref} {nodes} {part.value:.17g}")
     if kinds.intersection({'D', 'Q'}):
         lines.append(".options temp=27 tnom=27 reltol=1e-9 abstol=1e-15 vntol=1e-10")
+    return lines
+
+
+def schematic_netlist(sheet: Schematic) -> str:
+    elements = branches(sheet)
+    lines = ["CircuForge schematic AC", f"V1 in 0 DC {sheet.bias_v:g} AC 1"]
+    lines.extend(component_lines(elements))
     lines.extend((".options numdgt=15 width=200",
                   f".ac dec {SWEEP.points_per_decade} {SWEEP.start_hz:g} {SWEEP.stop_hz:g}",
                   ".print ac vr(out) vi(out)", ".end"))

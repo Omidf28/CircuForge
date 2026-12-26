@@ -23,6 +23,7 @@ from circuforge.simulation.ngspice import Ngspice
 if TYPE_CHECKING:
     from circuforge.domain.schematic import Schematic
     from circuforge.simulation.schematic import SheetMeasurement
+    from circuforge.simulation.transient import Capture
     from circuforge.evaluation.response_comparison import ResponseComparisonPlot
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
@@ -178,7 +179,7 @@ class RunEvent:
     response_verification: dict | None = None
     bundle_design: Literal["A", "B"] | None = None
     response_plot: ResponseComparisonPlot | None = None
-    measurement: SheetMeasurement | None = None
+    measurement: SheetMeasurement | Capture | None = None
 
 
 class RunController:
@@ -202,17 +203,24 @@ class RunController:
         self._launch(output, lambda: RunEvent(output, result=self._runner(request, output, executable)), "design")
         return output
 
-    def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None) -> Path:
+    def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None,
+                        *, drive: str | None = None) -> Path:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         from circuforge.simulation.schematic import measure_sheet
         from circuforge.synthesis.schematic_ac import branches
 
-        branches(sheet)
+        from circuforge.simulation.transient import measure_transient, transient_netlist
+
+        if drive is None:
+            branches(sheet)
+        else:
+            transient_netlist(sheet, drive)
         output = root.expanduser().resolve() / f"schematic-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
 
         def run():
-            result = measure_sheet(sheet, output, executable)
+            result = (measure_sheet(sheet, output, executable) if drive is None
+                      else measure_transient(sheet, output, executable, drive=drive))
             return RunEvent(output, kind="schematic", measurement=result)
 
         self._launch(output, run, "schematic")
