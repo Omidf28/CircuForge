@@ -2798,6 +2798,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 86ab2f0, 412 unit/integration and 60 withdrawn checks passed. KiCad job 51336277737 verified three boards twice. The compact board used 82.18 mm and zero vias. Local 0.5.4 upgrade preserved layout. See planning/HANDOFF.md.
 
+#### P8-C69 · Codex · Add connected ground copper and current presets to passive boards
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Apply mixed trace widths during routing, fill B.Cu from the plated ground pin, and stitch existing front ground tracks at clear sites.
+
+**Deliverable:** Optional desktop controls, 2D and 3D copper, editable KiCad zone, compact example and 0.5.6 Windows preview.
+
+**Acceptance:** Verify mixed widths and connectivity, reject unsafe geometry, compare native KiCad zones and vias before and after refill, and check installed upgrade.
+
+**Depends on:** P8-C68
+
+**Evidence:** At cd6a4d9, 439 unit/integration and 62 withdrawn tests passed. KiCad run 51952275257 verified two stitched placements before and after refill. All 64 local rotations had two ground stitches. The 0.5.5 upgrade preserved the saved layout. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

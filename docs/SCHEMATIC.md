@@ -130,6 +130,46 @@ All attempts share 350,000 node expansions. If the budget runs out, the
 best complete checked route is retained. If none exists, try a different
 placement. The search cannot guarantee a global minimum.
 
+## Add rear ground copper in 0.5.6
+
+Open [passive-placement.json](../examples/passive-placement.json), choose
+**PCB / 3D…**, and enable **B.Cu GND plane**. This also enables the
+**Stitch GND** control. Check it, enter **500** in **Port current preset
+(mA)** and choose **Autoroute · 45°**. Inspect **3D assembly → Bottom**.
+The dark blue fill connects to J1.3. A gap separates the lighter VOUT
+trace and its via from the plane. There are two GND stitches close to
+the capacitor pads. Use **Export KiCad PCB…** for an editable zone,
+as in the [stitched sample](../examples/passive-stitched.kicad_pcb).
+
+| Port preset (mA) | VIN, VOUT and GND width | Internal net width |
+| --- | ---: | ---: |
+| 0 (default) | 0.25 mm | 0.25 mm |
+| 1–250 | 0.30 mm | 0.25 mm |
+| 251–500 | 0.40 mm | 0.25 mm |
+| 501–1000 | 0.50 mm | 0.25 mm |
+
+These bands are illustrative layout choices. The entered number selects
+geometry only. It does not set the simulated current or establish a safe
+current rating. Copper thickness, temperature rise and via current capacity
+are outside this model. The router checks actual widths against the same
+0.25 mm gap. Increasing width can change the path and require a layer change.
+
+The router first completes every net with tracks. The optional rear pour
+grows from the plated ground pin, excluding disconnected islands and leaving
+0.5 mm at the board edge. Stitching looks for a site on existing front GND
+copper within 5 mm of each grounded surface-mount pad. Each new 0.8 mm via
+has a 0.4 mm drill, clears pads and foreign copper and lands completely on
+the pour. New stitches stay at least 2.5 mm apart. The router adds at most
+eight and skips pads without a legal site. Stitches are counted separately
+from layer changes and add no track length. KiCad can recalculate the
+cached grid fill when the zone is refilled.
+
+The compact sample at 500 mA has 78.81 mm of tracks, one VOUT via and
+two GND stitches. Its initial fill covers 3,769.25 mm². Routing options
+are session settings. They survive closing and reopening the PCB window.
+Changing one clears the current copper. Save an editable PCB to preserve
+the result. Drawing JSON retains the schematic and placement only.
+
 ## Build a high-pass network from scratch
 
 Click **New**. Select **Header**, then click an empty cell on the left.

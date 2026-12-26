@@ -1,5 +1,48 @@
 # CircuForge — portable handoff
 
+## P8-C69 Ground planes and current presets — 2026-12-26
+
+The 0.5.6 preview at cd6a4d9 adds optional connected rear ground copper
+and stitching to passive boards. See the [desktop guide](../docs/SCHEMATIC.md#add-rear-ground-copper-in-056)
+and [editable compact example](../examples/passive-stitched.kicad_pcb).
+Current presets affect the width of VIN, VOUT and GND. These are
+illustrative choices without an ampacity or temperature model. The
+existing default route is unchanged. Ground stitching follows routing
+and is excluded from the orthogonal comparison of layer changes.
+
+Local verification passed 439 unit/integration tests and 62 withdrawn
+GUI tests. This includes invalid and in-flight setting changes, stale
+copper removal, mixed-width spacing, island removal, stitch sites and
+PCB export after closing the board window. The renderer was exercised
+offscreen. There was no native screen capture or visual desktop test.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+```
+
+Repeating the P8-C68 rotation sweep below with J1 at X = 18 mm and
+`RoutingOptions(ground_plane=True, stitch=True, current_ma=500)` gave two
+stitches in all 64 cases. The local sweep checked widths, clearance from
+foreign rear copper and vias, polygon area against the connected rectangles,
+and zone and via counts on export. Fill ranged from 3763.0625 to 3782.5 mm².
+This sweep used internal checks only.
+
+The [KiCad 9 job](https://github.com/Omidf28/CircuForge/actions/runs/51952275257)
+reported 72 schematic tests with no failures, errors or skips. It measured
+the compact and rotated boards at the 500 mA preset before and after native
+refill, save and reload. Both kept one GND zone, two GND stitches, one VOUT
+via, 0.40 mm port traces and 0.25 mm N1 traces. There were no DRC errors,
+open connections or dangling vias. Other warnings were allowed.
+
+The wheel job and [standalone Windows checks](https://github.com/Omidf28/CircuForge/actions/runs/51952275249)
+passed. The [installer procedure](../docs/WINDOWS_STANDALONE.md) used
+0.5.5 locally and 0.5.0 in CI. The downloaded and local receipts matched
+except for the baseline versions and Setup hashes. The rotated fixture
+showed 3748.75 mm² of rear fill in the installed build. The saved layout
+survived upgrade and removal. Local unsigned Setup SHA-256 was
+`6911c4419c302339ba8a81e8edb3e7f954d9783d9a16a6b57e247ffb1a623054`.
+
 ## P8-C68 Shorter 45° routes for passive boards — 2026-12-23
 
 The 0.5.5 preview at 86ab2f0 compares each drawing against the orthogonal

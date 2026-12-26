@@ -12,11 +12,14 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.5 development desktop, use **Schematic… → Simulate AC** to
+In the 0.5.6 development desktop, use **Schematic… → Simulate AC** to
 measure a custom resistor and capacitor network with ngspice. Choose
 **PCB / 3D… → Autoroute · 45°** to compare copper length and via count
 against orthogonal routing. The compact two-stage example now uses
-82.18 mm of copper and no vias, down from 86 mm and one via.
+82.18 mm of copper and no vias at the default settings.
+Enable **B.Cu GND plane** and **Stitch GND** to connect front ground
+tracks to the rear pour. The [stitched example](examples/passive-stitched.kicad_pcb)
+uses the 500 mA layout preset for wider port traces.
 Inspect both faces in **3D assembly**, then export an editable KiCad
 PCB. Try the [two-stage filter](docs/SCHEMATIC.md) or open its
 [routed board](examples/passive-routed.kicad_pcb). Manual copper editing
