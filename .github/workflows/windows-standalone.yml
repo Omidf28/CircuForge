@@ -13,6 +13,8 @@ on:
       - examples/rc-ground-plane.json
       - tests/unit/test_standalone.py
       - tests/**/test_schematic_ac.py
+      - tests/**/test_transient.py
+      - tests/gui/scope_checks.py
       - tests/gui/schematic_ac_checks.py
       - examples/passive-ladder.json
       - pyproject.toml
@@ -85,9 +87,9 @@ jobs:
           $previous = Get-Item previous/CircuForge-0.5.0-x64-preview-Setup.exe
           $version = ./.venv/Scripts/python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
           $env:CIRCUFORGE_NGSPICE = (Get-Item build/Spice64/bin/ngspice_con.exe).FullName
-          ./.venv/Scripts/python -m pytest -q tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py
+          ./.venv/Scripts/python -m pytest -q tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_transient.py tests/integration/test_transient.py
           if ($LASTEXITCODE) { throw 'Source simulator checks failed' }
-          ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py
+          ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }
           ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 | Tee-Object -FilePath build/receipt.json
           if ($LASTEXITCODE) { throw 'Installer checks failed' }

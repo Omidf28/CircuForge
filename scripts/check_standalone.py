@@ -106,11 +106,6 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             baseline = phase == "baseline"
             execute(previous if baseline else setup, f"/S /D={install}")
             if not baseline:
-                for drive, reference in (("Sine", (4.307, 0)), ("Pulse", (.0704, 5))):
-                    values = result["transient"][drive]
-                    if len(values) != 2 or not all(math.isclose(v, ref, abs_tol=.002)
-                                                   for v, ref in zip(values, reference)):
-                        raise ValueError(f"Unexpected {drive} transient response")
                 check_resources(install / "CircuForge.exe", version)
                 check_resources(install / "Uninstall-CircuForge.exe", version)
             receipt = d / f"{phase}.json"
@@ -128,6 +123,11 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                 raise ValueError(f"Invalid {phase} smoke report: {result}")
             results[phase] = result["cutoff_hz"]
             if not baseline:
+                for drive, reference in (("Sine", (4.307, 0)), ("Pulse", (.0704, 5))):
+                    values = result["transient"][drive]
+                    if len(values) != 2 or not all(math.isclose(v, ref, abs_tol=.002)
+                                                   for v, ref in zip(values, reference)):
+                        raise ValueError(f"Unexpected {drive} transient response")
                 expected_gains = {"D": .06524561, "Q": .85091784,
                                   "L": 1 / math.hypot(1, 2 * math.pi * .01),
                                   "U": 1e5 / math.hypot(10001, 100)}
