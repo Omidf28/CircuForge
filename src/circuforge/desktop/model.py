@@ -21,6 +21,7 @@ from circuforge.domain.specs import CircuitCandidate, DesignSpec, Termination, v
 from circuforge.simulation.ngspice import Ngspice
 
 if TYPE_CHECKING:
+    from circuforge.domain.generator import Generator
     from circuforge.domain.schematic import Schematic
     from circuforge.simulation.schematic import SheetMeasurement
     from circuforge.simulation.transient import Capture
@@ -204,7 +205,7 @@ class RunController:
         return output
 
     def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None,
-                        *, drive: str | None = None) -> Path:
+                        *, drive: Generator | str | None = None) -> Path:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         from circuforge.simulation.schematic import measure_sheet

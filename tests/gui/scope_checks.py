@@ -54,3 +54,15 @@ def test_measure_zoom_reset_and_open(monkeypatch, tmp_path):
         assert not window.winfo_ismapped()
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize("seconds,unit,span", [(4e-6, "µs", 4), (.01, "ms", 10), (4, "s", 4)])
+def test_automatic_units_and_meter_labels(seconds, unit, span):
+    t = np.linspace(0, seconds, 51)
+    data = Capture(two_stage(), "Sine", t, np.ones_like(t), np.linspace(-3, 3, len(t)))
+    _, ax = scope.scope_figure(data)
+    assert ax.get_xlabel() == f"Time ({unit})"
+    assert ax.get_xlim() == pytest.approx((0, span))
+    vin, vout = (text.get_text() for text in ax.get_legend().get_texts())
+    assert "1 V RMS" in vin and "0 Vpp" in vin
+    assert "1.7321 V RMS" in vout and "6 Vpp" in vout

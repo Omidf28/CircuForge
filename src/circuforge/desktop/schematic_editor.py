@@ -5,6 +5,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from pydantic import ValidationError
 
+from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.domain.schematic import COLS, ROWS, PORTS, TERMINALS, Schematic, two_stage
 from circuforge.domain.schematic_examples import EXAMPLES
@@ -91,14 +92,10 @@ class SchematicEditor(ttk.Frame):
                                  values=tuple(f"{i/10:.1f}" for i in range(11)))
         self.bias.pack(side="right")
         self.bias.bind("<<ComboboxSelected>>", self.apply_bias)
-        scope = ttk.Frame(side)
+        self.generator = GeneratorBar(self, self.run_transient)
+        self.drive, self.transient = self.generator.drive, self.generator.run
         if on_run is not None:
-            scope.pack(fill="x", pady=(6, 0))
-        self.drive = ttk.Combobox(scope, width=6, values=("Sine", "Pulse"), state="readonly")
-        self.drive.current(0)
-        self.drive.pack(side="left")
-        self.transient = ttk.Button(scope, text="Transient", command=lambda: self.simulate(self.drive.get()))
-        self.transient.pack(side="right")
+            self.generator.grid(row=2, column=0, columnspan=2, sticky="ew")
         ttk.Label(side, text="WIRES", foreground=GREEN).pack(anchor="w", pady=(12, 3))
         self.listing = tk.Listbox(side, width=21, height=4, exportselection=False,
                                   activestyle="none", selectbackground=GREEN, relief="flat")
@@ -107,9 +104,9 @@ class SchematicEditor(ttk.Frame):
         self.listing.bind("<Delete>", lambda _: self.remove())
         ttk.Button(side, text="Delete selected", command=self.remove).pack(fill="x", pady=4)
         tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white",
-                 padx=10, pady=8).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+                 padx=10, pady=8).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         ttk.Label(self, text="Click two pins to wire   ·   Drag a symbol to move   ·   Crossings do not join"
-                  "   ·   Esc cancels   ·   Autoroute in PCB / 3D").grid(row=3, column=0, columnspan=2, pady=(5, 0))
+                  "   ·   Esc cancels   ·   Autoroute in PCB / 3D").grid(row=4, column=0, columnspan=2, pady=(5, 0))
         self.refresh()
 
     def refresh(self, selected=None):
@@ -255,6 +252,12 @@ class SchematicEditor(ttk.Frame):
             self.drag = None
             self.change(self.sheet.edit, ref, cell=self.cell(event), select=ref)
 
+    def run_transient(self):
+        try:
+            self.simulate(self.generator.snapshot())
+        except ValueError as exc:
+            self.notice.set(str(exc))
+
     def simulate(self, drive=None):
         if self.on_run is None:
             return
@@ -271,7 +274,7 @@ class SchematicEditor(ttk.Frame):
         self.simulate_button.configure(state="disabled", text="Running…")
         self.transient.configure(state="disabled")
         if drive:
-            self.notice.set(f"Transient   ·   {drive} at 1 kHz   ·   4 ms   ·   AC bias ignored")
+            self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   4 cycles   ·   AC bias ignored")
             return
         self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 
@@ -402,8 +405,10 @@ class SchematicEditor(ttk.Frame):
     def replace(self, sheet):
         if self.confirm_leave():
             self.sheet = self.saved = sheet
-            self.drive.set("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
+            self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
+            for kind in self.generator.settings:
+                self.generator.reset(kind)
             self.redo.clear()
             self.undo.clear()
             self.refresh()

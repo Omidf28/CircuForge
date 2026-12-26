@@ -25,3 +25,47 @@ def test_rc_startup_and_filtered_rectifier(tmp_path):
     last = result.vout[result.time_s > .003]
     assert 1.89 < min(last) < 1.92
     assert 4.29 < max(last) < 4.32
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("shape,hz,amp,offset,duty", [
+    ("Sine", 2500, 2, 1, 50), ("Sine", 1, 4, -2, 50), ("Sine", 1000, .001, -2, 50),
+    ("Pulse", 400, 2.5, 2.5, 25), ("Pulse", 12345.67, 2.25, .25, 22.2),
+    ("Pulse", 1e6, 4, 2, 99), ("Pulse", 1, 1, -1, 1)])
+def test_generator_and_meters_on_divider(tmp_path, shape, hz, amp, offset, duty):
+    import json
+    from circuforge.domain.generator import Generator
+
+    try:
+        spice = executable_path()
+    except SimulationError:
+        pytest.skip("Requires ngspice")
+    g = Generator(waveform=shape, frequency_hz=hz, amplitude_v=amp,
+                  offset_v=offset, duty_percent=duty)
+    sheet = two_stage().remove("C1").remove("C2").remove(("J1.2", "R2.2"))
+    sheet = sheet.connect("J1.2", "R2.1").connect("J1.3", "R2.2")
+    out = tmp_path / "divider"
+    r = measure_transient(sheet, out, spice, drive=g)
+    assert r.time_s[-1] == pytest.approx(4/hz, rel=2e-6)
+    assert r.generator == g
+    # Half of the 10 µV output digit plus half of the scaled input digit.
+    np.testing.assert_allclose(r.vout, r.vin / 2, atol=7.5e-6, rtol=0)
+    if shape == "Sine":
+        mean_square = offset**2 + amp**2/2
+    else:
+        # Two linear edges of 0.5% each replace part of both plateaus.
+        low, high = offset - amp, offset + amp
+        d = duty/100
+        mean_square = (1-d)*low**2 + d*high**2 - .005*(high-low)**2/3
+        above = r.vin > offset
+        edge = np.flatnonzero(above[1:] != above[:-1])
+        assert len(edge) == 8
+        crossing = r.time_s[edge] + ((offset-r.vin[edge]) / np.diff(r.vin)[edge]) * np.diff(r.time_s)[edge]
+        np.testing.assert_allclose(np.diff(crossing[::2])*hz, 1, atol=3e-6)
+        np.testing.assert_allclose((crossing[1::2]-crossing[::2])*hz, d, atol=3e-6)
+    report = json.loads((out / "measurement.json").read_text())
+    assert report["generator"] == g.model_dump()
+    assert r.measurements == report["channels"]
+    for channel, scale in (("vin", 1), ("vout", .5)):
+        assert r.measurements[channel] == pytest.approx(
+            {"rms_v": np.sqrt(mean_square)*scale, "vpp_v": 2*amp*scale}, rel=3e-5)

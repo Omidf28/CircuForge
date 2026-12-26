@@ -184,3 +184,37 @@ def test_transient_scope(desktop, tmp_path, example, drive):
     assert "Oscilloscope" in windows[-1].title()
     assert not editor.transient.instate(["disabled"])
     assert len(list(tmp_path.glob("*/waveform.csv"))) == 1
+
+
+def test_custom_generator_and_snapshot(desktop, tmp_path):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    bar = editor.generator
+    assert bar.entries["duty_percent"].instate(["disabled"])
+    bar.settings["Sine"]["amplitude_v"].set("bad")
+    editor.transient.invoke()
+    assert "Amplitude" in editor.notice.get() and not app.controller.busy
+    bar.drive.set("Pulse")
+    bar.drive.event_generate("<<ComboboxSelected>>")
+    assert not bar.entries["duty_percent"].instate(["disabled"])
+    values = bar.settings["Pulse"]
+    values["frequency_hz"].set("2500")
+    values["offset_v"].set("1")
+    values["amplitude_v"].set("2")
+    values["duty_percent"].set("25")
+    editor.transient.invoke()
+    assert app.controller.busy
+    bar.reset()
+    wait_for_run(app)
+    assert "Transient captured" in editor.notice.get()
+    assert "2500 Hz" in windows[-1].title() and "25%" in windows[-1].title()
+    report, = tmp_path.glob("*/measurement.json")
+    saved = json.loads(report.read_text())
+    assert saved["generator"] == dict(waveform="Pulse", frequency_hz=2500,
+                                      offset_v=1, amplitude_v=2, duty_percent=25)
+    assert saved["channels"]["vin"]["vpp_v"] == 4
+    assert bar.snapshot().frequency_hz == 1000
+    assert bar.snapshot().duty_percent == 50

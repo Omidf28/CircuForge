@@ -9,30 +9,48 @@ from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.simulation.transient import Capture
 
 
+def _time_axis(data: Capture):
+    if data.time_s[-1] < .001:
+        return data.time_s * 1e6, "µs"
+    if data.time_s[-1] >= 1:
+        return data.time_s, "s"
+    return data.time_s * 1000, "ms"
+
+
 def scope_figure(data: Capture):
     fig = Figure(figsize=(8.6, 4.4), facecolor="#102432", layout="constrained")
     ax = fig.subplots()
     ax.set_facecolor("#091c28")
-    for channel, values, color in (("CH1   VIN", data.vin, "#ffc45a"),
-                                   ("CH2   VOUT", data.vout, "#4fe4ca")):
-        ax.plot(data.time_s * 1000, values, color=color, lw=1.8, label=channel)
+    times, unit = _time_axis(data)
+    readings = data.measurements
+    for channel, key, values, color in (("CH1 VIN", "vin", data.vin, "#ffc45a"),
+                                        ("CH2 VOUT", "vout", data.vout, "#4fe4ca")):
+        m = readings[key]
+        label = f"{channel}   {m['rms_v']:.5g} V RMS    {m['vpp_v']:.5g} Vpp"
+        ax.plot(times, values, color=color, lw=1.8, label=label)
     ax.grid(color="#254252")
     ax.axhline(0, color="#718b98", lw=.8, zorder=1)
     ax.tick_params(colors="#c5dae4")
-    ax.set_xlabel("Time (ms)", color="white")
+    ax.set_xlabel(f"Time ({unit})", color="white")
     ax.set_ylabel("Voltage (V)", color="white")
-    ax.set_xlim(0, 4)
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=2, labelcolor="linecolor", frameon=False)
+    ax.set_xlim(0, times[-1])
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=1, fontsize=9, labelcolor="linecolor", frameon=False)
     return fig, ax
 
 
 def show_scope(parent, data: Capture, output, open_path):
     window = tk.Toplevel(parent)
-    window.title(f"CircuForge   /   Oscilloscope   /   {data.drive} 1 kHz")
+    g = data.generator
+    title = f"CircuForge   /   Oscilloscope   /   {data.drive}"
+    if g:
+        title += f"   {g.frequency_hz:g} Hz    ±{g.amplitude_v:g} V    offset {g.offset_v:g} V"
+        if g.waveform == "Pulse":
+            title += f"    duty {g.duty_percent:g}%"
+    window.title(title)
     window.minsize(680, 410)
     bar = ttk.Frame(window, padding=10)
     bar.pack(fill="x")
-    ttk.Label(bar, text=f"{len(data.vin):,} samples    ·    VOUT {np.ptp(data.vout):.4g} Vpp"
+    ttk.Label(bar, text=f"Full capture   ·   {len(data.vin):,} samples   ·   VOUT"
               f"    ·    {data.vout.min():.4g} to {data.vout.max():.4g} V").pack(side="left")
     hint = tk.StringVar(window, value="Move to read both channels. Click twice to measure an interval.")
     ttk.Label(window, textvariable=hint, padding=10).pack(side="bottom")
@@ -41,7 +59,7 @@ def show_scope(parent, data: Capture, output, open_path):
     canvas.get_tk_widget().pack(fill="both", expand=True)
     cursors = [ax.axvline(0, color="white", ls="--", lw=1, visible=False) for _ in range(2)]
     marks = []
-    times = data.time_s * 1000
+    times, unit = _time_axis(data)
 
     def inspect(event):
         if event.xdata is None:
@@ -56,10 +74,10 @@ def show_scope(parent, data: Capture, output, open_path):
             line.set_xdata([times[i]] * 2)
             line.set_visible(True)
             canvas.draw_idle()
-        text = f"{times[i]:.5f} ms   ·   VIN {data.vin[i]:+.4f} V   ·   VOUT {data.vout[i]:+.4f} V"
+        text = f"{times[i]:.6g} {unit}   ·   VIN {data.vin[i]:+.4f} V   ·   VOUT {data.vout[i]:+.4f} V"
         if marks:
             a, b = marks[0], marks[1] if len(marks) == 2 else i
-            text += f"   |   Δt {abs(times[b]-times[a])*1000:.2f} µs   ·   ΔVOUT {data.vout[b]-data.vout[a]:+.4f} V"
+            text += f"   |   Δt {abs(data.time_s[b]-data.time_s[a])*1e6:.2f} µs   ·   ΔVOUT {data.vout[b]-data.vout[a]:+.4f} V"
         hint.set(text)
 
     def zoom():
@@ -70,7 +88,7 @@ def show_scope(parent, data: Capture, output, open_path):
             hint.set("Click two different times on the trace to select a zoom interval.")
 
     def reset():
-        ax.set_xlim(0, 4)
+        ax.set_xlim(0, times[-1])
         marks.clear()
         for line in cursors:
             line.set_visible(False)

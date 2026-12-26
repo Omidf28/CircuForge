@@ -6,13 +6,41 @@ import tempfile
 
 import numpy as np
 
+from circuforge.domain.generator import Generator, validated_generator
 from circuforge.domain.schematic import Schematic
 from circuforge.simulation.ngspice import SimulationError, _execute, preflight
 from circuforge.synthesis.schematic_ac import branches, component_lines
 
 
-DRIVES = {"Sine": "SIN(0 5 1k)", "Pulse": "PULSE(0 5 100u 5u 5u 495u 1m)"}
-STOP = .004
+def _source(g: Generator) -> str:
+    a, o = g.amplitude_v, g.offset_v
+    if g.waveform == "Sine":
+        return f"SIN({o:.15g} {a:.15g} {g.frequency_hz:.15g})"
+    period = g.period
+    edge = .005 * period
+    # Duty is defined between the two half-height crossings.
+    width = period * g.duty_percent / 100 - edge
+    args = (o-a, o+a, g.delay_fraction * period, edge, edge, width, period)
+    return "PULSE(" + " ".join(f"{x:.15g}" for x in args) + ")"
+
+
+def channel_metrics(time_s: np.ndarray, volts: np.ndarray) -> dict[str, float]:
+    """Total RMS including DC, integrating each linear segment exactly."""
+    time_s = np.asarray(time_s, dtype=float)
+    volts = np.asarray(volts, dtype=float)
+    if (time_s.ndim != 1 or time_s.size < 2 or time_s.shape != volts.shape
+            or not np.isfinite(time_s).all() or not np.isfinite(volts).all()):
+        raise ValueError("Expected finite voltages and strictly increasing times")
+    dt = np.diff(time_s)
+    if np.any(dt <= 0):
+        raise ValueError("Expected strictly increasing times")
+    scale = float(np.max(np.abs(volts))) or 1.
+    a, b = volts[:-1] / scale, volts[1:] / scale
+    mean_square = np.dot(dt, a*a + a*b + b*b) / (3 * dt.sum())
+    span = float(volts.max()) - float(volts.min())
+    if not np.isfinite(span):
+        raise ValueError("Peak-to-peak voltage exceeds measurement range")
+    return {"rms_v": scale * float(np.sqrt(mean_square)), "vpp_v": span}
 
 
 @dataclass(frozen=True)
@@ -22,19 +50,25 @@ class Capture:
     time_s: np.ndarray
     vin: np.ndarray
     vout: np.ndarray
+    generator: Generator | None = None
+
+    @property
+    def measurements(self) -> dict[str, dict[str, float]]:
+        return {"vin": channel_metrics(self.time_s, self.vin),
+                "vout": channel_metrics(self.time_s, self.vout)}
 
 
-def transient_netlist(sheet: Schematic, drive: str) -> str:
-    if drive not in DRIVES:
-        raise ValueError("Choose Sine or Pulse")
+def transient_netlist(sheet: Schematic, drive: Generator | str) -> str:
+    g = validated_generator(drive)
+    step = g.period / 500
     parts = branches(sheet, transient=True)
-    lines = ["CircuForge transient", f"V1 in 0 {DRIVES[drive]}", *component_lines(parts),
-             ".options numdgt=15 width=200", ".tran 2u 4m 0 2u",
+    lines = ["CircuForge transient", f"V1 in 0 {_source(g)}", *component_lines(parts),
+             ".options numdgt=15 width=200", f".tran {step:.15g} {4*g.period:.15g} 0 {step:.15g}",
              ".print tran v(in) v(out)", ".end"]
     return "\n".join(lines) + "\n"
 
 
-def parse_trace(text: str, drive: str) -> tuple[np.ndarray, ...]:
+def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
     rows = []
     table = False
     for line in text.splitlines():
@@ -50,23 +84,34 @@ def parse_trace(text: str, drive: str) -> tuple[np.ndarray, ...]:
     if len(rows) < 2001 or not np.isfinite(rows).all():
         raise ValueError("Incomplete or nonfinite waveform")
     t, vin, vout = np.array(rows).T
-    if t[0] != 0 or abs(t[-1] - STOP) > 1e-9 or np.any(np.diff(t) <= 0) or np.max(np.diff(t)) > 2.02e-6:
+    g = validated_generator(drive)
+    phase = t * g.frequency_hz
+    if (t[0] != 0 or abs(phase[-1] - 4) > 3e-6 or np.any(np.diff(t) <= 0)
+            or np.max(np.diff(phase)) > .00202):
         raise ValueError("Unexpected transient time grid")
-    if drive == "Sine":
-        expected = 5 * np.sin(2000 * np.pi * t)
-    elif drive == "Pulse":
-        phase = (t * 1e6) % 1000
-        expected = np.interp(phase, [0, 100, 105, 600, 605, 1000], [0, 0, 5, 5, 0, 0])
+    if g.waveform == "Sine":
+        normalized = np.sin(2 * np.pi * phase)
+        tolerance = 2e-5
     else:
-        raise ValueError("Unknown drive")
-    if not np.allclose(vin, expected, atol=.0011, rtol=0):
+        duty = g.duty_percent / 100
+        normalized = np.interp((phase - g.delay_fraction) % 1,
+                               [0, .005, duty, duty+.005, 1], [-1, 1, 1, -1, -1])
+        # The time printed by ngspice is rounded even on a steep edge.
+        tolerance = .001
+    expected = g.offset_v + g.amplitude_v * normalized
+    # ngspice's fixed-width table uses six significant digits for negative
+    # voltages and seven for positive ones. Allow half a final printed unit.
+    decade = 10. ** np.floor(np.log10(np.maximum(np.abs(vin), 1e-15)))
+    rounding = decade * np.where(vin < 0, 5e-6, 5e-7)
+    if np.any(np.abs(vin - expected) > rounding + tolerance * g.amplitude_v):
         raise ValueError("Measured input differs from the selected source")
     return t, vin, vout
 
 
 def measure_transient(sheet: Schematic, output: Path, executable: str | None = None,
-                      *, drive: str) -> Capture:
-    circuit = transient_netlist(sheet, drive)
+                      *, drive: Generator | str) -> Capture:
+    g = validated_generator(drive)
+    circuit = transient_netlist(sheet, g)
     info = preflight(executable)
     output.mkdir(parents=True, exist_ok=False)
     sheet.save(output / "schematic.json")
@@ -77,13 +122,15 @@ def measure_transient(sheet: Schematic, output: Path, executable: str | None = N
     (output / "stdout.log").write_text(stdout, encoding="utf-8")
     (output / "stderr.log").write_text(stderr, encoding="utf-8")
     try:
-        t, vin, vout = parse_trace(stdout, drive)
+        t, vin, vout = parse_trace(stdout, g)
     except ValueError as exc:
         raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
     np.savetxt(output / "waveform.csv", np.column_stack((t, vin, vout)), delimiter=",",
                header="time_s,vin_v,vout_v", comments="")
-    report = {"analysis": "transient", "ngspice": info.version, "source": DRIVES[drive],
-              "samples": len(t), "stop_s": STOP, "vout_min": float(vout.min()),
+    capture = Capture(sheet, g.waveform, t, vin, vout, g)
+    report = {"analysis": "transient", "ngspice": info.version, "source": _source(g),
+              "generator": g.model_dump(), "channels": capture.measurements,
+              "samples": len(t), "stop_s": 4*g.period, "vout_min": float(vout.min()),
               "vout_max": float(vout.max()), "input_checked": True}
     (output / "measurement.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    return Capture(sheet, drive, t, vin, vout)
+    return capture

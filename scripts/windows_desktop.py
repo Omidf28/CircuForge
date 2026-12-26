@@ -30,6 +30,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.schematic import measure_sheet
     from circuforge.domain.schematic_examples import half_wave, npn_switch
     from circuforge.simulation.transient import measure_transient
+    from circuforge.domain.generator import Generator
     from circuforge.desktop.scope import scope_figure
     import numpy as np
 
@@ -43,6 +44,14 @@ def smoke_test(archive: Path) -> dict:
             fig, _ = scope_figure(capture)
             FigureCanvasAgg(fig).draw()
             traces[drive] = np.interp([.00025, .00075], capture.time_s, capture.vout).tolist()
+        divider = two_stage().remove("C1").remove("C2").remove(("J1.2", "R2.2"))
+        divider = divider.connect("J1.2", "R2.1").connect("J1.3", "R2.2")
+        readings = {}
+        for drive in (Generator(frequency_hz=2500, amplitude_v=2, offset_v=1),
+                      Generator(waveform="Pulse", frequency_hz=400, amplitude_v=2.5,
+                                offset_v=2.5, duty_percent=25)):
+            capture = measure_transient(divider, Path(directory) / ("custom-" + drive.waveform), drive=drive)
+            readings[drive.waveform] = capture.measurements
         models = {}
         for kind, factory in (("D", diode_clamp), ("Q", emitter_follower),
                               ("L", rl_lowpass), ("U", noninverting_amp)):
@@ -121,6 +130,7 @@ def smoke_test(archive: Path) -> dict:
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "models": models,
             "transient": traces,
+            "readings": readings,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),
