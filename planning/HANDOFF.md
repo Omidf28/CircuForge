@@ -1,5 +1,55 @@
 # CircuForge — portable handoff
 
+## P8-C72 Transient simulation and oscilloscope — 2026-12-26
+
+Runtime 2fa6c49 adds [two editable examples and scope controls](../docs/SCHEMATIC.md#transient-oscilloscope-in-059).
+The same typed component templates serve both analyses. P1 is a fixed
++5 V transient-only supply. Input presets are 1 kHz, ±5 V sine and
+0–5 V pulse. Captures are four milliseconds long, with a 2 µs maximum
+step and a ten-second simulation timeout. The parser checks the selected
+input and complete time grid before writing waveform.csv. The UI shows
+the actual sampled values and does not certify arbitrary circuit outputs.
+
+| ngspice 47 capture | Samples | VOUT at 250 µs | VOUT at 750 µs |
+| --- | ---: | ---: | ---: |
+| Half-wave rectifier | 2008 | 4.30703356 V | −5.01 nV |
+| NPN switch | 2058 | 70.39919 mV | 5 V |
+
+The diode output peaked at 4.307082 V. All samples agreed with the
+Shockley load-line calculation to 10 µV. All eight switch transitions
+crossed 2.5 V, with the collector below 0.1 V at high input and above
+4.99 V at low input. The edited 1 µF smoothing example ranged from
+1.906585 to 4.304583 V in the last cycle. The 1 kΩ / 100 nF startup
+response differed from the closed form by at most 51.1 µV. The local
+console warned about missing spinit. All traces came from batch runs
+with startup files disabled. Both archived CSVs matched the raw tables.
+
+The following groups cover 481 unit/integration and 72 withdrawn GUI
+checks, including cursor position, voltage difference, zoom and reset.
+No visible window review is claimed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py
+python scripts/build_standalone.py --output rc12 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc12/CircuForge-0.5.9-x64-preview-Setup.exe --version 0.5.9 --previous previous/CircuForge-0.5.8-x64-preview-Setup.exe --previous-version 0.5.8
+```
+
+The first installer checker accessed the transient fields before the
+application wrote its receipt. Commit 382a73b moved the comparison
+after receipt loading and added the extra tests to the Windows job.
+With that checker, fresh install, reinstall, upgrade from 0.5.8 and
+uninstall passed locally in isolated directories. Saved placement
+survived. Installed runs rendered the scope offscreen and reproduced
+both sets of output levels. Local unsigned Setup SHA-256 was
+`c7f7e05294dc318366c16cfcc140b592eeabb8b81d32852720dd89f08cd5d9f0`.
+No public installer release was made.
+
+[KiCad and Windows wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/51956807052)
+and the [corrected installer checks](https://github.com/Omidf28/CircuForge/actions/runs/51957084201)
+passed. Local and CI reports matched except for the Setup hash and
+upgrade baseline (0.5.0 on CI).
+
 ## P8-C71 Component models and AC verification — 2026-12-26
 
 The [0.5.8 library](../docs/SCHEMATIC.md#component-library-in-058)

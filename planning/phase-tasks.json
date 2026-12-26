@@ -2652,6 +2652,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "0debfd4 passed 470 unit/integration and 69 withdrawn checks. Each model passed 1201 complex samples with ngspice 47. All 22 bias sweeps passed. Local 0.5.7 upgrade preserved the layout. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C72",
+          "owner": "Codex",
+          "title": "Capture transient waveforms and measure rectification and switching",
+          "action": "Reuse bounded schematic templates with sine and pulse inputs and add a two-channel scope with cursor measurements and interval zoom.",
+          "deliverable": "Editable half-wave and NPN switch examples with ngspice traces, CSV recordings and the 0.5.9 Windows preview.",
+          "acceptance": "Verify diode conduction and blocking, all switch cycles, time grid, RC startup, invalid captures, scope controls and installed traces after upgrade.",
+          "effort": 6,
+          "dependsOn": ["P8-C71"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "2fa6c49 with checker 382a73b passed 481 unit/integration and 72 withdrawn tests. ngspice 47 measured a 4.307 V rectified peak and 0.0704 to 5 V switching. Fresh install, reinstall and upgrade from 0.5.8 passed. See planning/HANDOFF.md."
         }
       ]
     }

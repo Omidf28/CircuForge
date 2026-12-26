@@ -6,6 +6,47 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Transient oscilloscope in 0.5.9
+
+Open **Schematic… → Examples** and choose a circuit. The **Transient**
+button beside the waveform selector captures four cycles at 1 kHz.
+The AC bias selector applies only to **Simulate AC**. Transient analysis
+starts at the DC operating point of its own waveform. VIN has zero
+source resistance and VOUT has no external load.
+
+| Example | Drive | What to look for |
+| --- | --- | --- |
+| Half-wave rectifier | Sine, ±5 V | D1 feeds a 1 kΩ load. The positive crest reaches 4.307 V. Negative half cycles stay within 10 nV of zero. |
+| NPN switch | Pulse, 0 to 5 V | A 10 kΩ base resistor drives Q1. A 1 kΩ pull-up connects its collector to P1. With the input high, VOUT falls to 70.4 mV. With the input low, VOUT returns to 5 V. |
+
+The pulse starts at 100 µs and has 5 µs rise and fall times, a 495 µs
+high plateau and a 1 ms period. Select **Sine** or **Pulse** manually
+after reopening a drawing. The drive belongs to the run. The **+5 V rail**
+is a fixed, ground-referenced supply for transient simulation only.
+Connect it through the pull-up resistor. A direct wire to a J1 port
+or an op amp output is rejected. PCB and fabrication require J1/R/C.
+
+### Use the scope
+
+- Read VIN in amber and VOUT in turquoise. Hover for the nearest sample.
+- Click two times on the trace to measure elapsed time and the signed
+  change in VOUT. **Zoom A–B** focuses on that interval. **Reset**
+  clears both cursors and shows the whole capture.
+- **Open results** contains the schematic, generated circuit, logs,
+  measurement.json and waveform.csv with time in seconds and both
+  voltages in volts. The sample spacing is adaptive, up to 2 µs.
+- To see smoothing, add a 1 µF capacitor across the load of the
+  half-wave example. Enter `1u`, apply the value and rerun. Our final
+  cycle ranged from 1.907 to 4.305 V.
+
+The parser checks finite samples, sequential indices, the time grid,
+both endpoints and the commanded input waveform. Automated tests also
+check all rectifier samples against the diode equation and the switch
+levels and edge count over four periods. Arbitrary edited outputs do
+not have the same independent verification. Generic models omit storage
+time and device-specific parasitics. The switch example tests inversion
+and voltage levels, without predicting a physical transistor's speed.
+
 ## Component library in 0.5.8
 
 Choose **Schematic… → Examples**, select a circuit and click **Simulate AC**.
@@ -252,7 +293,7 @@ The BOM has no supplier part numbers or component ratings.
 
 ## Build a high-pass network from scratch
 
-Click **New**. Select **Signal header**, then click an empty cell on the left.
+Click **New**. Select **Header**, then click an empty cell on the left.
 Add a capacitor and a resistor the same way. For each passive the left
 pin is 1 and the right pin is 2. J1 has VIN, VOUT and GND from top to bottom.
 

@@ -2840,6 +2840,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** 0debfd4 passed 470 unit/integration and 69 withdrawn checks. Each model passed 1201 complex samples with ngspice 47. All 22 bias sweeps passed. Local 0.5.7 upgrade preserved the layout. See planning/HANDOFF.md.
 
+#### P8-C72 · Codex · Capture transient waveforms and measure rectification and switching
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Reuse bounded schematic templates with sine and pulse inputs and add a two-channel scope with cursor measurements and interval zoom.
+
+**Deliverable:** Editable half-wave and NPN switch examples with ngspice traces, CSV recordings and the 0.5.9 Windows preview.
+
+**Acceptance:** Verify diode conduction and blocking, all switch cycles, time grid, RC startup, invalid captures, scope controls and installed traces after upgrade.
+
+**Depends on:** P8-C71
+
+**Evidence:** 2fa6c49 with checker 382a73b passed 481 unit/integration and 72 withdrawn tests. ngspice 47 measured a 4.307 V rectified peak and 0.0704 to 5 V switching. Fresh install, reinstall and upgrade from 0.5.8 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
