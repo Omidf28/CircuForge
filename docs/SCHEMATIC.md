@@ -1,4 +1,4 @@
-# Wire a passive circuit
+# Draw and simulate a circuit
 
 In the development desktop, choose **Schematic…**. The initial example
 has two 1 kΩ resistors in series between VIN and VOUT. A 100 nF capacitor
@@ -6,9 +6,51 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
-## Measure gain and phase in 0.5.2
+## Component library in 0.5.8
 
-Choose **Schematic… → Example → Simulate AC**. The desktop runs one
+Choose **Schematic… → Examples**, select a circuit and click **Simulate AC**.
+To build your own, click a library button and then an empty cell. Click
+two terminal dots to connect them. The labels below are in pin-number order.
+
+| Example | Part and pins | Model | Measured gain at 1 kHz (V/V) |
+| --- | --- | --- | ---: |
+| Diode clamp | D, anode A / cathode K | Silicon diode, IS = 10⁻¹⁴ A, N = 1 | 0.06524555 |
+| RL low-pass | L, left / right | Ideal 10 mH series inductor, 1 kΩ load | 0.99803192 |
+| NPN follower | Q, collector C / base B / emitter E | NPN BJT, IS = 10⁻¹⁴ A, BF = 100, BR = 1 | 0.85091790 |
+| Op amp ×10 | U, + / − / OUT | 100,000 V/V open-loop gain, 10 Hz pole, ideal output buffer | 9.99849979 |
+
+For inductors enter a positive value in henries from 1 nH to 100 H.
+Use `10m` for 10 mH or `4.7u` for 4.7 µH. The diode, transistor and op amp
+use fixed generic models. The NPN collector and base resistor share VIN.
+The op amp uses implicit power, has no rail clipping or slew limit and
+accepts direct feedback from OUT to −. Only one driver can own an output.
+These models omit device-specific parasitics, ratings and package data.
+
+**VIN DC (V)** sets the diode or NPN operating point at 27 °C. The
+default is 1 V. Try 0.6 V and run again. The clamp gain increases to
+0.438919 and the follower gain drops to 0.520637. The 1 V AC phasor
+normalizes the response linearized around that bias. This sweep cannot
+show large-signal clipping, switching or rectification. Sheets without
+junctions use 0 V DC. Undo, redo and saved drawings preserve the selected
+bias, which resets when the last junction device is removed.
+
+The desktop compares all 1,201 complex values against modified nodal
+analysis. For junctions the checker first solves for the DC operating
+point with up to 100 limited Newton steps, then uses the incremental
+conductances. The acceptance limits are 2 × 10⁻⁵ relative and 10⁻¹⁰
+absolute. Singular, unconverged or inconsistent results cannot receive
+a verified report. The RL example crosses −3.0103 dB at 15,915.26 Hz.
+For the amplifier, half power relative to the passband occurs near
+100 kHz. The plot's threshold relative to VIN has a different meaning.
+
+Drawings with D, L, Q or U use `circuforge-models-v2`. They support
+saving, reopening and simulation. PCB, 3D, routing and fabrication
+require a J1/R/C drawing with known footprints. These drawings retain
+the original `circuforge-passive-v1` format.
+
+## Measure gain and phase
+
+Choose **Schematic… → Examples → Two-stage RC → Simulate AC**. The desktop runs one
 ngspice job at a time. It reads the ngspice executable and results folder
 from the main window. In the standalone build, leave the executable field
 empty to use the bundled console unless an environment override is set.
@@ -94,7 +136,7 @@ not change the ideal AC model.
 2. In **3D assembly → Top**, follow the orange VOUT connection from J1.2
    between the pads of C1 to R2 and C2. All 14 segments fit on the front.
    **Bottom** shows the plated header pads. To see a back trace, start
-   from **Example**, set R2 to X = 42.125 and Y = 21.25 mm, apply the
+   from **Examples → Two-stage RC**, set R2 to X = 42.125 and Y = 21.25 mm, apply the
    position, rotate R2 clockwise 90° and rerun routing. The blue VOUT
    trace connects the header to a via at (40.75, 21.25) mm.
 3. Choose **Export KiCad PCB…** for the [routed result](../examples/passive-routed.kicad_pcb).
@@ -210,7 +252,7 @@ The BOM has no supplier part numbers or component ratings.
 
 ## Build a high-pass network from scratch
 
-Click **New**. Select **Header**, then click an empty cell on the left.
+Click **New**. Select **Signal header**, then click an empty cell on the left.
 Add a capacitor and a resistor the same way. For each passive the left
 pin is 1 and the right pin is 2. J1 has VIN, VOUT and GND from top to bottom.
 
@@ -227,7 +269,7 @@ removes its wires. Undo restores them together.
 
 ## Limits of this preview
 
-The 5 × 4 grid maps to a 70 × 56 mm board at 14 mm pitch. Each passive
+For J1/R/C boards the 5 × 4 grid maps to a 70 × 56 mm board at 14 mm pitch. Each passive
 uses an 0805 footprint. J1 is a vertical three-pin 2.54 mm header. Values
 are positive decimals in ohms or farads. Use k or M for resistors and
 p, n, u or m for capacitors. Values are transferred as KiCad labels.

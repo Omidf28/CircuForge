@@ -2826,6 +2826,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** At 2785bd0, 442 unit/integration and 63 withdrawn tests passed. KiCad run 51953458734 matched both fabrication ZIPs. All 64 rotation exports reopened. Local 0.5.6 upgrade preserved layout. See planning/HANDOFF.md.
 
+#### P8-C71 · Codex · Add diode, inductor, NPN and op amp simulation models
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Add labeled terminals and editable examples, preserve bounded DC bias and compare small-signal sweeps to independent modified nodal analysis.
+
+**Deliverable:** Four typed simulation models in the 0.5.8 desktop with AC plots and verified sample files.
+
+**Acceptance:** Verify every example against ngspice and closed-form references, including mixed networks, DC bias changes, rejected model text, footprint guards and installed runtime checks.
+
+**Depends on:** P8-C70
+
+**Evidence:** 0debfd4 passed 470 unit/integration and 69 withdrawn checks. Each model passed 1201 complex samples with ngspice 47. All 22 bias sweeps passed. Local 0.5.7 upgrade preserved the layout. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

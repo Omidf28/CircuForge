@@ -12,8 +12,14 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.7 development desktop, use **Schematic… → Simulate AC** to
-measure a custom resistor and capacitor network with ngspice. Choose
+In the 0.5.8 development desktop, open **Schematic… → Examples** to try
+a diode clamp, RL low-pass filter, NPN emitter follower or op amp with
+a gain of ten. Select **Simulate AC** to measure gain and phase with
+ngspice. The [component library](docs/SCHEMATIC.md#component-library-in-058)
+includes adjustable DC bias for the diode and NPN. The new models support
+schematic simulation only.
+
+For resistor and capacitor drawings, choose
 **PCB / 3D… → Autoroute · 45°** to compare copper length and via count
 against orthogonal routing. The compact two-stage example now uses
 82.18 mm of copper and no vias at the default settings.
@@ -96,7 +102,8 @@ Windows ZIP twice and tests installation and upgrade.
 | Area | Current scope |
 | --- | --- |
 | Simulation | [Analytical RC design](docs/ANALYTIC_RC.md), ngspice sweeps and optimizer comparisons |
-| Layout | [Placement, 3D inspection and two-layer routing](docs/BOARD_PLACEMENT.md) for R1, C1 and J1 |
+| Schematic | [Editable R, C, L, diode, NPN and op amp networks](docs/SCHEMATIC.md) with small-signal AC verification |
+| Layout | [Placement, 3D inspection and two-layer routing](docs/BOARD_PLACEMENT.md) for the reference board and [custom R/C layouts](docs/SCHEMATIC.md) |
 | Manufacturing | [Gerber preview and local checks](docs/BOARD_PLACEMENT.md#inspect-gerber-and-dfm) |
 
 See the [project roadmap](planning/roadmap.md) and [technical handoff](planning/HANDOFF.md)

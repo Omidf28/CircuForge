@@ -1,5 +1,76 @@
 # CircuForge — portable handoff
 
+## P8-C71 Component models and AC verification — 2026-12-26
+
+The [0.5.8 library](../docs/SCHEMATIC.md#component-library-in-058)
+at 0debfd4 adds an ideal inductor, generic silicon diode, NPN transistor
+and single-pole linear op amp. **Schematic… → Examples** opens editable
+fixtures. Drawings with these components support simulation only. No
+packages, PCB routing, fabrication or manufacturer equivalence are
+inferred. Earlier J1/R/C drawings retain the v1 format and board workflow.
+
+ngspice 47 ran all four examples from 1 Hz to 1 MHz. The independent
+solver checks the complex ratio at every sample, including DC operating
+point linearization for the two junction models. The native simulator
+printed its standard spinit and out#branch warnings on this machine.
+The output contained a complete frequency grid and matched the reference.
+
+| Example | Points | Gain at 1 kHz | Phase at 1 kHz | Max relative complex error |
+| --- | ---: | ---: | ---: | ---: |
+| Diode clamp | 1201 | 0.06524555 | 0° | 8.86e-7 |
+| RL low-pass | 1201 | 0.99803192 | −3.59527° | 4.17e-6 |
+| NPN follower | 1201 | 0.85091790 | 0° | 7.24e-8 |
+| Noninverting amplifier | 1201 | 9.99849979 | −0.57288° | 4.08e-6 |
+
+The default bias is 1 V for D/Q. All 22 junction sweeps at 0.1 V
+intervals from 0 to 1 V passed, as did a reversed diode, a second op
+amp configured as a voltage follower, a 100 nF emitter load and an
+edited 4.7 µH inductor. Reproduce the bias series in Python with
+CIRCUFORGE_NGSPICE set to the verified console executable.
+
+```python
+from circuforge.domain.schematic_examples import diode_clamp, emitter_follower
+from circuforge.simulation.ngspice import Ngspice
+from circuforge.simulation.schematic import check_response
+
+ng = Ngspice()
+for factory in (diode_clamp, emitter_follower):
+    for mv in range(0, 1001, 100):
+        sheet = factory().with_bias(mv)
+        response = ng.simulate_schematic(sheet).response
+        check_response(sheet, response)
+        print(factory.__name__, mv, abs(response.transfer[600]))
+```
+
+A mixed test run initially failed to initialize the second Tk interpreter.
+The AC widget fixture now shares a withdrawn interpreter across isolated
+windows and collects stale callbacks on the UI thread. The combined
+48 checks then passed and passed three additional consecutive runs. Final groups passed 470 unit/integration and 69
+withdrawn GUI tests. No visible UI inspection was performed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/gui/schematic_ac_checks.py
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py
+python scripts/build_standalone.py --output rc11 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc11/CircuForge-0.5.8-x64-preview-Setup.exe --version 0.5.8 --previous previous/CircuForge-0.5.7-x64-preview-Setup.exe --previous-version 0.5.7
+```
+
+Fresh install, reinstall, upgrade from 0.5.7 and uninstall passed in
+temporary directories. The layout survived. The bundled runtime reproduced
+the four gains above, the loaded ladder and both board archive checks.
+The local unsigned Setup has SHA-256
+`db0d40ccb1f88b26ccb7da9a4cbc0422e93b0c2659f6f9e8e55b831e97f9b382`.
+The separate local examples ZIP reopened with 26 files. Rechecking its
+four CSV responses against the saved drawings passed. Neither archive
+was published.
+
+[KiCad and Windows wheel](https://github.com/Omidf28/CircuForge/actions/runs/51955560206)
+and [standalone Windows](https://github.com/Omidf28/CircuForge/actions/runs/51955560287)
+jobs passed. The downloaded Windows report agreed with local results
+including all four model measurements. Only the Setup digest and the
+previous version (0.5.0 in CI, 0.5.7 locally) differed.
+
 ## P8-C70 Custom board fabrication — 2026-12-26
 
 The 0.5.7 preview at 2785bd0 provides a [Gerber / DFM tab](../docs/SCHEMATIC.md#export-fabrication-files-in-057)
