@@ -12,7 +12,13 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.10 development desktop, select **Schematic… → Examples →
+In the 0.5.11 development desktop, open **Schematic…** and select
+**Triangle** or **Sawtooth**. Try 500 Hz, 2 V peak and 1 V offset on the
+two-stage RC example. Click **Transient** and then **FFT…** to compare
+the [VIN and VOUT spectra](docs/SCHEMATIC.md#fft-and-thd-in-0511)
+and read THD through the 40th harmonic.
+
+For nonlinear examples, select **Schematic… → Examples →
 Half-wave rectifier** or **NPN switch** and click **Transient**.
 The [two-channel scope](docs/SCHEMATIC.md#transient-oscilloscope-in-059)
 shows VIN and VOUT over four cycles. Use two cursors to measure

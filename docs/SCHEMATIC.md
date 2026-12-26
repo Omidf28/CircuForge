@@ -6,6 +6,69 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## FFT and THD in 0.5.11
+
+1. Open **Schematic… → Examples → Two-stage RC**. Choose **Triangle**,
+   set **Hz** to `500`, **Amp (Vp)** to `2` and **Offset V** to `1`.
+   Click **Transient**. The scope legend shows total harmonic distortion
+   (THD) next to each channel's RMS voltage and peak-to-peak range.
+2. Choose **FFT…**. The upper plot shows VIN and the lower plot shows
+   VOUT. Colored lines mark DC and integer harmonics of the selected
+   frequency. Gray lines show the intervening FFT bins. Heights are
+   in dBV, relative to 1 V RMS. Hover over a bin for both RMS voltages.
+3. Repeat with **Sawtooth**, entering the same settings. Each waveform
+   retains independent controls. Triangle rises and falls over equal
+   half periods. Sawtooth rises over 99.5% of the period and returns
+   in the remaining 0.5%. Both start at offset minus amplitude. Only
+   Pulse has an editable duty cycle.
+
+| Two-stage RC at 500 Hz | VIN THD | VOUT THD |
+| --- | ---: | ---: |
+| Triangle | 12.114% | 5.244% |
+| Sawtooth | 78.559% | 38.035% |
+
+The triangle has predominantly odd harmonics. The sawtooth has even
+and odd harmonics. The RC network attenuates higher frequencies more
+than the fundamental. A nonzero reading here includes harmonics already
+present in the source and does not establish nonlinear distortion.
+
+### Frequency window and accuracy
+
+The scope meters for RMS and Vpp still cover the entire recording.
+Spectral analysis drops the first period to reduce startup effects.
+It linearly resamples the final three periods at 10,000 positions per
+period, excluding the duplicate right endpoint. The FFT uses a rectangular
+window aligned to the source, giving a bin spacing of one third of the
+generator frequency. Interpolation adds no independent samples. The
+original adaptive ngspice time steps and printed precision still limit
+the measurement, especially for small signals with large offsets.
+
+THD is 100 times the root sum of squared RMS voltages from H2 to H40,
+divided by H1 RMS. H1 is the generator frequency. DC, intervening bins
+and harmonics above H40 are excluded. A finite sawtooth return and
+the limited harmonic count both affect the result. The display groups
+values below 0.001% together. Small readings can reflect numerical
+error, leakage or residual startup effects.
+
+THD is unavailable if H1 RMS is at most 1 pV or at most 0.001% of
+the largest absolute resampled voltage. It is also withheld if two
+successive retained cycles differ by more than 1% of H1 RMS in the
+RMS sense. This check cannot guarantee steady state. The FFT window
+gives the reason and the spectrum remains available.
+
+For example, changing the two-stage triangle test above from 500 Hz
+to 1 kHz halves the capture time. In the 1 kHz run the output still
+showed startup drift, so the scope withheld VOUT THD. The input
+reading remained available. Use 500 Hz to reproduce the table.
+To study that same circuit at 1 kHz you would need a longer recording
+to establish steady state. This preview records exactly four periods.
+
+**Open results** includes `spectrum.csv` with 121 one-sided bins from
+DC through H40 in Hz and volts RMS. The DC row contains magnitude.
+The `spectrum` section of `measurement.json` stores signed DC, H1 RMS,
+THD in percent or null with a reason, and the window settings.
+Zoom and cursor position do not affect these measurements.
+
 ## Function generator and meters in 0.5.10
 
 Use **Schematic… → Examples** to load a circuit. Set the **Generator**
@@ -15,12 +78,12 @@ The scope title and saved report refer to the settings used by that job.
 
 | Control | Range and interpretation |
 | --- | --- |
-| Sine / Pulse | Switch waveform. Each has its own settings until the next drawing loads. |
+| Sine / Pulse / Triangle / Sawtooth | Switch waveform. Each has its own settings until the next drawing loads. |
 | Hz | 1 to 1,000,000 Hz. Use decimal numbers, for example `2500`. |
 | Amp (Vp) | 0.001 to 10 V from the midpoint to either extreme. Vpp is twice this value at the ideal input. |
 | Offset V | Midpoint in volts. Both offset minus amplitude and offset plus amplitude must stay within ±10 V. |
 | Duty % | Pulse only, 1 to 99%. Measured between the two half-height crossings. |
-| Defaults | Restore the active waveform's 1 kHz preset. Sine swings from −5 to +5 V. Pulse swings from 0 to 5 V with 50% duty. |
+| Defaults | Restore the active waveform's 1 kHz preset. Sine and both ramps swing from −5 to +5 V. Pulse swings from 0 to 5 V with 50% duty. |
 
 For a 0–5 V pulse with 25% duty use **Pulse**, **400 Hz**, **2.5 Vp**,
 **2.5 V offset**, **25%**. The average voltage is 1.25 V. Offset sets

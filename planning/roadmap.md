@@ -2868,6 +2868,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** ae76af9 passed 506 unit/integration and 76 withdrawn checks. Both divider channels passed sine and finite-edge pulse references with ngspice 47. See planning/HANDOFF.md.
 
+#### P8-C74 · Codex · Generate ramps and display scope spectra and THD
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Generate symmetric triangle and rising sawtooth signals, resample adaptive ngspice recordings and analyze harmonics for VIN and VOUT.
+
+**Deliverable:** FFT window with bin readout, THD through H40, spectrum CSV and saved measurements in the 0.5.11 desktop.
+
+**Acceptance:** Check harmonic amplitudes against independent series at three frequencies, reject unreliable ratios, verify both plots and repeat on fresh install and upgrade.
+
+**Depends on:** P8-C73
+
+**Evidence:** a5c7320 passed 516 unit/integration and 78 withdrawn UI tests. Both divider channels matched H1–H40. The installed preview passed fresh, reinstall and upgrade from 0.5.10. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

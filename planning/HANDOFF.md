@@ -1,5 +1,69 @@
 # CircuForge — portable handoff
 
+## P8-C74 Triangle, sawtooth and FFT — 2026-12-26
+
+The [0.5.11 scope](../docs/SCHEMATIC.md#fft-and-thd-in-0511) at a5c7320
+reports VIN and VOUT spectra for all four generator shapes. The first
+period is excluded from spectral measurements. Linear interpolation
+of the remaining three periods produces a coherent 30,000-point FFT
+with 121 displayed bins including DC. These are resampled values.
+The simulation still uses the original bounded adaptive time grid.
+THD uses H2 through H40 relative to H1. Absent fundamentals and poor
+cycle agreement produce a null result with a reason.
+
+The 1 kΩ / 1 kΩ divider tests compare RMS amplitudes to the continuous
+piecewise-linear Fourier series at 1 Hz, 2.5 kHz and 1 MHz. For peak
+amplitude A, rise fraction r and harmonic n, the reference is
+√2 A |sin(πnr)| / (π² n² r (1−r)). The triangle uses r = 0.5.
+The sawtooth uses r = 0.995. Each channel passed 2 µV absolute
+per harmonic and 0.001 percentage points for THD. A separate known
+5% signal checked DC rejection, startup exclusion and nonuniform time.
+
+| ngspice 47 recording | VIN THD | VOUT THD |
+| --- | ---: | ---: |
+| Triangle, divider, 2.5 kHz | 12.114225% | 12.114225% |
+| Sawtooth, divider, 2.5 kHz | 78.558792% | 78.558791% |
+| Triangle, two-stage RC, 500 Hz | 12.114225% | 5.243727% |
+| Sawtooth, two-stage RC, 500 Hz | 78.558792% | 38.035110% |
+
+All four use 2 V peak and +1 V offset. The archived 33 files include
+the generated circuits, raw traces and data exports. Reopening the
+ZIP reproduced all four netlists and waveform tables. Direct integration
+of the linear segments against complex exponentials agreed with the
+120 non-DC bins on each channel within 1.12 µV RMS and with THD within
+0.000154 percentage points. The sine-driven default half-wave rectifier
+gave 50.90687% VOUT THD. A separate 20,000-point Shockley load-line
+solution predicted 50.90963%. Results are band-limited estimates,
+sensitive to residual transients and simulator printing precision.
+
+The following commands passed 516 unit/integration and 78 withdrawn
+widget tests. The GUI checks opened the FFT viewer on both new waveforms
+and read H3 on both channels. No visible window inspection was performed.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py
+python scripts/build_standalone.py --output rc15 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc15/CircuForge-0.5.11-x64-preview-Setup.exe --version 0.5.11 --previous previous/CircuForge-0.5.10-x64-preview-Setup.exe --previous-version 0.5.10
+```
+
+Local fresh installation, reinstall, upgrade from 0.5.10 and uninstall
+passed in temporary directories with preserved placement. The bundled
+application produced the expected H1 and THD and rendered both spectra
+offscreen. The unsigned local Setup SHA-256 was
+`06603f0b266a8f85fbfa1143366690af425d0bc0969907232f4e47e3e435f047`.
+No public installer release was made.
+
+For the triangle-driven two-stage fixture at 1, 5, 10 and 100 kHz
+the inter-cycle check withheld VOUT THD. At 500 Hz it reported the
+value in the table. No longer settling interval was assumed.
+
+The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/51994033527)
+and [standalone Windows checks](https://github.com/Omidf28/CircuForge/actions/runs/51994033531)
+passed. All four installed THD readings agreed exactly between the two
+receipts. Only the Setup hash and previous version differed. The CI
+upgrade baseline was 0.5.0.
+
 ## P8-C73 Function generator and scope meters — 2026-12-26
 
 [0.5.10 controls and settings](../docs/SCHEMATIC.md#function-generator-and-meters-in-0510)
