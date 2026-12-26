@@ -6,10 +6,52 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Function generator and meters in 0.5.10
+
+Use **Schematic… → Examples** to load a circuit. Set the **Generator**
+row below the drawing, then choose **Transient**. The controls apply
+to the next capture. You can edit the settings while a job runs.
+The scope title and saved report refer to the settings used by that job.
+
+| Control | Range and interpretation |
+| --- | --- |
+| Sine / Pulse | Switch waveform. Each has its own settings until the next drawing loads. |
+| Hz | 1 to 1,000,000 Hz. Use decimal numbers, for example `2500`. |
+| Amp (Vp) | 0.001 to 10 V from the midpoint to either extreme. Vpp is twice this value at the ideal input. |
+| Offset V | Midpoint in volts. Both offset minus amplitude and offset plus amplitude must stay within ±10 V. |
+| Duty % | Pulse only, 1 to 99%. Measured between the two half-height crossings. |
+| Defaults | Restore the active waveform's 1 kHz preset. Sine swings from −5 to +5 V. Pulse swings from 0 to 5 V with 50% duty. |
+
+For a 0–5 V pulse with 25% duty use **Pulse**, **400 Hz**, **2.5 Vp**,
+**2.5 V offset**, **25%**. The average voltage is 1.25 V. Offset sets
+the midpoint even when the average differs. Each rising and falling
+edge takes 0.5% of a period. The pulse starts at 10% of a period or
+half of the low fraction, whichever is smaller. The simulator records
+four periods and limits the step to 1/500 of a period.
+
+### Read the meters
+
+The scope legend shows **RMS** and **Vpp** for VIN and VOUT over the
+full capture, including startup and DC. Zooming leaves those values
+unchanged. Vpp is the largest recorded sample minus the smallest.
+Peaks between samples can be missed. Total RMS integrates the squared
+piecewise-linear waveform over time. For successive voltages a and b
+separated by Δt the contribution is Δt × (a² + ab + b²) / 3.
+Divide the sum by elapsed time and take its square root. This avoids
+overweighting the dense samples near switching edges.
+
+For a check, connect two 1 kΩ resistors in series between VIN and GND
+and wire their junction to VOUT. At 2,500 Hz with a 2 V peak sine and
++1 V offset, VIN should read about 1.732 V RMS and 4 Vpp. VOUT reads
+about 0.866 V RMS and 2 Vpp. The 400 Hz pulse above gives 2.492 V RMS
+at VIN with finite edges. **Open results → measurement.json** contains
+the generator configuration and both channels' `rms_v` and `vpp_v`.
+Drawing JSON stores the circuit. Reopening it starts with presets.
+
 ## Transient oscilloscope in 0.5.9
 
 Open **Schematic… → Examples** and choose a circuit. The **Transient**
-button beside the waveform selector captures four cycles at 1 kHz.
+button captures four cycles at the selected frequency, initially 1 kHz.
 The AC bias selector applies only to **Simulate AC**. Transient analysis
 starts at the DC operating point of its own waveform. VIN has zero
 source resistance and VOUT has no external load.
@@ -19,7 +61,7 @@ source resistance and VOUT has no external load.
 | Half-wave rectifier | Sine, ±5 V | D1 feeds a 1 kΩ load. The positive crest reaches 4.307 V. Negative half cycles stay within 10 nV of zero. |
 | NPN switch | Pulse, 0 to 5 V | A 10 kΩ base resistor drives Q1. A 1 kΩ pull-up connects its collector to P1. With the input high, VOUT falls to 70.4 mV. With the input low, VOUT returns to 5 V. |
 
-The pulse starts at 100 µs and has 5 µs rise and fall times, a 495 µs
+The default pulse starts at 100 µs and has 5 µs rise and fall times, a 495 µs
 high plateau and a 1 ms period. Select **Sine** or **Pulse** manually
 after reopening a drawing. The drive belongs to the run. The **+5 V rail**
 is a fixed, ground-referenced supply for transient simulation only.
@@ -34,7 +76,7 @@ or an op amp output is rejected. PCB and fabrication require J1/R/C.
   clears both cursors and shows the whole capture.
 - **Open results** contains the schematic, generated circuit, logs,
   measurement.json and waveform.csv with time in seconds and both
-  voltages in volts. The sample spacing is adaptive, up to 2 µs.
+  voltages in volts. The sample spacing is adaptive, up to 2 µs at 1 kHz.
 - To see smoothing, add a 1 µF capacitor across the load of the
   half-wave example. Enter `1u`, apply the value and rerun. Our final
   cycle ranged from 1.907 to 4.305 V.

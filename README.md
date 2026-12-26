@@ -12,11 +12,14 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.9 development desktop, select **Schematic… → Examples →
+In the 0.5.10 development desktop, select **Schematic… → Examples →
 Half-wave rectifier** or **NPN switch** and click **Transient**.
 The [two-channel scope](docs/SCHEMATIC.md#transient-oscilloscope-in-059)
 shows VIN and VOUT over four cycles. Use two cursors to measure
 time and voltage, zoom into an edge or open the recorded CSV.
+The [function generator](docs/SCHEMATIC.md#function-generator-and-meters-in-0510)
+controls frequency, amplitude, offset and pulse duty. Both channels show
+total RMS and peak-to-peak voltage over the full recording.
 
 For AC analysis, open **Schematic… → Examples** to try
 a diode clamp, RL low-pass filter, NPN emitter follower or op amp with

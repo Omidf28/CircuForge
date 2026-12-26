@@ -2854,6 +2854,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** 2fa6c49 with checker 382a73b passed 481 unit/integration and 72 withdrawn tests. ngspice 47 measured a 4.307 V rectified peak and 0.0704 to 5 V switching. Fresh install, reinstall and upgrade from 0.5.8 passed. See planning/HANDOFF.md.
 
+#### P8-C73 · Codex · Configure transient inputs and measure RMS and Vpp
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Control sine and pulse frequency, peak amplitude, offset and pulse duty. Measure complete captures on nonuniform time grids and show both channels in the scope.
+
+**Deliverable:** Function generator, full-capture meters, automatic time units and saved settings and readings in the 0.5.10 desktop.
+
+**Acceptance:** Validate inputs, verify frequency and duty at the edges of the range, compare both channels to analytic divider references and retest the installed application.
+
+**Depends on:** P8-C72
+
+**Evidence:** ae76af9 passed 506 unit/integration and 76 withdrawn checks. Both divider channels passed sine and finite-edge pulse references with ngspice 47. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

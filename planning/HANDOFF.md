@@ -1,5 +1,61 @@
 # CircuForge — portable handoff
 
+## P8-C73 Function generator and scope meters — 2026-12-26
+
+[0.5.10 controls and settings](../docs/SCHEMATIC.md#function-generator-and-meters-in-0510)
+at ae76af9 support 1 Hz to 1 MHz, peak amplitudes from 1 mV to 10 V,
+offsets keeping both extremes within ±10 V, and pulse duty from 1% to
+99%. The generated circuit uses four periods with at most 1/500 period
+per step. A frozen settings snapshot accompanies each recording.
+A run stores the settings and channel readings in measurement.json.
+Scope cursors and zoom leave full-capture readings unchanged.
+
+Total RMS includes DC. Each interval uses the exact integral of a
+linearly interpolated signal squared. Vpp uses recorded extrema.
+For a sine of amplitude A and offset O, the mean square reference
+is O² + A²/2. For pulse levels L and H, duty d and each edge lasting
+0.005 of a period it is (1−d)L² + dH² − 0.005(H−L)²/3.
+The runtime checks use a 1 kΩ / 1 kΩ divider with unloaded VOUT.
+
+| Input | Samples | VIN RMS | VIN Vpp | VOUT RMS | VOUT Vpp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sine 2500 Hz, 2 V peak, +1 V offset | 2008 | 1.732036 | 3.999976 | 0.866018 | 1.999988 |
+| Pulse 400 Hz, 0–5 V, 25% | 2060 | 2.491653 | 5 | 1.245826 | 2.5 |
+
+The ngspice 47 console prints six significant figures for negative
+values and seven for positive values. A 1 mV sine at −2 V initially
+failed input verification. The parser now allows half the final
+printed unit plus the error due to rounded timestamps. The two-channel
+test allows 7.5 µV for combined printing error, retaining the original
+0.003% RMS and Vpp limits. Both sample ZIP traces matched their CSV,
+netlist, saved settings and readings after reopening.
+
+An extra 24 divider trials used NumPy default_rng(73), alternating
+sine and pulse from index zero. Each trial drew frequency as
+10 ** uniform(0, 6), amplitude uniform(0.1, 5), offset uniform(−4, 4)
+and, for pulse only, duty fraction uniform(0.01, 0.99). The largest
+relative errors across 48 channels were 1.307e-5 for RMS and 1.082e-5
+for Vpp. These results apply to this fixture only.
+
+506 unit/integration and 76 withdrawn GUI tests passed. No visible
+window review is claimed. The build guard discarded a first build
+because the precision correction changed source during freezing.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py
+python scripts/build_standalone.py --output rc14 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc14/CircuForge-0.5.10-x64-preview-Setup.exe --version 0.5.10 --previous previous/CircuForge-0.5.9-x64-preview-Setup.exe --previous-version 0.5.9
+```
+
+The [KiCad and Windows wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/51992848983)
+and [standalone installer checks](https://github.com/Omidf28/CircuForge/actions/runs/51992848929)
+passed. Fresh installation, reinstall, upgrade and uninstall preserved the
+test layout. Reports agreed except for the Setup hash and upgrade baseline
+(0.5.9 locally, 0.5.0 on CI). Local unsigned Setup SHA-256 was
+`bc1eca71457ab432b3e6e79bf8c5a7d7b9af08fb04e427fb68e7c671832be894`.
+No public installer was uploaded.
+
 ## P8-C72 Transient simulation and oscilloscope — 2026-12-26
 
 Runtime 2fa6c49 adds [two editable examples and scope controls](../docs/SCHEMATIC.md#transient-oscilloscope-in-059).
