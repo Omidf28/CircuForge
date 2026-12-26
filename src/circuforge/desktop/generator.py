@@ -1,10 +1,10 @@
-"""Compact function generator with independent sine and pulse settings."""
+"""Compact function generator with independent waveform settings."""
 import tkinter as tk
 from tkinter import ttk
 
 from pydantic import ValidationError
 
-from circuforge.domain.generator import Generator
+from circuforge.domain.generator import Generator, WAVEFORMS
 
 
 FIELDS = {
@@ -19,12 +19,12 @@ class GeneratorBar(ttk.Frame):
     def __init__(self, parent, run):
         super().__init__(parent, padding=(0, 6))
         self.settings = {}
-        for kind in ("Sine", "Pulse"):
+        for kind in WAVEFORMS:
             preset = Generator.preset(kind)
             self.settings[kind] = {key: tk.StringVar(self, value=f"{getattr(preset, key):g}")
                                    for key in FIELDS}
         ttk.Label(self, text="GENERATOR", foreground="#087868").pack(side="left", padx=(0, 6))
-        self.drive = ttk.Combobox(self, width=6, values=tuple(self.settings), state="readonly")
+        self.drive = ttk.Combobox(self, width=10, values=tuple(self.settings), state="readonly")
         self.drive.pack(side="left")
         self.drive.bind("<<ComboboxSelected>>", lambda _: self.select(self.drive.get()))
         self.entries = {}
@@ -42,7 +42,7 @@ class GeneratorBar(ttk.Frame):
         self.drive.set(kind)
         for key, entry in self.entries.items():
             entry.configure(textvariable=self.settings[kind][key],
-                            state="disabled" if kind == "Sine" and key == "duty_percent" else "normal")
+                            state="disabled" if kind != "Pulse" and key == "duty_percent" else "normal")
 
     def reset(self, kind=None):
         kind = kind or self.drive.get()

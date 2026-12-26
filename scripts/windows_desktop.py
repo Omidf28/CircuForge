@@ -32,6 +32,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.transient import measure_transient
     from circuforge.domain.generator import Generator
     from circuforge.desktop.scope import scope_figure
+    from circuforge.desktop.spectrum import spectrum_figure
     import numpy as np
 
     with tempfile.TemporaryDirectory() as directory:
@@ -52,6 +53,13 @@ def smoke_test(archive: Path) -> dict:
                                 offset_v=2.5, duty_percent=25)):
             capture = measure_transient(divider, Path(directory) / ("custom-" + drive.waveform), drive=drive)
             readings[drive.waveform] = capture.measurements
+        spectra = {}
+        for kind in ("Triangle", "Sawtooth"):
+            drive = Generator(waveform=kind, frequency_hz=2500, amplitude_v=2, offset_v=1)
+            capture = measure_transient(divider, Path(directory) / kind, drive=drive)
+            spectra[kind] = capture.spectrum.summary()
+            fig, _ = spectrum_figure(capture.spectrum)
+            FigureCanvasAgg(fig).draw()
         models = {}
         for kind, factory in (("D", diode_clamp), ("Q", emitter_follower),
                               ("L", rl_lowpass), ("U", noninverting_amp)):
@@ -131,6 +139,7 @@ def smoke_test(archive: Path) -> dict:
             "models": models,
             "transient": traces,
             "readings": readings,
+            "spectra": spectra,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),

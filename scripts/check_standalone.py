@@ -138,6 +138,15 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                         if not (math.isclose(meter["rms_v"], rms * scale, rel_tol=3e-5)
                                 and math.isclose(meter["vpp_v"], span * scale, rel_tol=3e-5)):
                             raise ValueError(f"Incorrect {channel} measurements for {drive}")
+                for kind, h1, thd in (("Triangle", 1.14631834, 12.114219),
+                                      ("Sawtooth", .90480331, 78.558639)):
+                    spectrum = result["spectra"][kind]
+                    for name, scale in (("vin", 1), ("vout", .5)):
+                        ch = spectrum[name]
+                        if (spectrum["last_harmonic"] != 40 or ch["thd_percent"] is None
+                                or not math.isclose(ch["fundamental_rms_v"], h1*scale, abs_tol=2e-6)
+                                or not math.isclose(ch["thd_percent"], thd, abs_tol=.001)):
+                            raise ValueError(f"Unexpected {kind} spectrum for {name}")
                 for kind, gain in expected_gains.items():
                     model = result["models"][kind]
                     if model["points"] != 1201 or not math.isclose(model["gain_1khz"], gain, rel_tol=2e-5):
@@ -174,6 +183,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
             "transient": result["transient"],
             "readings": result["readings"],
+            "spectra": result["spectra"],
             "models": result["models"], "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
@@ -196,7 +206,7 @@ if __name__ == "__main__":
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
                                                         "ladder_hz", "ladder_points", "ladder_zip", "models",
-                                                        "transient", "readings")):
+                                                        "transient", "readings", "spectra")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}

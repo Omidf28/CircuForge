@@ -1,13 +1,17 @@
 """Bounded function generator. Amplitude is half the peak-to-peak voltage."""
-from typing import Literal, Self
+from typing import Literal, Self, get_args
 
 from pydantic import Field, model_validator
 
 from circuforge.domain.specs import Model
 
 
+Waveform = Literal["Sine", "Pulse", "Triangle", "Sawtooth"]
+WAVEFORMS = get_args(Waveform)
+
+
 class Generator(Model):
-    waveform: Literal["Sine", "Pulse"] = "Sine"
+    waveform: Waveform = "Sine"
     frequency_hz: float = Field(default=1000, strict=True, ge=1, le=1e6, allow_inf_nan=False)
     amplitude_v: float = Field(default=5, strict=True, ge=.001, le=10, allow_inf_nan=False)
     offset_v: float = Field(default=0, strict=True, ge=-10, le=10, allow_inf_nan=False)
@@ -17,7 +21,7 @@ class Generator(Model):
     def limits(self) -> Self:
         if abs(self.offset_v) + self.amplitude_v > 10:
             raise ValueError("Both signal peaks must stay between -10 and +10 V")
-        if self.waveform == "Sine" and self.duty_percent != 50:
+        if self.waveform != "Pulse" and self.duty_percent != 50:
             raise ValueError("Duty cycle applies to Pulse only")
         return self
 

@@ -218,3 +218,45 @@ def test_custom_generator_and_snapshot(desktop, tmp_path):
     assert saved["channels"]["vin"]["vpp_v"] == 4
     assert bar.snapshot().frequency_hz == 1000
     assert bar.snapshot().duty_percent == 50
+
+
+@pytest.mark.parametrize("shape", ["Triangle", "Sawtooth"])
+def test_scope_fft_button_and_readout(desktop, tmp_path, shape, monkeypatch):
+    from tkinter import ttk
+    from matplotlib.backend_bases import MouseEvent
+    from circuforge.desktop import spectrum
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    canvases = []
+
+    class Canvas(spectrum.EmbeddedFigureCanvas):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            canvases.append(self)
+
+    monkeypatch.setattr(spectrum, "EmbeddedFigureCanvas", Canvas)
+    editor.examples.invoke("Half-wave rectifier")
+    bar = editor.generator
+    assert shape in bar.drive.cget("values")
+    bar.select(shape)
+    assert bar.entries["duty_percent"].instate(["disabled"])
+    bar.settings[shape]["frequency_hz"].set("2500")
+    editor.transient.invoke()
+    wait_for_run(app)
+    assert "Transient captured" in editor.notice.get()
+    controls = windows[-1].winfo_children()[0]
+    buttons = {b.cget("text"): b for b in controls.winfo_children() if isinstance(b, ttk.Button)}
+    buttons["FFT…"].invoke()
+    assert "FFT spectrum" in windows[-1].title()
+    canvas, = canvases
+    first, second = canvas.figure.axes
+    assert "THD" in first.get_title(loc="left")
+    assert "VOUT" in second.get_title(loc="left")
+    event = MouseEvent("motion_notify_event", canvas, *first.transData.transform((7.5, -20)))
+    canvas.callbacks.process(event.name, event)
+    hint = windows[-1].winfo_children()[1].cget("text")
+    assert "H3" in hint and "7500 Hz" in hint and "VIN" in hint and "VOUT" in hint

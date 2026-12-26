@@ -59,3 +59,47 @@ def test_invalid_meter_samples(t, v):
 
     with pytest.raises(ValueError):
         channel_metrics(t, v)
+
+
+def test_coherent_fft_known_distortion_after_startup():
+    from circuforge.simulation.spectrum import analyze
+
+    # Uneven samples, DC, an arbitrary first period and exactly 5% THD.
+    i = np.arange(20001)
+    phase = (i + .2*np.sin(i)) / 5000
+    phase[-1] = 4
+    x = 2*np.pi*phase
+    signal = -2 + 3*np.sin(x) + .09*np.cos(2*x) - .12*np.sin(7*x)
+    signal[phase < .95] = 20
+    spectrum = analyze(phase/750, signal, signal*.1, 750)
+    assert spectrum.frequency_hz[3] == 750
+    for channel, scale in ((spectrum.vin, 1), (spectrum.vout, .1)):
+        assert channel.dc_v == pytest.approx(-2*scale)
+        assert channel.rms_v[0] == pytest.approx(2*scale)
+        assert channel.rms_v[3] == pytest.approx(3*scale/np.sqrt(2))
+        assert channel.rms_v[6] == pytest.approx(.09*scale/np.sqrt(2), rel=2e-6)
+        assert channel.thd_percent == pytest.approx(5, abs=.0001)
+
+
+def test_fft_rejects_unresolved_and_unsettled_channels():
+    from circuforge.simulation.spectrum import analyze
+
+    phase = np.linspace(0, 4, 16001)
+    x = 2*np.pi*phase
+    s = analyze(phase, np.sin(2*x), np.sin(x)*(1+phase), 1)
+    assert s.vin.thd_percent is None and "fundamental" in s.vin.reason
+    assert s.vout.thd_percent is None and "Cycles" in s.vout.reason
+    dc = analyze(phase, np.zeros_like(phase), np.ones_like(phase), 1)
+    assert dc.vin.thd_percent is dc.vout.thd_percent is None
+    with pytest.raises(ValueError):
+        analyze(phase, x, x, 2)
+    with pytest.raises(ValueError):
+        analyze(phase[:-2], x[:-2], x[:-2], 1)
+
+
+@pytest.mark.parametrize("shape", ["Triangle", "Sawtooth"])
+def test_ramp_models_cannot_override_duty(shape):
+    from circuforge.domain.generator import Generator
+
+    with pytest.raises(ValueError, match="Pulse only"):
+        Generator(waveform=shape, duty_percent=80)

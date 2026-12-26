@@ -6,6 +6,7 @@ from matplotlib.figure import Figure
 import numpy as np
 
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.desktop.spectrum import show_spectrum, thd_text
 from circuforge.simulation.transient import Capture
 
 
@@ -27,6 +28,9 @@ def scope_figure(data: Capture):
                                         ("CH2 VOUT", "vout", data.vout, "#4fe4ca")):
         m = readings[key]
         label = f"{channel}   {m['rms_v']:.5g} V RMS    {m['vpp_v']:.5g} Vpp"
+        if data.spectrum is not None:
+            channel = getattr(data.spectrum, key)
+            label += "    ·    " + (thd_text(channel) if channel.reason is None else "THD unavailable · see FFT")
         ax.plot(times, values, color=color, lw=1.8, label=label)
     ax.grid(color="#254252")
     ax.axhline(0, color="#718b98", lw=.8, zorder=1)
@@ -103,6 +107,9 @@ def show_scope(parent, data: Capture, output, open_path):
 
     for label, action in (("Open results", results), ("Reset", reset), ("Zoom A–B", zoom)):
         ttk.Button(bar, text=label, command=action).pack(side="right", padx=2)
+    if data.spectrum is not None:
+        ttk.Button(bar, text="FFT…", width=6, command=lambda: show_spectrum(
+            window, data.spectrum)).pack(side="right", padx=2)
     canvas.mpl_connect("motion_notify_event", inspect)
     canvas.mpl_connect("button_press_event", inspect)
     canvas.draw()

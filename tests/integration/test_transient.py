@@ -69,3 +69,37 @@ def test_generator_and_meters_on_divider(tmp_path, shape, hz, amp, offset, duty)
     for channel, scale in (("vin", 1), ("vout", .5)):
         assert r.measurements[channel] == pytest.approx(
             {"rms_v": np.sqrt(mean_square)*scale, "vpp_v": 2*amp*scale}, rel=3e-5)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("shape,rise", [("Triangle", .5), ("Sawtooth", .995)])
+@pytest.mark.parametrize("hz", [1., 2500., 1e6])
+def test_ramp_fourier_coefficients(tmp_path, shape, rise, hz):
+    import json
+    from circuforge.domain.generator import Generator
+
+    try:
+        spice = executable_path()
+    except SimulationError:
+        pytest.skip("Requires ngspice")
+    sheet = two_stage().remove("C1").remove("C2").remove(("J1.2", "R2.2"))
+    sheet = sheet.connect("J1.2", "R2.1").connect("J1.3", "R2.2")
+    g = Generator(waveform=shape, frequency_hz=hz, amplitude_v=2, offset_v=1)
+    out = tmp_path / shape
+    capture = measure_transient(sheet, out, spice, drive=g)
+    phase = capture.time_s * hz
+    np.testing.assert_allclose(np.interp(np.arange(4)+rise, phase, capture.vin), 3, atol=.001)
+    np.testing.assert_allclose(np.interp(np.arange(5), phase, capture.vin), -1, atol=.001)
+    # Fourier series for a continuous linear rise followed by linear return.
+    n = np.arange(1, 41)
+    rms = np.sqrt(2)*g.amplitude_v*abs(np.sin(np.pi*n*rise))/(np.pi**2*n**2*rise*(1-rise))
+    expected = 100*np.linalg.norm(rms[1:])/rms[0]
+    spec = capture.spectrum
+    for channel, scale in ((spec.vin, 1), (spec.vout, .5)):
+        assert channel.dc_v == pytest.approx(scale, abs=1e-6)
+        np.testing.assert_allclose(channel.rms_v[3::3], scale*rms, atol=2e-6)
+        assert channel.thd_percent == pytest.approx(expected, abs=.001)
+    assert json.loads((out / "measurement.json").read_text())["spectrum"] == spec.summary()
+    data = np.loadtxt(out / "spectrum.csv", delimiter=",", skiprows=1)
+    np.testing.assert_array_equal(data.T, [spec.frequency_hz, spec.vin.rms_v, spec.vout.rms_v])
+    np.testing.assert_allclose(data[3::3, 0], n*hz)

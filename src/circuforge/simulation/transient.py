@@ -8,6 +8,7 @@ import numpy as np
 
 from circuforge.domain.generator import Generator, validated_generator
 from circuforge.domain.schematic import Schematic
+from circuforge.simulation.spectrum import Spectrum, analyze
 from circuforge.simulation.ngspice import SimulationError, _execute, preflight
 from circuforge.synthesis.schematic_ac import branches, component_lines
 
@@ -17,6 +18,14 @@ def _source(g: Generator) -> str:
     if g.waveform == "Sine":
         return f"SIN({o:.15g} {a:.15g} {g.frequency_hz:.15g})"
     period = g.period
+    if g.waveform in ("Triangle", "Sawtooth"):
+        # Explicit breakpoints guarantee a finite return ramp and exact peaks.
+        rise = .5 if g.waveform == "Triangle" else .995
+        points = [f"0 {o-a:.15g}"]
+        for cycle in range(4):
+            points.append(f"{(cycle+rise)*period:.15g} {o+a:.15g}")
+            points.append(f"{(cycle+1)*period:.15g} {o-a:.15g}")
+        return "PWL(" + " ".join(points) + ")"
     edge = .005 * period
     # Duty is defined between the two half-height crossings.
     width = period * g.duty_percent / 100 - edge
@@ -51,6 +60,7 @@ class Capture:
     vin: np.ndarray
     vout: np.ndarray
     generator: Generator | None = None
+    spectrum: Spectrum | None = None
 
     @property
     def measurements(self) -> dict[str, dict[str, float]]:
@@ -92,6 +102,10 @@ def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
     if g.waveform == "Sine":
         normalized = np.sin(2 * np.pi * phase)
         tolerance = 2e-5
+    elif g.waveform in ("Triangle", "Sawtooth"):
+        rise = .5 if g.waveform == "Triangle" else .995
+        normalized = np.interp(phase % 1, [0, rise, 1], [-1, 1, -1])
+        tolerance = .001 if g.waveform == "Sawtooth" else 2e-5
     else:
         duty = g.duty_percent / 100
         normalized = np.interp((phase - g.delay_fraction) % 1,
@@ -127,9 +141,11 @@ def measure_transient(sheet: Schematic, output: Path, executable: str | None = N
         raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
     np.savetxt(output / "waveform.csv", np.column_stack((t, vin, vout)), delimiter=",",
                header="time_s,vin_v,vout_v", comments="")
-    capture = Capture(sheet, g.waveform, t, vin, vout, g)
+    spectrum = analyze(t, vin, vout, g.frequency_hz)
+    spectrum.save(output / "spectrum.csv")
+    capture = Capture(sheet, g.waveform, t, vin, vout, g, spectrum)
     report = {"analysis": "transient", "ngspice": info.version, "source": _source(g),
-              "generator": g.model_dump(), "channels": capture.measurements,
+              "spectrum": spectrum.summary(), "generator": g.model_dump(), "channels": capture.measurements,
               "samples": len(t), "stop_s": 4*g.period, "vout_min": float(vout.min()),
               "vout_max": float(vout.max()), "input_checked": True}
     (output / "measurement.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
