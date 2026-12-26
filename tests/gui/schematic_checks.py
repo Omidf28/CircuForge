@@ -281,3 +281,40 @@ def test_invalid_and_inflight_preset_changes(editor, monkeypatch):
     wait_for_route(board)
     assert editor.routed_sheet is None and not board.canvas.find_withtag("track")
     assert board.auto.instate(["!disabled"])
+
+
+def test_live_gerber_export_and_stale_drawing(editor, tmp_path, monkeypatch):
+    from circuforge.domain.gerber import open_artwork
+
+    editor.replace(Schematic.load(Path(__file__).parents[2] / "examples/passive-placement.json"))
+    board = hidden_board(editor)
+    board.tabs.select(board.artwork)
+    board.refresh()
+    viewer = board.gerber
+    assert viewer.export_button.instate(["disabled"]) and not viewer.films
+    board.ground_plane.set(True)
+    board.stitch.set(True)
+    board.current_ma.set("500")
+    board.auto.invoke()
+    wait_for_route(board)
+    assert not board.window.winfo_ismapped()
+    assert len(viewer.films) == 7 and len(viewer.report.get_children()) == 11
+    target = tmp_path / "ladder.zip"
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(target))
+    viewer.export_button.invoke()
+    assert open_artwork(target) == viewer.films
+    monkeypatch.setattr(ui.filedialog, "askopenfilename", lambda **kw: str(target))
+    viewer.open()
+    assert not viewer.live and viewer.export_button.instate(["disabled"])
+    viewer.current()
+    assert viewer.export_button.instate(["!disabled"])
+    stale = tmp_path / "stale.zip"
+
+    def change_while_saving(**kwargs):
+        board.current_ma.set("250")
+        return str(stale)
+
+    monkeypatch.setattr(ui.filedialog, "asksaveasfilename", change_while_saving)
+    viewer.export_button.invoke()
+    assert not stale.exists()
+    assert not viewer.films and viewer.export_button.instate(["disabled"])

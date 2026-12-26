@@ -208,14 +208,14 @@ def _route(pads, order, budget, search, options=RoutingOptions()):
     return Route(tuple(traces), vias=tuple(vias))
 
 
-def _inputs(sheet):
+def schematic_pads(sheet: Schematic):
+    """Resolve actual pin nets before using the shared footprint templates."""
     nets = sheet.nets()
     if issues := sheet.placement_errors():
         raise ValueError("Resolve PCB placement: " + ". ".join(issues))
     pads = {pin: replace(pad, net=nets[pin]) for part in sorted(sheet.parts, key=lambda p: p.ref)
             for pin, pad in zip(part.pins, placed_pads(part.footprint), strict=True)}
-    order = sorted(set(nets.values()), key=lambda n: (sum(p.net == n for p in pads.values()), n))
-    return pads, order
+    return pads
 
 
 def _validate(route, pads, order, options=RoutingOptions(), stitches=0):
@@ -282,7 +282,8 @@ def _refine(route, pads, order, options):
 @lru_cache(maxsize=4)
 def route_schematic(sheet: Schematic, options: RoutingOptions = RoutingOptions()) -> OptimizedRoute:
     """Compare checked alternatives without increasing either control metric."""
-    pads, order = _inputs(sheet)
+    pads = schematic_pads(sheet)
+    order = sorted({p.net for p in pads.values()}, key=lambda n: (sum(p.net == n for p in pads.values()), n))
     values = list(pads.values())
     budget = [_MAX_EXPANSIONS]
 

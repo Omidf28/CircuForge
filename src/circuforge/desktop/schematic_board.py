@@ -137,6 +137,9 @@ class SheetBoard(ttk.Frame):
         self.solid = ttk.Frame(self.tabs)
         self.tabs.add(planar, text="  PCB placement  ")
         self.tabs.add(self.solid, text="  3D assembly  ")
+        self.artwork = ttk.Frame(self.tabs)
+        self.tabs.add(self.artwork, text="  Gerber / DFM  ")
+        self.gerber = None
         self.canvas = tk.Canvas(planar, width=660, height=534, bg=INK, highlightthickness=0)
         self.canvas.pack()
         self.canvas.bind("<Button-1>", self.press)
@@ -222,6 +225,7 @@ class SheetBoard(ttk.Frame):
             self.clear_route()
         else:
             self.auto.configure(state="normal" if self.options_valid and not self.job else "disabled")
+            self.refresh_artwork()
         self.status.set("Routing settings changed   ·   Run Autoroute to update copper."
                         if self.options_valid else "Enter a whole current from 0 to 1000 mA.")
 
@@ -305,6 +309,26 @@ class SheetBoard(ttk.Frame):
         draw_board(self.canvas, sheet, nets, self.ref.get(), route)
         if self.tabs.index("current") == 1:
             self.render()
+        self.refresh_artwork()
+
+    def fabrication_request(self):
+        if self.job is not None:
+            raise ValueError("Wait for routing to finish.")
+        if not self.options_valid:
+            raise ValueError("Enter a whole current from 0 to 1000 mA.")
+        if self.editor.routed_sheet != self.editor.sheet:
+            raise ValueError("Choose Autoroute to generate Gerber layers and run local DFM checks.")
+        return self.editor.sheet, self.editor.routing_options
+
+    def refresh_artwork(self):
+        if self.tabs.index("current") != 2:
+            return
+        if self.gerber is None:
+            from circuforge.desktop.gerber_view import GerberView
+            self.gerber = GerberView(self.artwork, self, drawing=self.fabrication_request)
+            self.gerber.pack(fill="both", expand=True)
+        elif self.gerber.live:
+            self.gerber.current()
 
     def active_route(self):
         if self.editor.routed_sheet == self.editor.sheet:

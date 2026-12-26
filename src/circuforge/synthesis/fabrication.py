@@ -1,14 +1,17 @@
 """Deterministic RS-274X, metric Excellon and assembly data for the RC board."""
 
 import csv
+from dataclasses import dataclass
 from io import BytesIO, StringIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 from circuforge.artifacts import require_new_path, write_new_bytes
-from circuforge.domain.board_placement import FOOTPRINTS, BoardLayout, courtyard, geometry_issues, placed_pads
+from circuforge.domain.board_placement import FOOTPRINTS, BoardLayout, Placement, courtyard, geometry_issues, placed_pads
 from circuforge.domain.ground_plane import fill
-from circuforge.domain.dfm import review
+from circuforge.domain.dfm import review, review_schematic
+from circuforge.domain.schematic import BOARD, Schematic
+from circuforge.domain.schematic_router import RoutingOptions, route_schematic
 from circuforge.domain.rc_router import route_layout
 from circuforge.domain.routing_rules import DEFAULT_RULES, RoutingRules
 from circuforge.synthesis.kicad_board import REFERENCE_VALUES
@@ -68,48 +71,79 @@ def _drill(holes, plated):
     return ("\n".join([*lines, "M30", ""])).encode("ascii")
 
 
-def _bom():
+@dataclass(frozen=True)
+class _Part:
+    ref: str
+    value: str
+    placement: Placement
+
+    @property
+    def footprint(self):
+        return FOOTPRINTS[self.placement.ref]
+
+
+def _reference_parts(layout):
+    return tuple(_Part(p.ref, REFERENCE_VALUES[p.ref], p)
+                 for p in sorted(layout.placements, key=lambda p: p.ref))
+
+
+def _bom(parts):
     output = StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(("Reference", "Quantity", "Value", "Footprint", "Mount"))
-    for ref, footprint in sorted(FOOTPRINTS.items()):
-        writer.writerow((ref, 1, REFERENCE_VALUES[ref], footprint.library_id,
-                         "THT" if footprint.pads[0].drill_mm else "SMD"))
+    for part in parts:
+        writer.writerow((part.ref, 1, part.value, part.footprint.library_id,
+                         "THT" if part.footprint.pads[0].drill_mm else "SMD"))
     return output.getvalue().encode("ascii")
 
 
 def pick_place(layout: BoardLayout) -> bytes:
+    return _positions(_reference_parts(layout))
+
+
+def _positions(parts):
     """Pad centroid in the Gerber frame, counterclockwise from library orientation."""
     output = StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(("Reference", "Value", "Footprint", "X_mm", "Y_mm", "Rotation_CCW_deg", "Side", "Mount"))
-    for part in sorted(layout.placements, key=lambda p: p.ref):
-        pads = placed_pads(part)
+    for part in parts:
+        pads = placed_pads(part.placement)
         x = sum(p.x_mm for p in pads)/len(pads)
         y = -sum(p.y_mm for p in pads)/len(pads)
-        writer.writerow((part.ref, REFERENCE_VALUES[part.ref], FOOTPRINTS[part.ref].library_id,
-                         f"{x:.6f}", f"{y:.6f}", (-part.rotation_deg) % 360, "Top",
+        writer.writerow((part.ref, part.value, part.footprint.library_id,
+                         f"{x:.6f}", f"{y:.6f}", (-part.placement.rotation_deg) % 360, "Top",
                          "THT" if pads[0].drill_mm else "SMD"))
     return output.getvalue().encode("ascii")
 
 
-def _legend(layout):
+def _legend(parts, size, exclusions):
     """Place small vector references outside courtyards, skipping crowded sites."""
     glyphs = {
         "J": ((0, 0), (.6, 0), (.6, .8), (.4, 1), (.2, 1), (0, .8)),
         "C": ((.6, 0), (.15, 0), (0, .15), (0, .85), (.15, 1), (.6, 1)),
         "R": ((0, 1), (0, 0), (.45, 0), (.6, .15), (.6, .35), (.45, .5), (0, .5), (.6, 1)),
+        "0": ((0, 0), (.6, 0), (.6, 1), (0, 1), (0, 0)),
+        "2": ((0, .2), (.2, 0), (.5, 0), (.6, .1), (.6, .35), (0, 1), (.6, 1)),
+        "3": ((0, 0), (.6, 0), (.6, .5), (.2, .5), (.6, .5), (.6, 1), (0, 1)),
+        "4": ((.5, 1), (.5, 0), (0, .65), (.6, .65)),
+        "5": ((.6, 0), (0, 0), (0, .5), (.6, .5), (.6, 1), (0, 1)),
+        "6": ((.6, 0), (0, 0), (0, 1), (.6, 1), (.6, .5), (0, .5)),
+        "7": ((0, 0), (.6, 0), (.15, 1)),
+        "8": ((0, .5), (0, 0), (.6, 0), (.6, 1), (0, 1), (0, .5), (.6, .5)),
+        "9": ((0, 1), (.6, 1), (.6, 0), (0, 0), (0, .5), (.6, .5)),
         "1": ((0, .25), (.3, 0), (.3, 1)),
     }
     film = _Film()
-    occupied = [courtyard(p) for p in layout.placements]
-    occupied.extend((*a.corners[0], *a.corners[2]) for a in layout.exclusions)
-    for part in sorted(layout.placements, key=lambda p: p.ref):
-        l, t, r, b = courtyard(part)
+    occupied = [courtyard(p.placement) for p in parts]
+    occupied.extend((*a.corners[0], *a.corners[2]) for a in exclusions)
+    for part in parts:
+        l, t, r, b = courtyard(part.placement)
         cx, cy = (l+r)/2, (t+b)/2
-        for x, y in ((cx-.7, t-1.4), (cx-.7, b+.4), (r+.4, cy-.5), (l-1.8, cy-.5)):
-            box = (x-.3, y-.3, x+1.7, y+1.3)
-            if not layout.size.contains(box, .5) or any(
+        extra = len(part.ref)-2
+        centre = cx-.7-extra/2
+        for x, y in ((centre, t-1.4), (centre, b+.4), (r+.4, cy-.5), (l-1.8-extra, cy-.5)):
+            box = (x-.3, y-.3, x+1.9+extra, y+1.3)
+            if not size.contains(box, .5) or any(
                     box[0] < u and box[2] > a and box[1] < v and box[3] > h
                     for a, h, u, v in occupied):
                 continue
@@ -125,15 +159,29 @@ def fabrication_files(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) 
     if issues := geometry_issues(layout):
         raise ValueError("Resolve placement geometry. " + " ".join(issues))
     route = route_layout(layout, rules=rules)
+    plane = fill(layout, route, rules) if layout.ground_plane else ()
+    return _files(_reference_parts(layout), layout.size, layout.exclusions, layout.holes,
+                  route, plane, review(layout, rules))
+
+
+def schematic_files(sheet: Schematic, options: RoutingOptions = RoutingOptions()) -> dict[str, bytes]:
+    """Build all layers and assembly data from one validated drawing and routing profile."""
+    sheet = Schematic.model_validate(sheet.model_dump())
+    route = route_schematic(sheet, options)
+    parts = tuple(_Part(p.ref, p.value, p.footprint) for p in sorted(sheet.parts, key=lambda p: p.ref))
+    return _files(parts, BOARD, (), (), route, route.plane, review_schematic(sheet, options))
+
+
+def _files(parts, size, exclusions, holes, route, plane, checks):
     traces = route.require_traces()
     films = {name: _Film() for name in ("F.Cu", "B.Cu", "F.Mask", "B.Mask", "F.Paste", "Edge.Cuts")}
-    films["F.SilkS"] = _legend(layout)
-    outline = layout.size.perimeter
+    films["F.SilkS"] = _legend(parts, size, exclusions)
+    outline = size.perimeter
     films["Edge.Cuts"].line((*outline, outline[0]), .05)
     plated = []
     mechanical = []
-    for part in sorted(layout.placements, key=lambda p: p.ref):
-        for number, pad in enumerate(placed_pads(part), 1):
+    for part in parts:
+        for number, pad in enumerate(placed_pads(part.placement), 1):
             x, y = pad.x_mm, pad.y_mm
             if pad.drill_mm:
                 plated.append((pad.drill_mm, x, y))
@@ -141,8 +189,8 @@ def fabrication_files(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) 
                     films[layer].flash(x, y, pad.width_mm, pad.height_mm if number == 1 else None)
             else:
                 for layer in ("F.Cu", "F.Mask", "F.Paste"):
-                    films[layer].smd(pad, .243902 if part.ref == "R1" else .25)
-    for hole in layout.holes:
+                    films[layer].smd(pad, .243902 if part.placement.ref == "R1" else .25)
+    for hole in holes:
         mechanical.append((hole.diameter_mm, hole.x_mm, hole.y_mm))
         for layer in ("F.Mask", "B.Mask"):
             films[layer].flash(hole.x_mm, hole.y_mm, hole.diameter_mm)
@@ -152,23 +200,19 @@ def fabrication_files(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) 
         plated.append((via.drill_mm, *via.centre))
         for layer in ("F.Cu", "B.Cu"):
             films[layer].flash(*via.centre, via.diameter_mm)
-    if layout.ground_plane:
-        rectangles = fill(layout, route, rules)
-        if not rectangles:
-            raise ValueError("Cannot export a disconnected ground plane")
-        for x, y, u, v in rectangles:
-            films["B.Cu"].flash((x+u)/2, (y+v)/2, u-x, v-y)
+    for x, y, u, v in plane:
+        films["B.Cu"].flash((x+u)/2, (y+v)/2, u-x, v-y)
 
     data = {f"rc-{name}.gbr": film.encode() for name, film in films.items() if film.commands}
     data["rc-PTH.drl"] = _drill(plated, True)
     if mechanical:
         data["rc-NPTH.drl"] = _drill(mechanical, False)
-    data["BOM.csv"] = _bom()
-    data["PickPlace.csv"] = pick_place(layout)
+    data["BOM.csv"] = _bom(parts)
+    data["PickPlace.csv"] = _positions(parts)
     report = StringIO(newline="")
     writer = csv.writer(report)
     writer.writerow(("Check", "Status", "Local RC profile"))
-    for check in review(layout, rules):
+    for check in checks:
         if not check.passed:
             raise ValueError(f"DFM failed: {check.name} — {check.detail}")
         writer.writerow((check.name, "PASS", check.detail))
@@ -181,7 +225,19 @@ def export_fabrication(layout: BoardLayout, output: Path, *, rules: RoutingRules
     if output.suffix.lower() != ".zip":
         raise ValueError("Choose a .zip filename")
     require_new_path(output)
-    data = fabrication_files(layout, rules)
+    _write_archive(output, fabrication_files(layout, rules))
+
+
+def export_schematic_fabrication(sheet: Schematic, output: Path, *,
+                                 options: RoutingOptions = RoutingOptions()) -> None:
+    """Write a new ZIP only if every drawing and local DFM check passed."""
+    if output.suffix.lower() != ".zip":
+        raise ValueError("Choose a .zip filename")
+    require_new_path(output)
+    _write_archive(output, schematic_files(sheet, options))
+
+
+def _write_archive(output, data):
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         for name, content in sorted(data.items()):

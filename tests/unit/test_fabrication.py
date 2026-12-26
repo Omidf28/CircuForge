@@ -8,6 +8,10 @@ from circuforge.domain.board_placement import ManualCopper, MountingHole, load_l
 from circuforge.domain.routing_rules import PROFILES
 from circuforge.fabrication import main
 from circuforge.synthesis.fabrication import export_fabrication
+from circuforge.domain.schematic import Schematic
+from circuforge.domain.schematic_router import RoutingOptions, route_schematic
+from circuforge.domain.gerber import open_artwork
+from circuforge.synthesis.fabrication import export_schematic_fabrication, schematic_files
 
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -85,3 +89,58 @@ def test_reject_incomplete_invalid_profile_and_overwrite(tmp_path):
     with pytest.raises(FileExistsError):
         export_fabrication(reference_layout(), target)
     assert target.read_bytes() == b"keep"
+
+
+@pytest.mark.parametrize("stitched", [True, False])
+def test_custom_ladder_fabrication(tmp_path, stitched):
+    sheet = Schematic.load(EXAMPLES / "passive-placement.json").edit("C2", value="47n")
+    options = RoutingOptions(ground_plane=stitched, stitch=stitched, current_ma=500 if stitched else 0)
+    route = route_schematic(sheet, options)
+    archive = tmp_path / "ladder.zip"
+    export_schematic_fabrication(sheet, archive, options=options)
+    films = open_artwork(archive)
+    assert set(films) == {f"rc-{layer}.gbr" for layer in LAYERS}
+    assert len(films["rc-F.Paste.gbr"]) == 48
+    assert len(films["rc-B.Mask.gbr"]) == 3
+    assert len(films["rc-F.Mask.gbr"]) == 51
+    assert len(films["rc-B.Cu.gbr"]) == 3 + len(route.plane) + len(route.vias) + sum(
+        t.layer == "B.Cu" for t in route.traces)
+    assert len(films["rc-Edge.Cuts.gbr"]) == 4
+    if stitched:
+        assert {m.bounds for m in films["rc-B.Cu.gbr"] if m.shape == "R"} >= set(route.plane)
+    with ZipFile(archive) as z:
+        assert z.testzip() is None and len(z.namelist()) == 11
+        assert {name: z.read(name) for name in z.namelist()} == schematic_files(sheet, options)
+        parts = {r["Reference"]: r for r in csv.DictReader(z.read("BOM.csv").decode().splitlines())}
+        assert set(parts) == {"J1", "C1", "C2", "R1", "R2"}
+        assert parts["C2"]["Value"] == "47n" and parts["C1"]["Value"] == "100n"
+        assert parts["R2"]["Footprint"] == parts["R1"]["Footprint"]
+        positions = {r["Reference"]: r for r in csv.DictReader(z.read("PickPlace.csv").decode().splitlines())}
+        assert positions["C2"]["Rotation_CCW_deg"] == "270"
+        assert positions["J1"]["Y_mm"] == "-28.000000"
+        drills = z.read("rc-PTH.drl").decode().splitlines()
+        assert len([row for row in drills if row.startswith("X")]) == (6 if stitched else 3)
+        checks = list(csv.DictReader(z.read("DFM.csv").decode().splitlines()))
+        assert len(checks) == (11 if stitched else 10)
+        assert all(row["Status"] == "PASS" for row in checks)
+    reverse = Schematic(parts=sheet.parts[::-1], wires=sheet.wires[::-1])
+    copy = tmp_path / "reverse.zip"
+    export_schematic_fabrication(reverse, copy, options=options)
+    assert copy.read_bytes() == archive.read_bytes()
+
+
+def test_custom_dfm_blocks_output_and_never_overwrites(tmp_path, monkeypatch):
+    from circuforge.domain.dfm import Check
+    sheet = Schematic.load(EXAMPLES / "passive-placement.json")
+    path = tmp_path / "blocked.zip"
+    with pytest.raises(ValueError):
+        export_schematic_fabrication(sheet.remove("J1"), path)
+    monkeypatch.setattr("circuforge.synthesis.fabrication.review_schematic",
+                        lambda *_: (Check("Mask web", False, "Too narrow"),))
+    with pytest.raises(ValueError, match="DFM failed: Mask web"):
+        export_schematic_fabrication(sheet, path)
+    assert not path.exists()
+    path.write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        export_schematic_fabrication(sheet, path)
+    assert path.read_bytes() == b"keep"

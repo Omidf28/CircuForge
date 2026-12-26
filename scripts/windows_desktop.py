@@ -16,7 +16,8 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.domain.board_placement import reference_layout
     from circuforge.domain.specs import CircuitCandidate, DesignSpec
     from circuforge.optimization.baselines import run_baseline
-    from circuforge.synthesis.fabrication import export_fabrication
+    from circuforge.synthesis.fabrication import export_fabrication, export_schematic_fabrication
+    from circuforge.domain.gerber import open_artwork
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
     from circuforge.domain.schematic import Pose, two_stage
@@ -96,9 +97,13 @@ def smoke_test(archive: Path) -> dict:
                            "c": run.best.candidate.capacitance_f,
                            "source": run.environment["source_sha256"]}
     export_fabrication(reference_layout(), archive)
+    custom_zip = archive.with_suffix(".ladder.zip")
+    export_schematic_fabrication(sheet, custom_zip, options=options)
+    if len(open_artwork(custom_zip)) != 7:
+        raise RuntimeError("Incomplete two-stage Gerber artwork")
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
-            "assembly": packages,
+            "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),
                       "stitches": stitched.stitches, "vias": len(stitched.vias),
                       "widths_mm": {t.net: t.width_mm for t in stitched.traces}},

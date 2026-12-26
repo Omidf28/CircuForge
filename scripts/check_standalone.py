@@ -75,10 +75,14 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
     sys.path.insert(0, str(src))
     from circuforge.domain.board_placement import load_layout, reference_layout
     from circuforge.evaluation.records import source_digest
-    from circuforge.synthesis.fabrication import fabrication_files
+    from circuforge.synthesis.fabrication import fabrication_files, schematic_files
+    from circuforge.domain.schematic import Pose, two_stage
+    from circuforge.domain.schematic_router import RoutingOptions
 
     source = source_digest(src / "circuforge")
     expected_files = fabrication_files(reference_layout())
+    sheet = two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+    expected_ladder = schematic_files(sheet, RoutingOptions(ground_plane=True, stitch=True, current_ma=500))
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(("PYTHON", "CIRCUFORGE_", "TCL_", "TK_"))}
     env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32")
@@ -120,6 +124,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             results[phase] = result["cutoff_hz"]
             if not baseline:
                 validate_methods(result["methods"], source)
+                validate_archive(receipt.with_suffix(".ladder.zip"), result["ladder_zip"], expected_ladder)
                 if result["copper"] != {"segments": 22, "vias": 1, "length_mm": 183.195959,
                                         "diagonals": 11, "orthogonal_mm": 211.25, "orthogonal_vias": 4}:
                     raise ValueError("Unexpected two-layer routing for rotated R2")
@@ -151,7 +156,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
-            "copper": result["copper"], "plane": result["plane"]}
+            "copper": result["copper"], "plane": result["plane"], "ladder_zip": result["ladder_zip"]}
 
 
 if __name__ == "__main__":
@@ -169,7 +174,7 @@ if __name__ == "__main__":
         upgrade = verify(current, args.version, previous=args.previous.resolve(),
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
-                                                        "ladder_hz", "ladder_points")):
+                                                        "ladder_hz", "ladder_points", "ladder_zip")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}

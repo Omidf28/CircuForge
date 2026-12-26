@@ -279,6 +279,58 @@ def _drills(text):
             yield float(x), -float(y), selected
 
 
+@pytest.mark.parametrize("name", ["compact", "rotated"])
+def test_custom_fabrication_matches_native_board(tmp_path, name):
+    from circuforge.domain.gerber import open_artwork
+    from circuforge.domain.schematic import Schematic, Pose, two_stage
+    from circuforge.domain.schematic_router import RoutingOptions
+    from circuforge.synthesis.kicad_board import export_schematic_board
+    from circuforge.synthesis.fabrication import export_schematic_fabrication
+
+    pcbnew = pytest.importorskip("pcbnew")
+    sheet = Schematic.load(_ROOT / "examples/passive-placement.json")
+    if name == "rotated":
+        sheet = two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
+        sheet = sheet.edit("R2", value="4.7k").edit("C2", value="47n")
+    options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+    pcb = tmp_path / "sheet.kicad_pcb"
+    export_schematic_board(sheet, pcb, routed=True, options=options)
+    board = pcbnew.LoadBoard(str(pcb))
+    archive = tmp_path / f"sheet-fabrication-{name}.zip"
+    export_schematic_fabrication(sheet, archive, options=options)
+    films = open_artwork(archive)
+    assert len(films) == 7
+    holes = []
+    with ZipFile(archive) as z:
+        bom = {r["Reference"]: r["Value"] for r in csv.DictReader(z.read("BOM.csv").decode().splitlines())}
+        positions = {r["Reference"]: r for r in csv.DictReader(z.read("PickPlace.csv").decode().splitlines())}
+        assert bom == {p.GetReference(): p.GetValue() for p in board.GetFootprints()}
+        assert positions.keys() == bom.keys()
+        for fp in board.GetFootprints():
+            row = positions[fp.GetReference()]
+            pads = list(fp.Pads())
+            assert float(row["X_mm"]) == pytest.approx(sum(p.GetPosition().x for p in pads)/len(pads)/1e6)
+            assert float(row["Y_mm"]) == pytest.approx(-sum(p.GetPosition().y for p in pads)/len(pads)/1e6)
+            assert int(row["Rotation_CCW_deg"]) == fp.GetOrientationDegrees() % 360
+            for p in pads:
+                if p.GetDrillSize().x:
+                    holes.append((p.GetPosition().x, p.GetPosition().y, p.GetDrillSize().x))
+        expected = Counter()
+        for t in board.GetTracks():
+            if t.GetClass() == "PCB_VIA":
+                holes.append((t.GetPosition().x, t.GetPosition().y, t.GetDrillValue()))
+            else:
+                a, b = t.GetStart(), t.GetEnd()
+                expected[board.GetLayerName(t.GetLayer()), (a.x, a.y, b.x, b.y), t.GetWidth()] += 1
+        actual = Counter((layer, tuple(round(v*1e6) for v in m.bounds), round(m.width*1e6))
+                         for layer in ("F.Cu", "B.Cu") for m in films[f"rc-{layer}.gbr"] if m.shape == "line")
+        assert actual == expected
+        assert Counter(tuple(round(v*1e6) for v in hit) for hit in _drills(
+            z.read("rc-PTH.drl").decode())) == Counter(holes)
+    if evidence := os.environ.get("CIRCUFORGE_KICAD_EVIDENCE"):
+        shutil.copyfile(archive, Path(evidence) / archive.name)
+
+
 @pytest.mark.parametrize("name", ["default", "plane", "mechanical", "rotated"])
 def test_fabrication_matches_native_board(cli, tmp_path, name):
     pcbnew = pytest.importorskip("pcbnew")

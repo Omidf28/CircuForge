@@ -4,18 +4,22 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
-from circuforge.domain.dfm import review
+from circuforge.domain.dfm import review, review_schematic
 from circuforge.domain.gerber import open_artwork, parse_film
-from circuforge.synthesis.fabrication import fabrication_files
+from circuforge.synthesis.fabrication import (
+    export_schematic_fabrication, fabrication_files, schematic_files,
+)
 
 COLORS = {"F.Cu": "#ffb358", "B.Cu": "#51b8ff", "F.Mask": "#58d89a", "B.Mask": "#b297ff",
           "F.Paste": "#df9ace", "Edge.Cuts": "#f8fafc", "F.SilkS": "#f5ed9b"}
 
 
 class GerberView(ttk.Frame):
-    def __init__(self, window, editor):
+    def __init__(self, window, editor, *, drawing=None):
         super().__init__(window, padding=10)
         self.editor = editor
+        self.drawing = drawing
+        self.snapshot = None
         self.films = {}
         self.visible = {}
         self.status = tk.StringVar(self)
@@ -25,7 +29,10 @@ class GerberView(ttk.Frame):
         for label, action in (("Current board", self.current), ("Open ZIP / GBR…", self.open),
                               ("−", lambda: self.zoom(.8)), ("+", lambda: self.zoom(1.25)), ("Fit", self.fit)):
             ttk.Button(bar, text=label, width=-3, command=action).pack(side="left", padx=2)
-        ttk.Label(bar, textvariable=self.source).pack(side="left", padx=8)
+        if drawing:
+            self.export_button = ttk.Button(bar, text="Export fabrication ZIP…", command=self.export_zip)
+            self.export_button.pack(side="right", padx=2)
+        ttk.Label(bar, textvariable=self.source, width=15 if drawing else 0).pack(side="left", padx=8)
         self.body = ttk.Frame(self)
         self.body.pack(fill="both", expand=True, pady=8)
         self.sidebar = ttk.Frame(self.body)
@@ -56,20 +63,53 @@ class GerberView(ttk.Frame):
         self.live = True
         self.source.set("Current board")
         self.report.delete(*self.report.get_children())
-        layout, rules = self.editor.layout, self.editor.rules
-        checks = review(layout, rules)
+        if self.drawing:
+            self.export_button.configure(state="disabled")
+            self.snapshot = None
+            try:
+                source = self.drawing()
+            except ValueError as exc:
+                self.load({})
+                self.status.set(str(exc))
+                return
+            checks = review_schematic(*source)
+        else:
+            source = self.editor.layout, self.editor.rules
+            checks = review(*source)
         for check in sorted(checks, key=lambda c: c.passed):
             state = "PASS" if check.passed else "FAIL"
             self.report.insert("", "end", values=(state, check.name, check.detail), tags=(state,))
         try:
-            data = fabrication_files(layout, rules)
+            data = schematic_files(*source) if self.drawing else fabrication_files(*source)
             films = {name: parse_film(content) for name, content in data.items() if name.endswith(".gbr")}
         except ValueError as exc:
             self.load({})
             self.status.set(f"Export blocked · {exc}")
             return
         self.load(films)
+        if self.drawing:
+            self.snapshot = source
+            self.export_button.configure(state="normal")
         self.status.set(f"{len(checks)} local checks passed · Top view · Drag to pan, wheel to zoom")
+
+    def export_zip(self):
+        snapshot = self.snapshot
+        if not self.live or not snapshot:
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self, title="Save a new fabrication archive", defaultextension=".zip",
+            filetypes=[("Fabrication ZIP", "*.zip")])
+        if not path:
+            return
+        try:
+            if not self.live or self.drawing() != snapshot:
+                raise ValueError("Board changed. Review the current board before exporting.")
+            sheet, options = snapshot
+            export_schematic_fabrication(sheet, Path(path), options=options)
+        except (ValueError, OSError) as exc:
+            self.status.set(f"Export blocked · {exc}")
+            return
+        self.status.set(f"Saved {Path(path).name} · Gerber, Excellon, BOM, PickPlace and DFM")
 
     def open(self):
         path = filedialog.askopenfilename(parent=self, filetypes=(("CircuForge artwork", "*.zip *.gbr"),))
@@ -81,6 +121,9 @@ class GerberView(ttk.Frame):
             self.status.set(f"Could not open artwork · {exc}")
             return
         self.live = False
+        if self.drawing:
+            self.snapshot = None
+            self.export_button.configure(state="disabled")
         self.source.set(Path(path).name)
         self.report.delete(*self.report.get_children())
         self.load(films)
