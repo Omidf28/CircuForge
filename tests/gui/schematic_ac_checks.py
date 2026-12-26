@@ -1,4 +1,5 @@
 """Exercise the actual desktop worker and response plot with all windows withdrawn."""
+import gc
 import json
 import time
 import tkinter as tk
@@ -9,9 +10,24 @@ from circuforge.desktop.app import DesktopApp
 from circuforge.simulation.ngspice import executable_path, SimulationError
 
 
+@pytest.fixture(scope="module")
+def interpreter():
+    # Keep one Tcl interpreter alive across jobs. Collect old Tk callbacks on
+    # the UI thread before any worker can trigger cyclic garbage collection.
+    gc.collect()
+    master = tk.Tk()
+    master.withdraw()
+    try:
+        yield master
+    finally:
+        master.destroy()
+        gc.collect()
+
+
 @pytest.fixture
-def desktop(tmp_path, monkeypatch):
-    root = tk.Tk()
+def desktop(tmp_path, monkeypatch, interpreter):
+    gc.collect()
+    root = tk.Toplevel(interpreter)
     root.withdraw()
     original = tk.Toplevel
     windows = []
@@ -30,6 +46,7 @@ def desktop(tmp_path, monkeypatch):
         assert not root.winfo_ismapped()
         assert not any(w.winfo_ismapped() for w in windows if w.winfo_exists())
     finally:
+        root.update_idletasks()
         root.destroy()
 
 
@@ -82,3 +99,70 @@ def test_invalid_sheet_and_missing_executable(desktop, tmp_path):
     assert "unavailable" in editor.notice.get()
     assert not editor.simulate_button.instate(["disabled"])
     assert not list(tmp_path.glob("*/measurement.json"))
+
+
+@pytest.mark.parametrize("name,ref,labels", [
+    ("Diode clamp", "D1", {"A", "K"}), ("RL low-pass", "L1", {"10m"}),
+    ("NPN follower", "Q1", {"C", "B", "E"}), ("Op amp ×10", "U1", {"+", "−", "OUT"}),
+])
+def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.examples.invoke(name)
+    editor.select(ref)
+    assert editor.entry.instate(["disabled"]) == (ref != "L1")
+    canvas = editor.canvas
+    texts = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:" + ref)
+             if canvas.type(i) == "text"}
+    assert labels <= texts
+    assert editor.board_button.instate(["disabled"]) and editor.export_button.instate(["disabled"])
+    editor.preview()
+    assert "Simulation only" in editor.notice.get()
+    editor.simulate_button.invoke()
+    wait_for_run(app)
+    assert "AC verified" in editor.notice.get()
+    assert "AC snapshot" in windows[-1].title()
+    report, = tmp_path.glob("*/measurement.json")
+    assert json.loads(report.read_text())["samples"] == 1201
+    editor.examples.invoke("Two-stage RC")
+    assert not editor.export_button.instate(["disabled"])
+
+
+def test_place_and_wire_models_then_undo(desktop):
+    from types import SimpleNamespace
+    from circuforge.domain.schematic import Schematic
+
+    _, editor, _ = desktop
+    editor.preview()
+    board = editor.board
+    editor.examples.invoke("NPN follower")
+    assert not board.winfo_exists()
+    editor.replace(Schematic())
+    for i, kind in enumerate("DLQU"):
+        editor.components[kind].invoke()
+        editor.press(SimpleNamespace(x=72 + 144*i, y=56))
+    for pin in ("Q1.3", "U1.2"):
+        x, y, u, v = editor.canvas.coords("pin:" + pin)
+        editor.press(SimpleNamespace(x=(x+u)//2, y=(y+v)//2))
+    assert editor.sheet.wires == (("Q1.3", "U1.2"),)
+    editor.select("L1")
+    editor.value.set("4.7u")
+    editor.apply.invoke()
+    assert editor.sheet.parts[1].value == "4.7u"
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet.parts[1].value == "10m"
+
+
+def test_dc_bias_selection_and_undo(desktop):
+    _, editor, _ = desktop
+    assert editor.bias.instate(["disabled"])
+    editor.examples.invoke("Diode clamp")
+    assert editor.bias.instate(["readonly", "!disabled"])
+    editor.bias.current(6)
+    editor.bias.event_generate("<<ComboboxSelected>>")
+    assert editor.sheet.bias_v == .6
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet.bias_v == 1 and editor.bias.current() == 10

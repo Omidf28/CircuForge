@@ -1,4 +1,4 @@
-"""Small passive schematics. Only explicit pin pairs create connections."""
+"""Small typed schematics. Only explicit pin pairs create connections."""
 from pathlib import Path
 import re
 from typing import Annotated, Literal, Self
@@ -12,6 +12,9 @@ from circuforge.domain.specs import Model
 COLS, ROWS, PITCH_MM = 5, 4, 14
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
+DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
+            "D": "Silicon", "Q": "NPN", "U": "Op amp"}
+TERMINALS = {"D": ("A", "K"), "Q": ("C", "B", "E"), "U": ("+", "−", "OUT")}
 Wire = tuple[str, str]
 Cell = tuple[int, int]
 
@@ -31,7 +34,7 @@ class Pose(Model):
 
 
 class Symbol(Model):
-    ref: Annotated[str, Field(pattern=r"^(J1|[RC]([1-9]|1[0-9]))$")]
+    ref: Annotated[str, Field(pattern=r"^(J1|[RCLDQU]([1-9]|1[0-9]))$")]
     value: Annotated[str, Field(max_length=16)]
     col: Annotated[int, Field(strict=True, ge=0, lt=COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=ROWS)]
@@ -39,18 +42,24 @@ class Symbol(Model):
 
     @model_validator(mode="after")
     def check_value(self) -> Self:
-        if self.ref == "J1":
-            if self.value != "Signal ports":
-                raise ValueError("J1 must be the signal header")
+        kind = self.ref[0]
+        if kind in "LDQU" and self.pcb is not None:
+            raise ValueError("Simulation models have no PCB footprint")
+        if kind in "JDQU":
+            if self.value != DEFAULTS[kind]:
+                raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:
             suffix = r"[kM]?" if self.ref.startswith("R") else r"[pnum]?"
             if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?" + suffix, self.value) or not re.search("[1-9]", self.value):
-                raise ValueError("Use positive values in ohms (1k, 2.2M) or farads (100n, 4.7u)")
+                raise ValueError("Use positive values in ohms (1k, 2.2M) farads (100n) or henries (10m)")
         return self
 
     @property
     def pins(self) -> tuple[str, ...]:
-        return tuple(PORTS) if self.ref == "J1" else (self.ref + ".1", self.ref + ".2")
+        if self.ref == "J1":
+            return tuple(PORTS)
+        count = len(TERMINALS.get(self.ref[0], ("1", "2")))
+        return tuple(f"{self.ref}.{i+1}" for i in range(count))
 
     @property
     def cell(self) -> Cell:
@@ -67,15 +76,33 @@ class Symbol(Model):
     @property
     def footprint(self) -> Placement:
         """Geometry template only. Electrical identity comes from ref and pins."""
+        if self.ref[0] not in "JRC":
+            raise ValueError(f"{self.ref} is simulation only")
         x, y = self.position_mm
         return Placement(ref=self.ref[0] + "1", x_mm=x, y_mm=y,
                          rotation_deg=self.pcb.rotation_deg if self.pcb else 0)
 
 
 class Schematic(Model):
-    schema_version: Literal["circuforge-passive-v1"] = "circuforge-passive-v1"
+    schema_version: Literal["circuforge-passive-v1", "circuforge-models-v2"] = "circuforge-passive-v1"
     parts: tuple[Symbol, ...] = Field(default=(), max_length=COLS * ROWS)
     wires: tuple[Wire, ...] = Field(default=(), max_length=64)
+
+    bias_mv: int | None = Field(default=None, strict=True, ge=0, le=1000, multiple_of=100)
+
+    @property
+    def supports_pcb(self) -> bool:
+        return all(p.ref[0] in "JRC" for p in self.parts)
+
+    @property
+    def bias_v(self) -> float:
+        """VIN operating point for small-signal AC analysis."""
+        return (self.bias_mv or 0) / 1000
+
+    def with_bias(self, millivolts: int) -> Self:
+        if self.bias_mv is None:
+            raise ValueError("DC bias requires a diode or transistor")
+        return type(self)(parts=self.parts, wires=self.wires, bias_mv=millivolts)
 
     @model_validator(mode="after")
     def check_drawing(self) -> Self:
@@ -92,19 +119,27 @@ class Schematic(Model):
             if key in seen:
                 raise ValueError("These pins already have a wire")
             seen.add(key)
+        if any(p.ref[0] in "DQ" for p in self.parts):
+            if self.bias_mv is None:
+                object.__setattr__(self, "bias_mv", 1000)
+        elif self.bias_mv is not None:
+            raise ValueError("DC bias requires a diode or transistor")
+        # Store the minimal format, retaining compatibility for all R/C drawings.
+        version = "circuforge-passive-v1" if self.supports_pcb else "circuforge-models-v2"
+        object.__setattr__(self, "schema_version", version)
         return self
 
     def add(self, kind: str, cell: Cell) -> Self:
-        if kind not in ("R", "C", "J"):
-            raise ValueError("Choose R, C or J")
+        if kind not in DEFAULTS:
+            raise ValueError("Choose a component from the library")
         used = {p.ref for p in self.parts}
         ref = next((f"{kind}{i}" for i in range(1, 2 if kind == "J" else 20)
                     if f"{kind}{i}" not in used), None)
         if not ref:
-            raise ValueError("Only one J1 and up to 19 parts per passive type are supported")
-        part = Symbol(ref=ref, value={"R": "1k", "C": "100n", "J": "Signal ports"}[kind],
+            raise ValueError("Only one J1 and up to 19 parts per component type are supported")
+        part = Symbol(ref=ref, value=DEFAULTS[kind],
                       col=cell[0], row=cell[1])
-        return type(self)(parts=(*self.parts, part), wires=self.wires)
+        return type(self)(parts=(*self.parts, part), wires=self.wires, bias_mv=self.bias_mv)
 
     def edit(self, ref: str, *, cell: Cell | None = None, value: str | None = None) -> Self:
         original = next((p for p in self.parts if p.ref == ref), None)
@@ -113,9 +148,12 @@ class Schematic(Model):
         col, row = cell or original.cell
         part = Symbol(ref=ref, value=original.value if value is None else value,
                       col=col, row=row, pcb=original.pcb)
-        return type(self)(parts=tuple(part if p.ref == ref else p for p in self.parts), wires=self.wires)
+        parts = tuple(part if p.ref == ref else p for p in self.parts)
+        return type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
 
     def placement_errors(self, only: str | None = None) -> tuple[str, ...]:
+        if not self.supports_pcb:
+            return ("Simulation only. PCB export requires R, C and J1 footprints.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
         issues = []
         for i, (ref, box) in enumerate(boxes):
@@ -132,18 +170,20 @@ class Schematic(Model):
         if not any(p.ref == ref for p in self.parts):
             raise ValueError("Unknown board component")
         parts = tuple(Symbol(**{**p.model_dump(), "pcb": pose}) if p.ref == ref else p for p in self.parts)
-        updated = type(self)(parts=parts, wires=self.wires)
+        updated = type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
         if errors := updated.placement_errors(ref):
             raise ValueError(errors[0])
         return updated
 
     def connect(self, a: str, b: str) -> Self:
-        return type(self)(parts=self.parts, wires=(*self.wires, (a, b)))
+        return type(self)(parts=self.parts, wires=(*self.wires, (a, b)), bias_mv=self.bias_mv)
 
     def remove(self, item: str | Wire) -> Self:
         parts = tuple(p for p in self.parts if p.ref != item)
         pins = {pin for p in parts for pin in p.pins}
-        return type(self)(parts=parts, wires=tuple(w for w in self.wires if w != item and pins.issuperset(w)))
+        wires = tuple(w for w in self.wires if w != item and pins.issuperset(w))
+        bias = self.bias_mv if any(p.ref[0] in "DQ" for p in parts) else None
+        return type(self)(parts=parts, wires=wires, bias_mv=bias)
 
     def nets(self) -> dict[str, str]:
         """Resolve transitive connections and reject unsafe or incomplete boards."""
@@ -169,8 +209,18 @@ class Schematic(Model):
                 count += 1
             name = PORTS[ports[0]] if ports else f"N{count}"
             result.update(dict.fromkeys(group, name))
+        outputs = set()
         for part in self.parts:
-            if len({result[p] for p in part.pins}) != len(part.pins):
+            nodes = tuple(result[p] for p in part.pins)
+            if part.ref.startswith("U"):
+                plus, minus, output = nodes
+                if output in {"GND", "VIN"} or output in outputs:
+                    raise ValueError(f"{part.ref} has a conflicting output driver")
+                outputs.add(output)
+                # Permit direct negative feedback for a voltage follower.
+                if plus in (minus, output):
+                    raise ValueError(f"{part.ref} is shorted")
+            elif len(set(nodes)) != len(nodes):
                 raise ValueError(f"{part.ref} is shorted")
             if part.ref != "J1":
                 for pin in part.pins:

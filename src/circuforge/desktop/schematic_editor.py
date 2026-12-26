@@ -1,4 +1,4 @@
-"""Pin-to-pin editor for the passive schematic format."""
+"""Pin-to-pin editor for typed small-signal schematics."""
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -6,7 +6,8 @@ from tkinter import filedialog, messagebox, ttk
 from pydantic import ValidationError
 
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
-from circuforge.domain.schematic import COLS, ROWS, PORTS, Schematic, two_stage
+from circuforge.domain.schematic import COLS, ROWS, PORTS, TERMINALS, Schematic, two_stage
+from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.synthesis.kicad_board import export_schematic_board
 
@@ -32,14 +33,22 @@ class SchematicEditor(ttk.Frame):
         tools = ttk.Frame(self)
         tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 9))
         for label, action in (
-            ("New", lambda: self.replace(Schematic())), ("Example", lambda: self.replace(two_stage())),
+            ("New", lambda: self.replace(Schematic())),
             ("Open…", self.open), ("Save as…", self.save),
             ("Undo", lambda: self.history(self.undo, self.redo)),
             ("Redo", lambda: self.history(self.redo, self.undo)),
         ):
             ttk.Button(tools, text=label, command=action, width=8).pack(side="left", padx=2)
-        ttk.Button(tools, text="Export KiCad PCB…", command=self.export).pack(side="right")
-        ttk.Button(tools, text="PCB / 3D…", command=self.preview).pack(side="right", padx=5)
+        examples = ttk.Menubutton(tools, text="Examples")
+        self.examples = tk.Menu(examples, tearoff=False)
+        for name, factory in EXAMPLES.items():
+            self.examples.add_command(label=name, command=lambda make=factory: self.replace(make()))
+        examples.configure(menu=self.examples)
+        examples.pack(side="left", padx=2)
+        self.export_button = ttk.Button(tools, text="Export KiCad PCB…", command=self.export)
+        self.export_button.pack(side="right")
+        self.board_button = ttk.Button(tools, text="PCB / 3D…", command=self.preview)
+        self.board_button.pack(side="right", padx=5)
         self.simulate_button = ttk.Button(tools, text="Simulate AC", command=self.simulate)
         if on_run is not None:
             self.simulate_button.pack(side="right", padx=4)
@@ -56,17 +65,33 @@ class SchematicEditor(ttk.Frame):
         side = ttk.Frame(self, padding=(12, 0, 0, 0))
         side.grid(row=1, column=1, sticky="ns")
         ttk.Label(side, text="ADD COMPONENT", foreground=GREEN).pack(anchor="w")
-        for kind, title in (("R", "Resistor   ·   0805"), ("C", "Capacitor   ·   0805"),
-                            ("J", "Header   ·   3 pins")):
-            ttk.Button(side, text="+  " + title, command=lambda k=kind: self.arm(k)).pack(fill="x", pady=2)
-        ttk.Label(side, text="VALUE   /   Ω or F", foreground=GREEN).pack(anchor="w", pady=(12, 3))
+        library = ttk.Frame(side)
+        library.pack(fill="x")
+        library.columnconfigure((0, 1), weight=1, uniform="part")
+        self.components = {}
+        for i, (kind, title) in enumerate((("R", "Resistor"), ("C", "Capacitor"),
+                                            ("L", "Inductor"), ("D", "Diode"),
+                                            ("Q", "NPN"), ("U", "Op amp"),
+                                            ("J", "Signal header"))):
+            button = ttk.Button(library, text="+ " + title, width=10, command=lambda k=kind: self.arm(k))
+            button.grid(row=i//2, column=i%2, columnspan=2 if kind == "J" else 1,
+                        sticky="ew", pady=2, padx=1)
+            self.components[kind] = button
+        ttk.Label(side, text="VALUE   /   Ω, F or H", foreground=GREEN).pack(anchor="w", pady=(12, 3))
         self.entry = ttk.Entry(side, textvariable=self.value, width=18)
         self.entry.pack(fill="x")
         self.entry.bind("<Return>", lambda _: self.apply_value())
         self.apply = ttk.Button(side, text="Apply value", command=self.apply_value)
         self.apply.pack(fill="x", pady=2)
+        bias_row = ttk.Frame(side)
+        bias_row.pack(fill="x", pady=(6, 0))
+        ttk.Label(bias_row, text="VIN DC (V)", foreground=GREEN).pack(side="left")
+        self.bias = ttk.Combobox(bias_row, width=5, state="disabled",
+                                 values=tuple(f"{i/10:.1f}" for i in range(11)))
+        self.bias.pack(side="right")
+        self.bias.bind("<<ComboboxSelected>>", self.apply_bias)
         ttk.Label(side, text="WIRES", foreground=GREEN).pack(anchor="w", pady=(12, 3))
-        self.listing = tk.Listbox(side, width=21, height=7, exportselection=False,
+        self.listing = tk.Listbox(side, width=21, height=5, exportselection=False,
                                   activestyle="none", selectbackground=GREEN, relief="flat")
         self.listing.pack(fill="both", expand=True)
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
@@ -82,7 +107,11 @@ class SchematicEditor(ttk.Frame):
         self.listing.delete(0, "end")
         for a, b in self.sheet.wires:
             self.listing.insert("end", f"  {a}  —  {b}")
-        self.window.title("CircuForge   /   Passive schematic" + ("  *" if self.sheet != self.saved else ""))
+        self.window.title("CircuForge   /   Schematic" + ("  *" if self.sheet != self.saved else ""))
+        self.bias.current((self.sheet.bias_mv or 0) // 100)
+        self.bias.configure(state="readonly" if self.sheet.bias_mv is not None else "disabled")
+        for button in (self.export_button, self.board_button):
+            button.configure(state="normal" if self.sheet.supports_pcb else "disabled")
         self.select(selected)
         if self.routed_sheet != self.sheet:
             self.routed_sheet = None
@@ -90,6 +119,10 @@ class SchematicEditor(ttk.Frame):
             self.board.refresh()
         try:
             count = len(set(self.sheet.nets().values()))
+            if not self.sheet.supports_pcb:
+                self.notice.set(f"Simulation only   ·   {count} nets   ·   1 V small-signal AC"
+                                f" on {self.sheet.bias_v} V DC   ·   No PCB footprints")
+                return
             if errors := self.sheet.placement_errors():
                 self.notice.set(errors[0])
                 return
@@ -104,7 +137,7 @@ class SchematicEditor(ttk.Frame):
         part = next((p for p in self.sheet.parts if p.ref == item), None)
         self.value.set(part.value if part else "")
         for control in (self.entry, self.apply):
-            control.configure(state="normal" if part and part.ref != "J1" else "disabled")
+            control.configure(state="normal" if part and part.ref[0] in "RCL" else "disabled")
         self.listing.selection_clear(0, "end")
         if isinstance(item, tuple):
             index = self.sheet.wires.index(item)
@@ -149,8 +182,11 @@ class SchematicEditor(ttk.Frame):
             self.sheet = source.pop()
             self.refresh()
 
+    def apply_bias(self, _event):
+        self.change(self.sheet.with_bias, self.bias.current() * 100)
+
     def apply_value(self):
-        if isinstance(self.selected, str) and self.selected != "J1":
+        if isinstance(self.selected, str) and self.selected[0] in "RCL":
             self.change(self.sheet.edit, self.selected, value=self.value.get().strip(), select=self.selected)
 
     def remove(self):
@@ -220,7 +256,7 @@ class SchematicEditor(ttk.Frame):
             self.notice.set(str(exc).splitlines()[0][:108])
             return
         self.simulate_button.configure(state="disabled", text="Running…")
-        self.notice.set("Running ngspice on this snapshot    ·    1 Hz – 1 MHz    ·    ideal 1 V input, no load")
+        self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 
     def finish_run(self, event, open_path):
         self.simulate_button.configure(state="normal", text="Simulate AC")
@@ -238,6 +274,9 @@ class SchematicEditor(ttk.Frame):
             self.notice.set(f"Saved in {event.output.name}. Plot failed — {str(exc)[:56]}")
 
     def preview(self):
+        if not self.sheet.supports_pcb:
+            self.notice.set(self.sheet.placement_errors()[0])
+            return
         try:
             self.sheet.nets()
         except ValueError as exc:
@@ -270,6 +309,23 @@ class SchematicEditor(ttk.Frame):
                     py = y + (i-1)*28
                     pins[pin] = x+51, py
                     c.create_text(x+12, py, text=PORTS[pin], fill=color, tags=tag)
+            elif part.ref[0] in ("Q", "U"):
+                amp = part.ref.startswith("U")
+                offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
+                c.create_text(x, y-32, text=part.ref, fill=color, tags=tag)
+                c.create_text(x, y+32, text=part.value, fill=GREEN, tags=tag)
+                for pin, label, (dx, dy) in zip(part.pins, TERMINALS[part.ref[0]], offsets):
+                    pins[pin] = x+dx, y+dy
+                    c.create_text(x+dx*.64, y+dy, text=label, fill=color, tags=tag)
+                if amp:
+                    c.create_polygon(x-18, y-21, x-18, y+21, x+18, y,
+                                     fill="", outline=color, width=2, tags=tag)
+                else:
+                    c.create_line(x-8, y-15, x-8, y+15, width=3, fill=color, tags=tag)
+                    c.create_line(x-21, y, x-8, y, width=2, fill=color, tags=tag)
+                    for sign in (-1, 1):
+                        c.create_line(x-8, y+sign*5, x+15, y+sign*15, width=2,
+                                      arrow="last" if sign == 1 else "none", fill=color, tags=tag)
             else:
                 pins[part.pins[0]], pins[part.pins[1]] = (x-51, y), (x+51, y)
                 c.create_text(x, y-26, text=part.ref, fill=color, font=("Segoe UI", 11, "bold"), tags=tag)
@@ -277,6 +333,18 @@ class SchematicEditor(ttk.Frame):
                 if part.ref.startswith("R"):
                     c.create_line(x-51,y,x-22,y,x-16,y-9,x-8,y+9,x,y-9,x+8,y+9,
                                   x+16,y-9,x+22,y,x+51,y, fill=color, width=2, tags=tag)
+                elif part.ref.startswith("D"):
+                    c.create_line(x-51, y, x+51, y, fill=color, width=2, tags=tag)
+                    c.create_polygon(x-12, y-13, x-12, y+13, x+10, y, fill=color, tags=tag)
+                    c.create_line(x+10, y-13, x+10, y+13, fill=color, width=3, tags=tag)
+                    for dx, label in zip((-34, 34), TERMINALS["D"]):
+                        c.create_text(x+dx, y-12, text=label, fill=color, tags=tag)
+                elif part.ref.startswith("L"):
+                    for dx in (-24, -12, 0, 12):
+                        c.create_arc(x+dx, y-10, x+dx+12, y+10, start=0, extent=180,
+                                     style="arc", outline=color, width=2, tags=tag)
+                    for sign in (-1, 1):
+                        c.create_line(x+sign*51, y, x+sign*24, y, fill=color, width=2, tags=tag)
                 else:
                     for sign in (-1, 1):
                         c.create_line(x+sign*51, y, x+sign*5, y, fill=color, width=2, tags=tag)
@@ -286,11 +354,11 @@ class SchematicEditor(ttk.Frame):
             x, y = pins[a]
             u, v = pins[b]
             # Leave each terminal horizontally, turn in the cell gutters.
-            left = x + (-12 if not a.startswith("J") and a.endswith(".1") else 12)
-            right = u + (-12 if not b.startswith("J") and b.endswith(".1") else 12)
+            left = x + (-12 if x % w < w//2 else 12)
+            right = u + (-12 if u % w < w//2 else 12)
             lane = max(y//h, v//h)*h + 4 + (i % 3)*3
             path = (left, y, left, lane, right, lane, right, v)
-            if y == v and 0 < (u-x)*(left-x) and abs(u-x) < w:
+            if y == v and 0 < (u-x)*(left-x) and (left-x)*(right-u) < 0 and abs(u-x) < w:
                 path = ()
             c.create_line(x, y, *path, u, v, fill=ORANGE if wire == self.selected else GREEN,
                           width=4 if wire == self.selected else 2, tags=f"wire:{i}")

@@ -273,7 +273,7 @@ class SheetBoard(ttk.Frame):
         sheet = self.editor.sheet
         if sheet is not self.job_sheet:
             self.job_sheet = None
-        if not sheet.parts:
+        if not sheet.parts or not sheet.supports_pcb:
             self.window.destroy()
             return
         self.drag = None

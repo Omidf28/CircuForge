@@ -123,6 +123,13 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                 raise ValueError(f"Invalid {phase} smoke report: {result}")
             results[phase] = result["cutoff_hz"]
             if not baseline:
+                expected_gains = {"D": .06524561, "Q": .85091784,
+                                  "L": 1 / math.hypot(1, 2 * math.pi * .01),
+                                  "U": 1e5 / math.hypot(10001, 100)}
+                for kind, gain in expected_gains.items():
+                    model = result["models"][kind]
+                    if model["points"] != 1201 or not math.isclose(model["gain_1khz"], gain, rel_tol=2e-5):
+                        raise ValueError(f"Unexpected installed AC result for {kind}")
                 validate_methods(result["methods"], source)
                 validate_archive(receipt.with_suffix(".ladder.zip"), result["ladder_zip"], expected_ladder)
                 if result["copper"] != {"segments": 22, "vias": 1, "length_mm": 183.195959,
@@ -153,7 +160,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
         if list(install.iterdir()) != [saved] or saved.read_bytes() != original:
             raise ValueError("Unexpected content after uninstall")
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
-            "methods": result["methods"], "fabrication": result["fabrication"],
+            "models": result["models"], "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
             "copper": result["copper"], "plane": result["plane"], "ladder_zip": result["ladder_zip"]}
@@ -174,7 +181,7 @@ if __name__ == "__main__":
         upgrade = verify(current, args.version, previous=args.previous.resolve(),
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
-                                                        "ladder_hz", "ladder_points", "ladder_zip")):
+                                                        "ladder_hz", "ladder_points", "ladder_zip", "models")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}

@@ -2,6 +2,10 @@ import numpy as np
 import pytest
 
 from circuforge.domain.schematic import Schematic, two_stage
+from circuforge.domain.schematic_examples import (
+    diode_clamp, emitter_follower, noninverting_amp, rl_lowpass,
+)
+from circuforge.synthesis.kicad_board import export_schematic_board
 from circuforge.simulation.metrics import Response
 from circuforge.simulation.ngspice import SimulationError
 from circuforge.simulation.schematic import check_response, crossings
@@ -49,3 +53,74 @@ def test_reject_buffered_stage_approximation():
     f = np.geomspace(1, 1e6, 20)
     with pytest.raises(SimulationError, match="nodal"):
         check_response(two_stage(), Response(f, 1 / (1 + 2j*np.pi*f*1e-4)**2))
+
+
+@pytest.mark.parametrize("kind, bad", [
+    ("D", "Silicon\n.end"), ("Q", "NPN BF=2"), ("U", ".include file"),
+    ("L", "0"), ("L", "1mH"), ("L", "1e-3")])
+def test_models_never_accept_spice_text(kind, bad):
+    sheet = Schematic().add(kind, (0, 0))
+    with pytest.raises(ValueError):
+        sheet.edit(kind + "1", value=bad)
+    forged = sheet.parts[0].model_copy(update={"value": bad})
+    with pytest.raises(ValueError):
+        schematic_netlist(sheet.model_copy(update={"parts": (forged,)}))
+
+
+@pytest.mark.parametrize("value", ["1p", "101"])
+def test_inductor_outside_model_range(value):
+    with pytest.raises(ValueError, match="1 nH"):
+        branches(rl_lowpass().edit("L1", value=value))
+
+
+@pytest.mark.parametrize("factory", [diode_clamp, emitter_follower, rl_lowpass, noninverting_amp])
+def test_model_sheets_roundtrip_without_guessing_packages(tmp_path, factory):
+    sheet = factory()
+    assert sheet.schema_version == "circuforge-models-v2"
+    sheet.save(tmp_path / "drawing.json")
+    assert Schematic.load(tmp_path / "drawing.json") == sheet
+    assert not sheet.supports_pcb
+    dest = tmp_path / "board.kicad_pcb"
+    with pytest.raises(ValueError, match="Simulation only"):
+        export_schematic_board(sheet, dest)
+    assert not dest.exists()
+    assert two_stage().schema_version == "circuforge-passive-v1"
+
+
+def test_model_pin_order_and_feedback_guards():
+    assert "D1 out 0 CFSI" in schematic_netlist(diode_clamp())
+    assert "Q1 in N1 out CFNPN" in schematic_netlist(emitter_follower())
+    assert "EU1gain gU1 0 in N1 100000" in schematic_netlist(noninverting_amp())
+    amp = noninverting_amp().remove("R2").connect("U1.2", "U1.3")
+    assert amp.nets()["U1.2"] == "VOUT"
+    with pytest.raises(ValueError, match="shorted"):
+        noninverting_amp().connect("U1.1", "U1.2").nets()
+    with pytest.raises(ValueError, match="driver"):
+        amp.add("U", (3, 0)).connect("U2.1", "J1.1").connect(
+            "U2.2", "J1.3").connect("U2.3", "J1.2").nets()
+
+
+def test_nonlinear_check_rejects_wrong_gain():
+    with pytest.raises(SimulationError, match="nodal"):
+        check_response(diode_clamp(), Response(np.array([1., 1e6]), np.ones(2)))
+
+
+@pytest.mark.parametrize("invalid", [-100, 50, 1100, True, "500", "0\n.include foo"])
+def test_bias_is_bounded_and_revalidated(invalid):
+    with pytest.raises(ValueError):
+        diode_clamp().with_bias(invalid)
+    if type(invalid) is not int:
+        return
+    with pytest.raises(ValueError):
+        schematic_netlist(diode_clamp().model_copy(update={"bias_mv": invalid}))
+
+
+def test_bias_survives_edits_and_is_cleared_with_last_junction(tmp_path):
+    sheet = diode_clamp().with_bias(600).edit("R1", value="2k").add("Q", (4, 0))
+    changed = sheet.remove("D1").connect("J1.1", "Q1.1")
+    changed.save(tmp_path / "bias.json")
+    assert Schematic.load(tmp_path / "bias.json").bias_mv == 600
+    assert changed.remove("Q1").bias_mv is None
+    assert "V1 in 0 DC 0.6 AC 1" in schematic_netlist(diode_clamp().with_bias(600))
+    with pytest.raises(ValueError, match="requires"):
+        two_stage().with_bias(500)

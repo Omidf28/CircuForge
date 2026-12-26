@@ -1,5 +1,6 @@
-"""Fixed AC template for a validated passive drawing. No SPICE text inputs."""
+"""Fixed AC template for a validated component drawing. No SPICE text inputs."""
 from dataclasses import dataclass
+import math
 
 from circuforge.domain.schematic import Schematic
 from circuforge.domain.specs import Sweep
@@ -12,9 +13,12 @@ _SCALE = {"k": 1e3, "M": 1e6, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12}
 @dataclass(frozen=True)
 class Branch:
     ref: str
-    a: str
-    b: str
-    value: float
+    nodes: tuple[str, ...]
+    value: float | None = None
+
+    @property
+    def kind(self) -> str:
+        return self.ref[0]
 
 
 def branches(sheet: Schematic) -> tuple[Branch, ...]:
@@ -26,6 +30,10 @@ def branches(sheet: Schematic) -> tuple[Branch, ...]:
     for part in sorted(sheet.parts, key=lambda p: p.ref):
         if part.ref == "J1":
             continue
+        nodes = tuple(names.get(nets[pin], nets[pin]) for pin in part.pins)
+        if part.ref[0] in "DQU":
+            elements.append(Branch(part.ref, nodes))
+            continue
         suffix = part.value[-1]
         value = (float(part.value[:-1]) * _SCALE[suffix]
                  if suffix in _SCALE else float(part.value))
@@ -33,23 +41,46 @@ def branches(sheet: Schematic) -> tuple[Branch, ...]:
             raise ValueError(f"{part.ref} must be between 1 mΩ and 1 TΩ")
         if part.ref.startswith("C") and not 1e-15 <= value <= 1:
             raise ValueError(f"{part.ref} must be between 1 fF and 1 F")
-        a, b = (names.get(nets[pin], nets[pin]) for pin in part.pins)
-        elements.append(Branch(part.ref, a, b, value))
+        if part.ref.startswith("L") and not 1e-9 <= value <= 100:
+            raise ValueError(f"{part.ref} must be between 1 nH and 100 H")
+        elements.append(Branch(part.ref, nodes, value))
 
     # Ground is a fixed potential, never a signal path from VIN to VOUT.
     reached = {"in"}
     for _ in elements:
         for item in elements:
-            if item.a in reached or item.b in reached:
-                reached.update({item.a, item.b} - {"0"})
+            if reached.intersection(item.nodes):
+                reached.update(set(item.nodes) - {"0"})
     if "out" not in reached:
         raise ValueError("No signal path from VIN to VOUT without passing through GND")
     return tuple(elements)
 
 
 def schematic_netlist(sheet: Schematic) -> str:
-    lines = ["CircuForge passive schematic AC", "V1 in 0 DC 0 AC 1"]
-    lines.extend(f"{e.ref} {e.a} {e.b} {e.value:.17g}" for e in branches(sheet))
+    elements = branches(sheet)
+    lines = ["CircuForge schematic AC", f"V1 in 0 DC {sheet.bias_v:g} AC 1"]
+    kinds = {part.kind for part in elements}
+    if "D" in kinds:
+        lines.append(".model CFSI D(IS=1e-14 N=1)")
+    if "Q" in kinds:
+        lines.append(".model CFNPN NPN(IS=1e-14 BF=100 BR=1)")
+    for part in elements:
+        ref = part.ref
+        nodes = " ".join(part.nodes)
+        if part.kind == "U":
+            plus, minus, out = part.nodes
+            # 100 dB open loop, 10 Hz pole, ideal output buffer.
+            lines.extend((f"E{ref}gain g{ref} 0 {plus} {minus} 100000",
+                          f"R{ref}p g{ref} p{ref} 1000",
+                          f"C{ref}p p{ref} 0 {1 / (20000 * math.pi):.17g}",
+                          f"E{ref}out {out} 0 p{ref} 0 1"))
+        elif part.kind in ("D", "Q"):
+            model = "CFSI" if part.kind == "D" else "CFNPN"
+            lines.append(f"{ref} {nodes} {model}")
+        else:
+            lines.append(f"{ref} {nodes} {part.value:.17g}")
+    if kinds.intersection({'D', 'Q'}):
+        lines.append(".options temp=27 tnom=27 reltol=1e-9 abstol=1e-15 vntol=1e-10")
     lines.extend((".options numdgt=15 width=200",
                   f".ac dec {SWEEP.points_per_decade} {SWEEP.start_hz:g} {SWEEP.stop_hz:g}",
                   ".print ac vr(out) vi(out)", ".end"))

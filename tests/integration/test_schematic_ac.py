@@ -7,6 +7,9 @@ import numpy as np
 import pytest
 
 from circuforge.domain.schematic import Schematic
+from circuforge.domain.schematic_examples import (
+    diode_clamp, emitter_follower, noninverting_amp, rl_lowpass,
+)
 from circuforge.simulation.ngspice import SimulationError, executable_path
 from circuforge.simulation.schematic import measure_sheet
 
@@ -53,3 +56,59 @@ def test_custom_highpass_from_empty_sheet(spice, tmp_path):
     x = 2j * np.pi * result.response.frequency_hz * 1e-4
     np.testing.assert_allclose(result.response.transfer, x / (1 + x), rtol=2e-5)
     assert result.crossings == pytest.approx((1591.54943,), rel=3e-5)
+
+
+def _junction_gain(follower):
+    # Find the DC voltage across the 1 kΩ load by bisection. No matrix stamps.
+    vt = 8.617333262e-5 * 300.15
+    factor = 1 + 10/101 if follower else 1
+    lo, hi = 0., 1.
+    for _ in range(60):
+        v = (lo + hi) / 2
+        current = (1.01 if follower else 1) * 1e-14 * math.expm1((1 - factor*v)/vt)
+        if current > v/1000:
+            lo = v
+        else:
+            hi = v
+    return 1/(factor + vt/v) if follower else 1/(1 + v/vt)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("factory", [diode_clamp, emitter_follower, rl_lowpass, noninverting_amp])
+def test_component_response_against_closed_form(spice, tmp_path, factory):
+    sheet = factory()
+    output = tmp_path / "component"
+    measured = measure_sheet(sheet, output, spice)
+    f = measured.response.frequency_hz
+    assert len(f) == 1201
+    if factory == rl_lowpass:
+        expected = 1000 / (1000 + 2j*np.pi*f*.01)
+        assert measured.crossings == pytest.approx((1e5/(2*math.pi),), rel=3e-5)
+    elif factory == noninverting_amp:
+        expected = 1e5 / (10001 + 1j*f/10)
+    else:
+        expected = _junction_gain(factory == emitter_follower)
+    np.testing.assert_allclose(measured.response.transfer, expected, rtol=2e-5)
+    report = json.loads((output / "measurement.json").read_text())
+    assert report["verified"] and report["source_v_dc"] == int(factory in (diode_clamp, emitter_follower))
+
+
+@pytest.mark.integration
+def test_mixed_rlc_and_buffer(spice, tmp_path):
+    sheet = rl_lowpass().add("C", (1, 0)).add("U", (3, 0))
+    sheet = sheet.remove(("L1.2", "J1.2")).remove(("J1.2", "R1.1"))
+    sheet = sheet.connect("L1.2", "R1.1").connect("C1.1", "L1.2").connect("C1.2", "J1.3")
+    sheet = sheet.connect("U1.1", "C1.1").connect("U1.2", "U1.3").connect("J1.2", "U1.3")
+    measured = measure_sheet(sheet, tmp_path / "mixed", spice)
+    s = 2j*np.pi*measured.response.frequency_hz
+    expected = 1e5/(100001+s/(20*np.pi)) / (1+s*.01*(.001+s*1e-7))
+    np.testing.assert_allclose(measured.response.transfer, expected, rtol=2e-5)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("factory, gain", [(diode_clamp, .4389188), (emitter_follower, .5206374)])
+def test_edited_operating_point(spice, tmp_path, factory, gain):
+    sheet = factory().with_bias(600)
+    data = measure_sheet(sheet, tmp_path / "biased", spice)
+    np.testing.assert_allclose(data.response.transfer, gain, rtol=2e-5)
+    assert json.loads((tmp_path / "biased/measurement.json").read_text())["source_v_dc"] == .6

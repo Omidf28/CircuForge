@@ -1,4 +1,4 @@
-"""Read-only AC snapshots for the passive schematic editor."""
+"""Read-only small-signal AC snapshots for the schematic editor."""
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
@@ -21,7 +21,8 @@ def show_measurement(parent, measurement: SheetMeasurement, output: Path, open_p
     hits = ",  ".join(f"{hz:.6g} Hz" for hz in measurement.crossings) or "none in sweep"
     tk.Label(headings, text=f"−3.0103 dB relative to VIN    ·    {hits}",
              font=("Segoe UI", 13, "bold"), fg="white", bg="#112a3b", wraplength=610).pack(anchor="w")
-    tk.Label(headings, text=f"ngspice   /   {len(f):,} verified samples    ·    1 V AC, 0 Ω source, unloaded VOUT",
+    tk.Label(headings, text=f"ngspice   /   {len(f):,} verified samples   ·   1 V AC on "
+             f"{measurement.sheet.bias_v} V DC, 0 Ω source, unloaded VOUT",
              fg="#b6e3db", bg="#112a3b").pack(anchor="w")
 
     fig = Figure(figsize=(7.6, 4.4), dpi=100, layout="constrained")

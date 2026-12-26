@@ -21,6 +21,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.metrics import cutoff_hz
     from circuforge.simulation.ngspice import Ngspice
     from circuforge.domain.schematic import Pose, two_stage
+    from circuforge.domain.schematic_examples import diode_clamp, emitter_follower, noninverting_amp, rl_lowpass
     from circuforge.domain.schematic_router import RoutingOptions, length_mm, route_schematic
     from circuforge.desktop.schematic_board import draw_assembly
     from circuforge.synthesis.kicad_board import export_schematic_board
@@ -32,6 +33,12 @@ def smoke_test(archive: Path) -> dict:
         sheet = two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90))
         ladder = measure_sheet(sheet, Path(directory) / "ladder")
         ladder_hz, = ladder.crossings
+        models = {}
+        for kind, factory in (("D", diode_clamp), ("Q", emitter_follower),
+                              ("L", rl_lowpass), ("U", noninverting_amp)):
+            response = measure_sheet(factory(), Path(directory) / ("model-" + kind)).response
+            models[kind] = {"points": len(response.frequency_hz),
+                            "gain_1khz": float(abs(response.transfer[600]))}
         pcb = Path(directory) / "edited.kicad_pcb"
         route = route_schematic(sheet)
         export_schematic_board(sheet, pcb, routed=True)
@@ -102,6 +109,7 @@ def smoke_test(archive: Path) -> dict:
     if len(open_artwork(custom_zip)) != 7:
         raise RuntimeError("Incomplete two-stage Gerber artwork")
     return {"version": __version__, "cutoff_hz": measured, "simulator": result.executable,
+            "models": models,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),
