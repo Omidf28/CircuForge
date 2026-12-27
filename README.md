@@ -12,7 +12,13 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In the 0.5.13 desktop, open **Schematic… → Meter** to
+The 0.5.14 desktop adds [resistance, temperature estimates and power alerts](docs/SCHEMATIC.md#resistance-and-power-limits-in-0514).
+Try **Schematic… → Open…** with the [overload example](examples/meter-overload.json),
+then choose **Meter**. Select **J1.1** and **J1.3** for 20 Ω. Both
+resistors exceed the illustrative 250 mW rating. Open **Temperature
+and power limits…** to change the assumptions and save the results.
+
+Open **Schematic… → Meter** to
 [probe voltage, current and power](docs/SCHEMATIC.md#virtual-multimeter-in-0513).
 On the default two-stage RC example, select **V+** at R1.1, **V−** at R1.2
 and **I** at R1.1. With the default sine, expect about 2.291 V RMS across

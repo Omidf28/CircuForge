@@ -2910,6 +2910,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 84f5a71 passed 564 unit/integration and 84 withdrawn widget checks. The four divider waveforms met 0.002% power tolerance. Seven built-in examples passed current and power balance with ngspice 47. See planning/HANDOFF.md.
 
+#### P8-C77 · Codex · Measure DC resistance and flag power and temperature limits
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Reduce the disconnected passive network between the voltage probes, project steady heating from modeled losses and let users edit per-part limits and ambient temperature.
+
+**Deliverable:** DC ohmmeter, thermal estimates, warning table, JSON reports and overload example in the 0.5.14 desktop.
+
+**Acceptance:** Compare passive readings to independent ngspice current sweeps, distinguish open and active paths, separate stored energy from heat, check warning thresholds and repeat the overload on fresh install and upgrade.
+
+**Depends on:** P8-C76
+
+**Evidence:** 5eee9ff passed 594 unit/integration and 86 withdrawn widget checks. Four DC sweep fixtures and 1,744 exact nodal references agreed. The installed overload test reported 312.49 mW and 112.50 °C at 50 °C ambient with example thermal settings. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

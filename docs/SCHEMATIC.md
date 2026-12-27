@@ -6,6 +6,73 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Resistance and power limits in 0.5.14
+
+### Try the overload example
+
+1. In **Schematic… → Open…**, select the [two-resistor example](../examples/meter-overload.json).
+   Keep the default 1 kHz sine, 5 V peak, zero offset and four cycles.
+   Choose **Meter**. The two 10 Ω resistors each absorb about 312.49 mW.
+2. Select **V+** on J1.1 and **V−** on J1.3. The DC equivalent is 20 Ω.
+   Move the second probe to J1.2 for 10 Ω. The resistance field uses
+   both voltage contacts independently of the current selector.
+3. Choose **Temperature and power limits…**. At the example ambient
+   temperature of 25 °C, both parts show **Power limit** and about
+   87.50 °C. Enter 50 in **Ambient °C (all)** and press **Apply**.
+   Both estimates reach 112.50 °C and also show **Hot**.
+4. Select R1. Try 500 mW and 100 °C/W. Press **Apply** to see about
+   81.25 °C on R1. R2 still has both warnings. **Reset selected**
+   restores only that part. **Save applied report** writes a new
+   `thermal-*.json` alongside the original `measurement.json`. Settings
+   belong to the current capture. A new meter run starts from the examples.
+
+### DC resistance
+
+The ohmmeter uses a separate copy of the circuit with the generator
+and 5 V rail unplugged. It opens ideal capacitors, shorts ideal inductors
+and reduces the passive conductance network to the selected terminals.
+The result is the voltage per ampere of DC test current, including all
+parallel paths. No test signal enters the powered ngspice trace.
+
+**0 Ω** indicates the same electrical node. **OL** means no conductive
+DC path. For the default two-stage RC example, VIN to VOUT reads 2 kΩ
+while VOUT to GND reads OL. The meter conservatively withholds a
+resistance when both contacts reach active or bias-dependent devices.
+It retains voltage, current and power readings. The JSON report includes
+all net pairs and distinguishes open circuits from unsupported readings.
+
+### What the temperature means
+
+For each modeled part the meter calculates
+`T_est = T_ambient + P_loss × θ_effective` if the mean loss during the
+recording continues indefinitely. It starts with illustrative values of
+25 °C ambient, 250 mW continuous rating, 200 °C/W and a 100 °C limit.
+Replace them with values appropriate for the component, mounting and
+airflow. Enter the continuous power allowed at the chosen ambient.
+The program does not apply a manufacturer's derating curve. For background
+on board-dependent thermal resistance see [TI's package thermal metrics](https://www.ti.com/lit/an/spra953d/spra953d.pdf)
+and [Vishay's resistor thermal management note](https://www.vishay.com/docs/28844/tmismra.pdf).
+
+| Part | Loss estimate |
+| --- | --- |
+| Resistor | Time-weighted RMS current squared times resistance |
+| Diode or NPN | Mean absorbed terminal power for the supplied static models |
+| Capacitor | RMS current squared times the entered equivalent series resistance (ESR) |
+| Inductor | RMS current squared times the entered winding resistance (DCR) |
+| Op amp or external source | Internal supply losses are unavailable |
+
+A blank ESR or DCR leaves the loss and temperature unknown. An explicit
+zero models an ideal lossless part. These inputs affect the estimate only.
+They do not change the circuit or feed temperatures back into ngspice.
+The model omits warm-up time, thermal coupling, pulse overload capability
+and cooling dynamics. Use the results for comparing assumptions, without
+treating them as measured temperatures or proof of hardware safety.
+
+**Near limit** starts at 80% of the entered rating, **Power limit** at
+100%. **Hot** is independent and starts at the entered temperature limit.
+The table separates signed terminal power from heat. A capacitor can be
+charging while its loss is unknown.
+
 ## Virtual multimeter in 0.5.13
 
 1. Choose **Schematic… → Examples → Two-stage RC**. Leave **Sine**
@@ -61,8 +128,8 @@ contains seconds, volts by net, amperes by pin and instantaneous watts
 by part. The JSON includes the pin map, generator settings, readings
 relative to ground, mean watts and their signed sum. To reproduce a
 differential reading, subtract the two voltage columns before computing
-the time-weighted RMS. The meter measures simulated voltage and current
-only. It does not inject an ohmmeter test signal.
+the time-weighted RMS. The DC resistance calculation leaves these
+voltage and current samples unchanged.
 
 ## Scope controls and phase in 0.5.12
 

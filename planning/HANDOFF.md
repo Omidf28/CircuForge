@@ -1,5 +1,77 @@
 # CircuForge — portable handoff
 
+## P8-C77 DC ohmmeter, temperature estimates and power alerts — 2026-12-27
+
+[Meter changes](../docs/SCHEMATIC.md#resistance-and-power-limits-in-0514)
+in 5eee9ff use the V+ and V− contacts with the external sources unplugged.
+The passive model collapses inductors, removes capacitors and eliminates
+internal nodes by positive star-mesh updates. An active network is
+reported as unsupported when both probes can reach active models.
+The powered voltage and current traces are independent of this reduction.
+
+Independent ngspice 47 DC sweeps with −1 and +1 mA test currents agreed
+with the meter to within 2 ppm for series, parallel, unbalanced bridge
+and RL fixtures. The series pair was 2 kΩ. The bridge was 1487.179487 Ω.
+The [independent checker](../scripts/check_meter_resistance.py) uses
+exact rational nodal inversion, seed 18 and 64 connected networks of
+19 resistors each between 1 mΩ and 1 TΩ. The largest relative error
+across 1,744 pairs was 4.727 × 10⁻¹⁶. The original strict equality test
+for 20 Ω rejected the floating-point result 19.999999999999996 Ω.
+The source and installer checks use 1e-14 relative tolerance there.
+
+For the [overload example](../examples/meter-overload.json), the ideal
+5 V peak sine through two 10 Ω resistors predicts 312.5 mW each.
+The full four-cycle ngspice trace measured 312.491775 mW each.
+Using the example 200 °C/W, 250 mW rating and 100 °C temperature limit
+produced the following projections. Edited settings stay with a capture.
+The original JSON is preserved when a new applied report is saved.
+
+| Fixture | Ambient | Power per resistor | Estimated temperature | Alerts |
+| --- | ---: | ---: | ---: | --- |
+| 14 Ω + 14 Ω | 25 °C | 223.208 mW | 69.64 °C | Near limit |
+| 10 Ω + 10 Ω | 25 °C | 312.492 mW | 87.50 °C | Power limit |
+| 10 Ω + 10 Ω | 50 °C | 312.492 mW | 112.50 °C | Power limit and hot |
+
+Temperature is a steady-state projection from average loss over the
+capture. No transient thermal dynamics, mutual heating or temperature
+feedback is included. D and Q use the existing static charge-free
+models. C and L require explicit ESR or DCR for an I²R estimate.
+U and sources have no modeled internal dissipation. No real component
+temperature, rating, pulse tolerance or operating margin was verified.
+
+The local Meter-thermal-examples.zip contains seven circuits, with
+57 entries checked after ZIP readback. Its 25 °C and 50 °C scenarios
+use 0.5 Ω ESR for C1 in the RC case and 1.5 Ω DCR for L1 in the RL case.
+The other examples are the bridge, two dividers, rectifier and NPN switch.
+Use the generator defaults, with Pulse on the switch.
+
+Automatic checks passed 594 unit/integration and 86 withdrawn widget tests,
+without skips. Tk checks exercised probe changes, separate part settings,
+rejection of invalid edits, saved reports and clearing alerts. No visual
+inspection of the running application was performed. Commands below use
+the build environment, PYTHONPATH pointing to src, CIRCUFORGE_NGSPICE
+pointing to ngspice 47 and shortened local input paths.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/check_meter_resistance.py
+python scripts/build_standalone.py --output rc18 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc18/CircuForge-0.5.14-x64-preview-Setup.exe --version 0.5.14 --previous previous/CircuForge-0.5.13-x64-preview-Setup.exe --previous-version 0.5.13
+python planning/render_plan.py --output-dir rendered18
+```
+
+Fresh install, reinstall, upgrade and uninstall passed with the saved
+board preserved. Both overload warnings were present on both resistors.
+The freeze stamp matched the runtime source digest. The local unsigned
+installer SHA-256 was
+`2adb3846bf65e12c430412d3a56b89fa23e4081dcaeaaaedb04218479b8734dc`.
+No installer was published.
+
+The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52070967004)
+passed on 5eee9ff. The [separate Windows runner](https://github.com/Omidf28/CircuForge/actions/runs/52070966999)
+uses the 0.5.0 upgrade baseline. The installer results above are local.
+
 ## P8-C76 Virtual multimeter and terminal power — 2026-12-27
 
 [Meter usage](../docs/SCHEMATIC.md#virtual-multimeter-in-0513) in
