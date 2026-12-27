@@ -9,8 +9,10 @@ PARTS = {
 }
 
 TIPS = {
-    "Draw": ("Drag between pins to wire. Shift+click selects parts. Wheel zooms, middle drag pans. Edit has more tools.",
-             "برای اتصال از پایه‌ای به پایهٔ دیگر بکش. با شیفت چند قطعه را انتخاب کن. برای زوم و حرکت از چرخ ماوس استفاده کن."),
+    "Draw": ("F shows all 10 × 8 cells. Drag to snap between pins. Orange rings mark unwired pins. Esc cancels.",
+             "برای دیدن کل صفحه F را بزن. از پایه‌ای به پایهٔ دیگر بکش. حلقهٔ نارنجی یعنی پایه هنوز سیم ندارد."),
+    "capacity": ("Simulation only. This board supports up to 20 parts.",
+                 "این برد حداکثر ۲۰ قطعه می‌پذیرد. شبیه‌سازی همچنان در دسترس است."),
     "Test": ("AC plots gain and phase. Transient shows waves over time. Meter measures voltage, current and power.",
              "پاسخ فرکانسی را با ابزار اول، شکل موج را با اسیلوسکوپ و ولتاژ و جریان را با مولتی‌متر ببین."),
     "PCB": ("Place parts and run Autoroute. Return to Test, then Meter for a heat map of the routed board.",

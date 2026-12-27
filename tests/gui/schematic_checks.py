@@ -359,7 +359,35 @@ def test_pending_part_edit_survives_background_route(editor):
     assert not board.canvas.find_withtag("track")
 
 
+def test_magnetic_guard_and_unwired_pin(editor):
+    editor.replace(two_stage().remove(("J1.1", "R1.1")))
+    editor.view.overview()
+    assert editor.view.factor == .5
+    source = pin(editor, "J1.1")
+    editor.press(source)
+    invalid = pin(editor, "J1.3")
+    editor.motion(invalid)
+    assert "Short between" in editor.notice.get()
+    editor.release(invalid)
+    assert not editor.undo and editor.pending == "J1.1"
+    target = pin(editor, "R1.1")
+    near = point(target.x+11, target.y)
+    editor.view.hover(near)
+    assert "Connect J1.1" in editor.notice.get()
+    editor.press(near)
+    assert editor.sheet.nets() == two_stage().nets()
+    assert len(editor.undo) == 1
+    editor.history(editor.undo, editor.redo)
+    assert float(editor.canvas.itemcget("pin:R1.1", "width")) == 2
+    editor.cancel()
+    editor.arm("C")
+    editor.press(point(684, 420))
+    assert editor.current_part.cell == (9, 7)
+    assert editor.sheet.placement_errors() == ()
+
+
 def test_view_and_wire_guide(editor):
+    editor.replace(two_stage().remove(("J1.1", "R1.1")))
     view = editor.view
     anchor = pin(editor, "R1.1")
     view.zoom(2, anchor.x, anchor.y)
@@ -371,11 +399,11 @@ def test_view_and_wire_guide(editor):
     assert moved == point(anchor.x+23, anchor.y+37)
     assert editor.cell(moved) == (1, 0)
     editor.press(moved)
-    dest = pin(editor, "R2.2")
+    dest = pin(editor, "J1.1")
     editor.motion(dest)
     assert len(editor.canvas.find_withtag("guide")) == 2
     editor.release(dest)
-    assert editor.sheet.wires[-1] == ("R1.1", "R2.2")
+    assert editor.sheet.wires[-1] == ("R1.1", "J1.1")
     assert not editor.canvas.find_withtag("guide")
     view.fit()
     assert pin(editor, "R1.1") == anchor

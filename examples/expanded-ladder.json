@@ -1,0 +1,82 @@
+{
+  "schema_version": "circuforge-passive-v1",
+  "parts": [
+    {
+      "ref": "J1",
+      "value": "Signal ports",
+      "col": 0,
+      "row": 1
+    },
+    {
+      "ref": "R1",
+      "value": "1k",
+      "col": 1,
+      "row": 0
+    },
+    {
+      "ref": "R2",
+      "value": "1k",
+      "col": 6,
+      "row": 0,
+      "pcb": {
+        "x_mm": 49.0,
+        "y_mm": 7.0,
+        "rotation_deg": 0
+      }
+    },
+    {
+      "ref": "C1",
+      "value": "100n",
+      "col": 2,
+      "row": 5,
+      "pcb": {
+        "x_mm": 35.0,
+        "y_mm": 35.0,
+        "rotation_deg": 0
+      },
+      "turns": 1
+    },
+    {
+      "ref": "C2",
+      "value": "100n",
+      "col": 9,
+      "row": 7,
+      "pcb": {
+        "x_mm": 63.0,
+        "y_mm": 35.0,
+        "rotation_deg": 0
+      },
+      "turns": 1
+    }
+  ],
+  "wires": [
+    [
+      "J1.1",
+      "R1.1"
+    ],
+    [
+      "R1.2",
+      "R2.1"
+    ],
+    [
+      "R1.2",
+      "C1.1"
+    ],
+    [
+      "R2.2",
+      "C2.1"
+    ],
+    [
+      "J1.2",
+      "R2.2"
+    ],
+    [
+      "J1.3",
+      "C1.2"
+    ],
+    [
+      "C1.2",
+      "C2.2"
+    ]
+  ]
+}

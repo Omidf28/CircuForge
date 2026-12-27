@@ -1,10 +1,11 @@
 """View transforms and selection tools belonging to one schematic editor."""
+from math import hypot
 import tkinter as tk
 from tkinter import ttk
 
 from circuforge.desktop.schematic_canvas import cell_size
 from circuforge.desktop.studio_theme import LIGHT
-from circuforge.domain.schematic import COLS, ROWS
+from circuforge.domain.schematic import DRAW_COLS, DRAW_ROWS
 from circuforge.domain.schematic_edits import fragment, paste, transform
 
 
@@ -26,6 +27,7 @@ class DrawingTools:
                 ("Delete selection", "Delete", editor.remove),
                 ("Zoom in", "plus", lambda: self.zoom(1.25)),
                 ("Zoom out", "minus", lambda: self.zoom(.8)),
+                ("Full sheet  10 × 8", "f", self.overview),
                 ("Reset view", "0", self.fit)):
             menu.add_command(label=label, accelerator=key.replace("Control-", "Ctrl+"),
                              command=action)
@@ -37,7 +39,12 @@ class DrawingTools:
         c.bind("<B2-Motion>", self.pan)
         c.bind("<ButtonRelease-2>", self.end_pan)
         c.bind("<Motion>", self.hover)
-        c.bind("<Leave>", lambda _: c.delete("guide"))
+        c.bind("<Leave>", self.clear_guide)
+
+    def clear_guide(self, _):
+        self.canvas.delete("guide")
+        if self.editor.pending:
+            self.editor.notice.set(f"From {self.editor.pending}    ·    Choose a second pin")
 
     def reset(self):
         self.factor = 1.
@@ -45,6 +52,11 @@ class DrawingTools:
         self.pan_origin = None
         self.pasting = False
         self.group = frozenset()
+
+    def overview(self):
+        self.factor = .5
+        self.x = self.y = 0.
+        self.editor.draw()
 
     def fit(self):
         self.factor = 1.
@@ -135,11 +147,18 @@ class DrawingTools:
         self.editor.change(paste, self.editor.sheet, self.clip, cell)
 
     def pin_at(self, event):
-        hits = self.canvas.find_overlapping(event.x-3, event.y-3, event.x+3, event.y+3)
-        for item in reversed(hits):
-            tags = self.canvas.gettags(item)
+        # Work in screen pixels so zoom never enlarges the magnetic radius.
+        c = self.canvas
+        radius = max(14, 6*self.factor+3)
+        nearest = None
+        for item in c.find_overlapping(event.x-radius, event.y-radius, event.x+radius, event.y+radius):
+            tags = c.gettags(item)
             if tags and tags[0].startswith("pin:"):
-                return tags[0][4:]
+                a, b, u, v = c.coords(item)
+                distance = hypot(event.x-(a+u)/2, event.y-(b+v)/2)
+                if distance <= radius:
+                    radius, nearest = distance, tags[0][4:]
+        return nearest
 
     def hover(self, event):
         c = self.canvas
@@ -151,7 +170,7 @@ class DrawingTools:
             for part in self.clip.parts:
                 cell = col+part.col, row+part.row
                 x, y, w, h = self.box(cell)
-                valid = (cell not in occupied and 0 <= cell[0] < COLS and 0 <= cell[1] < ROWS
+                valid = (cell not in occupied and 0 <= cell[0] < DRAW_COLS and 0 <= cell[1] < DRAW_ROWS
                          and not (part.ref in ("J1", "P1") and
                                   any(p.ref == part.ref for p in self.editor.sheet.parts)))
                 color = palette.accent if valid else palette.warning
@@ -162,9 +181,21 @@ class DrawingTools:
             a, b, u, v = c.coords("pin:"+self.editor.pending)
             x, y = (a+u)/2, (b+v)/2
             end = event.x, event.y
-            if target := self.pin_at(event):
+            color = palette.accent
+            source = self.editor.pending
+            message = f"From {source}    ·    Choose a second pin"
+            target = self.pin_at(event)
+            if target and target != source:
+                try:
+                    self.editor.sheet.check_connection(source, target)
+                except ValueError as exc:
+                    color = palette.warning
+                    message = f"Blocked   ·   {str(exc).splitlines()[0]}"
+                else:
+                    message = f"Connect {source} → {target}"
                 a, b, u, v = c.coords("pin:"+target)
                 end = (a+u)/2, (b+v)/2
-                c.create_oval(a-3, b-3, u+3, v+3, outline=palette.warning, width=2, tags="guide")
+                c.create_oval(a-3, b-3, u+3, v+3, outline=color, width=2, tags="guide")
+            self.editor.notice.set(message)
             c.create_line(x, y, end[0], y, *end, dash=(5, 3), width=2,
-                          fill=palette.warning, tags="guide")
+                          fill=color, tags="guide")

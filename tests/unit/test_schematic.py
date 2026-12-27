@@ -47,7 +47,7 @@ def test_atomic_clip_and_selection_edits():
     assert delete_parts(added, {"R3", "R4"}) == sheet
     shifted = transform(added, {"R3", "R4"}, delta=(2, 0))
     assert [p.cell for p in shifted.parts[-2:]] == [(2, 3), (4, 3)]
-    for cell in [(0, 2), (3, 3), (-1, 0)]:
+    for cell in [(0, 2), (8, 3), (-1, 0)]:
         with pytest.raises(ValueError):
             paste(sheet, clip, cell)
     with pytest.raises(ValueError):
@@ -131,6 +131,45 @@ def test_value_grammar(value):
         two_stage().edit("R1", value=value)
 
 
+def test_extended_sheet_fixed_board_and_roundtrip(tmp_path):
+    from circuforge.domain.schematic_edits import transform
+
+    original = two_stage()
+    extended = transform(original, {p.ref for p in original.parts}, delta=(5, 4))
+    assert [p.position_mm for p in extended.parts] == [p.position_mm for p in original.parts]
+    assert extended.nets() == original.nets()
+    assert extended.placement_errors() == ()
+    saved = tmp_path / "extended.json"
+    extended.save(saved)
+    assert Schematic.load(saved) == extended
+    pcb = tmp_path / "extended.kicad_pcb"
+    export_schematic_board(extended, pcb)
+    assert pcb.is_file()
+    added = extended.add("C", (9, 7))
+    assert added.placement_errors() == ()
+    with pytest.raises(ValueError):
+        added.edit("C3", cell=(9, 8))
+
+
+def test_live_electrical_conflicts_on_incomplete_sheet():
+    partial = Schematic().add("R", (0, 0)).add("C", (1, 0))
+    partial = partial.check_connection("R1.1", "C1.1")
+    with pytest.raises(ValueError, match="shorted"):
+        partial.check_connection("C1.1", "R1.2")
+    with pytest.raises(ValueError, match="already"):
+        partial.check_connection("C1.1", "R1.1")
+    partial = partial.add("J", (0, 1)).add("P", (2, 1)).add("U", (3, 1))
+    with pytest.raises(ValueError, match="supply"):
+        partial.check_connection("J1.3", "P1.1")
+    with pytest.raises(ValueError, match="driver"):
+        partial.check_connection("U1.3", "J1.1")
+    with pytest.raises(ValueError, match="Short between"):
+        partial.check_connection("J1.1", "J1.3")
+    follower = partial.check_connection("U1.2", "U1.3")
+    with pytest.raises(ValueError, match="Connect"):
+        follower.nets()
+
+
 def test_reject_invalid_layouts():
     with pytest.raises(ValueError):
         Symbol(ref="R0", value="1k", col=0, row=0)
@@ -139,7 +178,7 @@ def test_reject_invalid_layouts():
     with pytest.raises(ValueError):
         two_stage().edit("R1", cell=(0, 1))
     with pytest.raises(ValueError):
-        two_stage().edit("C2", cell=(5, 0))
+        two_stage().edit("C2", cell=(10, 0))
 
 
 @pytest.mark.parametrize("case,reason", [

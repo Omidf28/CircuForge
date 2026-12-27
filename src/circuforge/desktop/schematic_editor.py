@@ -13,7 +13,9 @@ from circuforge.desktop.part_library import PRESETS, UNITS, PartPicker, pin_summ
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.desktop.schematic_canvas import GREEN, H, INK, W, cell_size, draw_schematic
 from circuforge.desktop.studio_theme import LIGHT, icon_button
-from circuforge.domain.schematic import COLS, DEFAULTS, ROWS, Schematic, two_stage
+from circuforge.domain.schematic import (
+    BOARD_CAPACITY, COLS, DEFAULTS, DRAW_COLS, DRAW_ROWS, MAX_PARTS, ROWS, Schematic, two_stage,
+)
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.synthesis.kicad_board import export_schematic_board
@@ -248,7 +250,7 @@ class SchematicEditor(ttk.Frame):
         name = next(key for key, page in self.panels.items() if str(page) == self.tabs.select())
         if name == "PCB":
             if not self.sheet.supports_pcb:
-                name = "unsupported"
+                name = "capacity" if len(self.sheet.parts) > BOARD_CAPACITY else "unsupported"
             elif self.copper_route:
                 name = "routed"
         fa = self.persian.get()
@@ -281,7 +283,7 @@ class SchematicEditor(ttk.Frame):
             self.copper_route = None
         self.update_tip()
         if not self.sheet.supports_pcb:
-            hint = TIPS["unsupported"][0]
+            hint = self.sheet.placement_errors()[0]
         elif self.copper_route:
             hint = "Routed. Inspect the copper in 3D or open Gerber / DFM to check manufacturing files."
         else:
@@ -296,6 +298,9 @@ class SchematicEditor(ttk.Frame):
                 self.board.job_sheet = None
         try:
             count = len(set(self.sheet.nets().values()))
+            if len(self.sheet.parts) > BOARD_CAPACITY:
+                self.notice.set(self.sheet.placement_errors()[0])
+                return
             if any(p.ref == "P1" for p in self.sheet.parts):
                 self.notice.set("Transient only   ·   +5 V rail   ·   Choose Pulse for switching")
                 return
@@ -369,12 +374,14 @@ class SchematicEditor(ttk.Frame):
         y = event.y_root - self.canvas.winfo_rooty()
         if 0 <= x < self.canvas.winfo_width() and 0 <= y < self.canvas.winfo_height():
             col, row = self.view.cell(x, y)
-            if 0 <= col < COLS and 0 <= row < ROWS:
+            if 0 <= col < DRAW_COLS and 0 <= row < DRAW_ROWS:
                 return col, row
 
     def placement_error(self, kind, cell):
         if self.has_pending_value():
             return "Apply the edited value first"
+        if len(self.sheet.parts) >= MAX_PARTS:
+            return f"Sheet limit of {MAX_PARTS} parts"
         if any(p.cell == cell for p in self.sheet.parts):
             return "Occupied"
         if kind in "JP" and any(p.ref == kind+"1" for p in self.sheet.parts):
@@ -480,6 +487,12 @@ class SchematicEditor(ttk.Frame):
         if self.tool:
             self.place_part(self.tool, self.cell(event))
             return
+        if self.pending and (target := self.view.pin_at(event)):
+            if target == self.pending:
+                self.cancel()
+            else:
+                self.change(self.sheet.check_connection, self.pending, target)
+            return
         hits = self.canvas.find_overlapping(event.x-3, event.y-3, event.x+3, event.y+3)
         for hit in reversed(hits):
             tags = self.canvas.gettags(hit)
@@ -487,15 +500,10 @@ class SchematicEditor(ttk.Frame):
                 continue
             kind, _, name = tags[0].partition(":")
             if kind == "pin":
-                if self.pending and name != self.pending:
-                    self.change(self.sheet.connect, self.pending, name)
-                elif self.pending:
-                    self.cancel()
-                else:
-                    self.select(None)
-                    self.pending = name
-                    self.notice.set(f"From {name}    ·    Choose a second pin")
-                    self.draw()
+                self.select(None)
+                self.pending = name
+                self.notice.set(f"From {name}    ·    Choose a second pin")
+                self.draw()
                 return
             if kind == "part":
                 if getattr(event, "state", 0) & 1:
@@ -525,7 +533,7 @@ class SchematicEditor(ttk.Frame):
         if self.pending:
             target = self.view.pin_at(event)
             if target and target != self.pending:
-                self.change(self.sheet.connect, self.pending, target)
+                self.change(self.sheet.check_connection, self.pending, target)
             return
         if self.drag:
             ref = self.drag[0]
@@ -637,6 +645,12 @@ class SchematicEditor(ttk.Frame):
     def draw(self):
         draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool,
                        palette=self.theme.colors if self.theme else None, group=self.view.group)
+        wired = {pin for wire in self.sheet.wires for pin in wire}
+        warning = self.theme.colors.warning if self.theme else LIGHT.warning
+        for part in self.sheet.parts:
+            for pin in part.pins:
+                if pin not in wired and pin != self.pending:
+                    self.canvas.itemconfigure("pin:"+pin, outline=warning, width=2)
         self.view.render()
 
     def confirm_leave(self):
@@ -649,6 +663,8 @@ class SchematicEditor(ttk.Frame):
             self.clear_search()
             self.view.reset()
             self.sheet = self.saved = sheet
+            if any(p.col >= COLS or p.row >= ROWS for p in sheet.parts):
+                self.view.factor = .5
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
             for kind in self.generator.settings:

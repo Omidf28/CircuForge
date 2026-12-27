@@ -10,6 +10,8 @@ from circuforge.domain.board_placement import BoardSize, Placement, Rotation, co
 from circuforge.domain.specs import Model
 
 COLS, ROWS, PITCH_MM = 5, 4, 14
+DRAW_COLS, DRAW_ROWS, MAX_PARTS = 10, 8, 32
+BOARD_CAPACITY = COLS * ROWS
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
@@ -36,8 +38,8 @@ class Pose(Model):
 class Symbol(Model):
     ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQU]([1-9]|1[0-9]))$")]
     value: Annotated[str, Field(max_length=16)]
-    col: Annotated[int, Field(strict=True, ge=0, lt=COLS)]
-    row: Annotated[int, Field(strict=True, ge=0, lt=ROWS)]
+    col: Annotated[int, Field(strict=True, ge=0, lt=DRAW_COLS)]
+    row: Annotated[int, Field(strict=True, ge=0, lt=DRAW_ROWS)]
     pcb: Pose | None = None
     # Clockwise quarter turns on the drawing only. Omit unrotated symbols on disk.
     turns: Annotated[int, Field(strict=True, ge=1, le=3)] | None = None
@@ -75,6 +77,15 @@ class Symbol(Model):
         return ((self.col + .5) * PITCH_MM,
                 (self.row + .5) * PITCH_MM - (2.54 if self.ref == "J1" else 0))
 
+    def moved(self, cell: Cell) -> Self:
+        pose = self.pcb
+        if (not pose and self.ref[0] in "JRC" and self.col < COLS and self.row < ROWS
+                and (cell[0] >= COLS or cell[1] >= ROWS)):
+            x, y = self.position_mm
+            pose = Pose(x_mm=x, y_mm=y)
+        return Symbol(ref=self.ref, value=self.value, turns=self.turns, pcb=pose,
+                      col=cell[0], row=cell[1])
+
     @property
     def footprint(self) -> Placement:
         """Geometry template only. Electrical identity comes from ref and pins."""
@@ -87,14 +98,14 @@ class Symbol(Model):
 
 class Schematic(Model):
     schema_version: Literal["circuforge-passive-v1", "circuforge-models-v2"] = "circuforge-passive-v1"
-    parts: tuple[Symbol, ...] = Field(default=(), max_length=COLS * ROWS)
+    parts: tuple[Symbol, ...] = Field(default=(), max_length=MAX_PARTS)
     wires: tuple[Wire, ...] = Field(default=(), max_length=64)
 
     bias_mv: int | None = Field(default=None, strict=True, ge=0, le=1000, multiple_of=100)
 
     @property
     def supports_pcb(self) -> bool:
-        return all(p.ref[0] in "JRC" for p in self.parts)
+        return len(self.parts) <= BOARD_CAPACITY and all(p.ref[0] in "JRC" for p in self.parts)
 
     @property
     def bias_v(self) -> float:
@@ -112,6 +123,9 @@ class Schematic(Model):
             raise ValueError("Duplicate reference. Use a single J1 header.")
         if len({p.cell for p in self.parts}) != len(self.parts):
             raise ValueError("That position is occupied")
+        if self.supports_pcb and any(
+                p.pcb is None and (p.col >= COLS or p.row >= ROWS) for p in self.parts):
+            object.__setattr__(self, "parts", _assign_board_slots(self.parts))
         pins = {pin for p in self.parts for pin in p.pins}
         seen = set()
         for a, b in self.wires:
@@ -148,12 +162,15 @@ class Schematic(Model):
         if original is None:
             raise ValueError("Select an existing component")
         col, row = cell or original.cell
-        part = Symbol(ref=ref, value=original.value if value is None else value,
-                      col=col, row=row, pcb=original.pcb, turns=original.turns)
+        part = original.moved((col, row))
+        if value is not None:
+            part = Symbol(**{**part.model_dump(), "value": value})
         parts = tuple(part if p.ref == ref else p for p in self.parts)
         return type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
 
     def placement_errors(self, only: str | None = None) -> tuple[str, ...]:
+        if len(self.parts) > BOARD_CAPACITY:
+            return ("Simulation only. This board supports up to 20 parts.",)
         if not self.supports_pcb:
             return ("Simulation only. PCB export requires R, C and J1 footprints.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
@@ -189,8 +206,17 @@ class Schematic(Model):
 
     def nets(self) -> dict[str, str]:
         """Resolve transitive connections and reject unsafe or incomplete boards."""
+        return self._resolve(partial=False)
+
+    def check_connection(self, a: str, b: str) -> Self:
+        """Reject hard conflicts even when other terminals are still unwired."""
+        candidate = self.connect(a, b)
+        candidate._resolve(partial=True)
+        return candidate
+
+    def _resolve(self, *, partial: bool) -> dict[str, str]:
         pins = {pin for part in self.parts for pin in part.pins}
-        if not pins.issuperset(PORTS):
+        if not partial and not pins.issuperset(PORTS):
             raise ValueError("Add the J1 signal header")
         links = {pin: set() for pin in pins}
         for a, b in self.wires:
@@ -205,7 +231,7 @@ class Schematic(Model):
             ports = sorted(group.intersection(PORTS))
             if len(ports) > 1:
                 raise ValueError("Short between " + " and ".join(PORTS[p] for p in ports))
-            if len(group) == 1:
+            if not partial and len(group) == 1:
                 raise ValueError(f"Connect {pin} before exporting")
             if not ports:
                 count += 1
@@ -232,7 +258,7 @@ class Schematic(Model):
             if part.ref != "J1":
                 for pin in part.pins:
                     links[pin].update(part.pins)
-        if pins - _reachable(links, "J1.1"):
+        if not partial and pins - _reachable(links, "J1.1"):
             raise ValueError("A group of components is isolated from VIN")
         return result
 
@@ -246,6 +272,26 @@ class Schematic(Model):
         if len(data) > 65536:
             raise ValueError("Schematic exceeds 64 KiB")
         return cls.model_validate_json(data)
+
+
+def _assign_board_slots(parts: tuple[Symbol, ...]) -> tuple[Symbol, ...]:
+    """Seed extended symbols on the fixed PCB without moving existing footprints."""
+    free = [(x, y) for y in range(ROWS) for x in range(COLS)]
+    for part in parts:
+        if part.pcb or (part.col < COLS and part.row < ROWS):
+            x, y = part.position_mm
+            cell = (int(x // PITCH_MM), int(y // PITCH_MM))
+            if cell in free:
+                free.remove(cell)
+    result = []
+    for part in parts:
+        if part.pcb is None and (part.col >= COLS or part.row >= ROWS):
+            col, row = free.pop(0)
+            pose = Pose(x_mm=(col+.5)*PITCH_MM,
+                        y_mm=(row+.5)*PITCH_MM - (2.54 if part.ref == "J1" else 0))
+            part = Symbol(**{**part.model_dump(), "pcb": pose})
+        result.append(part)
+    return tuple(result)
 
 
 def _reachable(links: dict[str, set[str]], start: str) -> set[str]:

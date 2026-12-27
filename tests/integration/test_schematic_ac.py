@@ -23,6 +23,28 @@ def spice():
 
 
 @pytest.mark.integration
+def test_expanded_sheet_parallel_rc(spice, tmp_path):
+    # Sixteen 1 kΩ resistors in parallel feed fifteen 100 nF capacitors.
+    sheet = Schematic().add("J", (0, 0))
+    for i, kind in enumerate("R"*16 + "C"*15, 1):
+        sheet = sheet.add(kind, (i % 10, i // 10) if i < 31 else (9, 7))
+        a, b = sheet.parts[-1].pins
+        left, right = ("J1.1", "J1.2") if kind == "R" else ("J1.2", "J1.3")
+        sheet = sheet.check_connection(left, a).check_connection(b, right)
+    assert len(sheet.parts) == 32 and not sheet.supports_pcb
+    assert "20 parts" in sheet.placement_errors()[0]
+    with pytest.raises(ValueError):
+        sheet.add("L", (9, 6))
+    output = tmp_path / "expanded"
+    result = measure_sheet(sheet, output, spice)
+    assert Schematic.load(output / "schematic.json") == sheet
+    tau = (1000 / 16) * (15 * 100e-9)
+    x = 2j*np.pi*result.response.frequency_hz*tau
+    np.testing.assert_allclose(result.response.transfer, 1/(1+x), rtol=2e-5)
+    assert result.crossings == pytest.approx((1/(2*math.pi*tau),), rel=1e-5)
+
+
+@pytest.mark.integration
 def test_ladder_file_vs_loaded_transfer(spice, tmp_path):
     sheet = Schematic.load(Path(__file__).resolve().parents[2] / "examples/passive-ladder.json")
     directory = tmp_path / "real sweep"

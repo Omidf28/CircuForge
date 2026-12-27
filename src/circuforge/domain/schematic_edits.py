@@ -18,9 +18,9 @@ def transform(sheet: Schematic, refs: Collection[str], *, delta: Cell = (0, 0),
     parts = []
     for part in sheet.parts:
         if part.ref in refs:
-            part = Symbol(ref=part.ref, value=part.value, pcb=part.pcb,
-                          col=part.col+delta[0], row=part.row+delta[1],
-                          turns=((part.turns or 0)+int(rotate)) % 4 or None)
+            part = part.moved((part.col+delta[0], part.row+delta[1]))
+            if rotate:
+                part = Symbol(**{**part.model_dump(), "turns": ((part.turns or 0)+1) % 4 or None})
         parts.append(part)
     return Schematic(parts=tuple(parts), wires=sheet.wires, bias_mv=sheet.bias_mv)
 

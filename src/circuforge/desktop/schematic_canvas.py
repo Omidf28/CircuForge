@@ -1,5 +1,5 @@
 """Shared pin, symbol and wire geometry for editing and read-only probes."""
-from circuforge.domain.schematic import COLS, ROWS, PORTS, TERMINALS
+from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS, PORTS, TERMINALS
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
 W, H = 144, 112
@@ -35,7 +35,7 @@ def wire_path(a, b, w, h, index):
             return [(x + (12 if dx > 0 else -12), y)]
         gutter = (y//h + int(dy > 0))*h
         # Keep the outermost edge inside the grid.
-        gutter = min(max(2, gutter), ROWS*h-2)
+        gutter = min(max(2, gutter), DRAW_ROWS*h-2)
         return [(x, gutter), ((x//w)*w + (w-6 if dx > 0 else 6), gutter)]
 
     left, right = escape(*a), escape(*b)
@@ -58,8 +58,9 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
         c.configure(bg=palette.field, highlightbackground=border)
     c.delete("all")
     w, h = cell_size(c)
-    for col in range(COLS):
-        for row in range(ROWS):
+    c.create_rectangle(1, 1, DRAW_COLS*w-1, DRAW_ROWS*h-1, outline=border, dash=(4, 4))
+    for col in range(DRAW_COLS):
+        for row in range(DRAW_ROWS):
             x, y = col*w + w//2, row*h + h//2
             c.create_oval(x-2, y-2, x+2, y+2, fill=grid, outline="")
     pins = {}

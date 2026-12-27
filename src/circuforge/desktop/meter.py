@@ -2,9 +2,9 @@
 import tkinter as tk
 from tkinter import ttk
 
-from circuforge.desktop.schematic_canvas import GREEN, INK, H, W, draw_schematic
+from circuforge.desktop.schematic_canvas import GREEN, INK, H, W, cell_size, draw_schematic
 from circuforge.desktop.thermal import ThermalView, status, style_rows, tags
-from circuforge.domain.schematic import COLS, ROWS
+from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS
 from circuforge.simulation.meter import MeterCapture
 from circuforge.simulation.thermal import thermal_report
 
@@ -216,7 +216,8 @@ class MeterView(ttk.Frame):
         c = self.canvas
         current = self.location("I")
         pins = draw_schematic(c, self.capture.sheet, selected, tool=True)
-        c.configure(scrollregion=(0, 0, max(COLS*W, c.winfo_width()), max(ROWS*H, c.winfo_height())))
+        w, h = cell_size(c)
+        c.configure(scrollregion=(0, 0, DRAW_COLS*w, DRAW_ROWS*h))
         if isinstance(current, tuple):
             idx = self.capture.sheet.wires.index(current)
             c.itemconfigure(f"wire:{idx}", fill=COLORS["I"], width=4, arrow="last",
