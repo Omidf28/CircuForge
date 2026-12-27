@@ -60,3 +60,55 @@ def test_all_settings_scroll_into_view_without_hijacking_chart_wheel(desktop):
     assert app._scroll_form(SimpleNamespace(x_root=x + app.form_canvas.winfo_width() + 40,
                                            y_root=y + 30, delta=-120)) is None
     assert app.form_canvas.yview() == before
+
+
+@pytest.mark.parametrize("width,height", [(1040, 620), (1280, 900)])
+def test_guided_pages_withdrawn(tmp_path, width, height):
+    """Check Tk allocations before mapping. No focus, capture or native input."""
+    from circuforge.desktop.schematic_editor import build_schematic_editor
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        app = DesktopApp(root, output_root=tmp_path)
+        root.geometry(f"{width}x{height}")
+        window = tk.Toplevel(root)
+        window.withdraw()
+        window.geometry(f"{width-20}x{height}")
+        root.update_idletasks()
+        editor = build_schematic_editor(window, lambda _: None)
+
+        def fits(child, parent):
+            # Screen coordinates can be stale before a window is mapped.
+            assert child.master is parent
+            return (0 <= child.winfo_x() <= parent.winfo_width() - child.winfo_width()
+                    and 0 <= child.winfo_y() <= parent.winfo_height() - child.winfo_height())
+
+        def check_bounds(parent):
+            for child in parent.winfo_children():
+                if not child.winfo_manager():
+                    continue
+                assert child.winfo_width() > 1 and child.winfo_height() > 1, str(child)
+                assert fits(child, parent), str(child)
+                check_bounds(child)
+
+        for persian in (False, True):
+            app.home.language(persian)
+            editor.persian.set(persian)
+            app.show_home()
+            root.update_idletasks()
+            assert root.winfo_width() == width and root.winfo_height() == height
+            assert fits(app.home, root)
+            check_bounds(app.home)
+            for mode, page in editor.panels.items():
+                editor.show_mode(mode)
+                root.update_idletasks()
+                assert not root.winfo_ismapped() and not window.winfo_ismapped()
+                assert fits(editor, window)
+                assert editor.canvas.winfo_width() >= 720 and editor.canvas.winfo_height() >= 448
+                for child in (editor.tabs, editor.canvas, editor.tip):
+                    assert fits(child, editor)
+                assert fits(page, editor.tabs)
+                check_bounds(page)
+    finally:
+        root.destroy()

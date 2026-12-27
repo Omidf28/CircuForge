@@ -1,5 +1,73 @@
 # CircuForge — portable handoff
 
+## P8-C82 Guided workbench — 2026-12-27
+
+[Home and editor directions](../docs/DESKTOP.md#start-in-0519) for
+508e369. The main task choices distinguish filter synthesis, a custom
+schematic and the fixed reference board. Home preserves the current
+filter session. Three examples open the appropriate tools without
+starting a simulator job. The overload example matches the stored JSON.
+The schematic has Draw, Test and PCB / 3D tabs, Ctrl+F part search
+and context hints. The Persian option translates the Home guidance
+and schematic tips. Controls and errors remain English. The separate
+[offline Persian guide](../docs/QUICKSTART_FA.html) has four expandable
+sections and no external assets. HTML nesting and section count checked.
+
+[CircuitLoft](https://github.com/Amirmahdi-ABD/circuitloft) was reviewed
+for examples, task separation, part search and language switching.
+The Tk implementation and small diagrams are original. No external
+code, 3D assets, remote fonts or new dependencies were included.
+
+Tests passed for 630 selected unit/integration cases and 112 withdrawn
+widget cases (92 editor, board and scope, 18 filter and result checks,
+2 layout checks). The first filter pass reported 24 Matplotlib warnings
+while clearing shared log axes. Both axes now reset together before
+redrawing. All 110 non-layout widget checks passed again with this
+warning treated as an error. The two layout cases checked allocation
+in English and Persian at 1040 × 620 and 1280 × 900 on Home, with
+1020 × 620 and 1260 × 900 editor windows. The first draft used stale
+screen coordinates for unmapped widgets. The accepted checks use
+direct child positions and parent dimensions. Legacy mapped cases were
+excluded. No native window inspection, Persian glyph rendering check
+or user experience approval is claimed.
+
+Local commands with PYTHONPATH=src and CIRCUFORGE_NGSPICE set to
+ngspice 47, with environment-specific paths shortened:
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k guided --tb=short
+python scripts/build_standalone.py --output rc23b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc23b/CircuForge-0.5.19-x64-preview-Setup.exe --version 0.5.19 --previous rc22/CircuForge-0.5.18-x64-preview-Setup.exe --previous-version 0.5.18
+python planning/render_plan.py --output-dir rendered23
+```
+
+The initial rc23 build preceded the chart fix. Its source digest failed
+verification and it was excluded. The rebuilt rc23b contained the new
+Home and guidance modules, matched the final source digest and passed
+fresh install, reinstall, upgrade from 0.5.18 with layout preserved
+and uninstall. The installed self-test exercises the simulator and
+exports. Navigation tests ran from source. The unsigned local preview
+SHA-256 matched the receipt and sidecar file:
+`e1c6d1bd46c0d54f0d98b04f97901d5cb3636160e59d8961dfcf59b46da1780a`.
+No installer published.
+
+An additional withdrawn walkthrough invoked all three Home shortcuts
+with Persian guidance enabled. Real ngspice runs verified the ladder
+AC response, rectifier transient and overload meter. The P8-C81
+settings reproduced 39.67 mm and both overload alerts from the new
+entry point. The first ad hoc console print used cp1252, so the
+walkthrough was repeated with UTF-8 output to print the comparison arrows.
+
+GitHub [Windows installer](https://github.com/Omidf28/CircuForge/actions/runs/52107127868)
+and [KiCad reference](https://github.com/Omidf28/CircuForge/actions/runs/52107127895)
+passed for 508e369. The CI installer upgraded from 0.5.0. Its receipt
+matched its own checksum. Except for upgrade source and installer hash
+the CI and local reports agreed within 1e-11 relative or 1e-15 absolute
+tolerance. The two additional layout tests ran locally.
+
 ## P8-C81 Thermal placement — 2026-12-27
 
 [Desktop instructions](../docs/SCHEMATIC.md#thermal-placement-in-0518)

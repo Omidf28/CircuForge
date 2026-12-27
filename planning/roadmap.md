@@ -2980,6 +2980,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 025b5b1 plus the two-stage regression passed 629 unit/integration tests and 90 withdrawn widget checks. Peak part 116.32 to 113.50 °C, PCB 61.86 to 57.55 °C, length 114.40 to 39.67 mm with one stitch. Both overload alerts remain. See planning/HANDOFF.md.
 
+#### P8-C82 · Codex · Guide first use and separate drawing, measurements and board tools
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Distinguish the filter designer, schematic and reference board. Provide searchable parts, optional Persian hints and three editable example shortcuts.
+
+**Deliverable:** 0.5.19 desktop Home, Draw/Test/PCB tabs and a standalone Persian quickstart.
+
+**Acceptance:** Verify example routing to the correct tools, state retention, bilingual part search, compact and large widget bounds, saved results, graph resets, installer and upgrade.
+
+**Depends on:** P8-C81
+
+**Evidence:** 508e369 and the withdrawn geometry checks passed 630 selected unit/integration and 112 withdrawn widget tests. Fresh install, reinstall and upgrade from 0.5.18 passed. No pixel or native visual QA. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

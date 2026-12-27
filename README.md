@@ -13,6 +13,7 @@ reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
 Start on [Home in the 0.5.19 preview](docs/DESKTOP.md#start-in-0519).
+Download the [راهنمای فارسی](docs/QUICKSTART_FA.html) and open it locally in a browser.
 Choose **Open filter designer** to find R and C, **Open schematic** for
 a custom circuit, or **Open reference board** for the fixed RC board.
 The **راهنمای فارسی** switch changes the task descriptions and tool hints.

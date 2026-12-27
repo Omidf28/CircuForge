@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راهنمای شروع با CircuForge</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef4f6;color:#172b42;font:16px/2 "Segoe UI",Tahoma,sans-serif}
+main,header>div{max-width:800px;margin:auto;padding:1.25rem}
+header{background:#172b42;color:white}
+header h1{font-size:1.45rem;margin:0}
+header b{color:#83e3d1;float:left}
+p{margin:0 0 1rem}
+details{margin-bottom:.8rem;padding:1rem 1.3rem;background:white;border-radius:.7rem}
+summary{cursor:pointer;font-size:1.1rem;font-weight:700;color:#076962}
+summary:focus-visible{outline:3px solid #08988c}
+ol,ul{padding-right:1.4rem}
+li+li{margin-top:.55rem}
+bdi,kbd{direction:ltr;unicode-bidi:isolate;display:inline-block;background:#e8f0f5;color:#143953;
+padding:0 .4rem;border-radius:.3rem;font:600 .94rem/1.8 "Segoe UI",Tahoma,sans-serif}
+aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
+@media(max-width:520px){header b{float:none;display:block}main{padding:.7rem}}
+@media print{details{break-inside:avoid}details>*{display:block}}
+</style>
+<header><div><b dir="ltr">CircuForge · 0.5.19</b><h1>از کجا شروع کنم؟</h1></div></header>
+<main>
+<p>در صفحهٔ اصلی، «راهنمای فارسی» را فعال کن. با انتخاب هر عنوان زیر، مراحل کار را می‌بینی. نام دکمه‌ها به همان شکل داخل برنامه آمده است.</p>
+<details open>
+<summary>می‌خواهم مدار خودم را بکشم</summary>
+<ol>
+<li>روی <bdi>Open schematic</bdi> بزن. می‌توانی فیلتر آماده را ویرایش کنی یا با <bdi>New</bdi> صفحه‌ای خالی بسازی.</li>
+<li>در <bdi>Draw</bdi> کلیدهای <kbd>Ctrl + F</kbd> را بزن. «خازن» یا <bdi>C</bdi> را جست‌وجو کن، اینتر بزن و روی یک خانهٔ خالی کلیک کن.</li>
+<li>روی قطعه کلیک کن و با <bdi>Apply value</bdi> مقدارش را ثبت کن. مثلاً <bdi>100n</bdi> برای خازن یعنی ۱۰۰ نانوفاراد و <bdi>1k</bdi> برای مقاومت یعنی ۱ کیلو‌اهم.</li>
+<li>برای سیم‌کشی به ترتیب روی دو پایه کلیک کن. تقاطع سیم‌ها به‌تنهایی اتصال ایجاد نمی‌کند. با <kbd>Esc</kbd> عملیات جاری را لغو کن.</li>
+<li>برای ورودی، خروجی و زمین از <bdi>J Header</bdi> استفاده کن. پایه‌های ۱، ۲ و ۳ به‌ترتیب ورودی، خروجی و زمین هستند. با <bdi>Save as…</bdi> نقشه را ذخیره کن.</li>
+</ol>
+</details>
+<details>
+<summary>می‌خواهم شکل موج یا مقدار ولتاژ را ببینم</summary>
+<p>در صفحهٔ اصلی <bdi>Diode / Oscilloscope</bdi> را انتخاب کن. در بخش <bdi>Test</bdi> یکی از این ابزارها را اجرا کن.</p>
+<ul>
+<li><bdi>Transient / Oscilloscope</bdi> شکل موج را در طول زمان نشان می‌دهد. فرکانس و دامنهٔ ورودی را در فرم بالای دکمه تغییر بده.</li>
+<li><bdi>Meter / Power &amp; heat</bdi> برای سنجش ولتاژ بین دو نقطه، جریان، توان و بررسی دماست.</li>
+<li><bdi>Simulate AC</bdi> بهره و فاز را در فرکانس‌های مختلف نشان می‌دهد. برای شروع، مثال <bdi>RC ladder</bdi> را امتحان کن.</li>
+</ul>
+</details>
+<details>
+<summary>می‌خواهم برد بسازم و چیدمان را با دما بهینه کنم</summary>
+<ol>
+<li>از صفحهٔ اصلی <bdi>Overload / PCB heat map</bdi> را انتخاب کن. در زبانهٔ <bdi>PCB / 3D</bdi> روی دکمهٔ هم‌نامش بزن.</li>
+<li>گزینه‌های <bdi>B.Cu GND plane</bdi> و <bdi>Stitch GND</bdi> را فعال کن. مقدار جریان را برای تعیین پهنای مسیر روی ۵۰۰ میلی‌آمپر بگذار. <bdi>Autoroute</bdi> را بزن و صبر کن تا <bdi>Routed</bdi> دیده شود.</li>
+<li>در ویرایشگر به <bdi>Test</bdi> برگرد و <bdi>Meter / Power &amp; heat</bdi> را بزن. از <bdi>Temperature and power limits…</bdi> دمای محیط را روی ۵۰ درجه بگذار.</li>
+<li>در <bdi>Heating / 3D…</bdi> گزینهٔ <bdi>PCB heat spreading</bdi> را فعال کن و مدل <bdi>All copper</bdi> را انتخاب کن. اگر مدل غیرفعال است، بعد از تکمیل مسیرکشی یک اندازه‌گیری تازه بگیر.</li>
+<li><bdi>Optimize placement…</bdi> را بزن. قطعاتی را که باید ثابت بمانند انتخاب کن و جست‌وجو را اجرا کن. با <bdi>Show proposal</bdi> دو حالت را مقایسه کن. بعد از اعمال پیشنهاد، برای دیدن دمای جدید دوباره اندازه‌گیری کن.</li>
+</ol>
+<aside>در مثال اضافه‌بار هر دو مقاومت حتی بعد از بهینه‌سازی از محدودهٔ نمونه عبور می‌کنند. نقشهٔ حرارتی تخمینی است.</aside>
+</details>
+<details>
+<summary>می‌خواهم فرکانس قطع فیلتر را تعیین کنم</summary>
+<p><bdi>Open filter designer</bdi> را بزن. نوع فیلتر و فرکانس قطع را انتخاب کن و <bdi>Run measured design</bdi> را بزن. با <bdi>Home</bdi> به صفحهٔ شروع برگرد. تا وقتی برنامه باز است، با <bdi>Return to filter</bdi> همان نتیجه را می‌بینی.</p>
+</details>
+<p><bdi>Open reference board</bdi> برای تمرین با یک برد ثابت است. برای بردِ مدار خودت از زبانهٔ <bdi>PCB / 3D</bdi> در ویرایشگر شماتیک استفاده کن.</p>
+</main>
+</html>
