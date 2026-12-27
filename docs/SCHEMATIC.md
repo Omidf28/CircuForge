@@ -6,6 +6,29 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## One editor in 0.5.20
+
+Choose **Board** to switch from the drawing to the last board tab. Use
+**← Schematic** to go back or **Test circuit** for the instruments.
+The drawing, placement, 3D assembly and Gerber / DFM share one window.
+The reference PCB and measurement results still have their own windows.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+1 | Show the drawing and parts |
+| Ctrl+2 | Show the generator and measurement tools |
+| Ctrl+3 | Place parts and route copper |
+| Ctrl+4 | Inspect the assembly in 3D |
+| Ctrl+F | Return to the drawing and search for a part |
+| F8 | Hide or restore tools in the current workspace |
+
+The drawing and board remember their tool visibility separately. Gerber
+uses the full editor width automatically. Going back to the drawing
+selects the part you inspected on the board. Switching views reuses
+the copper and camera angle. Changing the circuit or placement invalidates
+copper. Finish editing a value with **Apply value** before opening the board.
+Wait for **Routed** before using Meter to capture copper for thermal analysis.
+
 ## Editor tools in 0.5.19
 
 - **Draw** lets you add parts, edit the selected value and remove connections.
@@ -15,7 +38,7 @@ connects each stage output to GND. Start with the included
 - **Test** groups **Simulate AC**, the waveform generator, **Transient**
   and **Meter**. Switching tabs keeps the drawing and generator settings.
 - **PCB / 3D** explains which parts have physical footprints. Use the
-  **PCB / 3D…** button to place and route, or export an editable KiCad board.
+  **Place & route** button to place and route, or export an editable KiCad board.
   Return to **Test** after routing to capture the copper with **Meter**.
 
 The instructions below use these tool names. **Home → Overload / PCB heat map**
@@ -64,7 +87,7 @@ Routing and placement do not change the electrical loss in this model.
 ## Routed copper in 0.5.17
 
 1. Open [meter-overload.json](../examples/meter-overload.json) in **Schematic…**.
-   In **PCB / 3D…**, enable **B.Cu GND plane** and **Stitch GND**,
+   In **Board**, enable **B.Cu GND plane** and **Stitch GND**,
    choose 500 mA for trace sizing and run **Autoroute**. Wait for **Routed**.
 2. Run **Meter** with the default sine. Set ambient to 50 °C under
    **Temperature and power limits…**. Open **Heating / 3D…** and enable
@@ -614,7 +637,7 @@ was −5.932126 dB at −72.199393°.
 3. Click one green terminal and then the other to reconnect. Click a
    connected terminal again as the start of a new wire to make a branch.
    A crossing alone never joins two wires. Esc cancels a pending wire.
-4. Choose **PCB / 3D…** to position the parts on a board. Dashed
+4. Choose **Board** to position the parts on a board. Dashed
    lines follow the connected pins and serve as placement guides.
 5. Use **Save as…** for a drawing you can reopen, even if unfinished.
    **Export KiCad PCB…** creates a separate board. Pick a new filename
@@ -628,7 +651,7 @@ as the original example. The board uses a more compact arrangement with
 both capacitors rotated by 90°. Compare the
 [KiCad file](../examples/passive-placement.kicad_pcb).
 
-1. Choose **PCB / 3D…**. Drag a part in **PCB placement** for 0.1 mm
+1. Choose **Board**. Drag a part in **PCB placement** for 0.1 mm
    steps. Esc cancels a drag. For a precise move, select the reference,
    enter X and Y in millimetres and choose **Apply position**. The origin
    is the top left. The header anchor is pin 1. R and C use their centres.
@@ -653,7 +676,7 @@ not change the ideal AC model.
 ## Route the board in 0.5.5
 
 1. Open [passive-placement.json](../examples/passive-placement.json).
-   Select **PCB / 3D… → Autoroute · 45°**. The status line shows the
+   Select **Board → Autoroute · 45°**. The status line shows the
    selected length, via count and number of diagonal segments. When the
    orthogonal search succeeds, its length and via count appear alongside.
 2. In **3D assembly → Top**, follow the orange VOUT connection from J1.2
@@ -698,7 +721,7 @@ placement. The search cannot guarantee a global minimum.
 ## Add rear ground copper in 0.5.6
 
 Open [passive-placement.json](../examples/passive-placement.json), choose
-**PCB / 3D…**, and enable **B.Cu GND plane**. This also enables the
+**Board**, and enable **B.Cu GND plane**. This also enables the
 **Stitch GND** control. Check it, enter **500** in **Port current preset
 (mA)** and choose **Autoroute · 45°**. Inspect **3D assembly → Bottom**.
 The dark blue fill connects to J1.3. A gap separates the lighter VOUT
@@ -738,7 +761,7 @@ the result. Drawing JSON retains the schematic and placement only.
 ## Export fabrication files in 0.5.7
 
 1. Open [the compact example](../examples/passive-placement.json) and
-   choose **PCB / 3D…**. To reproduce the stitched sample, enable both
+   choose **Board**. To reproduce the stitched sample, enable both
    ground options and enter 500 in the port preset.
 2. Run **Autoroute · 45°**, then open **Gerber / DFM**. Toggle individual
    copper, mask, paste, silkscreen and outline layers. The viewer reads

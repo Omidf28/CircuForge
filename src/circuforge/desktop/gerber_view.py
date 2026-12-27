@@ -37,7 +37,8 @@ class GerberView(ttk.Frame):
         self.body.pack(fill="both", expand=True, pady=8)
         self.sidebar = ttk.Frame(self.body)
         self.sidebar.pack(side="left", fill="y", padx=(0, 8))
-        self.canvas = tk.Canvas(self.body, bg="#101d2b", highlightthickness=0, width=560, height=320)
+        self.canvas = tk.Canvas(self.body, bg="#101d2b", highlightthickness=0, width=560,
+                                height=230 if drawing else 320)
         self.canvas.pack(side="right", fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda _: self.draw())
         self.canvas.bind("<MouseWheel>", lambda e: self.zoom(1.25 if e.delta > 0 else .8))
@@ -45,7 +46,8 @@ class GerberView(ttk.Frame):
         self.canvas.bind("<B1-Motion>", lambda e: self.canvas.scan_dragto(e.x, e.y, gain=1))
         table = ttk.Frame(self)
         table.pack(fill="x")
-        self.report = ttk.Treeview(table, columns=("result", "rule", "detail"), show="headings", height=5)
+        self.report = ttk.Treeview(table, columns=("result", "rule", "detail"), show="headings",
+                                   height=3 if drawing else 5)
         for key, title, width in (("result", "DFM", 65), ("rule", "Check", 175), ("detail", "Local profile", 410)):
             self.report.heading(key, text=title)
             self.report.column(key, width=width, stretch=key == "detail")

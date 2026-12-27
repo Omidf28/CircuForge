@@ -112,3 +112,69 @@ def test_guided_pages_withdrawn(tmp_path, width, height):
                 check_bounds(page)
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize("width,height", [(1020, 620), (1260, 900)])
+def test_embedded_board_withdrawn(tmp_path, width, height):
+    from circuforge.desktop.schematic_editor import build_schematic_editor
+    from circuforge.desktop.schematic_board import SCALE
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        DesktopApp(root, output_root=tmp_path)
+        window = tk.Toplevel(root)
+        window.withdraw()
+        window.geometry(f"{width}x{height}")
+        root.update_idletasks()
+        editor = build_schematic_editor(window, lambda _: None)
+        editor.quick_board.invoke()
+        board = editor.board
+        root.update()
+        assert not window.winfo_ismapped() and not root.winfo_ismapped()
+
+        def visible_bounds(widget):
+            parent = widget.master
+            assert widget.winfo_manager()
+            assert widget.winfo_width() > 1 and widget.winfo_height() > 1
+            assert 0 <= widget.winfo_x() <= parent.winfo_width() - widget.winfo_width()
+            assert 0 <= widget.winfo_y() <= parent.winfo_height() - widget.winfo_height()
+
+        for widget in (board, board.nav, board.side, board.auto, board.clear, board.footer,
+                       board.tabs, board.routing_bar, *board.nav.winfo_children()):
+            visible_bounds(widget)
+        canvas = board.canvas
+        for dx in (-5, 5):
+            root.update_idletasks()
+            # Withdrawn windows do not deliver native Configure events.
+            board.resize(SimpleNamespace(width=canvas.winfo_width(), height=canvas.winfo_height()))
+            x, y, u, v = canvas.coords(canvas.find_all()[0])
+            assert 0 < x < u < canvas.winfo_width() and 0 < y < v < canvas.winfo_height()
+            assert (u-x)/(v-y) == pytest.approx(70/56)
+            part = next(p for p in editor.sheet.parts if p.ref == "R2")
+            a, b = part.position_mm
+            start = SimpleNamespace(x=x+a*SCALE*board.zoom, y=y+b*SCALE*board.zoom)
+            board.press(start)
+            assert board.drag and board.ref.get() == "R2"
+            board.release(SimpleNamespace(x=start.x+dx*SCALE*board.zoom, y=start.y))
+            assert board.part.position_mm == (a+dx, b)
+            board.fold.invoke()
+        for idx in (1, 2, 0):
+            editor.preview(idx)
+            root.update()
+            visible_bounds(board.tabs)
+            if idx == 1:
+                visible_bounds(board.figure_canvas.get_tk_widget())
+            if idx == 2:
+                assert not board.side.winfo_manager()
+                visible_bounds(board.gerber.report)
+                visible_bounds(board.gerber.canvas)
+                visible_bounds(board.gerber.export_button)
+        assert board.side.winfo_manager()
+        board.back.invoke()
+        root.update()
+        visible_bounds(editor.canvas)
+        visible_bounds(editor.tabs)
+        assert not editor.on_board and not window.winfo_ismapped()
+    finally:
+        root.destroy()

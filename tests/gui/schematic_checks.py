@@ -129,7 +129,7 @@ def test_linked_board_drag_rotate_and_render(editor, monkeypatch, tmp_path):
     board.update_idletasks()
     board.render()
     board.figure_canvas.draw()
-    assert not board.window.winfo_ismapped()
+    assert not board.winfo_toplevel().winfo_ismapped()
     labels = {c.get_label() for c in board.axes.collections}
     assert {"J1 package", "J1 tails", "R1 package", "R2 package", "C1 package", "C2 package"} <= labels
     board.view((90, -90))
@@ -142,24 +142,23 @@ def test_linked_board_drag_rotate_and_render(editor, monkeypatch, tmp_path):
     monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
     editor.export()
     assert "(at 44 17 -90)" in path.read_text()
-    board.window.destroy()
+    editor.close_board()
     editor.refresh()
 
 
 def hidden_board(editor):
-    window = tk.Toplevel(editor.window)
-    window.withdraw()
-    editor.board = ui.SheetBoard(window, editor)
+    editor.preview()
+    assert editor.board.winfo_toplevel() is editor.window
     return editor.board
 
 
 def wait_for_route(board):
     deadline = time.monotonic()+8
     while board.job is not None and time.monotonic() < deadline:
-        board.window.update()
+        board.update()
         time.sleep(.01)
     assert board.job is None, board.status.get()
-    assert not board.window.winfo_ismapped()
+    assert not board.winfo_toplevel().winfo_ismapped()
 
 
 def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
@@ -182,13 +181,14 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
     editor.export()
     assert "(via " not in path.read_text()
     editor.replace(two_stage().place("R2", Pose(x_mm=42.125, y_mm=21.25, rotation_deg=90)))
+    board = hidden_board(editor)
     run()
     assert len(board.canvas.find_withtag("via")) == 1
     board.tabs.select(board.solid)
     board.render()
     board.view((-90, 90))
     board.figure_canvas.draw()
-    assert not board.window.winfo_ismapped()
+    assert not board.winfo_toplevel().winfo_ismapped()
     labels = {c.get_label() for c in board.axes.collections}
     assert {"F.Cu N1", "B.Cu VOUT", "Via F.Cu VOUT", "Via B.Cu VOUT"} <= labels
     path = tmp_path / "routed.kicad_pcb"
@@ -211,7 +211,7 @@ def test_close_cancels_pending_route_callback(editor):
     board.auto.invoke()
     timer = board.route_timer
     assert timer in editor.tk.call("after", "info")
-    board.window.destroy()
+    editor.close_board()
     assert timer not in editor.tk.call("after", "info")
     board.job.result(timeout=8)
     assert editor.routed_sheet is None
@@ -240,7 +240,7 @@ def test_plane_stitches_and_width_survive_pcb_reopen(editor, monkeypatch, tmp_pa
     board.figure_canvas.draw()
     labels = {c.get_label() for c in board.axes.collections}
     assert {"B.Cu GND plane", "Via F.Cu GND", "Via B.Cu GND"} <= labels
-    board.window.destroy()
+    editor.close_board()
     path = tmp_path / "stitched.kicad_pcb"
     monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(path))
     editor.export()
@@ -297,7 +297,7 @@ def test_live_gerber_export_and_stale_drawing(editor, tmp_path, monkeypatch):
     board.current_ma.set("500")
     board.auto.invoke()
     wait_for_route(board)
-    assert not board.window.winfo_ismapped()
+    assert not board.winfo_toplevel().winfo_ismapped()
     assert len(viewer.films) == 7 and len(viewer.report.get_children()) == 11
     target = tmp_path / "ladder.zip"
     monkeypatch.setattr(ui.filedialog, "asksaveasfilename", lambda **kw: str(target))
@@ -318,3 +318,36 @@ def test_live_gerber_export_and_stale_drawing(editor, tmp_path, monkeypatch):
     viewer.export_button.invoke()
     assert not stale.exists()
     assert not viewer.films and viewer.export_button.instate(["disabled"])
+
+
+def test_pending_part_edit_survives_background_route(editor):
+    board = hidden_board(editor)
+    board.auto.invoke()
+    board.back.invoke()
+    assert not editor.on_board
+    editor.select("R1")
+    editor.value.set("2k")
+    wait_for_route(board)
+    assert editor.value.get() == "2k"
+    assert editor.selected == "R1"
+    assert editor.copper_route is not None
+    editor.preview()
+    assert "Apply the edited" in editor.notice.get()
+    assert not editor.on_board
+    editor.apply_value()
+    assert editor.copper_route is None
+    editor.quick_board.invoke()
+    assert editor.on_board and editor.board is board
+    assert not board.canvas.find_withtag("track")
+
+
+def test_changed_sheet_rejects_pending_route_even_after_undo(editor):
+    board = hidden_board(editor)
+    board.auto.invoke()
+    board.back.invoke()
+    before = editor.sheet
+    editor.change(editor.sheet.edit, "R2", value="3k")
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet is before
+    wait_for_route(board)
+    assert editor.copper_route is None and editor.routed_sheet is None

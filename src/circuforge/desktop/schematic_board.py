@@ -13,6 +13,8 @@ from circuforge.domain.schematic_router import RoutingOptions, length_mm, route_
 SCALE, MARGIN = 9, 15
 INK = "#132c3b"
 WIDTH, HEIGHT = BOARD.width_mm, BOARD.height_mm
+DRAW_WIDTH = WIDTH * SCALE + 2*MARGIN
+DRAW_HEIGHT = HEIGHT * SCALE + 2*MARGIN
 
 
 def screen(x, y):
@@ -119,9 +121,11 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
 
 
 class SheetBoard(ttk.Frame):
-    def __init__(self, window, editor):
-        super().__init__(window, padding=10)
-        self.editor, self.window = editor, window
+    def __init__(self, editor):
+        super().__init__(editor)
+        self.editor = editor
+        self.tools_open = True
+        self.zoom = 1.
         self.drag = self.figure_canvas = None
         self.job = None
         self.job_sheet = None
@@ -130,13 +134,12 @@ class SheetBoard(ttk.Frame):
         self.status = tk.StringVar(self)
         self.x, self.y = tk.StringVar(self), tk.StringVar(self)
         self.angle = tk.StringVar(self)
-        window.title("CircuForge   /   PCB placement   ·   70 × 56 mm")
-        self.pack(fill="both", expand=True)
+        self.navigation()
         self.routing_controls()
         self.tabs = ttk.Notebook(self)
-        self.tabs.grid(row=1, column=0, sticky="nsew")
+        self.tabs.grid(row=2, column=0, sticky="nsew")
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=1)
+        self.rowconfigure(2, weight=1)
         planar = ttk.Frame(self.tabs)
         self.solid = ttk.Frame(self.tabs)
         self.tabs.add(planar, text="  PCB placement  ")
@@ -144,15 +147,15 @@ class SheetBoard(ttk.Frame):
         self.artwork = ttk.Frame(self.tabs)
         self.tabs.add(self.artwork, text="  Gerber / DFM  ")
         self.gerber = None
-        self.canvas = tk.Canvas(planar, width=660, height=534, bg=INK, highlightthickness=0)
-        self.canvas.pack()
+        self.canvas = tk.Canvas(planar, width=660, height=436, bg=INK, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Configure>", self.resize)
         self.canvas.bind("<Button-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.motion)
         self.canvas.bind("<ButtonRelease-1>", self.release)
-        self.canvas.bind("<Escape>", lambda _: self.refresh())
-        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
-        side = ttk.Frame(self, padding=(12, 6, 0, 0))
-        side.grid(row=1, column=1, sticky="ns")
+        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
+        side = self.side = ttk.Frame(self, padding=(12, 6, 0, 0))
+        side.grid(row=2, column=1, sticky="ns")
         ttk.Label(side, text="COMPONENT", foreground="#087868").pack(anchor="w")
         self.choice = ttk.Combobox(side, state="readonly", width=18, textvariable=self.ref)
         self.choice.pack(fill="x", pady=5)
@@ -169,24 +172,81 @@ class SheetBoard(ttk.Frame):
         ttk.Button(side, text="Apply position", command=self.apply).pack(fill="x")
         ttk.Button(side, textvariable=self.angle, command=self.rotate).pack(fill="x", pady=3)
         ttk.Button(side, text="Follow schematic", command=lambda: self.commit(None)).pack(fill="x")
-        for name, src, dst in (("Undo", editor.undo, editor.redo), ("Redo", editor.redo, editor.undo)):
-            ttk.Button(side, text=name, command=lambda s=src, d=dst: editor.history(s, d)).pack(fill="x", pady=2)
         ttk.Separator(side).pack(fill="x", pady=8)
-        ttk.Button(side, text="Save drawing…", command=editor.save).pack(fill="x")
-        ttk.Button(side, text="Export KiCad PCB…", command=editor.export).pack(fill="x", pady=4)
-        self.auto = ttk.Button(side, text="Autoroute · 45°", command=self.autoroute)
+        self.auto = ttk.Button(side, text="Autoroute · 45°", command=self.autoroute, style="Task.TButton")
         self.auto.pack(fill="x")
         self.clear = ttk.Button(side, text="Clear copper", command=self.clear_route)
         self.clear.pack(fill="x", pady=3)
-        ttk.Label(side, text="Orange front · Blue back\nWidth is a design preset.\nEdits clear copper.\nJSON saves placement only.",
-                  foreground="#40576c").pack(anchor="w", pady=6)
-        ttk.Label(self, textvariable=self.status, width=1, padding=6).grid(
-            row=2, column=0, columnspan=2, sticky="ew")
+        self.hint = ttk.Label(side, foreground="#40576c", wraplength=176)
+        self.hint.pack(fill="x", pady=6)
+        self.footer = tk.Label(self, textvariable=self.status, width=1, bg=INK, fg="white",
+                               anchor="w", justify="left", wraplength=960, padx=10, pady=6)
+        self.footer.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+
+    def navigation(self):
+        editor = self.editor
+        bar = self.nav = ttk.Frame(self)
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        self.back = ttk.Button(bar, text="← Schematic", command=lambda: editor.show_mode("Draw", reveal=False))
+        self.back.pack(side="left")
+        if editor.on_run is not None:
+            self.test = ttk.Button(bar, text="Test circuit", command=lambda: editor.show_mode("Test"))
+            self.test.pack(side="left", padx=4)
+        for name, src, dst in (("Undo", editor.undo, editor.redo), ("Redo", editor.redo, editor.undo)):
+            ttk.Button(bar, text=name, command=lambda s=src, d=dst: editor.history(s, d)).pack(side="left", padx=2)
+        self.fold = ttk.Button(bar, text="Hide tools   F8", command=self.toggle_tools)
+        self.fold.pack(side="right")
+        ttk.Button(bar, text="Export KiCad PCB…", command=editor.export).pack(side="right", padx=5)
+        ttk.Button(bar, text="Save drawing…", command=editor.save).pack(side="right")
+
+    def toggle_tools(self):
+        if self.tabs.select() != str(self.artwork):
+            self.tools_open = not self.tools_open
+            self.layout_tools()
+
+    def layout_tools(self):
+        artwork = self.tabs.select() == str(self.artwork)
+        expanded = self.tools_open and not artwork
+        self.tabs.grid_configure(columnspan=1 if expanded else 2)
+        if expanded:
+            self.side.grid()
+            self.routing_bar.grid()
+        else:
+            self.tabs.focus_set()
+            self.side.grid_remove()
+            self.routing_bar.grid_remove()
+        self.fold.configure(text="Hide tools   F8" if expanded else "Show tools   F8",
+                            state="disabled" if artwork else "normal")
+
+    def tab_changed(self, _event):
+        self.layout_tools()
         self.refresh()
 
+    def resize(self, event):
+        self.zoom = min(max(1, event.width) / DRAW_WIDTH, max(1, event.height) / DRAW_HEIGHT)
+        if self.drag:
+            self.refresh()
+        else:
+            self.paint(self.editor.sheet, self.active_route())
+
+    def paint(self, sheet, route=None):
+        try:
+            nets = sheet.nets()
+        except ValueError:
+            nets = {}
+        draw_board(self.canvas, sheet, nets, self.ref.get(), route)
+        if self.canvas.winfo_width() > 1:
+            self.canvas.scale("all", 0, 0, self.zoom, self.zoom)
+            self.canvas.move("all", (self.canvas.winfo_width() - DRAW_WIDTH*self.zoom)/2,
+                             (self.canvas.winfo_height() - DRAW_HEIGHT*self.zoom)/2)
+            if route:
+                for item in self.canvas.find_withtag("track"):
+                    width = float(self.canvas.itemcget(item, "width"))
+                    self.canvas.itemconfigure(item, width=width*self.zoom)
+
     def routing_controls(self):
-        bar = ttk.Frame(self, padding=(0, 0, 0, 6))
-        bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+        bar = self.routing_bar = ttk.Frame(self, padding=(0, 0, 0, 6))
+        bar.grid(row=1, column=0, columnspan=2, sticky="ew")
         options = self.editor.routing_options
         self.ground_plane = tk.BooleanVar(self, options.ground_plane)
         self.stitch = tk.BooleanVar(self, options.stitch)
@@ -265,10 +325,12 @@ class SheetBoard(ttk.Frame):
             route = job.result()
         except ValueError as exc:
             self.status.set(str(exc))
+            if not self.editor.on_board:
+                self.editor.notice.set(str(exc))
             return
         self.editor.routed_sheet = sheet
         self.editor.copper_route = route
-        self.editor.refresh()
+        self.editor.refresh_route()
 
     def clear_route(self):
         self.editor.routed_sheet = None
@@ -276,11 +338,12 @@ class SheetBoard(ttk.Frame):
 
     def refresh(self):
         sheet = self.editor.sheet
+        fa = self.editor.persian.get()
+        self.hint.configure(anchor="e" if fa else "w", justify="right" if fa else "left",
+                            text=("نارنجی روی برد و آبی پشت برد است. تغییر جای قطعه مسیرها را پاک می‌کند."
+                                  if fa else "Orange front · Blue back\nMoving a part clears copper.\nJSON saves placement only."))
         if sheet is not self.job_sheet:
             self.job_sheet = None
-        if not sheet.parts or not sheet.supports_pcb:
-            self.window.destroy()
-            return
         self.drag = None
         refs = [p.ref for p in sheet.parts]
         self.choice.configure(values=refs)
@@ -311,7 +374,7 @@ class SheetBoard(ttk.Frame):
             if route.original_mm is not None:
                 summary += f"   |   Orthogonal: {route.original_mm:.2f} mm, vias: {route.original_vias}"
             self.status.set(summary)
-        draw_board(self.canvas, sheet, nets, self.ref.get(), route)
+        self.paint(sheet, route)
         if self.tabs.index("current") == 1:
             self.render()
         self.refresh_artwork()
@@ -337,7 +400,7 @@ class SheetBoard(ttk.Frame):
 
     def active_route(self):
         if self.editor.routed_sheet == self.editor.sheet:
-            return route_schematic(self.editor.sheet, self.editor.routing_options)
+            return self.editor.copper_route
         return None
 
     def render(self):
@@ -345,7 +408,7 @@ class SheetBoard(ttk.Frame):
             from matplotlib.figure import Figure
             from mpl_toolkits.mplot3d import Axes3D
             from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
-            fig = Figure(figsize=(6.5, 4.8), dpi=100, facecolor="#eef4f5")
+            fig = Figure(figsize=(6.5, 3.8), dpi=100, facecolor="#eef4f5")
             self.axes = fig.add_axes((0, 0, 1, 1), axes_class=Axes3D, facecolor="#eef4f5")
             self.axes.view_init(32, -55)
             bar = ttk.Frame(self.solid)
@@ -377,19 +440,15 @@ class SheetBoard(ttk.Frame):
         if self.drag:
             x, y, part = self.drag
             a, b = part.position_mm
-            self.x.set(str(round(a+(event.x-x)/SCALE, 1)))
-            self.y.set(str(round(b+(event.y-y)/SCALE, 1)))
+            self.x.set(str(round(a+(event.x-x)/(SCALE*self.zoom), 1)))
+            self.y.set(str(round(b+(event.y-y)/(SCALE*self.zoom), 1)))
             try:
                 draft = self.editor.sheet.place(part.ref, self.pose())
             except ValueError as exc:
                 self.status.set(self.reason(exc))
                 return
             self.status.set("Release to place   ·   Esc cancels")
-            try:
-                nets = draft.nets()
-            except ValueError:
-                nets = {}
-            draw_board(self.canvas, draft, nets, part.ref)
+            self.paint(draft)
 
     def release(self, event):
         if self.drag:

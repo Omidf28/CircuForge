@@ -12,7 +12,10 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-Start on [Home in the 0.5.19 preview](docs/DESKTOP.md#start-in-0519).
+Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.20 preview**,
+the [schematic, placement, 3D and Gerber views](docs/SCHEMATIC.md#one-editor-in-0520)
+share a window. Press **F8** for more space or **Ctrl+1** through
+**Ctrl+4** to switch views.
 Download the [راهنمای فارسی](docs/QUICKSTART_FA.html) and open it locally in a browser.
 Choose **Open filter designer** to find R and C, **Open schematic** for
 a custom circuit, or **Open reference board** for the fixed RC board.
@@ -27,7 +30,7 @@ Compare peak temperatures, copper length and via count before accepting a layout
 
 To compare [front and back PCB temperatures](docs/SCHEMATIC.md#routed-copper-in-0517),
 open the [overload example](examples/meter-overload.json) in **Schematic…**.
-Run **Autoroute** in **PCB / 3D…**, wait for the route, then run **Test → Meter**.
+Use **Board → Autoroute**, wait for the route, then run **Test circuit → Meter**.
 Under **Temperature and power limits…**, set ambient to 50 °C, click
 **Heating / 3D…** and enable **PCB heat spreading**. Choose **All copper**
 to include traces, pads, ground fill and plated holes where present.
@@ -77,7 +80,7 @@ includes adjustable DC bias for the diode and NPN. The new models support
 schematic simulation only.
 
 For resistor and capacitor drawings, choose
-**PCB / 3D… → Autoroute · 45°** to compare copper length and via count
+**Board → Autoroute · 45°** to compare copper length and via count
 against orthogonal routing. The compact two-stage example now uses
 82.18 mm of copper and no vias at the default settings.
 Enable **B.Cu GND plane** and **Stitch GND** to connect front ground

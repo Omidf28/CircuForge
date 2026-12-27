@@ -20,6 +20,8 @@ class SchematicEditor(ttk.Frame):
         super().__init__(window, padding=7)
         self.window = window
         self.board = None
+        self.on_board = False
+        self.tools_open = True
         self.placement_view = None
         self.placement_job = None
         self.routed_sheet = None
@@ -35,7 +37,7 @@ class SchematicEditor(ttk.Frame):
         self.value = tk.StringVar(self)
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
-        tools = ttk.Frame(self)
+        tools = self.tools = ttk.Frame(self)
         tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         for label, action in (
             ("New", lambda: self.replace(Schematic())),
@@ -53,6 +55,10 @@ class SchematicEditor(ttk.Frame):
         self.persian = tk.BooleanVar(self, persian)
         ttk.Checkbutton(tools, text="راهنمای فارسی", variable=self.persian,
                         command=self.update_tip).pack(side="right", padx=5)
+        self.fold = ttk.Button(tools, text="Hide tools   F8", command=self.toggle_tools)
+        self.fold.pack(side="right")
+        self.quick_board = ttk.Button(tools, text="Board", command=self.preview)
+        self.quick_board.pack(side="right", padx=5)
         self.canvas = tk.Canvas(self, width=COLS*W, height=ROWS*H, bg="#f4f8fa",
                                 highlightthickness=1, highlightbackground="#bfd1d9")
         self.canvas.grid(row=1, column=0, sticky="nsew")
@@ -116,8 +122,11 @@ class SchematicEditor(ttk.Frame):
         ttk.Label(pcb, text="BOARD LAYOUT", foreground=GREEN).pack(anchor="w")
         self.pcb_hint = ttk.Label(pcb, wraplength=210, justify="left")
         self.pcb_hint.pack(anchor="w", pady=8)
-        self.board_button = ttk.Button(pcb, text="PCB / 3D…", command=self.preview, style="Task.TButton")
+        self.board_button = ttk.Button(pcb, text="Place & route", command=lambda: self.preview(0),
+                                       style="Task.TButton")
         self.board_button.pack(fill="x")
+        self.view_3d = ttk.Button(pcb, text="View 3D assembly", command=lambda: self.preview(1))
+        self.view_3d.pack(fill="x", pady=4)
         ttk.Separator(pcb).pack(fill="x", pady=12)
         ttk.Label(pcb, text="EXPORT", foreground=GREEN).pack(anchor="w")
         ttk.Label(pcb, text="Save an editable board with the current placement and any routed copper.",
@@ -134,16 +143,57 @@ class SchematicEditor(ttk.Frame):
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
         self.listing.bind("<Delete>", lambda _: self.remove())
         ttk.Button(side, text="Delete selected", command=self.remove).pack(fill="x", pady=4)
-        tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white", width=1,
-                 wraplength=960, justify="left", padx=10, pady=6).grid(
-                     row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.status_bar = tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white",
+                                   width=1, wraplength=960, justify="left", padx=10, pady=6)
+        self.status_bar.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
         self.tip = ttk.Label(self, wraplength=940, padding=(6, 4), foreground=GREEN)
         self.tip.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         window.bind("<Control-f>", self.focus_search)
+        window.bind("<F8>", self.toggle_tools)
+        window.bind("<Control-Key-1>", lambda _: self.show_mode("Draw"))
+        if on_run is not None:
+            window.bind("<Control-Key-2>", lambda _: self.show_mode("Test"))
+        window.bind("<Control-Key-3>", lambda _: self.preview(0))
+        window.bind("<Control-Key-4>", lambda _: self.preview(1))
         self.refresh()
 
-    def show_mode(self, name):
+    def toggle_tools(self, _event=None):
+        if self.on_board:
+            self.board.toggle_tools()
+        else:
+            self.tools_open = not self.tools_open
+            self.layout_tools()
+        return "break"
+
+    def layout_tools(self):
+        self.canvas.grid(columnspan=1 if self.tools_open else 2)
+        if self.tools_open:
+            self.tabs.grid()
+        else:
+            self.canvas.focus_set()
+            self.tabs.grid_remove()
+        self.fold.configure(text="Hide tools   F8" if self.tools_open else "Show tools   F8")
+
+    def title(self):
+        page = "Board   ·   70 × 56 mm" if self.on_board else "Schematic"
+        self.window.title(f"CircuForge   /   {page}" + ("  *" if self.sheet != self.saved else ""))
+
+    def show_mode(self, name, *, reveal=True):
+        if self.on_board:
+            ref = self.board.ref.get()
+            self.board.drag = None
+            self.board.grid_remove()
+            self.on_board = False
+            if any(p.ref == ref for p in self.sheet.parts):
+                self.select(ref)
+            for widget in (self.tools, self.status_bar, self.tip):
+                widget.grid()
+            self.title()
+            self.canvas.focus_set()
+        if reveal:
+            self.tools_open = True
+        self.layout_tools()
         self.tabs.select(self.panels[name])
         self.update_tip()
 
@@ -181,12 +231,16 @@ class SchematicEditor(ttk.Frame):
         self.listing.delete(0, "end")
         for a, b in self.sheet.wires:
             self.listing.insert("end", f"  {a}  —  {b}")
-        self.window.title("CircuForge   /   Schematic" + ("  *" if self.sheet != self.saved else ""))
+        self.title()
         self.bias.current((self.sheet.bias_mv or 0) // 100)
         self.bias.configure(state="readonly" if self.sheet.bias_mv is not None else "disabled")
-        for button in (self.export_button, self.board_button):
+        for button in (self.export_button, self.board_button, self.view_3d, self.quick_board):
             button.configure(state="normal" if self.sheet.supports_pcb else "disabled")
         self.select(selected)
+        self.refresh_route()
+
+    def refresh_route(self):
+        """A background route must not replace a pending value in the editor."""
         if self.routed_sheet != self.sheet:
             self.routed_sheet = None
             self.copper_route = None
@@ -199,7 +253,12 @@ class SchematicEditor(ttk.Frame):
             hint = "Place parts and run Autoroute for copper. Enable B.Cu GND plane to add a rear ground fill."
         self.pcb_hint.configure(text=hint)
         if self.board is not None and self.board.winfo_exists():
-            self.board.refresh()
+            if not self.sheet.parts or not self.sheet.supports_pcb:
+                self.close_board()
+            elif self.on_board:
+                self.board.refresh()
+            elif self.board.job_sheet is not self.sheet:
+                self.board.job_sheet = None
         try:
             count = len(set(self.sheet.nets().values()))
             if any(p.ref == "P1" for p in self.sheet.parts):
@@ -239,7 +298,10 @@ class SchematicEditor(ttk.Frame):
             self.select(self.sheet.wires[indices[0]])
 
     def cancel(self):
-        self.refresh()
+        if self.on_board:
+            self.board.refresh()
+        else:
+            self.refresh()
 
     def arm(self, kind):
         self.select(None)
@@ -391,7 +453,18 @@ class SchematicEditor(ttk.Frame):
         except (tk.TclError, OSError, ValueError, ImportError) as exc:
             self.notice.set(f"Saved in {event.output.name}. Plot failed — {str(exc)[:56]}")
 
-    def preview(self):
+    def close_board(self):
+        if self.on_board:
+            self.show_mode("Draw")
+        if self.board is not None:
+            self.board.destroy()
+            self.board = None
+
+    def preview(self, page=None):
+        if self.on_board:
+            if page is not None:
+                self.board.tabs.select(page)
+            return
         if not self.sheet.supports_pcb:
             self.notice.set(self.sheet.placement_errors()[0])
             return
@@ -400,10 +473,25 @@ class SchematicEditor(ttk.Frame):
         except ValueError as exc:
             self.notice.set(str(exc))
             return
-        if self.board is not None and self.board.winfo_exists():
-            self.board.window.lift()
+        selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
+        if selected and self.value.get().strip() != selected.value:
+            self.show_mode("Draw")
+            self.notice.set("Apply the edited value before opening the board.")
             return
-        self.board = SheetBoard(tk.Toplevel(self.window), self)
+        if self.board is None:
+            self.board = SheetBoard(self)
+        if selected:
+            self.board.ref.set(selected.ref)
+        self.pending = self.tool = self.drag = None
+        for widget in (self.tools, self.canvas, self.tabs, self.status_bar, self.tip):
+            widget.grid_remove()
+        self.on_board = True
+        self.board.grid(row=0, column=0, rowspan=5, columnspan=2, sticky="nsew")
+        if page is not None:
+            self.board.tabs.select(page)
+        self.board.refresh()
+        self.board.tabs.focus_set()
+        self.title()
 
     def draw(self):
         draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool)
@@ -414,6 +502,7 @@ class SchematicEditor(ttk.Frame):
 
     def replace(self, sheet):
         if self.confirm_leave():
+            self.close_board()
             self.query.set("")
             self.sheet = self.saved = sheet
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
@@ -450,7 +539,7 @@ class SchematicEditor(ttk.Frame):
                 if issues := self.sheet.placement_errors():
                     raise ValueError(issues[0])
             suffix = ".kicad_pcb" if pcb else ".json"
-            path = filedialog.asksaveasfilename(parent=board.window if board else self.window, defaultextension=suffix,
+            path = filedialog.asksaveasfilename(parent=self.window, defaultextension=suffix,
                 title="Choose a new filename", filetypes=[("KiCad board" if pcb else "Schematic", "*"+suffix)])
             if path:
                 if pcb:

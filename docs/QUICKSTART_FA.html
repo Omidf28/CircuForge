@@ -22,7 +22,7 @@ aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
 @media(max-width:520px){header b{float:none;display:block}main{padding:.7rem}}
 @media print{details{break-inside:avoid}details>*{display:block}}
 </style>
-<header><div><b dir="ltr">CircuForge · 0.5.19</b><h1>از کجا شروع کنم؟</h1></div></header>
+<header><div><b dir="ltr">CircuForge · 0.5.20</b><h1>از کجا شروع کنم؟</h1></div></header>
 <main>
 <p>در صفحهٔ اصلی، «راهنمای فارسی» را فعال کن. با انتخاب هر عنوان زیر، مراحل کار را می‌بینی. نام دکمه‌ها به همان شکل داخل برنامه آمده است.</p>
 <details open>
@@ -47,9 +47,9 @@ aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
 <details>
 <summary>می‌خواهم برد بسازم و چیدمان را با دما بهینه کنم</summary>
 <ol>
-<li>از صفحهٔ اصلی <bdi>Overload / PCB heat map</bdi> را انتخاب کن. در زبانهٔ <bdi>PCB / 3D</bdi> روی دکمهٔ هم‌نامش بزن.</li>
+<li>از صفحهٔ اصلی <bdi>Overload / PCB heat map</bdi> را انتخاب کن. در زبانهٔ <bdi>PCB / 3D</bdi> روی <bdi>Place &amp; route</bdi> بزن.</li>
 <li>گزینه‌های <bdi>B.Cu GND plane</bdi> و <bdi>Stitch GND</bdi> را فعال کن. مقدار جریان را برای تعیین پهنای مسیر روی ۵۰۰ میلی‌آمپر بگذار. <bdi>Autoroute</bdi> را بزن و صبر کن تا <bdi>Routed</bdi> دیده شود.</li>
-<li>در ویرایشگر به <bdi>Test</bdi> برگرد و <bdi>Meter / Power &amp; heat</bdi> را بزن. از <bdi>Temperature and power limits…</bdi> دمای محیط را روی ۵۰ درجه بگذار.</li>
+<li>از بالای برد <bdi>Test circuit</bdi> را بزن و <bdi>Meter / Power &amp; heat</bdi> را انتخاب کن. از <bdi>Temperature and power limits…</bdi> دمای محیط را روی ۵۰ درجه بگذار.</li>
 <li>در <bdi>Heating / 3D…</bdi> گزینهٔ <bdi>PCB heat spreading</bdi> را فعال کن و مدل <bdi>All copper</bdi> را انتخاب کن. اگر مدل غیرفعال است، بعد از تکمیل مسیرکشی یک اندازه‌گیری تازه بگیر.</li>
 <li><bdi>Optimize placement…</bdi> را بزن. قطعاتی را که باید ثابت بمانند انتخاب کن و جست‌وجو را اجرا کن. با <bdi>Show proposal</bdi> دو حالت را مقایسه کن. بعد از اعمال پیشنهاد، برای دیدن دمای جدید دوباره اندازه‌گیری کن.</li>
 </ol>
@@ -58,6 +58,17 @@ aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
 <details>
 <summary>می‌خواهم فرکانس قطع فیلتر را تعیین کنم</summary>
 <p><bdi>Open filter designer</bdi> را بزن. نوع فیلتر و فرکانس قطع را انتخاب کن و <bdi>Run measured design</bdi> را بزن. با <bdi>Home</bdi> به صفحهٔ شروع برگرد. تا وقتی برنامه باز است، با <bdi>Return to filter</bdi> همان نتیجه را می‌بینی.</p>
+</details>
+<details>
+<summary>چطور فضای کار را بیشتر کنم؟</summary>
+<p>در ویرایشگر شماتیک یا برد، با <kbd>F8</kbd> ابزارها را پنهان کن و با همان کلید برگردان. در نمای فایل‌های ساخت، ابزارهای جای‌گذاری خودکار کنار می‌روند.</p>
+<ul>
+<li><kbd>Ctrl + 1</kbd> رسم مدار و انتخاب قطعات</li>
+<li><kbd>Ctrl + 2</kbd> آزمایش و اندازه‌گیری</li>
+<li><kbd>Ctrl + 3</kbd> جای‌گذاری و مسیرکشی برد</li>
+<li><kbd>Ctrl + 4</kbd> نمایش سه‌بعدی همان برد</li>
+</ul>
+<p>دکمهٔ <bdi>Board</bdi> آخرین نمای برد را باز می‌کند. با <bdi>← Schematic</bdi> به همان قطعه در شماتیک برگرد. تغییر نما مسیرها را حفظ می‌کند، ولی جابه‌جایی قطعه مسیرها را پاک می‌کند.</p>
 </details>
 <p><bdi>Open reference board</bdi> برای تمرین با یک برد ثابت است. برای بردِ مدار خودت از زبانهٔ <bdi>PCB / 3D</bdi> در ویرایشگر شماتیک استفاده کن.</p>
 </main>

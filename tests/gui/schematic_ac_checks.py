@@ -732,3 +732,52 @@ def test_editor_search_and_mode_changes_preserve_drawings(desktop):
     assert "footprints" in editor.tip.cget("text")
     assert editor.query.get() == ""
     assert editor.winfo_reqwidth() <= 1020
+
+
+def test_switch_views_without_windows_or_recomputing_copper(desktop, monkeypatch):
+    from circuforge.desktop import schematic_board
+
+    app, editor, windows = desktop
+    count = len(windows)
+    editor.select("R2")
+    editor.generator.settings["Sine"]["frequency_hz"].set("1720")
+    editor.fold.invoke()
+    assert not editor.tabs.winfo_manager()
+    editor.quick_board.invoke()
+    board = editor.board
+    assert editor.on_board and board.ref.get() == "R2"
+    assert not editor.canvas.winfo_manager()
+    board.current_ma.set("500")
+    board.ground_plane.set(True)
+    board.stitch_toggle.invoke()
+    board.auto.invoke()
+    deadline = time.monotonic()+20
+    while board.job is not None and time.monotonic() < deadline:
+        app.root.update()
+        time.sleep(.01)
+    copper = editor.copper_route
+    assert copper and copper.stitches > 0
+    monkeypatch.setattr(schematic_board, "route_schematic", lambda *_: pytest.fail("extra routing"))
+    editor.preview(1)
+    app.root.update()
+    board.view((90, -90))
+    board.fold.invoke()
+    assert not board.side.winfo_manager() and not board.routing_bar.winfo_manager()
+    board.back.invoke()
+    assert not editor.tabs.winfo_manager() and editor.canvas.winfo_manager()
+    assert editor.selected == "R2"
+    editor.quick_board.invoke()
+    app.root.update()
+    assert board is editor.board and board.active_route() is copper
+    assert board.axes.elev == 90 and board.tabs.select() == str(board.solid)
+    assert not board.side.winfo_manager()
+    board.test.invoke()
+    assert editor.tabs.select() == str(editor.panels["Test"])
+    assert editor.generator.snapshot().frequency_hz == 1720
+    editor.show_mode("PCB")
+    editor.board_button.invoke()
+    assert editor.on_board and board.tabs.index("current") == 0
+    assert board.current_ma.get() == "500" and board.stitch.get()
+    editor.focus_search(None)
+    assert not editor.on_board and editor.tabs.select() == str(editor.panels["Draw"])
+    assert len(windows) == count
