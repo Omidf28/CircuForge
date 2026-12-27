@@ -3064,6 +3064,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 473fd31 passed 635 selected unit/integration and 129 withdrawn widget tests. Two real ngspice sweeps returned 595.6198656523627 and 1697.6499005837932 Hz. Installation and upgrade from 0.5.23 passed. See planning/HANDOFF.md.
 
+#### P8-C88 · Codex · Arrange schematic wires and edit named network paths
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Group orthogonal branches by network, mark junctions, support dragging to row boundaries and persist display labels and manual paths.
+
+**Deliverable:** 0.5.25 Windows preview, named 32-part example and bilingual usage guide.
+
+**Acceptance:** Check path endpoints and overlaps, junctions versus crossings, drag and undo, label validation, saved drawings, AC equality, installation and upgrade.
+
+**Depends on:** P8-C87
+
+**Evidence:** 336a3c0 passed 766 selected checks. Two added geometry regressions passed on the 32-part examples. Both 1201-point ngspice transfers were identical. Local install and upgrade from 0.5.24 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

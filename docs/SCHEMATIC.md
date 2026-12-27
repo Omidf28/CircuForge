@@ -6,6 +6,31 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Wire layout in 0.5.25
+
+Open the [named 32-part circuit](../examples/named-parallel-32.json).
+Press **F** on the drawing to see the whole circuit. The three labels
+identify the input, filtered output and return. The return to C15
+uses a manually positioned row channel.
+
+* New wires automatically follow orthogonal paths in the cell gutters.
+  Branches of a network can share a trunk. A filled dot marks a branch.
+  Crossing lines alone never join networks. Colours repeat for larger designs.
+* Select a wire or select its pin pair in **Connections** to bring it
+  forward. Drag the line up or down to move its horizontal section to
+  a row boundary. Release to commit. Undo restores the previous path.
+* Press **N** or choose **Edit → Name network** to set a display name.
+  Use up to 16 letters, digits, underscores or hyphens, starting with a
+  letter or underscore. Leave it empty to clear. Names must be unique.
+  A name follows its anchor wire and is removed if that wire is deleted.
+* **W** or **Edit → Arrange wires** restores automatic paths for all
+  wires while keeping labels. Save as a new JSON file for 0.5.25 or later.
+
+These controls change the schematic drawing only. Simulator node names,
+meter pin pairs and PCB copper retain their electrical identities.
+The automatic layout is a row-based heuristic. Dense or rotated designs
+can still have crossings and overlapping paths.
+
 ## Expanded sheet in 0.5.24
 
 Click the drawing and press **F**, or choose **Edit → Full sheet**, to

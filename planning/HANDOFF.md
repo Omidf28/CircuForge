@@ -1,5 +1,59 @@
 # CircuForge — portable handoff
 
+## P8-C88 Schematic wire layout — 2026-12-28
+
+[Controls and limits](../docs/SCHEMATIC.md#wire-layout-in-0525) in
+336a3c0. The editor groups wire branches by electrical connectivity,
+marks junctions and supports vertical dragging of horizontal runs to
+row boundaries. N sets a display label anchored to the selected wire.
+W clears manual channels while preserving labels. Neither command changes
+the simulator netlist or routes PCB copper. The meter keeps its existing
+pin-pair view. The row heuristic can still have overlaps on other sheets.
+
+On the [named example](../examples/named-parallel-32.json) the drawing
+contained 62 wires, three labels and 58 junction markers. The RETURN
+branch to C15 uses channel 6. A separate withdrawn run compared the two
+32-part examples with ngspice 47. Netlists were identical and all 1201
+complex samples matched exactly, with a 1697.6499005837932 Hz crossing
+for each. JSON reload matched the measured drawing. The local PNG was
+rendered from canvas coordinates, not captured from a visible window.
+
+636 selected unit/integration and 130 withdrawn widget tests passed
+(108 editor/board/scope, 18 main window, four layout). Four mapped
+layout cases were excluded. Two additional geometry tests verified
+orthogonal endpoints and no shared centreline segments between distinct
+nets at base cell size on both examples. The focused three-case run
+included one repeat of the drag and undo test. The temporary pytest
+installation was incomplete by then, so pytest 9.2.0 was restored in a
+separate test-only directory and prepended to PYTHONPATH.
+
+Use PYTHONPATH=src and CIRCUFORGE_NGSPICE pointing at ngspice 47.
+Temporary paths are abbreviated below.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_checks.py -k "parallel_branches or parallel_wire" --tb=short
+python scripts/build_standalone.py --output rc29 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc29/CircuForge-0.5.25-x64-preview-Setup.exe --version 0.5.25 --previous rc28/CircuForge-0.5.24-x64-preview-Setup.exe --previous-version 0.5.24
+python planning/render_plan.py --output-dir rendered29
+```
+
+Local installer SHA-256 verified against the sidecar and receipt:
+`3319dbc5532276358f0973d7015f0b12f184202373ffb6f28bb5d82d0c1be103`.
+The bundled reference circuit measured 1591.4877459159616 Hz on fresh
+install, reinstall and upgrade. Upgrade preserved the layout and both
+uninstall checks passed. The source digest matched. All four outputs
+matched the validated 205-task roadmap after line ending normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52177045738)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52177045764)
+passed on 336a3c0. CI preserved the layout during the upgrade from 0.5.0.
+The CI receipt matched local checks excluding binary hash and upgrade
+origin, allowing numeric differences of 1e-11 relative or 1e-15 absolute.
+
 ## P8-C87 Full sheet and live connection checks — 2026-12-27
 
 [Controls, limits and examples](../docs/SCHEMATIC.md#expanded-sheet-in-0524)

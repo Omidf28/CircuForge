@@ -386,6 +386,29 @@ def test_magnetic_guard_and_unwired_pin(editor):
     assert editor.sheet.placement_errors() == ()
 
 
+@pytest.mark.parametrize("example", ["parallel-32", "named-parallel-32"])
+def test_parallel_branches_have_separate_tracks(editor, example):
+    """At base cell size, distinct nets may cross but never share a centreline."""
+    from circuforge.desktop.schematic_canvas import draw_schematic
+
+    sheet = Schematic.load(Path(__file__).parents[2] / f"examples/{example}.json")
+    nets = sheet.nets()
+    canvas = editor.canvas
+    pins = draw_schematic(canvas, sheet, editing=True)
+    tracks = {}
+    for i, (a, b) in enumerate(sheet.wires):
+        xy = canvas.coords(f"wire:{i}")
+        assert all(n.is_integer() for n in xy)
+        points = [(int(x), int(y)) for x, y in zip(xy[::2], xy[1::2])]
+        assert points[0] == pins[a] and points[-1] == pins[b]
+        for (x, y), (u, v) in zip(points, points[1:]):
+            assert x == u or y == v
+            for col in range(min(x, u), max(x, u)):
+                assert tracks.setdefault(("h", col, y), nets[a]) == nets[a]
+            for row in range(min(y, v), max(y, v)):
+                assert tracks.setdefault(("v", x, row), nets[a]) == nets[a]
+
+
 def test_parallel_wire_layout(editor, monkeypatch, tmp_path):
     from circuforge.desktop import drawing_tools
     from circuforge.desktop.wire_layout import junctions
