@@ -28,6 +28,7 @@ class SchematicEditor(ttk.Frame):
     def __init__(self, window, on_run=None, *, persian=False, theme=None):
         super().__init__(window, padding=7)
         self.session = None
+        self.measurements = {}
         self.save_error = False
         self.theme = theme
         self.window = window
@@ -646,6 +647,7 @@ class SchematicEditor(ttk.Frame):
         if self.sheet != event.measurement.sheet:
             self.notice.set("Schematic changed during simulation. Run again to see the current response.")
             return
+        self.measurements[mode] = event.measurement
         from circuforge.desktop.schematic_plot import show_measurement
         from circuforge.desktop.scope import show_scope
         label = mode + " captured" if self.run_drive else "AC verified"
@@ -730,6 +732,8 @@ class SchematicEditor(ttk.Frame):
             self.clear_search()
             self.view.reset()
             self.sheet = self.saved = sheet
+            self.measurements.clear()
+            self.routing_options = RoutingOptions()
             if self.session:
                 self.session = ProjectSession(self.session.store, sheet, name)
                 self.save_error = False
@@ -746,8 +750,12 @@ class SchematicEditor(ttk.Frame):
                 self.record("Opened")
 
     def open(self):
-        path = filedialog.askopenfilename(parent=self.window, filetypes=[("Schematic JSON", "*.json")])
+        path = filedialog.askopenfilename(parent=self.window, filetypes=[
+            ("Drawings and projects", "*.json *.cforge"), ("CircuForge project", "*.cforge")])
         if path:
+            if Path(path).suffix.lower() == ".cforge" and hasattr(self, "open_portable"):
+                self.open_portable(Path(path), self.notice.set)
+                return
             try:
                 self.replace(Schematic.load(Path(path)), Path(path).stem)
             except (ValueError, OSError) as exc:

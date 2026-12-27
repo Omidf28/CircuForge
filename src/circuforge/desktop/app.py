@@ -1635,6 +1635,18 @@ class DesktopApp:
         from circuforge.desktop.project_browser import ProjectBrowser
         return ProjectBrowser(tk.Toplevel(self.root), self)
 
+    def open_portable(self, path, report):
+        from circuforge.portable import load_project
+        from circuforge.desktop.portable_files import restore
+        try:
+            project = load_project(path)
+        except (OSError, ValueError, RuntimeError, ArithmeticError, KeyError, TypeError) as exc:
+            report("Cannot open project. " + str(exc).splitlines()[0][:100])
+            return False
+        editor = self.open_schematic()
+        restore(editor, project, path.stem)
+        return True
+
     def open_schematic(self, example=None, mode="Draw", *, revision=None, drawing=None):
         from circuforge.desktop.project_store import ProjectSession
         from circuforge.desktop.schematic_editor import build_schematic_editor
@@ -1651,10 +1663,14 @@ class DesktopApp:
         editor.view.menu.insert_command(1, label="Save project version…", accelerator="Ctrl+S",
                                         command=editor.checkpoint)
         editor.view.menu.insert_separator(2)
+        from circuforge.desktop import portable_files
+        editor.open_portable = self.open_portable
+        portable_files.setup(editor, self)
         editor.title()
         if example:
             editor.examples.invoke(example)
             editor.show_mode(mode)
+        return editor
 
     def _run_schematic(self, editor):
         if not self.output_root.get().strip():

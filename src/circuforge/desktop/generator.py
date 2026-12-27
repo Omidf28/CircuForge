@@ -53,8 +53,8 @@ class GeneratorBar(ttk.Frame):
         for key, variable in self.settings[kind].items():
             variable.set(f"{getattr(preset, key):g}")
 
-    def snapshot(self) -> Generator:
-        kind = self.drive.get()
+    def snapshot(self, kind=None) -> Generator:
+        kind = kind or self.drive.get()
         values = {}
         for key, variable in self.settings[kind].items():
             try:

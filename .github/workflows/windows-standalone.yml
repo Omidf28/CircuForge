@@ -20,6 +20,8 @@ on:
       - tests/gui/scope_checks.py
       - tests/gui/schematic_ac_checks.py
       - examples/passive-ladder.json
+      - examples/portable-ladder.cforge
+      - tests/unit/test_portable.py
       - pyproject.toml
       - src/circuforge/**
 
@@ -50,6 +52,8 @@ jobs:
           ./.venv/Scripts/python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4 pytest
           ./.venv/Scripts/python -m pip check
           ./.venv/Scripts/python -m pytest -q tests/unit/test_standalone.py tests/unit/test_fabrication.py tests/unit/test_cam_review.py
+      - name: Open the laptop export on Windows before installing ngspice
+        run: ./.venv/Scripts/python -m pytest -v tests/unit/test_portable.py
       - name: Fetch pinned build inputs
         run: |
           $ErrorActionPreference = 'Stop'

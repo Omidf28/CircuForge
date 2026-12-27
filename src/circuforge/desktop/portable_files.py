@@ -1,0 +1,116 @@
+"""Portable file commands for a schematic editor."""
+from dataclasses import replace
+from pathlib import Path
+import tempfile
+import tkinter as tk
+from tkinter import filedialog
+
+import numpy as np
+
+from circuforge.domain.generator import WAVEFORMS
+from circuforge.portable import Project, save_project
+from circuforge.evaluation.records import write_response_csv
+
+
+def matching_results(editor):
+    """Placement, symbol orientation and display labels do not alter the netlist."""
+    def circuit(sheet):
+        return sheet.bias_mv, sheet.wires, tuple((p.ref, p.value) for p in sheet.parts)
+
+    return {key: replace(item, sheet=editor.sheet) for key, item in editor.measurements.items()
+            if circuit(item.sheet) == circuit(editor.sheet)}
+
+
+def setup(editor, app):
+    menu = editor.view.menu
+    menu.insert_command(2, label="Save portable project…", accelerator="Ctrl+Shift+S",
+                        command=lambda: export(editor))
+    editor.window.bind("<Control-Shift-S>", lambda _: export(editor))
+    results = tk.Menu(menu, tearoff=False)
+    menu.insert_cascade(3, label="Saved results", menu=results)
+
+    def rebuild():
+        results.delete(0, "end")
+        for mode in matching_results(editor):
+            results.add_command(label=mode, command=lambda m=mode: show(editor, app, m))
+        if results.index("end") is None:
+            results.add_command(label="No results for this drawing", state="disabled")
+
+    results.configure(postcommand=rebuild)
+
+
+def snapshot(editor):
+    if editor.has_pending_value():
+        raise ValueError("Apply the edited component value first.")
+    if editor.board and (editor.board.job is not None or not editor.board.options_valid):
+        raise ValueError("Finish routing and check the routing settings first.")
+    if editor.simulate_button.instate(["disabled"]) and editor.on_run:
+        raise ValueError("Wait for the measurement to finish.")
+    bar = editor.generator
+    data = matching_results(editor)
+    return Project(editor.sheet, editor.routing_options,
+                   editor.copper_route if editor.routed_sheet == editor.sheet else None,
+                   bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data)
+
+
+def export(editor):
+    try:
+        project = snapshot(editor)
+        path = filedialog.asksaveasfilename(parent=editor.window, defaultextension=".cforge",
+                                            filetypes=[("CircuForge project", "*.cforge")])
+        if path:
+            save_project(project, Path(path))
+            editor.notice.set(f"Saved {Path(path).name}   ·   {len(project.results)} measurements")
+    except (ValueError, OSError) as exc:
+        editor.notice.set("Cannot save project. " + str(exc).splitlines()[0][:100])
+
+
+def restore(editor, project, name):
+    editor.replace(project.sheet, name)
+    editor.routing_options = project.options
+    editor.copper_route = project.copper
+    editor.routed_sheet = project.sheet if project.copper else None
+    for setting in project.settings:
+        for key, variable in editor.generator.settings[setting.waveform].items():
+            variable.set(str(getattr(setting, key)))
+    editor.generator.select(project.active)
+    editor.measurements = dict(project.results)
+    editor.refresh()
+    editor.notice.set(f"Opened {name}   ·   Edit → Saved results ({len(project.results)})")
+
+
+def show(editor, app, mode):
+    from circuforge.desktop.app import _open_path
+    from circuforge.desktop.meter import MeterView
+    from circuforge.desktop.schematic_plot import show_measurement
+    from circuforge.desktop.scope import show_scope
+
+    item = matching_results(editor).get(mode)
+    if item is None:
+        editor.notice.set("Drawing changed. Run the measurement again.")
+        return
+    try:
+        root = app.output_root.get().strip()
+        if not root:
+            raise ValueError("Choose a results directory first")
+        Path(root).mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="saved-" + mode + "-", dir=root))
+        item.sheet.save(folder / "schematic.json")
+        if mode == "AC":
+            r = item.response
+            with (folder / "response.csv").open("w", newline="", encoding="utf-8") as stream:
+                write_response_csv(stream, zip(r.frequency_hz, r.transfer.real, r.transfer.imag,
+                                               r.gain_db, r.phase_deg))
+            show_measurement(editor.window, item, folder, _open_path)
+        elif mode == "Transient":
+            np.savetxt(folder / "waveform.csv", np.column_stack((item.time_s, item.vin, item.vout)),
+                       delimiter=",", header="time_s,vin_v,vout_v", comments="")
+            item.spectrum.save(folder / "spectrum.csv")
+            show_scope(editor.window, item, folder, _open_path)
+        else:
+            item.save(folder, "Saved .cforge measurement")
+            MeterView(tk.Toplevel(editor.window), item, folder, _open_path,
+                      route=editor.copper_route, editor=editor, routing_options=editor.routing_options)
+        editor.notice.set(f"Saved {mode} measurement   ·   No new simulation")
+    except (OSError, ValueError, tk.TclError) as exc:
+        editor.notice.set(str(exc).splitlines()[0][:120])

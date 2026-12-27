@@ -1,7 +1,7 @@
 """Browse recent projects and inspect a validated revision before reopening it."""
 import sqlite3
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from circuforge.desktop.schematic_canvas import draw_schematic
 
@@ -32,9 +32,17 @@ class ProjectBrowser(ttk.Frame):
         ttk.Button(self, text="Refresh", command=self.reload).grid(row=4, column=0, sticky="ew")
         self.open_button = ttk.Button(self, text="Open version", command=self.open)
         self.open_button.grid(row=5, column=1, sticky="e")
+        ttk.Button(self, text="Open .cforge…", command=self.import_file).grid(row=5, column=0, sticky="ew")
         self.history.bind("<Double-Button-1>", self.open)
         app.theme.apply(self)
         self.reload()
+
+    def import_file(self):
+        from pathlib import Path
+        path = filedialog.askopenfilename(parent=self.winfo_toplevel(),
+                                          filetypes=[("CircuForge project", "*.cforge")])
+        if path and self.app.open_portable(Path(path), lambda msg: self.status.configure(text=msg)):
+            self.winfo_toplevel().destroy()
 
     def listbox(self, row, callback):
         box = ttk.Frame(self)

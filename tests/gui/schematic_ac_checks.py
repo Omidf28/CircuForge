@@ -137,6 +137,37 @@ def test_project_write_failure_preserves_edit(desktop, monkeypatch):
     assert "Autosave failed" in editor.window.title()
 
 
+def test_portable_project_views(desktop, tmp_path, monkeypatch):
+    from pathlib import Path
+    from circuforge.desktop import portable_files
+    from circuforge.portable import load_project
+
+    app, original, windows = desktop
+    source = Path(__file__).parents[2] / "examples/portable-ladder.cforge"
+    assert app.open_portable(source, pytest.fail)
+    editor = app._board_editors[-1]
+    assert editor is not original and editor.generator.snapshot().duty_percent == 35
+    assert editor.copper_route and editor.routed_sheet == editor.sheet
+    for mode in ("AC", "Transient", "Meter"):
+        portable_files.show(editor, app, mode)
+        assert "No new simulation" in editor.notice.get()
+        assert not app.controller.busy
+    editor.preview(0)
+    assert editor.board.canvas.find_withtag("track")
+    editor.board.back.invoke()
+    destination = tmp_path / "repacked.cforge"
+    monkeypatch.setattr(portable_files.filedialog, "asksaveasfilename", lambda **kw: str(destination))
+    portable_files.export(editor)
+    assert load_project(destination).copper == editor.copper_route
+    assert len(load_project(destination).results) == 3
+    editor.select("R1")
+    editor.view.rotate()
+    assert len(portable_files.snapshot(editor).results) == 3
+    editor.change(editor.sheet.edit, "R2", value="2k")
+    assert portable_files.snapshot(editor).results == {}
+    assert portable_files.snapshot(editor).copper is None
+
+
 def test_schematic_button_and_snapshot(desktop, tmp_path):
     app, editor, windows = desktop
     try:
