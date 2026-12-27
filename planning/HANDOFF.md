@@ -1,5 +1,76 @@
 # CircuForge — portable handoff
 
+## P8-C79 Heat spreading through the PCB — 2026-12-27
+
+[PCB heat spreading](../docs/SCHEMATIC.md#pcb-heat-spreading-in-0516)
+in d738bb0 is an optional comparison against the P8-C78 independent
+component model. The solver uses 180 finite volumes and a node per
+modeled package. The linear system C dT/dt + G T = P uses temperatures
+relative to ambient. Symmetric capacity scaling and eigendecomposition
+give the step and cooldown responses without an explicit time step.
+The fraction assigned to the plate redirects part of the package's
+conductance to adjacent cell centres. No extra conductance is added
+to the package. A zero share recovers the independent response.
+
+The overload comparison used separate ngspice 47 runs with 1 kHz,
+5 V peak, four cycles and both resistors at 10 Ω. Power was identical
+at 312.491775 mW per resistor. Both used ambient 50 °C, θ 200 °C/W,
+τ 20 s, 60 s on and 60 s off. The illustrated 70 × 56 × 1.6 mm uniform
+plate used 5 W/(m·K), 1.5 MJ/(m³·K), 10 W/(m²·K) per face and a 75%
+board path. R1 was at (21, 7) mm. R2 moved from (49, 7) to (35, 7) mm.
+
+| Separation | R1 reaches 100 °C | R1 at 60 s | PCB max at 60 s | PCB max at 120 s |
+| --- | ---: | ---: | ---: | ---: |
+| 28 mm | 28.2250 s | 116.5400 °C | 62.6025 °C | 53.8420 °C |
+| 14 mm | 28.1036 s | 117.2025 °C | 64.0012 °C | 54.7040 °C |
+
+Board peaks lagged switch-off. The largest exported cell temperatures
+were 62.63088 °C at 60.6 s and 64.04525 °C at 60.8 s respectively.
+A bounded scalar maximization over the 60 s cooldown located the
+corresponding maxima at 60.5743 s and 60.7427 s.
+
+A direct finite-volume stencil integrated with DOP853 reproduced
+all 182 temperatures over the 601 sample times to 2e-7 °C absolute
+tolerance. Integrated heat rejected to air plus stored energy agreed
+with input energy to 1e-8 J. A synthetic unpowered neighbour at (35, 7)
+mm first reached 51 °C during cooldown. The crossing search refines
+sampled brackets, so short excursions between checks can be missed.
+A separate sweep used all 81 combinations of conductivity (0.05, 5, 400),
+capacity (0.1, 1.5, 10), air transfer (0.1, 10, 500) and contact share
+(0, 75, 100). It checked finite values, monotone heating, symmetry and
+agreement between sampled and point evaluations.
+
+The local PCB-heat-examples.zip contains both captures, isolated traces
+and coupled archives, plus a 61-frame playback and still. Archive checks
+verified both drawings and all 601 × 184 entries by shape and temperature
+readback. These uniform plate estimates omit copper geometry, vias and
+thermal feedback to the electrical model. They are uncalibrated.
+
+Automatic checks passed 623 unit/integration tests and 88 withdrawn
+widget tests without skips. The board was rendered offscreen. No native
+visual review was performed. Commands below use PYTHONPATH=src and
+CIRCUFORGE_NGSPICE pointing to ngspice 47. Local input paths are shortened.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/build_standalone.py --output rc20 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc20/CircuForge-0.5.16-x64-preview-Setup.exe --version 0.5.16 --previous previous/CircuForge-0.5.15-x64-preview-Setup.exe --previous-version 0.5.15
+python planning/render_plan.py --output-dir rendered20
+```
+
+Fresh install, reinstall, upgrade and uninstall passed locally. The
+saved layout survived and the frozen source digest matched. The
+unsigned local preview SHA-256 was
+`6c8901bf23914131102ff07aaea084563f1d6cab1652686473e5d5e75c7d4ed4`.
+No installer was published.
+
+The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52076255666)
+and [Windows standalone checks](https://github.com/Omidf28/CircuForge/actions/runs/52076255600)
+passed for d738bb0. CI upgraded from 0.5.0, compared with 0.5.15 locally.
+The CI digest matched its own receipt. Both installers rendered 180
+cells. Coupled results agreed within 2 × 10⁻¹² °C and 1 × 10⁻¹² s.
+
 ## P8-C78 Thermal transients and 3D temperature map — 2026-12-27
 
 [Heating / 3D](../docs/SCHEMATIC.md#heating-and-cooling-in-0515) in

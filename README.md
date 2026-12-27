@@ -12,9 +12,12 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-The 0.5.15 desktop adds [heating and cooling curves with a 3D temperature map](docs/SCHEMATIC.md#heating-and-cooling-in-0515).
-In **Temperature and power limits…**, set ambient to 50 °C and click
-**Heating / 3D…**. Scrub the time slider or play the two-minute cycle.
+The 0.5.16 desktop adds [heat spreading across the PCB](docs/SCHEMATIC.md#pcb-heat-spreading-in-0516).
+Open the [overload example](examples/meter-overload.json) in **Schematic…**
+and run **Meter**. Under **Temperature and power limits…**, set ambient to
+50 °C, click **Heating / 3D…** and enable **PCB heat spreading**. Scrub
+the time slider to see how heat travels between the resistors. Toggle it
+off to compare the same recording with independent component temperatures.
 
 For [resistance, temperature estimates and power alerts](docs/SCHEMATIC.md#resistance-and-power-limits-in-0514),
 try **Schematic… → Open…** with the [overload example](examples/meter-overload.json),

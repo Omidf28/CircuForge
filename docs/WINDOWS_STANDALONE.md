@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.15 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.16 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -26,7 +26,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.15-x64-preview-Setup.exe --version 0.5.15 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.16-x64-preview-Setup.exe --version 0.5.16 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +45,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.15 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.16 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and
@@ -63,7 +63,10 @@ resistor and a projection of 112.5 °C at 50 °C ambient. The checker
 requires both power and temperature alerts on both resistors.
 It also renders the thermal 3D assembly offscreen and checks the
 100 °C crossing, 60 s peak and temperature after a further 60 s of
-cooling for both resistors.
+cooling for both resistors. The coupled run checks 180 rendered board
+cells, a 62.60 °C board maximum at 60 s, a 53.84 °C maximum after cooling
+and the first crossing for both parts near 28.225 s. See
+[PCB heat spreading](SCHEMATIC.md#pcb-heat-spreading-in-0516).
 Fresh and upgraded measurements must agree.
 The pulse reference includes both finite edges. The checker also runs
 the triangle and sawtooth examples at 2.5 kHz with 2 V peak and a +1 V

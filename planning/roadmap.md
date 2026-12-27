@@ -2938,6 +2938,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** b8ce6bb passed 601 unit/integration and 87 withdrawn widget tests. With 50 °C ambient and 20 s time constants both resistors reached 100 °C at 32.191 s, peaked at 109.387 °C and cooled to 52.957 °C. See planning/HANDOFF.md.
 
+#### P8-C79 · Codex · Couple component temperatures through a uniform PCB heat-spreading model
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Distribute heat through the captured placement, display separate board and part temperatures and check for delayed threshold crossings.
+
+**Deliverable:** Optional 15 × 12 PCB field, material controls, hotspot trace and thermal archive in the 0.5.16 Windows preview.
+
+**Acceptance:** Verify cell and component histories against independent integration, energy balance, decoupling, a placement comparison, UI and installed examples.
+
+**Depends on:** P8-C78
+
+**Evidence:** d738bb0 passed 623 unit/integration and 88 withdrawn widget tests. Peak board cell at 60 s was 62.602 °C for 28 mm spacing and 64.001 °C at 14 mm. The installed overload and upgrade checks passed locally. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

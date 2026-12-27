@@ -6,6 +6,79 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## PCB heat spreading in 0.5.16
+
+Open the [overload example](../examples/meter-overload.json) and run
+**Meter** with the default sine. Set ambient to 50 °C in **Temperature
+and power limits…**, choose **Heating / 3D…**, then turn on **PCB heat
+spreading**. This option is available for valid passive PCB placements.
+Changing the layout requires a new meter capture. Toggle the option off
+to return to independent temperatures without another electrical run.
+
+**Power off** jumps to the instant the applied loss stops. Use **Play**
+or the slider to follow the hottest cell and its centre coordinates.
+The dashed curve tracks the maximum across the whole board, which can
+move between cells. The two legends have different ranges. Use their
+numbers to compare board and component temperatures. A neighbouring
+device can continue heating after power-off. The display reports the
+first detected crossing of each part's temperature limit. It checks
+the export grid and extra logarithmically spaced cooldown samples, then
+refines each bracket. A very short excursion between samples can be missed.
+
+### Comparing the same 10 Ω pair
+
+The following estimates use the sample properties below, θ = 200 °C/W,
+τ = 20 s and 312.492 mW per part. The two resistors start 28 mm apart.
+For the last row R2 moves to (35, 7) mm while R1 stays at (21, 7) mm.
+
+| Model | First 100 °C | R1 at 60 s | Hottest PCB cell at 60 s | Hottest PCB cell at 120 s |
+| --- | ---: | ---: | ---: | ---: |
+| Independent | 32.19 s | 109.39 °C | — | — |
+| PCB, 28 mm spacing | 28.23 s | 116.54 °C | 62.60 °C | 53.84 °C |
+| PCB, 14 mm spacing | 28.10 s | 117.20 °C | 64.00 °C | 54.70 °C |
+
+The hottest board cell continues warming briefly after both resistors
+start cooling. In the 28 mm run the highest exported value is 62.63 °C
+at 60.6 s. In the 14 mm run it is 64.05 °C at 60.8 s. The component
+limit and PCB temperature use different measurements.
+
+### Inputs and assumptions
+
+Edit the properties and choose **Recalculate**. These are illustrative
+values for one uniform plate. They do not come from the KiCad copper
+layout, a measured stackup or a manufacturer's datasheet.
+
+| Control | Default | Meaning |
+| --- | ---: | --- |
+| In-plane W/(m·K) | 5 | Effective conductivity along both board axes |
+| MJ/(m³·K) | 1.5 | Volumetric heat capacity |
+| Air W/(m²·K) | 10 | Heat transfer coefficient on each exposed face |
+| PCB path % | 75 | Fraction of the component's thermal conductance connected to the board |
+
+The 70 × 56 × 1.6 mm plate has 15 columns and 12 rows. Each cell exchanges
+heat with its edge neighbours. Both faces exchange heat with the ambient
+air. The thin edges are insulated. Every modeled component retains its
+heat capacity τ/θ. The solver splits its conductance 1/θ between the air
+and nearby cell centres using the component position. A 75% setting
+does not prescribe a fixed fraction of power. Actual flow depends on the
+instantaneous temperature difference and can reverse. A zero setting
+recovers the independent model. Components with unknown losses are omitted.
+
+Use this model for comparing assumptions. In particular, a datasheet's
+junction-to-ambient resistance depends on its test board and conditions,
+as [TI explains in its thermal metrics note](https://www.ti.com/lit/an/spra953d/spra953d.pdf).
+The example settings are uncalibrated. The model omits individual
+traces, vias, heatsinks, radiation and electrical temperature feedback.
+It cannot certify a design's operating limits.
+
+**Save ZIP** creates a new archive with the captured drawing, the applied
+model and `temperatures.csv`. The 601 time rows include the switching
+instant. Component columns precede 180 cell columns. The index of
+`cell_0_C` is zero at the top left and increases across each row.
+Use `centres_mm` in `board-model.json` for the exact coordinates.
+An invalid recalculation leaves the last successful plot and export active.
+The meter table remains the independent steady-state estimate.
+
 ## Heating and cooling in 0.5.15
 
 Open the [overload example](../examples/meter-overload.json), keep the
@@ -21,7 +94,7 @@ The 601 points include the exact switching instant and both endpoints.
 The 3D view uses the captured schematic's PCB placements. A common
 color scale spans ambient to peak temperature, with a minimum span of
 1 °C. Use the numerical labels and **HOT** indicator to check limits.
-The board substrate and unmodeled parts have no simulated temperatures.
+With PCB heat spreading off, the board substrate and unmodeled parts have no simulated temperatures.
 Simulation-only schematics show curves without a PCB. Equal traces
 overlap, as they do for the two identical resistors here.
 
