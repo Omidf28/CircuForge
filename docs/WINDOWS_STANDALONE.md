@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.25 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.26 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -25,12 +25,16 @@ reputation. Verify its SHA-256 before use.
 Use a fresh Python 3.12 x64 environment with Tk and a trusted NSIS 3
 compiler. Supply the original ngspice-47_64.7z archive. The builder checks
 its SHA-256 before extracting the allowlisted runtime and notices.
-Use a new output directory for every build.
+Use a new output directory for every build. Keep certifi in local
+builds to match the files shipped with the local 0.5.25 installer.
+Omitting its data files can leave the previous package's CA bundle
+and type marker in the application folder after upgrade and uninstall.
+The isolated CI baseline uses a separate clean dependency set.
 
 ```powershell
-python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
+python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4 certifi==2026.11.20
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.25-x64-preview-Setup.exe --version 0.5.25 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.26-x64-preview-Setup.exe --version 0.5.26 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -49,7 +53,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.25 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.26 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and

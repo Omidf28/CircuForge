@@ -1,5 +1,69 @@
 # CircuForge — portable handoff
 
+## P8-C89 Project history and recovery — 2026-12-28
+
+[Local projects](../docs/DESKTOP.md#project-library-in-0526) in 569bbf5.
+Home and Edit open the library. Applied changes commit locally in SQLite.
+Each project keeps the original, manual checkpoints and up to 50 automatic
+versions. Editing an earlier version or working from a stale window forks
+a new project. JSON export remains independent. Recovery covers schematic
+data including labels and PCB poses. It excludes uncommitted form fields,
+instrument settings, output files and computed routes.
+
+The 640 selected unit/integration checks and 135 withdrawn widget checks
+passed. A subsequent five-test store run added one distinct abrupt-exit
+regression, for 776 distinct checks overall. Four mapped layout tests
+were excluded. No native screen inspection. Additional withdrawn checks
+confirmed that three examples fit the preview at 840 × 510 in both themes.
+Store tests cover concurrent sessions, rollback after a failed insert,
+retention and corrupt revisions. The preview disables opening an invalid
+revision while allowing another version to load.
+
+A subprocess committed C15 = 220n in the named parallel circuit and exited
+with os._exit(17). A separate reader recovered all 32 parts, 62 wires and
+three wire styles. The recovered and directly edited drawings gave
+identical complex ngspice responses. The measured crossing was
+1571.8786121633004 Hz. The initial extra comparison to the exact continuous
+cutoff 1571.9006725125466 Hz missed a 1e-5 relative check (0.0014034%
+difference). Independent interpolation of the analytic response on the
+same sweep gave 1571.8794959720183 Hz, agreeing within 1e-5. The full
+complex response matched 1/(1+j2πfτ) at rtol 2e-5 with τ=62.5 × 1.62e-6 s.
+No simulator tolerances changed.
+
+Commands used PYTHONPATH=src, ngspice 47 and Python 3.12. The GUI suites
+used a separate pytest 9.2.0 directory after the original temporary
+environment lost files. The unit and build runs used a fresh environment.
+Temporary paths are abbreviated below.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python -m pytest -q -p no:cacheprovider tests/unit/test_project_store.py --tb=short
+python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4 pytest certifi==2026.11.20
+python scripts/build_standalone.py --output rc30b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc30b/CircuForge-0.5.26-x64-preview-Setup.exe --version 0.5.26 --previous rc29/CircuForge-0.5.25-x64-preview-Setup.exe --previous-version 0.5.25
+python planning/render_plan.py --output-dir rendered30
+```
+
+Initial local build rc30 failed the post-upgrade uninstall check. Its
+manifest omitted certifi/cacert.pem and certifi/py.typed from rc29.
+Rebuilt with the previous certifi version. The rc30b uninstall list
+covers every rc29 entry plus sqlite3.dll and _sqlite3.pyd.
+Local installation, reinstall, upgrade from 0.5.25 and both uninstall
+checks passed with the saved layout preserved. The final source digest
+matched. Verified installer SHA-256 against receipt and sidecar:
+`99ac26227c73376dbad888f2c900c13a908c890d4d0953297d6fb103b0755531`.
+The four roadmap files matched the validated 206-task render after
+line ending normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52178759976)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52178760296)
+passed on 569bbf5. CI preserved the layout during the upgrade from 0.5.0.
+The CI receipt matched local checks excluding binary hash and upgrade
+origin, allowing numeric differences of 1e-11 relative or 1e-15 absolute.
+
 ## P8-C88 Schematic wire layout — 2026-12-28
 
 [Controls and limits](../docs/SCHEMATIC.md#wire-layout-in-0525) in

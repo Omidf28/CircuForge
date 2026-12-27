@@ -3078,6 +3078,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 336a3c0 passed 766 selected checks. Two added geometry regressions passed on the 32-part examples. Both 1201-point ngspice transfers were identical. Local install and upgrade from 0.5.24 passed. See planning/HANDOFF.md.
 
+#### P8-C89 · Codex · Manage schematic projects and recover versioned drawings
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Store applied changes transactionally, browse recent projects and preview revisions. Fork older edits and retain manual checkpoints.
+
+**Deliverable:** 0.5.26 Windows preview with project history, recovery and updated offline Persian guide.
+
+**Acceptance:** Test exit without cleanup, stale windows, invalid revisions, rollback, retention, preview geometry, named circuits, installation and upgrade.
+
+**Depends on:** P8-C88
+
+**Evidence:** 569bbf5 passed 641 selected unit/integration and 135 withdrawn widget checks. Recovered a 32-part drawing after abrupt process exit and matched its complete AC response. Local install and upgrade from 0.5.25 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

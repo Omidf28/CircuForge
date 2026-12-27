@@ -1,5 +1,32 @@
 # Simple local desktop
 
+## Project library in 0.5.26
+
+Choose **Projects & recovery** on Home or in the schematic **Edit** menu.
+Select a project, then a timestamp to preview that version. **Refresh**
+updates the list if another window has changed a project. Projects are
+ordered by latest write. Opening a schematic JSON adds a local copy.
+
+* Applied schematic changes, including undo and redo, save immediately.
+  Press **Apply** after typing a component value. **Ctrl+S** in the
+  schematic names a project and keeps a checkpoint. **Save as…**
+  exports a separate JSON file without replacing an existing file.
+* After an interrupted session, select **Draft** and **Recover draft**.
+  Older versions open with **Restore a copy**. The first subsequent edit
+  creates a separate project. This also protects newer work if two
+  editors started from the same version.
+* Each project keeps its initial drawing, the latest 50 automatic
+  versions and manual checkpoints. The title reports a failed save.
+  If this happens use **Save as…** before closing and check free space.
+  An unreadable version can be skipped by selecting an earlier one.
+
+The installed Windows app stores the local library at
+`%LOCALAPPDATA%\CircuForge\Projects\schematics.sqlite3`. Close the app
+before copying the database for backup. Saved drawings include applied
+part values, wires, labels and PCB poses. Pending fields, test settings,
+measurement files, camera angles and computed copper are outside this
+history. Reopen a drawing and rerun the relevant tools when needed.
+
 ## Appearance in 0.5.21
 
 Choose **Dark** on Home or in the filter designer. Press **F7** in either

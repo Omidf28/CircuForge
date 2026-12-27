@@ -63,6 +63,9 @@ simulation-output/
 *.vcd
 
 # Temporary/editor/OS files
+.projects/
+schematics.sqlite3
+schematics.sqlite3-*
 tmp/
 temp/
 .cache/

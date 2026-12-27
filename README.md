@@ -12,7 +12,10 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.25 preview**,
+In **0.5.26**, open [Projects & recovery](docs/DESKTOP.md#project-library-in-0526)
+on Home to preview recent circuits and recover drafts. Applied schematic
+edits save locally. Press **Ctrl+S** to keep a named checkpoint.
+In the drawing you can
 [arrange wires, drag a path and label a network](docs/SCHEMATIC.md#wire-layout-in-0525).
 In the schematic editor,
 press **F** on the drawing to see the [full 10 × 8 sheet](docs/SCHEMATIC.md#expanded-sheet-in-0524).
