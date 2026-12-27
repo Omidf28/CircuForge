@@ -21,6 +21,7 @@ on:
       - tests/gui/schematic_ac_checks.py
       - examples/passive-ladder.json
       - examples/portable-ladder.cforge
+      - examples/portable-history.cforge
       - tests/unit/test_portable.py
       - pyproject.toml
       - src/circuforge/**

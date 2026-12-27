@@ -61,6 +61,40 @@ class ProjectSession:
         self.last = revision.number if revision else None
         self.initial = initial
 
+    def versions(self):
+        from circuforge.portable import MAX_HEADER, Version
+
+        if self.last is None:
+            return ()
+        history = []
+        size = 0
+        with self.store.connection() as db:
+            rows = db.execute("""SELECT name,kind,created,drawing FROM versions
+                                 WHERE project=? AND id<=? ORDER BY id""", (self.project, self.last))
+            for name, kind, created, raw in rows:
+                size += len(raw)
+                if size > MAX_HEADER:
+                    raise ValueError("History exceeds portable size limits")
+                history.append(Version(name=name, kind=kind, created=created,
+                                       drawing=Schematic.model_validate_json(raw)))
+        return tuple(history)
+
+    def import_versions(self, history):
+        """Populate a fresh project atomically, preserving UTC order and labels."""
+        if self.last is not None or not history:
+            raise ValueError("Expected a new project and nonempty history")
+        project = uuid4().hex
+        with self.store.connection() as db:
+            for entry in history:
+                number = db.execute("""INSERT INTO versions(project,name,kind,created,drawing)
+                                       VALUES(?,?,?,?,?)""", (project, entry.name, entry.kind,
+                                       entry.created, entry.drawing.model_dump_json(exclude_none=True))).lastrowid
+            if history[-1].drawing != self.initial:
+                number = db.execute("""INSERT INTO versions(project,name,kind,drawing)
+                                       VALUES(?,?,?,?)""", (project, history[-1].name, "Opened",
+                                       self.initial.model_dump_json(exclude_none=True))).lastrowid
+        self.project, self.last, self.name = project, number, history[-1].name
+
     def record(self, sheet: Schematic, kind="Autosave", name=None):
         title = (self.name if name is None else name).strip()
         if not 1 <= len(title) <= 80 or not title.isprintable():

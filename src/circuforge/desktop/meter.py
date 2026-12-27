@@ -32,8 +32,11 @@ class MeterView(ttk.Frame):
         self.editor = editor
         self.routing_options = routing_options
         self.output = output
-        self.overrides = {}
-        self.report = thermal_report(capture)
+        from circuforge.portable import ThermalSettings
+        self.profile = getattr(editor, "thermal_settings", ThermalSettings())
+        settings = self.profile.for_sheet(capture.sheet)
+        self.overrides = settings.overrides.copy()
+        self.report = thermal_report(capture, ambient_c=settings.ambient_c, overrides=self.overrides)
         self.thermal = None
         self.pack(fill="both", expand=True)
         window.title("CircuForge   /   Virtual multimeter")

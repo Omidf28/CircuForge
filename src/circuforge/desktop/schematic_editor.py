@@ -5,6 +5,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from circuforge.desktop.project_store import ProjectSession
+from circuforge.portable import ThermalSettings
 
 from pydantic import ValidationError
 
@@ -29,6 +30,7 @@ class SchematicEditor(ttk.Frame):
         super().__init__(window, padding=7)
         self.session = None
         self.measurements = {}
+        self.thermal_settings = ThermalSettings()
         self.save_error = False
         self.theme = theme
         self.window = window
@@ -733,6 +735,7 @@ class SchematicEditor(ttk.Frame):
             self.view.reset()
             self.sheet = self.saved = sheet
             self.measurements.clear()
+            self.thermal_settings = ThermalSettings()
             self.routing_options = RoutingOptions()
             if self.session:
                 self.session = ProjectSession(self.session.store, sheet, name)

@@ -2,6 +2,7 @@
 from dataclasses import replace
 from pathlib import Path
 import tempfile
+import sqlite3
 import tkinter as tk
 from tkinter import filedialog
 
@@ -50,7 +51,9 @@ def snapshot(editor):
     data = matching_results(editor)
     return Project(editor.sheet, editor.routing_options,
                    editor.copper_route if editor.routed_sheet == editor.sheet else None,
-                   bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data)
+                   bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data,
+                   editor.session.versions() if editor.session else (),
+                   editor.thermal_settings.for_sheet(editor.sheet))
 
 
 def export(editor):
@@ -60,13 +63,17 @@ def export(editor):
                                             filetypes=[("CircuForge project", "*.cforge")])
         if path:
             save_project(project, Path(path))
-            editor.notice.set(f"Saved {Path(path).name}   ·   {len(project.results)} measurements")
-    except (ValueError, OSError) as exc:
+            editor.notice.set(f"Saved {Path(path).name}   ·   {len(project.history)} versions"
+                              f"   ·   {len(project.results)} measurements")
+    except (ValueError, OSError, sqlite3.Error) as exc:
         editor.notice.set("Cannot save project. " + str(exc).splitlines()[0][:100])
 
 
 def restore(editor, project, name):
-    editor.replace(project.sheet, name)
+    editor.replace(project.sheet, "" if project.history else name[:80])
+    if project.history:
+        editor.session.import_versions(project.history)
+    editor.thermal_settings = project.thermal
     editor.routing_options = project.options
     editor.copper_route = project.copper
     editor.routed_sheet = project.sheet if project.copper else None

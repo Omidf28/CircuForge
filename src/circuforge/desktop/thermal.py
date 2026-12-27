@@ -140,8 +140,7 @@ class ThermalView(ttk.Frame):
                 updated[ref] = Limits(rated_w=float(values["rated"]) / 1000, tau_s=float(values["tau"]),
                                       theta_c_per_w=float(values["theta"]), max_c=float(values["max"]),
                                       series_ohm=float(values["series"]) if values["series"] else None)
-            self.commit(ambient, updated)
-            return True
+            return self.commit(ambient, updated)
         except (ValueError, OverflowError):
             self.message.set("Check temperatures, rating, °C/W, ESR and time constant (0.001–1e6 s). No change applied.")
 
@@ -165,6 +164,14 @@ class ThermalView(ttk.Frame):
 
     def commit(self, ambient, updated):
         report = thermal_report(self.owner.capture, ambient_c=ambient, overrides=updated)
+        editor = getattr(self.owner, "editor", None)
+        if editor is not None and hasattr(editor, "thermal_settings"):
+            if editor.thermal_settings is not self.owner.profile:
+                self.message.set("Settings changed elsewhere. Reopen the meter before editing.")
+                return
+            editor.thermal_settings = self.owner.profile.model_copy(
+                update={"ambient_c": ambient, "overrides": updated.copy()})
+            self.owner.profile = editor.thermal_settings
         self.owner.overrides = updated
         if self.history is not None and self.history.winfo_exists():
             self.history.winfo_toplevel().destroy()
@@ -172,6 +179,7 @@ class ThermalView(ttk.Frame):
         self.owner.refresh_power()
         self.refresh()
         self.message.set(f"Applied at {ambient:g} °C ambient. " + self.owner.alert.get())
+        return True
 
     def save(self):
         path = self.owner.output / f"thermal-{uuid4().hex[:10]}.json"

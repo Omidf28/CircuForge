@@ -143,21 +143,44 @@ def test_portable_project_views(desktop, tmp_path, monkeypatch):
     from circuforge.portable import load_project
 
     app, original, windows = desktop
-    source = Path(__file__).parents[2] / "examples/portable-ladder.cforge"
+    source = Path(__file__).parents[2] / "examples/portable-history.cforge"
     assert app.open_portable(source, pytest.fail)
     editor = app._board_editors[-1]
     assert editor is not original and editor.generator.snapshot().duty_percent == 35
     assert editor.copper_route and editor.routed_sheet == editor.sheet
+    assert len(editor.session.versions()) == 3
+    assert editor.thermal_settings.ambient_c == 41.5
     for mode in ("AC", "Transient", "Meter"):
         portable_files.show(editor, app, mode)
         assert "No new simulation" in editor.notice.get()
         assert not app.controller.busy
+    from circuforge.desktop.meter import MeterView
+    meter = next(child for win in windows if win.winfo_exists()
+                 for child in win.winfo_children() if isinstance(child, MeterView))
+    meter.open_thermal()
+    panel = meter.thermal
+    panel.choose("R2")
+    panel.settings["ambient"].set("39.5")
+    panel.settings["rated"].set("45")
+    panel.open_cycle()
+    heat = panel.history
+    assert heat.stack.get() == "All copper" and heat.coupled.get()
+    assert float(heat.on.get()) == 75
+    heat.cool.set("123")
+    heat.options["convection"].set("17")
+    heat.refresh()
+    assert editor.thermal_settings.material.convection == 17
+    assert editor.thermal_settings.timing.cool_s == 123
+    assert editor.thermal_settings.overrides["R2"].rated_w == .045
+    assert editor.thermal_settings.ambient_c == 39.5
     editor.preview(0)
     assert editor.board.canvas.find_withtag("track")
     editor.board.back.invoke()
     destination = tmp_path / "repacked.cforge"
     monkeypatch.setattr(portable_files.filedialog, "asksaveasfilename", lambda **kw: str(destination))
     portable_files.export(editor)
+    assert load_project(destination).history == editor.session.versions()
+    assert load_project(destination).thermal == editor.thermal_settings
     assert load_project(destination).copper == editor.copper_route
     assert len(load_project(destination).results) == 3
     editor.select("R1")

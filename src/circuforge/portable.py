@@ -1,13 +1,18 @@
 """CFORGE/1: bounded manifest plus little-endian float64 samples. No executable inputs."""
 from base64 import b64decode, encodebytes
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from hashlib import sha256
 import json
 from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
+from circuforge.simulation.thermal import Environment, Limits, thermal_report
+from circuforge.simulation.heat_cycle import Timing
+from circuforge.simulation.board_heat import BoardMaterial
+from circuforge.simulation.copper_heat import STACKS
 
 from circuforge.artifacts import write_new_bytes
 from circuforge.domain.generator import Generator, WAVEFORMS, Waveform
@@ -31,6 +36,45 @@ class Samples(Model):
     generator: Generator | None = None
 
 
+class Version(Model):
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal["Original", "Opened", "Autosave", "Checkpoint", "Exported"]
+    created: str = Field(min_length=19, max_length=19)
+    drawing: Schematic
+
+    @field_validator("created")
+    @classmethod
+    def utc_timestamp(cls, value):
+        datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def printable(cls, value):
+        if not value.isprintable() or not value.strip():
+            raise ValueError("Invalid revision name")
+        return value
+
+
+class ThermalSettings(Environment):
+    overrides: dict[str, Limits] = Field(default_factory=dict)
+    timing: Timing = Field(default_factory=Timing)
+    material: BoardMaterial = Field(default_factory=BoardMaterial)
+    coupled: bool = Field(default=False, strict=True)
+    stack: str = "Uniform"
+
+    @field_validator("stack")
+    @classmethod
+    def known_stack(cls, value):
+        if value not in ("Uniform", *STACKS):
+            raise ValueError("Unknown thermal stack")
+        return value
+
+    def for_sheet(self, sheet):
+        refs = {part.ref for part in sheet.parts}
+        return self.model_copy(update={"overrides": {k: v for k, v in self.overrides.items() if k in refs}})
+
+
 class Header(Model):
     sheet: Schematic
     options: RoutingOptions
@@ -38,6 +82,18 @@ class Header(Model):
     active: Waveform
     settings: tuple[Generator, ...] = Field(min_length=4, max_length=4)
     results: dict[Literal["AC", "Transient", "Meter"], Samples]
+    history: tuple[Version, ...] = ()
+    thermal: ThermalSettings = Field(default_factory=ThermalSettings)
+
+    @model_validator(mode="after")
+    def check_parts(self):
+        refs = {part.ref for part in self.sheet.parts}
+        for ref, limits in self.thermal.overrides.items():
+            if ref not in refs or ref[0] not in "RDQCL":
+                raise ValueError("Invalid thermal component")
+            if limits.series_ohm is not None and ref[0] not in "CL":
+                raise ValueError("Invalid series loss")
+        return self
 
 
 @dataclass
@@ -48,6 +104,8 @@ class Project:
     active: str
     settings: tuple[Generator, ...]
     results: dict[str, Measurement]
+    history: tuple[Version, ...] = ()
+    thermal: ThermalSettings = field(default_factory=ThermalSettings)
 
 
 def _board(sheet, route):
@@ -87,8 +145,14 @@ def save_project(project: Project, path: Path):
         results[mode] = Samples(count=len(arrays[0]), generator=drive)
         blocks.append(np.stack(arrays).astype("<f8", copy=False).tobytes())
     header = Header(sheet=project.sheet, options=project.options, active=project.active,
-                    settings=project.settings, results=results, board=_board(project.sheet, project.copper))
-    encoded = header.model_dump_json().encode()
+                    settings=project.settings, results=results, board=_board(project.sheet, project.copper),
+                    history=project.history, thermal=project.thermal)
+    omit = set()
+    if not header.history:
+        omit.add("history")
+    if header.thermal == ThermalSettings():
+        omit.add("thermal")
+    encoded = header.model_dump_json(exclude=omit).encode()
     payload = len(encoded).to_bytes(4, "big") + encoded + b"".join(blocks)
     if len(encoded) > MAX_HEADER or len(payload) + len(MAGIC) + 32 > MAX_SIZE:
         raise ValueError("Project exceeds portable size limits")
@@ -160,4 +224,7 @@ def load_project(path: Path) -> Project:
         results[mode] = _restore(sheet, mode, spec, data)
     if offset != len(payload):
         raise ValueError("Unexpected bytes after project data")
-    return Project(sheet, header.options, route, header.active, header.settings, results)
+    if "Meter" in results:
+        thermal_report(results["Meter"], ambient_c=header.thermal.ambient_c, overrides=header.thermal.overrides)
+    return Project(sheet, header.options, route, header.active, header.settings, results,
+                   header.history, header.thermal)

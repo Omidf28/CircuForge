@@ -126,15 +126,16 @@ class HeatView(ttk.Frame):
         window.minsize(800, 520)
         bar = ttk.Frame(self)
         bar.pack(fill="x")
-        self.on = tk.StringVar(self, "60")
-        self.cool = tk.StringVar(self, "60")
+        profile = owner.profile
+        self.on = tk.StringVar(self, str(profile.timing.on_s))
+        self.cool = tk.StringVar(self, str(profile.timing.cool_s))
         for name, var in (("Powered (s)", self.on), ("Cooling (s)", self.cool)):
             ttk.Label(bar, text=name).pack(side="left", padx=4)
             ttk.Entry(bar, textvariable=var, width=8).pack(side="left")
         ttk.Button(bar, text="Recalculate", command=self.refresh).pack(side="left", padx=6)
         self.export = ttk.Button(bar, text="Save CSV", command=self.save)
         self.export.pack(side="right")
-        self.coupled = tk.BooleanVar(self, False)
+        self.coupled = tk.BooleanVar(self, profile.coupled and owner.capture.sheet.supports_pcb)
         self.options = {}
         if self.owner.capture.sheet.supports_pcb:
             self.switch = ttk.Checkbutton(bar, text="PCB heat spreading", variable=self.coupled,
@@ -147,7 +148,7 @@ class HeatView(ttk.Frame):
             route = owner.route
             self.stack = ttk.Combobox(metal, width=16, state="readonly" if route else "disabled",
                                       values=("Uniform", *STACKS))
-            self.stack.current(0)
+            self.stack.set(profile.stack if route else "Uniform")
             self.stack.pack(side="left", padx=5)
             self.stack.bind("<<ComboboxSelected>>", lambda _: self.refresh())
             self.side = ttk.Combobox(metal, width=10, state="disabled", values=("Front", "Back"))
@@ -164,7 +165,7 @@ class HeatView(ttk.Frame):
             for key, title in (("conductivity", "In-plane W/(m·K)"), ("capacity_mj_m3k", "MJ/(m³·K)"),
                                ("convection", "Air W/(m²·K)"), ("contact_percent", "PCB path %")):
                 ttk.Label(self.properties, text=title).pack(side="left", padx=(5, 3))
-                self.options[key] = tk.StringVar(self, f"{getattr(BoardMaterial(), key):g}")
+                self.options[key] = tk.StringVar(self, str(getattr(profile.material, key)))
                 ttk.Entry(self.properties, textvariable=self.options[key], width=7).pack(side="left")
         self.info = tk.StringVar(self)
         self.readout = tk.StringVar(self)
@@ -232,6 +233,15 @@ class HeatView(ttk.Frame):
                 return
         else:
             cycle = HeatCycle(self.owner.report, timing)
+        editor = self.owner.editor
+        if editor is not None and getattr(editor, "thermal_settings", None) is self.owner.profile:
+            changes = {"timing": timing, "coupled": self.coupled.get()}
+            if self.coupled.get():
+                changes["material"] = material
+                if self.owner.route:
+                    changes["stack"] = self.stack.get()
+            editor.thermal_settings = self.owner.profile.model_copy(update=changes)
+            self.owner.profile = editor.thermal_settings
         self.cycle = cycle
         if self.placement is not None and isinstance(cycle, CopperCycle) and cycle.stack == "All copper":
             self.placement.configure(state="normal")

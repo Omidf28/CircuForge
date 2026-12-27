@@ -1644,7 +1644,13 @@ class DesktopApp:
             report("Cannot open project. " + str(exc).splitlines()[0][:100])
             return False
         editor = self.open_schematic()
-        restore(editor, project, path.stem)
+        import sqlite3
+        try:
+            restore(editor, project, path.stem)
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            editor.close()
+            report("Cannot restore project history. " + str(exc)[:100])
+            return False
         return True
 
     def open_schematic(self, example=None, mode="Draw", *, revision=None, drawing=None):
