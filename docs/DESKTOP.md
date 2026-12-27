@@ -1,5 +1,19 @@
 # Simple local desktop
 
+## Appearance in 0.5.21
+
+Choose **Dark** on Home or in the filter designer. Press **F7** in either
+window or the custom editor to switch all open workspaces together.
+Choose **Light** or press **F7** again to switch back. Each launch starts
+in light mode. **F8** still hides the editor tools independently.
+
+The filter chart keeps its measured data and zoom. You can switch while
+typing or inspecting custom placement, 3D or Gerbers without losing a
+selection or editing copper. Heat scales and layer colours retain their
+meaning. Separate instrument windows, the fixed reference board and system
+dialogs keep their own styles. Toolbar icons sit alongside their labels.
+The GUI extra includes Pillow to draw the icons locally.
+
 ## Start in 0.5.19
 
 | Goal | Start on Home | Next step |

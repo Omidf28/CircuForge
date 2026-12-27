@@ -1,5 +1,54 @@
 # CircuForge — portable handoff
 
+## P8-C84 Studio themes — 2026-12-27
+
+[Appearance and keyboard controls](../docs/DESKTOP.md#appearance-in-0521)
+in 518e5d1. The Home and filter headers offer a theme button. F7 also
+works inside custom schematic and board editors. The choice lasts for
+the session. Icons drawn locally with Pillow accompany text labels.
+The reference board, independent instrument windows and system dialogs
+keep their existing appearance. Scientific layer and thermal colours
+are unchanged.
+
+The selected suites passed 630 unit/integration tests and 119 withdrawn
+widget checks (97 editor/board/scope, 18 main window, four layout).
+Four mapped layout checks were deliberately excluded. No visible
+window or desktop screenshot review. Tests cover contrast for text,
+accent, warning and muted colours on panel and field backgrounds,
+icon reuse, pending input, selected parts, 3D orientation, copper,
+Gerber visibility and chart zoom. A separate withdrawn run of the
+default filter returned passed with real ngspice. The same Matplotlib
+figure was saved in both palettes. The offline Persian guide parsed
+with five sections.
+
+Commands below use PYTHONPATH=src and CIRCUFORGE_NGSPICE pointing at
+ngspice 47. Temporary paths are abbreviated.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc25 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc25/CircuForge-0.5.21-x64-preview-Setup.exe --version 0.5.21 --previous rc24/CircuForge-0.5.20-x64-preview-Setup.exe --previous-version 0.5.20
+python planning/render_plan.py --output-dir rendered25
+```
+
+Local preview SHA-256 verified against the sidecar and receipt:
+`9b432b0ad3818c3943f56b604395242f8c7cff8d6b3edf53fcbb823310c497a9`.
+Install, reinstall and upgrade returned 1591.4877459159616 Hz. Upgrade
+preserved the layout. Both uninstall checks passed. The source digest
+matched and the frozen archive index included studio_theme and PIL.ImageTk.
+All four roadmap outputs matched the validated 201-task render after
+line ending normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52142483725)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52142483744)
+passed on 518e5d1. The CI upgrade from 0.5.0 preserved the layout.
+The independent CI installer hash matched its own sidecar. Receipts
+agreed excluding the binary hash and upgrade origin, allowing numeric
+differences up to 1e-11 relative or 1e-15 absolute.
+
 ## P8-C83 One board workspace — 2026-12-27
 
 [Switching views and keyboard controls](../docs/SCHEMATIC.md#one-editor-in-0520)

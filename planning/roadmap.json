@@ -3508,6 +3508,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "aeae8a5 passed 630 selected unit/integration tests and 117 withdrawn widget checks. Local install and upgrade from 0.5.19 passed. The integrated overload walkthrough verified 7 layers and 11 local checks. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C84",
+          "owner": "Codex",
+          "title": "Add coordinated light and dark themes with labeled tool icons",
+          "action": "Switch Home, the filter designer and custom circuit views together with F7. Keep chart data, selections and routes intact.",
+          "deliverable": "0.5.21 Windows preview and offline Persian theme instructions.",
+          "acceptance": "Verify text contrast, compact layouts, icon reuse, pending edits, zoom, copper and layer visibility across switches. Check fresh installation and upgrade.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C83"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "518e5d1 passed 630 selected unit/integration tests and 119 withdrawn widget checks. Both chart themes rendered from a real ngspice run. Local installation and upgrade from 0.5.20 passed. See planning/HANDOFF.md."
         }
       ]
     }

@@ -12,7 +12,9 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.20 preview**,
+Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.21 preview**,
+press **F7** to [switch between light and dark](docs/DESKTOP.md#appearance-in-0521).
+In the custom editor,
 the [schematic, placement, 3D and Gerber views](docs/SCHEMATIC.md#one-editor-in-0520)
 share a window. Press **F8** for more space or **Ctrl+1** through
 **Ctrl+4** to switch views.

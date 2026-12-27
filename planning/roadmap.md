@@ -3008,6 +3008,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** aeae8a5 passed 630 selected unit/integration tests and 117 withdrawn widget checks. Local install and upgrade from 0.5.19 passed. The integrated overload walkthrough verified 7 layers and 11 local checks. See planning/HANDOFF.md.
 
+#### P8-C84 · Codex · Add coordinated light and dark themes with labeled tool icons
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Switch Home, the filter designer and custom circuit views together with F7. Keep chart data, selections and routes intact.
+
+**Deliverable:** 0.5.21 Windows preview and offline Persian theme instructions.
+
+**Acceptance:** Verify text contrast, compact layouts, icon reuse, pending edits, zoom, copper and layer visibility across switches. Check fresh installation and upgrade.
+
+**Depends on:** P8-C83
+
+**Evidence:** 518e5d1 passed 630 selected unit/integration tests and 119 withdrawn widget checks. Both chart themes rendered from a real ngspice run. Local installation and upgrade from 0.5.20 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
