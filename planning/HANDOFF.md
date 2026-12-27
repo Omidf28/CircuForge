@@ -1,5 +1,71 @@
 # CircuForge — portable handoff
 
+## P8-C80 Routed copper and two-sided heating — 2026-12-27
+
+[Reproduce the overload](../docs/SCHEMATIC.md#routed-copper-in-0517)
+with a38aa05. The routing preset was 500 mA with rear GND fill and
+stitching. The snapshot contained eight traces, four fill rectangles
+and one stitching via. A single ngspice 47 capture supplied the same
+power to all four comparisons (5 V peak sine, 1 kHz, four cycles,
+312.491775 mW per 10 Ω resistor). Use the 28 mm spacing, ambient,
+timing and material settings from P8-C79 below.
+
+Temperatures in °C at switch-off (60 s), with spatial maxima for each face:
+
+| Model | R1 | R2 | Front | Back |
+| --- | ---: | ---: | ---: | ---: |
+| Bare stack | 118.3651 | 118.3651 | 65.5557 | 59.0479 |
+| Traces + pads | 117.3428 | 117.4758 | 64.0715 | 58.4739 |
+| Add plane | 116.3157 | 116.4270 | 62.0332 | 54.6616 |
+| All copper | 116.3192 | 115.9260 | 61.8565 | 54.9724 |
+
+With all copper, R1 and R2 reached 100 °C at 28.0371 and 28.2294 s.
+The hottest cells continued heating after power-off. Bounded maximization
+of each face maximum over 60–65 s gave 61.8647 °C at 60.211 s on the
+front and 55.0293 °C at 62.058 s on the back. These uncalibrated
+estimates do not establish hardware safety.
+
+A separate raster sensitivity run changed only SUBDIVISIONS in memory.
+At 40, 80 (default), 160 and 240 subdivisions per axis per cell the
+front maxima at 60 s were 61.7895, 61.8565, 61.7853 and 61.7957 °C.
+This is a geometry sampling check, not a thermal grid refinement study.
+At 100 and 500 mA trace presets, runs without fill or without vias
+gave exactly equal histories when enabling the corresponding absent
+feature. Adding rear fill left the front coverage unchanged.
+
+The 360 slab cells and two part temperatures were compared against
+DOP853 integration of the same network. With a smaller reference
+integration step and tighter solver settings the original tolerances
+held (2e-7 °C and 1e-8 J energy balance). This checks solution accuracy
+for the model, not the material assumptions. Each local CSV readback
+matched all 601 rows of part and cell temperatures, with 364 columns
+including time and power flag. ZIP integrity and 61 GIF frames checked.
+
+Passed 625 unit/integration and 89 withdrawn widget tests. No native
+window review. Use PYTHONPATH=src and CIRCUFORGE_NGSPICE set to ngspice 47.
+Local build paths shortened below.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/build_standalone.py --output rc21 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc21/CircuForge-0.5.17-x64-preview-Setup.exe --version 0.5.17 --previous rc20/CircuForge-0.5.16-x64-preview-Setup.exe --previous-version 0.5.16
+python planning/render_plan.py --output-dir rendered21
+```
+
+Local fresh install, reinstall, uninstall and upgrade from 0.5.16
+passed with saved layout preserved. Source digest matched. The unsigned
+0.5.17 installer SHA-256 matched the receipt and sidecar file:
+`706cd4c5c1d084823f513689d554d51b1ff057e77d6fd9b1fad68bd26d0010ab`.
+No installer was published.
+
+GitHub [Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52102467822)
+and [KiCad handoff](https://github.com/Omidf28/CircuForge/actions/runs/52102467761)
+passed for a38aa05. The CI preview upgraded from 0.5.0. Its SHA-256
+matched its own receipt and differed from the local build. Excluding
+the build hash and upgrade origin, receipt fields agreed within
+1e-11 relative or 1e-15 absolute tolerance for numbers.
+
 ## P8-C79 Heat spreading through the PCB — 2026-12-27
 
 [PCB heat spreading](../docs/SCHEMATIC.md#pcb-heat-spreading-in-0516)

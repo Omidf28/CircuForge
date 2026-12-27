@@ -6,6 +6,40 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Routed copper in 0.5.17
+
+1. Open [meter-overload.json](../examples/meter-overload.json) in **Schematic…**.
+   In **PCB / 3D…**, enable **B.Cu GND plane** and **Stitch GND**,
+   choose 500 mA for trace sizing and run **Autoroute**. Wait for **Routed**.
+2. Run **Meter** with the default sine. Set ambient to 50 °C under
+   **Temperature and power limits…**. Open **Heating / 3D…** and enable
+   **PCB heat spreading**. If you only see the uniform model, finish routing
+   and start a new measurement. Each recording keeps its original geometry.
+3. Choose **All copper** and switch between **Front** and **Back** at
+   the same time. Both fields use top-view coordinates. Part temperatures
+   are separate from the underlying cell temperatures.
+4. Use **Save ZIP** for the schematic, model parameters, route, coverage
+   fractions and time series. After the time, power flag and package columns,
+   the CSV contains 180 front cells followed by 180 back cells in row order.
+
+Use **Bare stack** as the two-layer control. **Traces + pads** adds foil,
+via rings and plated component holes. **Add plane** also includes the
+generated rear ground fill. **All copper** adds via barrels. Missing
+features have no effect. **Uniform** keeps the original single plate.
+
+For this example, at switch-off after 60 s, adding the via barrel reduced
+R2 by about 0.50 °C while the maximum rear cell rose by 0.31 °C.
+Both resistors still crossed 100 °C. The routing preset sets width only.
+Power comes from the ngspice recording.
+
+Each 0.8 mm slab uses a 15 × 12 grid with 0.3 W/(m·K) through the dielectric.
+Copper coverage uses the union of shapes sampled on an 80 × 80 grid per cell.
+The estimate assumes 35 µm foil, 20 µm plating, copper conductivity of
+390 W/(m·K) and volumetric heat capacity of 3.45 MJ/(m³·K).
+It averages metal within cells, retains dielectric at holes and omits
+radiation and temperature feedback into SPICE. It cannot resolve narrow
+thermal breaks or establish safe operating limits for hardware.
+
 ## PCB heat spreading in 0.5.16
 
 Open the [overload example](../examples/meter-overload.json) and run

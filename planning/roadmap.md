@@ -2952,6 +2952,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** d738bb0 passed 623 unit/integration and 88 withdrawn widget tests. Peak board cell at 60 s was 62.602 °C for 28 mm spacing and 64.001 °C at 14 mm. The installed overload and upgrade checks passed locally. See planning/HANDOFF.md.
 
+#### P8-C80 · Codex · Estimate heat spreading on both faces of a routed PCB
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Capture the route with the meter and compare traces, plated holes, ground fill and via barrels on a common grid.
+
+**Deliverable:** Front and back thermal views and a route-aware ZIP in the Windows 0.5.17 preview.
+
+**Acceptance:** Check geometric coverage, compare the two-slab response against numerical integration, verify energy balance and reproduce the overload after installation and upgrade.
+
+**Depends on:** P8-C79
+
+**Evidence:** a38aa05 passed 625 unit/integration and 89 withdrawn widget tests. The routed overload reached front and rear cell maxima of 61.8565 and 54.9724 °C at switch-off. Local installation and upgrade from 0.5.16 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

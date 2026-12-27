@@ -12,12 +12,15 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-The 0.5.16 desktop adds [heat spreading across the PCB](docs/SCHEMATIC.md#pcb-heat-spreading-in-0516).
-Open the [overload example](examples/meter-overload.json) in **Schematic…**
-and run **Meter**. Under **Temperature and power limits…**, set ambient to
-50 °C, click **Heating / 3D…** and enable **PCB heat spreading**. Scrub
-the time slider to see how heat travels between the resistors. Toggle it
-off to compare the same recording with independent component temperatures.
+In 0.5.17, compare [front and back PCB temperatures](docs/SCHEMATIC.md#routed-copper-in-0517).
+Open the [overload example](examples/meter-overload.json) in **Schematic…**.
+Run **Autoroute** in **PCB / 3D…**, wait for the route, then run **Meter**.
+Under **Temperature and power limits…**, set ambient to 50 °C, click
+**Heating / 3D…** and enable **PCB heat spreading**. Choose **All copper**
+to include traces, pads, ground fill and plated holes where present.
+Move the time slider to follow heating and cooling. You can also use
+the [uniform model](docs/SCHEMATIC.md#pcb-heat-spreading-in-0516) without
+routing or turn off heat spreading to inspect each part independently.
 
 For [resistance, temperature estimates and power alerts](docs/SCHEMATIC.md#resistance-and-power-limits-in-0514),
 try **Schematic… → Open…** with the [overload example](examples/meter-overload.json),
