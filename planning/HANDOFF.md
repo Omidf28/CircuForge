@@ -1,5 +1,60 @@
 # CircuForge — portable handoff
 
+## P8-C90 Portable circuit snapshots — 2026-12-28
+
+[Transfer guide and file limits](../docs/PORTABLE.md) in d845f1d.
+Ctrl+Shift+S writes a new CFORGE/1 snapshot. Opening from Projects &
+recovery or the editor validates the envelope, drawing, deterministic
+routing replay and stored data before creating a new editor. Saved results
+are separate from new simulations. Local drawing history remains separate.
+
+644 selected unit/integration and 136 withdrawn UI checks passed
+(114 editor/board/scope, 18 main window, four layout). Four mapped layout
+tests were excluded. No visible window or physical screen testing.
+The portable tests cover truncation, version and checksum failures,
+mismatched copper even with a new checksum, an empty sheet, simulation-only
+circuits, stale measurements, three result viewers, no overwrite and
+round-trip identity. A separate withdrawn editor run at 1750 Hz captured
+all three modes with ngspice, routed the PCB, then checked exact equality
+of the route and every pin-current sample after reloading.
+
+The [laptop fixture](../examples/portable-ladder.cforge) uses the two-stage
+ladder with R2 at (42.125, 21.25) mm rotated 90 degrees, the 500 mA preset,
+rear ground copper and stitching. It carries 24 segments, three vias,
+seven plane rectangles and three measurements. The pulse is 1250 Hz
+at 35% duty. The AC crossing was 595.6198656523627 Hz. A second local
+simulation-only example used all 32 parts and measured 1697.6499005837932 Hz.
+Both files reloaded with all three measurements after a byte comparison
+against the five members of the transfer ZIP. ZIP integrity passed.
+
+Commands used PYTHONPATH=src, Python 3.12 and CIRCUFORGE_NGSPICE pointing
+to ngspice 47. Temporary paths are abbreviated.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc31 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc31/CircuForge-0.5.27-x64-preview-Setup.exe --version 0.5.27 --previous rc30b/CircuForge-0.5.26-x64-preview-Setup.exe --previous-version 0.5.26
+python planning/render_plan.py --output-dir rendered31
+```
+
+Local installation, reinstall, upgrade from 0.5.26 and both uninstall
+checks passed with the saved layout preserved. Source digest verified.
+Installer SHA-256 matched the receipt and sidecar:
+`7364dc7222a064a4cb7b2d8d0d1b54f13dfef3337a79dbe37a01a587241bc438`.
+All four outputs matched the validated 207-task roadmap after normalizing
+line endings.
+
+[Windows preview and transfer](https://github.com/Omidf28/CircuForge/actions/runs/52184478700)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52184478736)
+passed on d845f1d. The Windows 2025 runner loaded the laptop fixture
+before installing ngspice and re-saved matching data after normalizing
+line breaks. CI preserved the layout during the upgrade from 0.5.0.
+The CI receipt matched local checks excluding binary hash and upgrade
+origin, allowing numeric differences of 1e-11 relative or 1e-15 absolute.
+
 ## P8-C89 Project history and recovery — 2026-12-28
 
 [Local projects](../docs/DESKTOP.md#project-library-in-0526) in 569bbf5.

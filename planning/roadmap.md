@@ -3092,6 +3092,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 569bbf5 passed 641 selected unit/integration and 135 withdrawn widget checks. Recovered a 32-part drawing after abrupt process exit and matched its complete AC response. Local install and upgrade from 0.5.25 passed. See planning/HANDOFF.md.
 
+#### P8-C90 · Codex · Transfer a complete schematic project in a single .cforge file
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Persist circuit and PCB data, validated copper, all waveform presets and compatible AC, transient and meter samples. Reopen the laptop export in an independent Windows runner.
+
+**Deliverable:** CFORGE/1 reader and writer, desktop commands, routed sample, transfer guide and Windows 0.5.27 preview.
+
+**Acceptance:** Validate sample transfer before ngspice installation on Windows CI, reject damaged data, verify copper, exercise result views and test the installer and upgrade.
+
+**Depends on:** P8-C89
+
+**Evidence:** d845f1d passed 644 selected unit/integration and 136 withdrawn UI tests. GitHub Windows opened and re-saved the laptop sample with all three results. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

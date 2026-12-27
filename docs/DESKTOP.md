@@ -1,5 +1,12 @@
 # Simple local desktop
 
+## Transfer a circuit in 0.5.27
+
+Choose **Edit → Save portable project…** to take the current circuit,
+board and recorded results to another computer. Open the file with
+**Projects & recovery → Open .cforge…**. See the [transfer guide](PORTABLE.md)
+for the difference between portable files and local drawing history.
+
 ## Project library in 0.5.26
 
 Choose **Projects & recovery** on Home or in the schematic **Edit** menu.
