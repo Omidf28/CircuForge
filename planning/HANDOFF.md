@@ -1,5 +1,66 @@
 # CircuForge — portable handoff
 
+## P8-C83 One board workspace — 2026-12-27
+
+[Switching views and keyboard controls](../docs/SCHEMATIC.md#one-editor-in-0520)
+in aeae8a5. The custom board now lives inside its schematic editor.
+Placement, 3D and Gerber / DFM use the same board object. The selected
+part follows the user back to the drawing. F8 hides the tools, with
+separate preferences for the drawing and board in the current session.
+The artwork view uses the full width automatically. Instruments,
+measurement results and the fixed RC board still use separate windows.
+
+The PCB drawing uses one uniform scale and centre offset, with drag
+deltas converted back to mm. Repainting uses the accepted copper
+snapshot rather than rerunning the router. Gerber production and
+KiCad export still regenerate from validated inputs. The background
+route completion path leaves pending form values alone. An edited
+drawing invalidates a pending job even if Undo restores its identity.
+Closing or replacing a board cancels its scheduled completion callback.
+
+The 630 selected unit/integration tests and 117 withdrawn widget checks
+passed (95 schematic, board and scope, 18 main-window, 4 geometry).
+The layout checks exercise 1020 × 620 and 1260 × 900 board workspaces,
+move a part by 5 mm with tools open and back by 5 mm with tools hidden
+and check allocated positions in all three board tabs. Tests call
+the resize handler with the actual widget allocation since native
+Configure events need not fire for withdrawn windows. No pixel inspection
+or mapped-window tests. The Persian guide has five offline sections.
+
+A separate withdrawn walkthrough followed the Home shortcuts with
+Persian guidance on. The RC ladder AC sweep, diode transient and
+overload meter ran with ngspice 47. The overload route opened 3D and
+seven Gerber layers without another window. Test circuit returned to
+the meter tools. At the P8-C81 settings, 12 candidates gave 39.67 mm
+and both resistor warnings. After applying the proposal, 3D retained
+the top view, the Gerber snapshot matched the updated drawing, 11 local
+checks passed and the drawing saved. This is not fabrication approval.
+
+Use PYTHONPATH=src and CIRCUFORGE_NGSPICE for the source checks.
+Local build paths shortened below.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc24 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc24/CircuForge-0.5.20-x64-preview-Setup.exe --version 0.5.20 --previous rc23b/CircuForge-0.5.19-x64-preview-Setup.exe --previous-version 0.5.19
+python planning/render_plan.py --output-dir rendered24
+```
+
+Fresh install, reinstall, layout-preserving upgrade from 0.5.19 and
+uninstall passed. The source digest matched. The local unsigned 0.5.20
+installer SHA-256 matched the receipt and checksum file:
+`4977da10904afc928db44e5f2a5b0e287a2d8f721722bd25e8fd75394916337c`.
+No installer was published.
+
+GitHub [Windows installer](https://github.com/Omidf28/CircuForge/actions/runs/52108892413)
+and [KiCad reference](https://github.com/Omidf28/CircuForge/actions/runs/52108892386)
+passed for aeae8a5. The CI upgrade used 0.5.0. The receipt matched
+its own installer checksum. Excluding build hash and upgrade source,
+the reports agreed within 1e-11 relative or 1e-15 absolute tolerance.
+
 ## P8-C82 Guided workbench — 2026-12-27
 
 [Home and editor directions](../docs/DESKTOP.md#start-in-0519) for

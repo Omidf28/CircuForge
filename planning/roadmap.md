@@ -2994,6 +2994,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 508e369 and the withdrawn geometry checks passed 630 selected unit/integration and 112 withdrawn widget tests. Fresh install, reinstall and upgrade from 0.5.18 passed. No pixel or native visual QA. See planning/HANDOFF.md.
 
+#### P8-C83 · Codex · Unify the custom schematic, layout, assembly and Gerber workspace
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Keep one editor, switch views with keyboard shortcuts, collapse tool panels, scale the board to fit and preserve accepted routes.
+
+**Deliverable:** 0.5.20 Windows preview with in-place PCB views and updated Persian guide.
+
+**Acceptance:** Check scaled dragging, re-entry, camera and route retention, asynchronous edits, Gerber checks, compact and large geometry, simulator and upgrade.
+
+**Depends on:** P8-C82
+
+**Evidence:** aeae8a5 passed 630 selected unit/integration tests and 117 withdrawn widget checks. Local install and upgrade from 0.5.19 passed. The integrated overload walkthrough verified 7 layers and 11 local checks. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
