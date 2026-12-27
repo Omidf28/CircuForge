@@ -3050,6 +3050,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 8649103 passed 632 selected unit/integration tests and 128 withdrawn widget checks. The rotated ladder measured 595.6198656523627 Hz. Local installation and upgrade from 0.5.22 passed. See planning/HANDOFF.md.
 
+#### P8-C87 · Codex · Expand schematic space and preview electrical conflicts while wiring
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Separate the 10 by 8 drawing from the fixed PCB, extend probe access and check magnetic pin connections before committing wires.
+
+**Deliverable:** 0.5.24 Windows preview, Persian guide, expanded two-stage ladder and 32-part simulation example.
+
+**Acceptance:** Check slot assignment, enlarged drawings, invalid and incomplete networks, click and drag, AC agreement with both analytic responses, meter access, KiCad export and installation.
+
+**Depends on:** P8-C86
+
+**Evidence:** 473fd31 passed 635 selected unit/integration and 129 withdrawn widget tests. Two real ngspice sweeps returned 595.6198656523627 and 1697.6499005837932 Hz. Installation and upgrade from 0.5.23 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

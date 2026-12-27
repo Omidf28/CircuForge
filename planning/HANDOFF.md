@@ -1,5 +1,64 @@
 # CircuForge — portable handoff
 
+## P8-C87 Full sheet and live connection checks — 2026-12-27
+
+[Controls, limits and examples](../docs/SCHEMATIC.md#expanded-sheet-in-0524)
+in 473fd31. F shows all 10 × 8 drawing positions. The meter scrolls to
+the extended area. The schematic accepts up to 32 symbols and 64 wires.
+The board remains 70 × 56 mm with up to 20 J/R/C footprints. New symbols
+outside the original grid receive an initial board slot on supported
+sheets. Check physical clearances before export.
+
+The editor snaps the destination to the nearest pin and tests an immutable
+candidate before saving it. Partial resolution allows unfinished nets
+while rejecting hard shorts, duplicate wires and driver conflicts.
+Simulation and export continue to require complete networks. Unwired
+pins have orange outlines. This is a connectivity aid only.
+
+The selected suites passed 635 unit/integration and 129 withdrawn
+widget checks (107 editor/board/scope, 18 main window, four layout).
+Four mapped layout cases were excluded. No native mouse or pixel QA.
+A separate withdrawn walkthrough ran Meter with ngspice 47 for both
+new examples, scrolled to the last row and column and picked V+ at
+C2.1 and C15.1 respectively. Both selections matched.
+
+The expanded ladder returned 595.6198656523627 Hz. Its PCB export was
+byte-identical to the original unrouted board (5985 bytes). The 32-part,
+62-wire parallel example returned 1697.6499005837932 Hz. With ideal
+1 V AC excitation and infinite load each 1201-point complex response
+matched its analytic model to 2e-5 relative tolerance. The ladder used
+1/(1+3x+x²) with x=j2πf·10⁻⁴. The parallel filter used 1/(1+j2πfτ)
+with τ=(1000/16)·15·10⁻⁷ seconds. Both example files reloaded equal to
+the measured sheets.
+
+Use PYTHONPATH=src and CIRCUFORGE_NGSPICE pointing at ngspice 47.
+Temporary paths are abbreviated below.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc28 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc28/CircuForge-0.5.24-x64-preview-Setup.exe --version 0.5.24 --previous rc27/CircuForge-0.5.23-x64-preview-Setup.exe --previous-version 0.5.23
+python planning/render_plan.py --output-dir rendered28
+```
+
+Local installer SHA-256 verified against the sidecar and receipt:
+`8a124d43499b4e67781960dc9c615271b985f1a7a7cd14048ee5fd99c7c835ac`.
+The bundled reference circuit measured 1591.4877459159616 Hz on fresh
+install, reinstall and upgrade. The upgrade preserved the layout and
+both uninstall checks passed. The source digest matched. The four
+roadmap files matched the validated 204-task render after line ending
+normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52162277614)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52162277637)
+passed on 473fd31. The CI upgrade from 0.5.0 preserved the layout.
+The receipt retrieved from the job log agreed with the local receipt
+excluding binary hash and upgrade origin, with 1e-11 relative and
+1e-15 absolute numeric tolerance.
+
 ## P8-C86 Interactive schematic editing — 2026-12-27
 
 [Edit menu and mouse controls](../docs/SCHEMATIC.md#drawing-tools-in-0523)

@@ -6,6 +6,32 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Expanded sheet in 0.5.24
+
+Click the drawing and press **F**, or choose **Edit → Full sheet**, to
+see all 80 positions. Press **0** to return to 100%. Files using the
+extended area open in full-sheet view. The meter also scrolls to these
+positions. Use 0.5.24 or later for files extending beyond the old grid.
+
+Orange rings mark unwired pins. Start a wire on a pin, then approach
+the destination. The nearest pin within the snap radius is highlighted.
+The status line previews the pair or explains why it is blocked.
+Both click and drag reject duplicate wires, shorted terminals or ports,
+conflicting drivers and direct supply-to-port connections. A rejected
+wire leaves the first pin active for another attempt. Esc cancels.
+Unfinished nets are allowed during editing. Simulation and board export
+still check that the whole circuit is connected. Wire crossings are
+not junctions. These checks do not verify real-world electrical safety.
+
+| Open in the editor | What to try |
+| --- | --- |
+| [Extended RC ladder](../examples/expanded-ladder.json) | Inspect C2 in the bottom right. Run AC for about 595.62 Hz. The five PCB positions match the original ladder. |
+| [32-part parallel RC](../examples/parallel-32.json) | Run AC for about 1697.65 Hz with sixteen parallel 1 kΩ resistors and fifteen parallel 100 nF capacitors. This is a simulation-only example. |
+
+Both examples use an ideal 1 V AC source and infinite load. A sheet
+accepts up to 32 symbols, 19 per ordinary type, one J1, one P1 and
+64 explicit wires. The board remains limited to 20 supported footprints.
+
 ## Drawing tools in 0.5.23
 
 Open the [vertical capacitor example](../examples/rotated-ladder.json)
@@ -32,7 +58,7 @@ connections still need wiring. Undo removes the pair and wire together.
 The editor keeps its own clipboard. Copies retain values, orientation
 and internal wires. Each receives a fresh reference and default board
 position. Occupied cells, out-of-bounds copies and duplicate J1 or P1
-are rejected as a group. The grid remains five columns by four rows.
+are rejected as a group.
 Zoom ranges from 50% to 300%. Wire crossings never create junctions.
 
 Rotation changes the drawing only. Pin numbers, existing PCB poses and
@@ -872,7 +898,10 @@ removes its wires. Undo restores them together.
 
 ## Limits of this preview
 
-For J1/R/C boards the 5 × 4 grid maps to a 70 × 56 mm board at 14 mm pitch. Each passive
+For J1/R/C boards the original 5 × 4 area maps to a 70 × 56 mm board at 14 mm pitch.
+Moving a symbol beyond that area retains its PCB position. A new extended
+symbol starts in an unused board cell. Check clearance in the placement
+view before exporting, especially around manually moved parts. Each passive
 uses an 0805 footprint. J1 is a vertical three-pin 2.54 mm header. Values
 are positive decimals in ohms or farads. Use k or M for resistors and
 p, n, u or m for capacitors. Values are transferred as KiCad labels.

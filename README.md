@@ -12,8 +12,9 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.23 preview**,
-[drag between pins, rotate symbols and copy a group](docs/SCHEMATIC.md#drawing-tools-in-0523).
+Start on [Home](docs/DESKTOP.md#start-in-0519). In the **0.5.24 preview**,
+press **F** on the drawing to see the [full 10 × 8 sheet](docs/SCHEMATIC.md#expanded-sheet-in-0524).
+Drag a wire near a pin to preview the connection and check for shorts.
 Open the [parts library](docs/SCHEMATIC.md#parts-library-in-0522) with **Ctrl+F**
 in the schematic editor. Drag a symbol to a free cell to inspect its pins
 and edit its value. Press **F7** to [switch between light and dark](docs/DESKTOP.md#appearance-in-0521).
