@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 class Limits(Model):
     """Example assumptions, replace with effective values for the actual assembly."""
+    tau_s: float = Field(default=20., ge=.001, le=1e6, strict=True, allow_inf_nan=False)
     rated_w: float = Field(default=.25, gt=0, le=1e6, strict=True, allow_inf_nan=False)
     theta_c_per_w: float = Field(default=200., gt=0, le=1e6, strict=True, allow_inf_nan=False)
     max_c: float = Field(default=100., gt=-273.15, le=2000, strict=True, allow_inf_nan=False)

@@ -227,3 +227,40 @@ def test_semiconductor_loss_models(tmp_path, spice, name, ref):
         assert row.temperature_c is None and row.loss_w is None
     else:
         assert row.loss_w == pytest.approx(m.power[ref]) and row.temperature_c > 25
+
+
+def test_overload_thermal_cycle_against_independent_ode(tmp_path, spice):
+    from pathlib import Path
+    from scipy.integrate import solve_ivp
+    from circuforge.domain.schematic import Schematic
+    from circuforge.simulation.thermal import Limits, thermal_report
+    from circuforge.simulation.heat_cycle import HeatCycle, Timing
+
+    sheet = Schematic.load(Path(__file__).resolve().parents[2] / "examples/meter-overload.json")
+    m = measure_meter(sheet, tmp_path / "overload", spice, drive="Sine")
+    model = thermal_report(m, ambient_c=50, overrides={"R2": Limits(tau_s=10)})
+    cycle = HeatCycle(model, Timing())
+    assert cycle.temperatures(0) == {"R1": 50., "R2": 50.}
+    assert cycle.crossings() == pytest.approx({"R1": 32.19086, "R2": 16.09543}, abs=.0001)
+    for ref, capacity in (("R1", .1), ("R2", .05)):
+        temp = 50.
+        for start, power in ((0, m.power[ref]), (60, 0.)):
+            times = np.linspace(start, start + 60, 121)
+            solution = solve_ivp(lambda t, y: (power - (y-50)/200)/capacity,
+                                 (start, start + 60), [temp], t_eval=times, atol=1e-11, rtol=1e-11)
+            np.testing.assert_allclose([cycle.temperatures(t)[ref] for t in times],
+                                       solution.y[0], rtol=0, atol=2e-8)
+            temp = solution.y[0, -1]
+    assert not HeatCycle(model, Timing(on_s=10)).crossings()
+    assert HeatCycle(thermal_report(m, ambient_c=100), Timing()).crossings() == {"R1": 0., "R2": 0.}
+    dest = tmp_path / "heat.csv"
+    cycle.save(dest)
+    with dest.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 601 and rows[300]["power_on"] == "0" and rows[299]["power_on"] == "1"
+    assert float(rows[300]["R1_C"]) == pytest.approx(109.38675)
+    with pytest.raises(FileExistsError):
+        cycle.save(dest)
+    for invalid in (-1, 121, float("nan")):
+        with pytest.raises(ValueError):
+            cycle.temperatures(invalid)

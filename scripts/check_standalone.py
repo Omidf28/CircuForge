@@ -155,6 +155,14 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                                for ref, expected in (("R1", .00075), ("R2", .00075), ("J1", -.0015)))):
                     raise ValueError("Unexpected divider voltage, current or power")
                 stress = meter["stress"]
+                cycle = meter["cycle"]
+                if cycle["packages"] != ["J1", "R1", "R2"]:
+                    raise ValueError("Incomplete thermal board")
+                for ref in ("R1", "R2"):
+                    if (not math.isclose(cycle["peak"][ref], 109.38675, abs_tol=.002)
+                            or not math.isclose(cycle["end"][ref], 52.95669, abs_tol=.002)
+                            or not math.isclose(cycle["crossings"][ref], 32.19086, abs_tol=.002)):
+                        raise ValueError("Unexpected thermal response")
                 if (not math.isclose(stress["ohms"], 20, rel_tol=1e-14)
                         or not math.isclose(stress["loss_w"], .3125, rel_tol=3e-5)
                         or not math.isclose(stress["temp_c"], 112.5, abs_tol=.002)

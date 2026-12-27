@@ -150,3 +150,16 @@ def test_temperature_alarm_can_be_independent_of_mean_power_limit():
     assert row.warnings == ("Hot",) and row.load_percent == 20
     with pytest.raises(ValueError):
         estimate(-.001, "test", 25., custom)
+
+
+@pytest.mark.parametrize("value", [0, -1, True, float("inf"), float("nan"), 1e7])
+def test_thermal_times_are_positive_finite_and_bounded(value):
+    from circuforge.simulation.heat_cycle import Timing
+    from circuforge.simulation.thermal import Limits
+
+    with pytest.raises(ValueError):
+        Timing(on_s=value)
+    with pytest.raises(ValueError):
+        Timing(cool_s=value)
+    with pytest.raises(ValueError):
+        Limits(tau_s=value)

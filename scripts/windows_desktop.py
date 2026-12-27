@@ -58,6 +58,14 @@ def smoke_test(archive: Path) -> dict:
         hot = divider.edit("R1", value="10").edit("R2", value="10")
         loaded = measure_meter(hot, Path(directory) / "hot", drive="Sine")
         thermal = thermal_report(loaded, ambient_c=50.)
+        from circuforge.simulation.heat_cycle import HeatCycle, Timing
+        from circuforge.desktop.heat_cycle import HeatPlot
+        cycle = HeatCycle(thermal, Timing())
+        plot = HeatPlot(hot, cycle)
+        peak = plot.seek(60.)
+        FigureCanvasAgg(plot.figure).draw()
+        meter_check["cycle"] = {"peak": peak, "end": cycle.temperatures(120.),
+                                "crossings": cycle.crossings(), "packages": sorted(plot.packages)}
         meter_check["stress"] = {
             "ohms": loaded.resistance("J1.1", "J1.3").ohms,
             "loss_w": thermal.parts["R1"].loss_w, "temp_c": thermal.parts["R1"].temperature_c,

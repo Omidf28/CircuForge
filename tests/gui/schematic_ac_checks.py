@@ -451,3 +451,49 @@ def test_meter_thermal_overload_edit_and_invalid_input(desktop):
     view.thermal_button.invoke()
     assert view.report.parts["R1"].limits.rated_w == .5
     assert view.thermal.table.set("R2", "status") == "Power limit + Hot"
+
+
+def test_thermal_cycle_and_3d_colors(desktop):
+    from pathlib import Path
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.replace(Schematic.load(Path(__file__).resolve().parents[2] / "examples/meter-overload.json"))
+    editor.meter.invoke()
+    wait_for_run(app)
+    meter, = windows[-1].winfo_children()
+    meter.open_thermal()
+    app.root.update_idletasks()
+    panel = meter.thermal
+    panel.settings["ambient"].set("50")
+    panel.simulate.invoke()
+    view = panel.history
+    app.root.update_idletasks()
+    assert "HOT" in view.readout.get()
+    assert "32.2" in view.info.get()
+    assert set(view.plot.packages) == {"R1", "R2", "J1"}
+    mesh, label = view.plot.packages["R1"]
+    assert "109.4" in label.get_text()
+    color = mesh.get_facecolor().copy()
+    view.slider.set(120)
+    view.canvas.draw()
+    assert "52.96" in view.readout.get() and "HOT" not in view.readout.get()
+    assert (mesh.get_facecolor() != color).any()
+    view.save()
+    assert len(list(meter.output.glob("temperatures-*.csv"))) == 1
+    view.on.set("-1")
+    view.refresh()
+    assert "retained" in view.info.get()
+    view.on.set("10")
+    view.refresh()
+    assert not view.cycle.crossings()
+    view.toggle()
+    assert view.timer is not None
+    panel.settings["tau"].set("5")
+    panel.apply.invoke()
+    assert not view.winfo_exists() and view.timer is None
+    assert meter.report.parts["R1"].limits.tau_s == 5

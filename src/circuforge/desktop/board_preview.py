@@ -98,6 +98,7 @@ class _BackCopper(Poly3DCollection):
 
 
 def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None):
+    front = None
     for rear in (False, True):
         surfaces = package_surfaces(part, rear=rear)
         if not surfaces:
@@ -113,6 +114,9 @@ def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = Non
         artist = collection(faces, facecolors=colors, shade=True, lightsource=light,
                             linewidths=0, label=label, antialiased=False)
         axes.add_collection(artist, autolim=False)
+        if not rear:
+            front = artist
+    return front
 
 
 def _ring(axes, centre, diameter, drill, layer, label):

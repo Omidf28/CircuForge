@@ -62,7 +62,7 @@ class ThermalView(ttk.Frame):
         ttk.Label(form, textvariable=self.title, foreground=GREEN, width=7).grid(row=1, column=0)
         for col, (key, label) in enumerate((("ambient", "Ambient °C (all)"), ("rated", "Rated mW"),
                                             ("theta", "Effective °C/W"), ("max", "Limit °C"),
-                                            ("series", "ESR / DCR Ω")), 1):
+                                            ("series", "ESR / DCR Ω"), ("tau", "Time constant s")), 1):
             ttk.Label(form, text=label).grid(row=0, column=col, sticky="w", padx=4)
             self.settings[key] = tk.StringVar(self)
             entry = ttk.Entry(form, width=14, textvariable=self.settings[key])
@@ -73,6 +73,9 @@ class ThermalView(ttk.Frame):
         buttons.grid(row=3, sticky="ew", pady=5)
         self.apply = ttk.Button(buttons, text="Apply", command=self.update_limits)
         self.apply.pack(side="left")
+        self.history = None
+        self.simulate = ttk.Button(buttons, text="Heating / 3D…", command=self.open_cycle)
+        self.simulate.pack(side="left", padx=5)
         ttk.Button(buttons, text="Reset selected", command=self.reset).pack(side="left", padx=5)
         ttk.Button(buttons, text="Save applied report", command=self.save).pack(side="right")
         ttk.Label(self, text="Values start as examples. Use the allowed continuous power at this ambient and the effective thermal\n"
@@ -91,6 +94,8 @@ class ThermalView(ttk.Frame):
         self.choose(selected)
 
     def refresh(self):
+        self.simulate.configure(state="normal" if any(r.loss_w is not None
+                                for r in self.owner.report.parts.values()) else "disabled")
         for ref, row in self.owner.report.parts.items():
             limits = row.limits
             values = (ref, row.basis, "—" if row.loss_w is None else f"{row.loss_w*1000:.5g}",
@@ -116,13 +121,14 @@ class ThermalView(ttk.Frame):
         row = self.owner.report.parts[ref]
         limits = row.limits
         self.settings["ambient"].set(str(self.owner.report.ambient_c))
-        for key in ("rated", "theta", "max"):
+        for key in ("rated", "theta", "max", "tau"):
             self.entries[key].configure(state="normal" if limits else "disabled")
         self.entries["series"].configure(state="normal" if ref[0] in "CL" else "disabled")
         self.settings["series"].set("" if not limits or limits.series_ohm is None else str(limits.series_ohm))
         self.settings["rated"].set(str(limits.rated_w * 1000) if limits else "")
         self.settings["theta"].set(str(limits.theta_c_per_w) if limits else "")
         self.settings["max"].set(str(limits.max_c) if limits else "")
+        self.settings["tau"].set(str(limits.tau_s) if limits else "")
 
     def update_limits(self):
         ref = self.title.get()
@@ -131,12 +137,25 @@ class ThermalView(ttk.Frame):
         try:
             ambient = Environment(ambient_c=float(values["ambient"])).ambient_c
             if self.owner.report.parts[ref].limits:
-                updated[ref] = Limits(rated_w=float(values["rated"]) / 1000,
+                updated[ref] = Limits(rated_w=float(values["rated"]) / 1000, tau_s=float(values["tau"]),
                                       theta_c_per_w=float(values["theta"]), max_c=float(values["max"]),
                                       series_ohm=float(values["series"]) if values["series"] else None)
             self.commit(ambient, updated)
+            return True
         except (ValueError, OverflowError):
-            self.message.set("Check °C, positive rating and thermal resistance, and nonnegative ESR / DCR. No change applied.")
+            self.message.set("Check temperatures, rating, °C/W, ESR and time constant (0.001–1e6 s). No change applied.")
+
+    def open_cycle(self):
+        if not self.update_limits():
+            return
+        if not any(r.loss_w is not None for r in self.owner.report.parts.values()):
+            self.message.set("Enter a series resistance to estimate heating.")
+            return
+        from circuforge.desktop.heat_cycle import HeatView
+        if self.history is None or not self.history.winfo_exists():
+            self.history = HeatView(tk.Toplevel(self.winfo_toplevel()), self.owner)
+        else:
+            self.history.winfo_toplevel().lift()
 
     def reset(self):
         updated = self.owner.overrides.copy()
@@ -147,6 +166,8 @@ class ThermalView(ttk.Frame):
     def commit(self, ambient, updated):
         report = thermal_report(self.owner.capture, ambient_c=ambient, overrides=updated)
         self.owner.overrides = updated
+        if self.history is not None and self.history.winfo_exists():
+            self.history.winfo_toplevel().destroy()
         self.owner.report = report
         self.owner.refresh_power()
         self.refresh()

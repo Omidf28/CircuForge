@@ -67,7 +67,7 @@ def draw_board(canvas, sheet, nets, selected=None, route=None):
         canvas.create_line(*pads[a], *pads[b], fill=color, dash=(5, 4), tags="airwire")
 
 
-def draw_assembly(axes, sheet, selected, route=None):
+def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
     from circuforge.desktop.board_preview import _draw_package, _FrontLabel, _prism, _ring
     from circuforge.desktop.package_mesh import BOARD_THICKNESS_MM, PIN_TOP
 
@@ -92,9 +92,10 @@ def draw_assembly(axes, sheet, selected, route=None):
         for via in route.vias:
             for layer in ("F.Cu", "B.Cu"):
                 _ring(axes, via.centre, via.diameter_mm, via.drill_mm, layer, f"Via {layer} {via.net}")
+    packages = {}
     for part in sheet.parts:
         footprint = part.footprint
-        _draw_package(axes, footprint, False, ref=part.ref)
+        package = _draw_package(axes, footprint, False, ref=part.ref)
         for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
             x, y = pad.x_mm, pad.y_mm
             if pad.drill_mm:
@@ -104,14 +105,17 @@ def draw_assembly(axes, sheet, selected, route=None):
                 dx, dy = pad.width_mm/2, pad.height_mm/2
                 _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
         x0, y0, x1, y1 = courtyard(footprint)
-        axes.add_artist(_FrontLabel((x0+x1)/2, (y0+y1)/2, PIN_TOP+.5 if part.ref == "J1" else 1.5,
+        label = _FrontLabel((x0+x1)/2, (y0+y1)/2, PIN_TOP+.5 if part.ref == "J1" else label_height,
                                     part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
                                     fontsize=9, zorder=1000, color=INK,
                                     bbox=dict(boxstyle="round,pad=0.2", ec="none",
-                                              fc="#ffe184" if part.ref == selected else "white")))
+                                              fc="#ffe184" if part.ref == selected else "white"))
+        axes.add_artist(label)
+        packages[part.ref] = package, label
     axes.set(xlim=(-2, WIDTH+2), ylim=(HEIGHT+2, -2), zlim=(-5, 11))
     axes.set_box_aspect((WIDTH+4, HEIGHT+4, 16), zoom=1.18)
     axes.view_init(*view)
+    return packages
 
 
 class SheetBoard(ttk.Frame):
