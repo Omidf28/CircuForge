@@ -9,8 +9,8 @@ from circuforge.domain.generator import Generator, WAVEFORMS
 
 FIELDS = {
     "cycles": ("Cycles", "Enter a whole number of cycles from 4 to 16"),
-    "frequency_hz": ("Hz", "Frequency must be 1 to 1,000,000 Hz"),
-    "amplitude_v": ("Amp (Vp)", "Amplitude must be 0.001 to 10 V"),
+    "frequency_hz": ("Frequency (Hz)", "Frequency must be 1 to 1,000,000 Hz"),
+    "amplitude_v": ("Peak (V)", "Amplitude must be 0.001 to 10 V"),
     "offset_v": ("Offset V", "Offset must be between -10 and +10 V"),
     "duty_percent": ("Duty %", "Pulse duty must be 1 to 99%"),
 }
@@ -24,19 +24,21 @@ class GeneratorBar(ttk.Frame):
             preset = Generator.preset(kind)
             self.settings[kind] = {key: tk.StringVar(self, value=f"{getattr(preset, key):g}")
                                    for key in FIELDS}
-        ttk.Label(self, text="GENERATOR", foreground="#087868").pack(side="left", padx=(0, 6))
+        self.columnconfigure(1, weight=1)
+        ttk.Label(self, text="Waveform", foreground="#087868").grid(row=0, column=0, sticky="w")
         self.drive = ttk.Combobox(self, width=10, values=tuple(self.settings), state="readonly")
-        self.drive.pack(side="left")
+        self.drive.grid(row=0, column=1, sticky="ew")
         self.drive.bind("<<ComboboxSelected>>", lambda _: self.select(self.drive.get()))
         self.entries = {}
-        for key, (label, _) in FIELDS.items():
-            ttk.Label(self, text=label).pack(side="left", padx=(9, 3))
-            entry = ttk.Entry(self, width={"frequency_hz": 9, "cycles": 3}.get(key, 6))
-            entry.pack(side="left")
+        for row, (key, (label, _)) in enumerate(FIELDS.items(), 1):
+            ttk.Label(self, text=label).grid(row=row, column=0, sticky="w", padx=(0, 5))
+            entry = ttk.Entry(self, width=10)
+            entry.grid(row=row, column=1, sticky="ew", pady=1)
             self.entries[key] = entry
-        self.run = ttk.Button(self, text="Transient", command=run)
-        self.run.pack(side="right")
-        ttk.Button(self, text="Defaults", command=self.reset).pack(side="right", padx=5)
+        ttk.Button(self, text="Reset waveform", command=self.reset).grid(
+            row=6, column=0, columnspan=2, sticky="ew", pady=3)
+        self.run = ttk.Button(self, text="Transient   /   Oscilloscope", command=run, style="Task.TButton")
+        self.run.grid(row=7, column=0, columnspan=2, sticky="ew")
         self.select("Sine")
 
     def select(self, kind):

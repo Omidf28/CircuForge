@@ -187,7 +187,7 @@ class DesktopApp:
         self.saved = tk.StringVar(root, value="Measured results are saved as JSON, CSV, PNG and ZIP.")
         self.comparison_notice = tk.StringVar(root)
         self.request_notice = tk.StringVar(root)
-        self.root.title("CircuForge — Local RC Studio")
+        self.root.title("CircuForge — Circuit studio")
         if sys.platform == "win32" and getattr(sys, "frozen", False):
             root.iconbitmap(default=str(Path(__file__).resolve().parents[1] / "CircuForge.ico"))
         self.root.configure(bg=BG)
@@ -195,22 +195,33 @@ class DesktopApp:
         self.root.minsize(1040, 620)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self._styles()
-        header = tk.Frame(root, bg=INK, height=78)
+        from circuforge.desktop.start import StartPage
+        header = tk.Frame(root, bg=INK)
         header.pack(fill="x")
-        header.pack_propagate(False)
-        tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 23, "bold")).pack(side="left", padx=(25, 14))
-        ttk.Button(header, text="Schematic…", command=self.open_schematic).pack(side="left")
-        tk.Label(header, text=f"Research edition  ·  {__version__}", bg=INK, fg="#b8d5e7", font=("Segoe UI", 10)).pack(side="right", padx=25)
-        self.comparison_button = ttk.Button(header, text="Export saved comparison…", command=self.export_comparison)
-        self.comparison_button.pack(side="right")
-        self.saved_design_button = ttk.Button(header, text="Open saved design…", command=self.open_saved_design)
-        self.saved_design_button.pack(side="right", padx=(0, 8))
-        self.saved_zip_button = ttk.Button(header, text="Open design ZIP…",
+        tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 19, "bold")).pack(
+            side="left", padx=(20, 22), pady=10)
+        nav = self.nav = tk.Frame(header, bg=INK)
+        self.home_button = ttk.Button(nav, text="Home", command=self.show_home)
+        self.home_button.pack(side="left")
+        ttk.Button(nav, text="Schematic…", command=self.open_schematic).pack(side="left", padx=5)
+        ttk.Button(nav, text="Reference PCB…", command=self.open_reference_board).pack(side="left")
+        tk.Label(header, text=__version__, bg=INK, fg="#b8d5e7").pack(side="right", padx=18)
+        self.persian = tk.BooleanVar(root)
+        self.guide_button = ttk.Checkbutton(header, text="راهنمای فارسی", variable=self.persian,
+                                            command=lambda: self.home.language(self.persian.get()))
+        self.guide_button.pack(side="right")
+        self.home = StartPage(root, self)
+        self.filter_button = self.home.buttons["Filter"]
+        saved = self.home.saved
+        self.saved_design_button = ttk.Button(saved, text="Open folder…", command=self.open_saved_design)
+        self.saved_design_button.pack(side="left")
+        self.saved_zip_button = ttk.Button(saved, text="Open design ZIP…",
                                            command=lambda: self.open_saved_design(archive=True))
-        self.saved_zip_button.pack(side="right", padx=(0, 8))
-        ttk.Button(header, text="RC board…", command=self.open_reference_board).pack(side="right", padx=(0, 8))
-        body = tk.Frame(root, bg=BG)
-        body.pack(fill="both", expand=True, padx=20, pady=18)
+        self.saved_zip_button.pack(side="left", padx=8)
+        self.comparison_button = ttk.Button(saved, text="Export saved comparison…", command=self.export_comparison)
+        self.comparison_button.pack(side="left")
+        body = self.filter_page = tk.Frame(root, bg=BG)
+        self.show_home()
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
         sidebar = tk.Frame(body, bg="white")
@@ -702,13 +713,32 @@ class DesktopApp:
         self.tolerance_save_label.configure(text=message)
         self.tolerance_save_label.grid()
 
+    def show_home(self):
+        self.filter_page.pack_forget()
+        self.nav.pack_forget()
+        self.home.pack(fill="x", expand=True, padx=20, pady=16)
+        self.filter_button.configure(text="Return to filter" if self.result else "Open filter designer")
+        self.guide_button.pack(side="right")
+
+    def show_filter(self):
+        self.home.pack_forget()
+        self.filter_page.pack(fill="both", expand=True, padx=20, pady=14)
+        self.nav.pack(side="left")
+        self.guide_button.pack_forget()
+
     def _styles(self):
         style = ttk.Style(self.root)
         style.theme_use("clam")
+        style.configure("TFrame", background="white")
+        style.configure("TNotebook", background=BG, borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(5, 5), font=("Segoe UI", 10, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", TEAL)], foreground=[("selected", "white")])
         style.configure("TLabel", background="white", foreground=INK, font=("Segoe UI", 10))
         style.configure("TEntry", padding=5, font=("Segoe UI", 10))
         style.configure("TCombobox", padding=4, font=("Segoe UI", 10))
         style.configure("TButton", padding=(10, 7), font=("Segoe UI", 10))
+        style.configure("Task.TButton", background=TEAL, foreground="white", font=("Segoe UI", 10, "bold"))
+        style.map("Task.TButton", background=[("disabled", "#698f92"), ("active", "#056d68")])
         style.configure("Run.TButton", background=TEAL, foreground="white", font=("Segoe UI", 11, "bold"), padding=(12, 11))
         style.map("Run.TButton", background=[("disabled", "#96b7b5"), ("active", "#056d68")])
 
@@ -841,9 +871,16 @@ class DesktopApp:
         canvas.create_text(109, 25, text=r if low else c, fill=TEAL, font=("Segoe UI", 9, "bold"))
         canvas.create_text(150, 84, text=c if low else r, fill=TEAL, font=("Segoe UI", 9, "bold"))
 
-    def _empty_plot(self):
-        for axis, label in zip(self.axes, ("Gain · dB", "Phase · degrees")):
+    def _clear_response(self):
+        # The axes share frequency. Clear both before restoring log scale,
+        # since Matplotlib resets a cleared axis to a range starting at zero.
+        self.axes[0].set_xscale("linear")
+        for axis in self.axes:
             axis.clear()
+
+    def _empty_plot(self):
+        self._clear_response()
+        for axis, label in zip(self.axes, ("Gain · dB", "Phase · degrees")):
             axis.set_xscale("log")
             axis.set_xlim(10, 1e5)
             axis.set_ylabel(label, color=MUTED)
@@ -1010,6 +1047,7 @@ class DesktopApp:
         if not output:
             return
         try:
+            self.show_filter()
             self.controller.start_comparison(Path(source), Path(output))
         except (ValueError, OSError, RuntimeError) as exc:
             self._comparison_message(f"Comparison export could not start: {exc}")
@@ -1291,6 +1329,7 @@ class DesktopApp:
     def run(self):
         if self.controller.busy:
             return
+        self.show_filter()
         try:
             request = self._active_request()
             if not self.output_root.get().strip():
@@ -1333,6 +1372,7 @@ class DesktopApp:
         if not chosen:
             return
         try:
+            self.show_filter()
             self.controller.start_saved_design(Path(chosen), archive=archive)
         except (ValueError, OSError, RuntimeError) as exc:
             self.details.set(f"Could not open the saved design. {exc}")
@@ -1494,8 +1534,8 @@ class DesktopApp:
         waveform = result.waveform
         if waveform is None:
             return
+        self._clear_response()
         for axis, samples, label in zip(self.axes, (waveform.gain_db, waveform.phase_deg), ("Gain · dB", "Phase · degrees")):
-            axis.clear()
             axis.semilogx(waveform.frequency_hz, samples, color=TEAL, linewidth=1.8, label="Measured ngspice")
             axis.axvline(spec.cutoff_hz, color="#64748b", linestyle=":", label="Target cutoff")
             axis.axvline(best.measured_cutoff_hz, color="#d28b22", linestyle="--", label="Measured cutoff")
@@ -1558,11 +1598,16 @@ class DesktopApp:
     def _confirm_board_edits(self):
         return all(editor.confirm_leave() for editor in self._board_editors if editor.winfo_exists())
 
-    def open_schematic(self):
+    def open_schematic(self, example=None, mode="Draw"):
         from circuforge.desktop.schematic_editor import build_schematic_editor
 
         self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
-        self._board_editors.append(build_schematic_editor(tk.Toplevel(self.root), self._run_schematic))
+        editor = build_schematic_editor(tk.Toplevel(self.root), self._run_schematic,
+                                        persian=self.persian.get())
+        self._board_editors.append(editor)
+        if example:
+            editor.examples.invoke(example)
+            editor.show_mode(mode)
 
     def _run_schematic(self, editor):
         if not self.output_root.get().strip():

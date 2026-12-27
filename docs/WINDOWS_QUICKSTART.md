@@ -1,4 +1,4 @@
-# CircuForge 0.5.18 Windows build
+# CircuForge 0.5.19 Windows build
 
 Extract the ZIP and open PowerShell in the extracted folder. Use Python 3.12
 with Tk support for the desktop.
@@ -14,10 +14,10 @@ $wheel = Get-Item -Path './circuforge-*-py3-none-any.whl'
 
 To upgrade from an earlier build, close CircuForge and use the Python executable
 from the existing environment. Run these commands from the extracted
-0.5.18 folder with `$cfPython` pointing to that executable.
+0.5.19 folder with `$cfPython` pointing to that executable.
 
 ```powershell
-$wheel = Get-Item -Path './circuforge-0.5.18-py3-none-any.whl'
+$wheel = Get-Item -Path './circuforge-0.5.19-py3-none-any.whl'
 & $cfPython -m pip install --upgrade "$($wheel.FullName)[gui]"
 & $cfPython -m pip check
 & $cfPython -m circuforge.desktop
@@ -27,7 +27,7 @@ Use **Open layout…** to reopen a previously saved board JSON.
 
 ## Try the routed board
 
-Open **RC board… → Route**. Enable **GND plane** and choose **Gerber / DFM**
+Open **Reference PCB… → Route**. Enable **GND plane** and choose **Gerber / DFM**
 to inspect the rear copper and local checks. Choose **Export ZIP…** to
 save Gerber layers, drills, BOM, placement data and a DFM report.
 **Export routed RC…** saves a separate editable KiCad project.
@@ -39,13 +39,13 @@ Install ngspice separately and set its console executable in the desktop
 before running a circuit simulation. The bundled `examples/fixed-target.json`
 is a sample circuit request.
 
-Choose **RC board…** for the default placement, then use
+Choose **Reference PCB…** for the default placement, then use
 **Export KiCad project…** to save a new project ZIP. To inspect the bundled
 sample, extract `examples/rc-lowpass-kicad-project.zip` and open
 `rc-lowpass.kicad_pro` in KiCad. The sample PCB is unrouted.
 
 After saving placement edits in KiCad 9, choose **Import KiCad…**
-in **RC board…** and select the saved reference board or linked project
+in **Reference PCB…** and select the saved reference board or linked project
 ZIP. Use
 **Save layout as…** to keep the imported placement as JSON.
 

@@ -43,6 +43,14 @@ def npn_switch() -> Schematic:
         ("P1.1", "R2.1"), ("R2.2", "Q1.1"), ("Q1.1", "J1.2")))
 
 
+def resistor_overload() -> Schematic:
+    sheet = Schematic().add("J", (0, 1)).add("R", (1, 0)).add("R", (3, 0))
+    sheet = sheet.edit("R1", value="10").edit("R2", value="10")
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "R1.1"), ("R1.2", "R2.1"), ("J1.2", "R2.1"), ("J1.3", "R2.2")))
+
+
 EXAMPLES = {"Two-stage RC": two_stage, "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
             "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp,
-            "Half-wave rectifier": half_wave, "NPN switch": npn_switch}
+            "Half-wave rectifier": half_wave, "NPN switch": npn_switch,
+            "Resistor overload": resistor_overload}

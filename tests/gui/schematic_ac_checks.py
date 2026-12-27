@@ -667,3 +667,68 @@ def test_thermal_placement_preview_apply_undo_and_stale_guard(desktop):
     assert editor.sheet == original and "No edits" in preview.message.get()
     preview.winfo_toplevel().destroy()
     assert editor.placement_view is None
+
+
+def test_guided_home_preserves_filter_and_opens_real_examples(desktop):
+    from pathlib import Path
+    from circuforge.domain.schematic import Schematic
+
+    app, _, windows = desktop
+    app.root.update_idletasks()
+    assert app.home.winfo_manager() == "pack" and not app.filter_page.winfo_manager()
+    assert app.home.winfo_reqwidth()+40 <= 1040
+    assert app.home.winfo_reqheight()+app.guide_button.master.winfo_reqheight()+32 <= 620
+    app.home.buttons["Filter"].invoke()
+    app.variables["target_hz"].set("8172")
+    app.home_button.invoke()
+    app.filter_button.invoke()
+    assert app.variables["target_hz"].get() == "8172"
+    assert app.filter_page.winfo_manager() and not app.home.winfo_manager()
+    app.home_button.invoke()
+    app.guide_button.invoke()
+    assert "شروع" in app.home.title.cget("text")
+    for example, mode in (("Two-stage RC", "Test"), ("Half-wave rectifier", "Test"),
+                          ("Resistor overload", "PCB")):
+        app.home.buttons[example].invoke()
+        editor = app._board_editors[-1]
+        app.root.update()
+        assert editor.window is windows[-1]
+        assert editor.tabs.select() == str(editor.panels[mode])
+        assert editor.persian.get() and str(editor.tip.cget("anchor")) == "e"
+        assert editor.sheet == editor.saved
+        assert not app.controller.busy
+    assert editor.sheet == Schematic.load(Path(__file__).resolve().parents[2]/"examples/meter-overload.json")
+    assert editor.board_button.instate(["!disabled"])
+    assert "مسیرکشی" in editor.tip.cget("text")
+
+
+def test_editor_search_and_mode_changes_preserve_drawings(desktop):
+    app, editor, _ = desktop
+    app.root.update()
+    original = editor.sheet
+    editor.query.set("خازن")
+    assert [k for k, b in editor.components.items() if b.winfo_manager()] == ["C"]
+    editor.pick_match(None)
+    assert editor.tool == "C"
+    editor.show_mode("Test")
+    app.root.update()
+    assert editor.tool is None and editor.sheet == original
+    editor.generator.settings["Sine"]["frequency_hz"].set("3500")
+    editor.focus_search(None)
+    app.root.update()
+    editor.query.set("unavailable")
+    assert editor.library.empty.winfo_manager()
+    editor.query.set("r")
+    editor.pick_match(None)
+    assert editor.tool == "R"
+    editor.cancel()
+    editor.select("R1")
+    assert "Resistance" in editor.value_title.cget("text")
+    editor.show_mode("Test")
+    assert editor.generator.snapshot().frequency_hz == 3500
+    editor.examples.invoke("Half-wave rectifier")
+    editor.show_mode("PCB")
+    assert editor.board_button.instate(["disabled"])
+    assert "footprints" in editor.tip.cget("text")
+    assert editor.query.get() == ""
+    assert editor.winfo_reqwidth() <= 1020

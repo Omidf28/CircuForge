@@ -18,6 +18,7 @@ def desktop(tmp_path_factory):
     root.withdraw()
     root.attributes("-alpha", 0)
     app = DesktopApp(root, output_root=tmp_path_factory.mktemp("desktop-layout") / "unused")
+    app.show_filter()
     root.deiconify()
     yield root, app
     root.destroy()

@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 from pydantic import ValidationError
 
 from circuforge.desktop.generator import GeneratorBar
+from circuforge.desktop.guide import PartPicker, TIPS
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.desktop.schematic_canvas import GREEN, H, INK, W, cell_size, draw_schematic
 from circuforge.domain.schematic import COLS, ROWS, Schematic, two_stage
@@ -15,8 +16,8 @@ from circuforge.synthesis.kicad_board import export_schematic_board
 
 
 class SchematicEditor(ttk.Frame):
-    def __init__(self, window, on_run=None):
-        super().__init__(window, padding=10)
+    def __init__(self, window, on_run=None, *, persian=False):
+        super().__init__(window, padding=7)
         self.window = window
         self.board = None
         self.placement_view = None
@@ -35,7 +36,7 @@ class SchematicEditor(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
         tools = ttk.Frame(self)
-        tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 9))
+        tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         for label, action in (
             ("New", lambda: self.replace(Schematic())),
             ("Open…", self.open), ("Save as…", self.save),
@@ -49,13 +50,9 @@ class SchematicEditor(ttk.Frame):
             self.examples.add_command(label=name, command=lambda make=factory: self.replace(make()))
         examples.configure(menu=self.examples)
         examples.pack(side="left", padx=2)
-        self.export_button = ttk.Button(tools, text="Export KiCad PCB…", command=self.export)
-        self.export_button.pack(side="right")
-        self.board_button = ttk.Button(tools, text="PCB / 3D…", command=self.preview)
-        self.board_button.pack(side="right", padx=5)
-        self.simulate_button = ttk.Button(tools, text="Simulate AC", command=self.simulate)
-        if on_run is not None:
-            self.simulate_button.pack(side="right", padx=4)
+        self.persian = tk.BooleanVar(self, persian)
+        ttk.Checkbutton(tools, text="راهنمای فارسی", variable=self.persian,
+                        command=self.update_tip).pack(side="right", padx=5)
         self.canvas = tk.Canvas(self, width=COLS*W, height=ROWS*H, bg="#f4f8fa",
                                 highlightthickness=1, highlightbackground="#bfd1d9")
         self.canvas.grid(row=1, column=0, sticky="nsew")
@@ -66,53 +63,119 @@ class SchematicEditor(ttk.Frame):
         self.canvas.bind("<Button-3>", lambda _: self.cancel())
         self.canvas.bind("<Delete>", lambda _: self.remove())
         window.bind("<Escape>", lambda _: self.cancel())
-        side = ttk.Frame(self, padding=(12, 0, 0, 0))
-        side.grid(row=1, column=1, sticky="ns")
-        ttk.Label(side, text="ADD COMPONENT", foreground=GREEN).pack(anchor="w")
-        library = ttk.Frame(side)
-        library.pack(fill="x")
-        library.columnconfigure((0, 1), weight=1, uniform="part")
-        self.components = {}
-        for i, (kind, title) in enumerate((("R", "Resistor"), ("C", "Capacitor"),
-                                            ("L", "Inductor"), ("D", "Diode"),
-                                            ("Q", "NPN"), ("U", "Op amp"),
-                                            ("J", "Header"), ("P", "+5 V rail"))):
-            button = ttk.Button(library, text="+ " + title, width=10, command=lambda k=kind: self.arm(k))
-            button.grid(row=i//2, column=i%2,
-                        sticky="ew", pady=2, padx=1)
-            self.components[kind] = button
-        ttk.Label(side, text="VALUE   /   Ω, F or H", foreground=GREEN).pack(anchor="w", pady=(12, 3))
+        self.tabs = ttk.Notebook(self)
+        self.tabs.grid(row=1, column=1, sticky="nsew", padx=(10, 0))
+        self.panels = {}
+        for key, label in (("Draw", "Draw"), ("Test", "Test"), ("PCB", "PCB / 3D")):
+            if key == "Test" and on_run is None:
+                continue
+            page = self.panels[key] = ttk.Frame(self.tabs, padding=7)
+            self.tabs.add(page, text="  " + label + "  ")
+        side = self.panels["Draw"]
+        self.query = tk.StringVar(self)
+        search = ttk.Frame(side)
+        search.pack(fill="x", pady=(0, 4))
+        ttk.Label(search, text="Find part", foreground=GREEN).pack(side="left")
+        self.find = ttk.Entry(search, textvariable=self.query, width=11)
+        self.find.bind("<Return>", self.pick_match)
+        self.find.pack(side="left", fill="x", expand=True, padx=4)
+        ttk.Button(search, text="×", width=2, command=lambda: self.query.set("")).pack(side="right")
+        self.library = PartPicker(side, self.arm)
+        self.library.pack(fill="x")
+        self.components = self.library.buttons
+        self.query.trace_add("write", lambda *_: self.library.filter(self.query.get()))
+        self.value_title = ttk.Label(side, text="Select a part to edit", foreground=GREEN)
+        self.value_title.pack(anchor="w", pady=(7, 2))
         self.entry = ttk.Entry(side, textvariable=self.value, width=18)
         self.entry.pack(fill="x")
         self.entry.bind("<Return>", lambda _: self.apply_value())
         self.apply = ttk.Button(side, text="Apply value", command=self.apply_value)
         self.apply.pack(fill="x", pady=2)
-        bias_row = ttk.Frame(side)
-        bias_row.pack(fill="x", pady=(6, 0))
-        ttk.Label(bias_row, text="AC bias (V)", foreground=GREEN).pack(side="left")
+        test = self.panels.get("Test")
+        if test is None:
+            test = ttk.Frame(self)
+        ttk.Label(test, text="FREQUENCY RESPONSE", foreground=GREEN).pack(anchor="w")
+        bias_row = ttk.Frame(test)
+        bias_row.pack(fill="x", pady=3)
+        ttk.Label(bias_row, text="AC bias (V)").pack(side="left")
         self.bias = ttk.Combobox(bias_row, width=5, state="disabled",
                                  values=tuple(f"{i/10:.1f}" for i in range(11)))
         self.bias.pack(side="right")
         self.bias.bind("<<ComboboxSelected>>", self.apply_bias)
-        self.generator = GeneratorBar(self, self.run_transient)
+        self.simulate_button = ttk.Button(test, text="Simulate AC", command=self.simulate, style="Task.TButton")
+        self.simulate_button.pack(fill="x")
+        ttk.Separator(test).pack(fill="x", pady=7)
+        ttk.Label(test, text="TIME & MEASUREMENTS", foreground=GREEN).pack(anchor="w")
+        self.generator = GeneratorBar(test, self.run_transient)
+        self.generator.pack(fill="x")
         self.drive, self.transient = self.generator.drive, self.generator.run
-        self.meter = ttk.Button(self.generator, text="Meter", width=7,
+        self.meter = ttk.Button(test, text="Meter   /   Power & heat", style="Task.TButton",
                                 command=lambda: self.run_transient(meter=True))
-        self.meter.pack(side="right", padx=(4, 0), before=self.transient)
+        self.meter.pack(fill="x")
+        pcb = self.panels["PCB"]
+        ttk.Label(pcb, text="BOARD LAYOUT", foreground=GREEN).pack(anchor="w")
+        self.pcb_hint = ttk.Label(pcb, wraplength=210, justify="left")
+        self.pcb_hint.pack(anchor="w", pady=8)
+        self.board_button = ttk.Button(pcb, text="PCB / 3D…", command=self.preview, style="Task.TButton")
+        self.board_button.pack(fill="x")
+        ttk.Separator(pcb).pack(fill="x", pady=12)
+        ttk.Label(pcb, text="EXPORT", foreground=GREEN).pack(anchor="w")
+        ttk.Label(pcb, text="Save an editable board with the current placement and any routed copper.",
+                  wraplength=210, justify="left").pack(anchor="w", pady=8)
+        self.export_button = ttk.Button(pcb, text="Export KiCad PCB…", command=self.export)
+        self.export_button.pack(fill="x")
         if on_run is not None:
-            self.generator.grid(row=2, column=0, columnspan=2, sticky="ew")
-        ttk.Label(side, text="WIRES", foreground=GREEN).pack(anchor="w", pady=(12, 3))
-        self.listing = tk.Listbox(side, width=21, height=4, exportselection=False,
+            ttk.Button(pcb, text="Go to measurements", command=lambda: self.show_mode("Test")).pack(
+                side="bottom", fill="x")
+        ttk.Label(side, text="Connections", foreground=GREEN).pack(anchor="w", pady=(5, 2))
+        self.listing = tk.Listbox(side, width=21, height=3, exportselection=False,
                                   activestyle="none", selectbackground=GREEN, relief="flat")
         self.listing.pack(fill="both", expand=True)
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
         self.listing.bind("<Delete>", lambda _: self.remove())
         ttk.Button(side, text="Delete selected", command=self.remove).pack(fill="x", pady=4)
-        tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white",
-                 padx=10, pady=8).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
-        ttk.Label(self, text="Click two pins to wire   ·   Drag a symbol to move   ·   Crossings do not join"
-                  "   ·   Esc cancels   ·   Autoroute in PCB / 3D").grid(row=4, column=0, columnspan=2, pady=(5, 0))
+        tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white", width=1,
+                 wraplength=960, justify="left", padx=10, pady=6).grid(
+                     row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.tip = ttk.Label(self, wraplength=940, padding=(6, 4), foreground=GREEN)
+        self.tip.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
+        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
+        window.bind("<Control-f>", self.focus_search)
         self.refresh()
+
+    def show_mode(self, name):
+        self.tabs.select(self.panels[name])
+        self.update_tip()
+
+    def tab_changed(self, _event):
+        if self.pending or self.tool:
+            self.cancel()
+        self.update_tip()
+
+    def focus_search(self, _event):
+        self.show_mode("Draw")
+        self.find.focus_set()
+        self.find.selection_range(0, "end")
+        return "break"
+
+    def pick_match(self, _event):
+        matches = [key for key, button in self.components.items() if button.winfo_manager()]
+        symbol = self.query.get().strip().upper()
+        if symbol in matches or len(matches) == 1:
+            self.arm(symbol if symbol in matches else matches[0])
+            self.canvas.focus_set()
+        return "break"
+
+    def update_tip(self):
+        name = next(key for key, page in self.panels.items() if str(page) == self.tabs.select())
+        if name == "PCB":
+            if not self.sheet.supports_pcb:
+                name = "unsupported"
+            elif self.copper_route:
+                name = "routed"
+        fa = self.persian.get()
+        self.tip.configure(text=TIPS[name][int(fa)], anchor="e" if fa else "w",
+                           justify="right" if fa else "left")
 
     def refresh(self, selected=None):
         self.listing.delete(0, "end")
@@ -127,6 +190,14 @@ class SchematicEditor(ttk.Frame):
         if self.routed_sheet != self.sheet:
             self.routed_sheet = None
             self.copper_route = None
+        self.update_tip()
+        if not self.sheet.supports_pcb:
+            hint = TIPS["unsupported"][0]
+        elif self.copper_route:
+            hint = "Routed. Inspect the copper in 3D or open Gerber / DFM to check manufacturing files."
+        else:
+            hint = "Place parts and run Autoroute for copper. Enable B.Cu GND plane to add a rear ground fill."
+        self.pcb_hint.configure(text=hint)
         if self.board is not None and self.board.winfo_exists():
             self.board.refresh()
         try:
@@ -150,6 +221,9 @@ class SchematicEditor(ttk.Frame):
         self.selected = item
         self.pending = self.tool = self.drag = None
         part = next((p for p in self.sheet.parts if p.ref == item), None)
+        unit = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)"}
+        self.value_title.configure(text=f"{part.ref}   {unit.get(part.ref[0], 'Fixed model')}"
+                                   if part else "Select a part to edit")
         self.value.set(part.value if part else "")
         for control in (self.entry, self.apply):
             control.configure(state="normal" if part and part.ref[0] in "RCL" else "disabled")
@@ -340,6 +414,7 @@ class SchematicEditor(ttk.Frame):
 
     def replace(self, sheet):
         if self.confirm_leave():
+            self.query.set("")
             self.sheet = self.saved = sheet
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
@@ -396,9 +471,9 @@ class SchematicEditor(ttk.Frame):
             self.window.destroy()
 
 
-def build_schematic_editor(window, on_run=None):
-    window.minsize(930, 580)
-    editor = SchematicEditor(window, on_run)
+def build_schematic_editor(window, on_run=None, *, persian=False):
+    window.minsize(1020, 620)
+    editor = SchematicEditor(window, on_run, persian=persian)
     editor.pack(fill="both", expand=True)
     window.protocol("WM_DELETE_WINDOW", editor.close)
     return editor

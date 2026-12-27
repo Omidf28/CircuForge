@@ -1,10 +1,25 @@
 # Draw and simulate a circuit
 
-In the development desktop, choose **Schematic…**. The initial example
+On Home choose **Open schematic**, or use **Schematic…** in the filter designer. The initial example
 has two 1 kΩ resistors in series between VIN and VOUT. A 100 nF capacitor
 connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
+
+## Editor tools in 0.5.19
+
+- **Draw** lets you add parts, edit the selected value and remove connections.
+  Press **Ctrl+F** and type a symbol, English name or Persian name such as
+  `C`, `capacitor` or `خازن`. Press Enter for a single match and click an
+  empty cell. Click two pins to wire them. Escape cancels placement or wiring.
+- **Test** groups **Simulate AC**, the waveform generator, **Transient**
+  and **Meter**. Switching tabs keeps the drawing and generator settings.
+- **PCB / 3D** explains which parts have physical footprints. Use the
+  **PCB / 3D…** button to place and route, or export an editable KiCad board.
+  Return to **Test** after routing to capture the copper with **Meter**.
+
+The instructions below use these tool names. **Home → Overload / PCB heat map**
+opens the same schematic as `examples/meter-overload.json`.
 
 ## Thermal placement in 0.5.18
 

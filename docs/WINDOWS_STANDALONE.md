@@ -1,9 +1,13 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.18 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.19 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
+
+[Home](DESKTOP.md#start-in-0519) opens first. The filter designer
+contains the simulator and result folder settings. For custom boards,
+open the schematic and choose its PCB / 3D tab.
 
 Close CircuForge before running Setup. The welcome page explains the
 bundled runtime. The finish page offers to launch the app, initially
@@ -26,7 +30,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.18-x64-preview-Setup.exe --version 0.5.18 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.19-x64-preview-Setup.exe --version 0.5.19 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +49,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.18 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.19 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and

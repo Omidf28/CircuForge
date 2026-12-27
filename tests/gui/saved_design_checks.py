@@ -58,6 +58,12 @@ def test_open_saved_design_keeps_target_miss_form_and_previous_result(tmp_path, 
         assert str(app.reuse_request_button.cget("state")) == "disabled"
         settle()
         assert app.result == saved and app.output == source
+        assert app.filter_page.winfo_manager() == "pack"
+        app.home_button.invoke()
+        assert app.filter_button.cget("text") == "Return to filter"
+        app.filter_button.invoke()
+        assert app.result == saved and app.output == source and not app.controller.busy
+        assert all(axis.get_xscale() == "log" and axis.get_xlim()[0] > 0 for axis in app.axes)
         assert app.status.get().startswith("TARGET MISSED") and "No new simulator calls" in app.details.get()
         assert app.metrics["calls"].get() == "1"
         assert all(axis.lines for axis in app.axes)

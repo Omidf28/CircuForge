@@ -12,12 +12,21 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-The 0.5.18 preview adds [thermal placement](docs/SCHEMATIC.md#thermal-placement-in-0518).
+Start on [Home in the 0.5.19 preview](docs/DESKTOP.md#start-in-0519).
+Choose **Open filter designer** to find R and C, **Open schematic** for
+a custom circuit, or **Open reference board** for the fixed RC board.
+The **راهنمای فارسی** switch changes the task descriptions and tool hints.
+Try **Overload / PCB heat map** to open the example without a file picker.
+In the editor, **Draw** contains parts and wiring, **Test** contains the
+generator, AC sweep, oscilloscope and meter, and **PCB / 3D** contains
+placement and KiCad export.
+
+Use [thermal placement](docs/SCHEMATIC.md#thermal-placement-in-0518) on the routed board.
 Compare peak temperatures, copper length and via count before accepting a layout.
 
 To compare [front and back PCB temperatures](docs/SCHEMATIC.md#routed-copper-in-0517),
 open the [overload example](examples/meter-overload.json) in **Schematic…**.
-Run **Autoroute** in **PCB / 3D…**, wait for the route, then run **Meter**.
+Run **Autoroute** in **PCB / 3D…**, wait for the route, then run **Test → Meter**.
 Under **Temperature and power limits…**, set ambient to 50 °C, click
 **Heating / 3D…** and enable **PCB heat spreading**. Choose **All copper**
 to include traces, pads, ground fill and plated holes where present.
@@ -98,7 +107,7 @@ $python = ".\.venv\Scripts\python.exe"
 
 <img align="right" width="330" src="docs/rc-preview.svg" alt="Isometric CircuForge preview of the two-via RC board">
 
-1. Choose **RC board… → Open layout…** and select [rc-ground-plane.json](examples/rc-ground-plane.json).
+1. Choose **Open reference board → Open layout…** and select [rc-ground-plane.json](examples/rc-ground-plane.json).
 2. Open **3D preview…** and switch between the isometric and bottom views to inspect the two vias and rear ground plane.
 3. Choose **Route → Gerber / DFM** to toggle layers and inspect the local manufacturing checks.
 4. Choose **Export ZIP…** for fabrication files or **Export routed RC…** for a linked KiCad project.

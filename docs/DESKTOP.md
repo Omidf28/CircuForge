@@ -1,5 +1,31 @@
 # Simple local desktop
 
+## Start in 0.5.19
+
+| Goal | Start on Home | Next step |
+| --- | --- | --- |
+| Find R and C for a cutoff | Open filter designer | Set target and bounds, then run a measured design. |
+| Draw your own circuit | Open schematic | Edit the loaded example or choose New for an empty sheet. |
+| Inspect the reference RC board | Open reference board | Try the placement, routing and manufacturing tools. |
+| Revisit a measured filter | Open folder… or Open design ZIP… | Inspect the stored measurement without rerunning SPICE. |
+
+From the filter designer, **Home** keeps the form and last measurement
+in memory. A schematic opens separately. Use its **PCB / 3D** tab for
+your own drawing. The reference PCB always starts with the fixed circuit.
+
+Choose **راهنمای فارسی** for Persian task descriptions on Home. Newly opened
+schematics inherit the setting and have their own switch for the guidance
+line. Button names, errors and measurement readouts remain in English.
+No account, translation service or internet connection is needed.
+
+The three example shortcuts open editable circuits without starting a
+simulation. **RC ladder** opens the frequency tools. Choose **Simulate AC**.
+**Diode** opens the waveform controls. Choose **Transient / Oscilloscope**.
+**Overload** opens the board tools. Follow the [routed heat example](SCHEMATIC.md#routed-copper-in-0517).
+
+The older instructions below describe earlier releases. In this preview
+open the filter designer before working with a filter request.
+
 The owner selected this bounded local graphical interface on 2026-11-22.
 It calls the same measured design engine as the CLI. Tkinter provides the window
 and existing Matplotlib provides the chart; there is no web server or model in
