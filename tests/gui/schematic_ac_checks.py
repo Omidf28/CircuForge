@@ -894,6 +894,44 @@ def test_new_library_ladder_simulation(desktop, tmp_path):
     assert json.loads(report.read_text())["crossings_hz"] == pytest.approx([595.6201], rel=1e-5)
 
 
+@pytest.mark.parametrize("desktop", ["1020x620"], indirect=True)
+def test_rotated_ladder_after_pan_zoom(desktop, tmp_path):
+    from types import SimpleNamespace
+    from circuforge.domain.schematic import Schematic, two_stage
+
+    app, editor, _ = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    app.root.update()
+    view = editor.view
+    view.select_all()
+    view.rotate()
+    rotated = editor.sheet
+    draft = tmp_path / "rotated.json"
+    rotated.save(draft)
+    assert Schematic.load(draft).nets() == two_stage().nets()
+    view.zoom(.75, 0, 0)
+    view.start_pan(SimpleNamespace(x=0, y=0))
+    view.pan(SimpleNamespace(x=31, y=17))
+    view.end_pan(None)
+    app.theme_button.invoke()
+    x, y, w, h = view.box((3, 3))
+    point = SimpleNamespace(x_root=editor.canvas.winfo_rootx()+int(x+w/2),
+                            y_root=editor.canvas.winfo_rooty()+int(y+h/2))
+    assert editor.drop_cell(point) == (3, 3)
+    editor.place_part("C", editor.drop_cell(point))
+    assert editor.current_part.cell == (3, 3)
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet == rotated
+    editor.simulate_button.invoke()
+    wait_for_run(app)
+    assert "AC verified" in editor.notice.get()
+    report, = tmp_path.glob("*/measurement.json")
+    assert json.loads(report.read_text())["crossings_hz"] == pytest.approx([595.6201], rel=1e-5)
+
+
 def test_properties_and_pending_library_edits(desktop):
     app, editor, _ = desktop
     editor.select("R1")

@@ -9,8 +9,8 @@ PARTS = {
 }
 
 TIPS = {
-    "Draw": ("Drag a part onto the grid or click to place. Click two pins to connect. Crossings do not join. Esc cancels.",
-             "برای اتصال روی دو پایه کلیک کن. قطعه را از فهرست روی صفحه بکش. تقاطع سیم‌ها اتصال نیست."),
+    "Draw": ("Drag between pins to wire. Shift+click selects parts. Wheel zooms, middle drag pans. Edit has more tools.",
+             "برای اتصال از پایه‌ای به پایهٔ دیگر بکش. با شیفت چند قطعه را انتخاب کن. برای زوم و حرکت از چرخ ماوس استفاده کن."),
     "Test": ("AC plots gain and phase. Transient shows waves over time. Meter measures voltage, current and power.",
              "پاسخ فرکانسی را با ابزار اول، شکل موج را با اسیلوسکوپ و ولتاژ و جریان را با مولتی‌متر ببین."),
     "PCB": ("Place parts and run Autoroute. Return to Test, then Meter for a heat map of the routed board.",

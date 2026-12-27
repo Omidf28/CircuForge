@@ -39,6 +39,8 @@ class Symbol(Model):
     col: Annotated[int, Field(strict=True, ge=0, lt=COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=ROWS)]
     pcb: Pose | None = None
+    # Clockwise quarter turns on the drawing only. Omit unrotated symbols on disk.
+    turns: Annotated[int, Field(strict=True, ge=1, le=3)] | None = None
 
     @model_validator(mode="after")
     def check_value(self) -> Self:
@@ -147,7 +149,7 @@ class Schematic(Model):
             raise ValueError("Select an existing component")
         col, row = cell or original.cell
         part = Symbol(ref=ref, value=original.value if value is None else value,
-                      col=col, row=row, pcb=original.pcb)
+                      col=col, row=row, pcb=original.pcb, turns=original.turns)
         parts = tuple(part if p.ref == ref else p for p in self.parts)
         return type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
 

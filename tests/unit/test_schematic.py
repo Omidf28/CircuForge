@@ -10,6 +10,53 @@ from circuforge.synthesis.kicad_board import export_schematic_board
 from circuforge.domain import schematic_router as router
 
 
+def test_turns_preserve_simulation_and_placement(tmp_path):
+    from circuforge.domain.schematic_edits import transform
+    from circuforge.synthesis.schematic_ac import schematic_netlist
+
+    original = two_stage().place("R2", Pose(x_mm=37.125, y_mm=17.25, rotation_deg=90))
+    changed = original
+    refs = {p.ref for p in original.parts}
+    for i in range(1, 5):
+        changed = transform(changed, refs, rotate=True)
+        assert all((p.turns or 0) == i % 4 for p in changed.parts)
+        assert schematic_netlist(changed) == schematic_netlist(original)
+        assert [p.pcb for p in changed.parts] == [p.pcb for p in original.parts]
+        path = tmp_path / f"turn{i}.json"
+        changed.save(path)
+        assert Schematic.load(path) == changed
+    assert changed == original and '"turns"' not in path.read_text()
+    for bad in (True, 0, -1, 4, "1"):
+        with pytest.raises(ValueError):
+            Symbol(ref="R1", value="1k", row=0, col=0, turns=bad)
+
+
+def test_atomic_clip_and_selection_edits():
+    from circuforge.domain.schematic_edits import delete_parts, fragment, paste, transform
+
+    base = two_stage().place("R2", Pose(x_mm=37.125, y_mm=17.25, rotation_deg=90))
+    pair = {"R1", "R2"}
+    sheet = transform(base.edit("R2", value="470"), pair, rotate=True)
+    clip = fragment(sheet, pair)
+    assert clip.wires == (("R1.2", "R2.1"),)
+    assert not any(p.pcb for p in clip.parts)
+    added = paste(sheet, clip, (0, 3))
+    assert added.wires == sheet.wires + (("R3.2", "R4.1"),)
+    assert [(p.ref, p.value, p.turns, p.cell) for p in added.parts[-2:]] == [
+        ("R3", "1k", 1, (0, 3)), ("R4", "470", 1, (2, 3))]
+    assert delete_parts(added, {"R3", "R4"}) == sheet
+    shifted = transform(added, {"R3", "R4"}, delta=(2, 0))
+    assert [p.cell for p in shifted.parts[-2:]] == [(2, 3), (4, 3)]
+    for cell in [(0, 2), (3, 3), (-1, 0)]:
+        with pytest.raises(ValueError):
+            paste(sheet, clip, cell)
+    with pytest.raises(ValueError):
+        paste(sheet, fragment(sheet, {"J1"}), (0, 3))
+    with pytest.raises(ValueError):
+        transform(sheet, pair, delta=(1, 2))
+    assert sheet.wires == base.wires
+
+
 def test_transitive_connections_and_rewiring():
     sheet = two_stage()
     assert sheet.nets() == {

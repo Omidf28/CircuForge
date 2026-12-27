@@ -9,7 +9,47 @@ def cell_size(canvas):
     return max(W, canvas.winfo_width() // COLS), max(H, canvas.winfo_height() // ROWS)
 
 
-def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette=None):
+def rotate_symbol(canvas, part, pins, x, y):
+    """Rotate the symbol about its centre and keep the terminal identities."""
+    def point(u, v):
+        for _ in range(part.turns):
+            u, v = x-(v-y), y+(u-x)
+        return u, v
+
+    for pin in part.pins:
+        pins[pin] = point(*pins[pin])
+    for item in canvas.find_withtag("part:" + part.ref):
+        coords = iter(canvas.coords(item))
+        canvas.coords(item, *(n for u, v in zip(coords, coords) for n in point(u, v)))
+        if canvas.type(item) == "arc":
+            canvas.itemconfigure(item, start=-90*part.turns)
+        elif canvas.type(item) == "text" and part.turns % 2:
+            canvas.itemconfigure(item, angle=-90 if part.turns == 1 else 90)
+
+
+def wire_path(a, b, w, h, index):
+    """Escape a vertical terminal into the row gutter before changing columns."""
+    def escape(x, y):
+        dx, dy = x % w - w//2, y % h - h//2
+        if abs(dx) > abs(dy):
+            return [(x + (12 if dx > 0 else -12), y)]
+        gutter = (y//h + int(dy > 0))*h
+        # Keep the outermost edge inside the grid.
+        gutter = min(max(2, gutter), ROWS*h-2)
+        return [(x, gutter), ((x//w)*w + (w-6 if dx > 0 else 6), gutter)]
+
+    left, right = escape(*a), escape(*b)
+    x, y = left[-1]
+    u, v = right[-1]
+    if (len(left) == len(right) == 1 and y == v and abs(a[0]-b[0]) < w
+            and (b[0]-a[0])*(x-a[0]) > 0 and (x-a[0])*(u-b[0]) < 0):
+        return a+b
+    lane = max(a[1]//h, b[1]//h)*h + 4 + (index % 3)*3
+    points = [a, *left, (x, lane), (u, lane), *reversed(right), b]
+    return tuple(n for pair in points for n in pair)
+
+
+def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette=None, group=()):
     ink, wire_color, highlight = INK, GREEN, ORANGE
     paper, grid, border = "white", "#b4ccd5", "#d7e4eb"
     if palette:
@@ -25,7 +65,7 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
     pins = {}
     for part in sheet.parts:
         x, y = part.col*w + w//2, part.row*h + h//2
-        selected = part.ref == selection
+        selected = part.ref == selection or part.ref in group
         tag = "part:" + part.ref
         color = highlight if selected else ink
         c.create_rectangle(x-51, y-45, x+51, y+45, fill=paper,
@@ -80,18 +120,12 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                 for sign in (-1, 1):
                     c.create_line(x+sign*51, y, x+sign*5, y, fill=color, width=2, tags=tag)
                     c.create_line(x+sign*5, y-12, x+sign*5, y+12, fill=color, width=3, tags=tag)
+        if part.turns:
+            rotate_symbol(c, part, pins, x, y)
     for i, wire in enumerate(sheet.wires):
         a, b = wire
-        x, y = pins[a]
-        u, v = pins[b]
-        # Leave each terminal horizontally, turn in the cell gutters.
-        left = x + (-12 if x % w < w//2 else 12)
-        right = u + (-12 if u % w < w//2 else 12)
-        lane = max(y//h, v//h)*h + 4 + (i % 3)*3
-        path = (left, y, left, lane, right, lane, right, v)
-        if y == v and 0 < (u-x)*(left-x) and (left-x)*(right-u) < 0 and abs(u-x) < w:
-            path = ()
-        c.create_line(x, y, *path, u, v, fill=highlight if wire == selection else wire_color,
+        c.create_line(*wire_path(pins[a], pins[b], w, h, i),
+                      fill=highlight if wire == selection else wire_color,
                       width=4 if wire == selection else 2, tags=f"wire:{i}")
     if isinstance(selection, tuple):
         c.tag_raise(f"wire:{sheet.wires.index(selection)}")

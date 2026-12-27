@@ -10,9 +10,19 @@ from circuforge.desktop import schematic_editor as ui
 from circuforge.domain.schematic import Pose, Schematic, two_stage
 
 
-@pytest.fixture
-def editor():
+@pytest.fixture(scope="module")
+def interpreter():
     root = tk.Tk()
+    root.withdraw()
+    try:
+        yield root
+    finally:
+        root.destroy()
+
+
+@pytest.fixture
+def editor(interpreter):
+    root = tk.Toplevel(interpreter)
     root.withdraw()
     try:
         frame = ui.build_schematic_editor(root)
@@ -172,6 +182,14 @@ def test_route_preview_export_and_edit(editor, monkeypatch, tmp_path):
 
     run()
     assert not board.canvas.find_withtag("airwire")
+    snapshot = editor.copper_route
+    board.back.invoke()
+    editor.select("R1")
+    editor.view.rotate()
+    assert editor.routed_sheet == editor.sheet and editor.copper_route is snapshot
+    editor.history(editor.undo, editor.redo)
+    assert editor.copper_route is snapshot
+    editor.preview(0)
     assert len(board.canvas.find_withtag("track")) == 14
     assert not board.canvas.find_withtag("via")
     assert "82.18 mm" in board.status.get() and "86.00 mm" in board.status.get()
@@ -339,6 +357,72 @@ def test_pending_part_edit_survives_background_route(editor):
     editor.quick_board.invoke()
     assert editor.on_board and editor.board is board
     assert not board.canvas.find_withtag("track")
+
+
+def test_view_and_wire_guide(editor):
+    view = editor.view
+    anchor = pin(editor, "R1.1")
+    view.zoom(2, anchor.x, anchor.y)
+    assert pin(editor, "R1.1") == anchor
+    view.start_pan(point(4, 5))
+    view.pan(point(27, 42))
+    view.end_pan(None)
+    moved = pin(editor, "R1.1")
+    assert moved == point(anchor.x+23, anchor.y+37)
+    assert editor.cell(moved) == (1, 0)
+    editor.press(moved)
+    dest = pin(editor, "R2.2")
+    editor.motion(dest)
+    assert len(editor.canvas.find_withtag("guide")) == 2
+    editor.release(dest)
+    assert editor.sheet.wires[-1] == ("R1.1", "R2.2")
+    assert not editor.canvas.find_withtag("guide")
+    view.fit()
+    assert pin(editor, "R1.1") == anchor
+    assert len(editor.undo) == 1
+
+
+def test_group_selection_rotation_and_paste(editor):
+    view = editor.view
+    editor.press(point(216, 56))
+    editor.release(point(216, 56))
+    editor.press(SimpleNamespace(x=504, y=56, state=1))
+    assert view.group == {"R1", "R2"}
+    view.rotate()
+    assert pin(editor, "R1.1") == point(216, 5)
+    assert editor.sheet.nets() == two_stage().nets()
+    view.copy()
+    view.begin_paste()
+    view.hover(point(72, 392))
+    assert editor.canvas.find_withtag("guide")
+    editor.press(point(72, 280))
+    assert view.pasting and len(editor.undo) == 1
+    editor.press(point(72, 392))
+    assert view.group == {"R3", "R4"} and len(editor.undo) == 2
+    assert editor.sheet.wires[-1] == ("R3.2", "R4.1")
+    editor.press(point(72, 392))
+    editor.motion(point(216, 392))
+    editor.release(point(216, 392))
+    assert [p.cell for p in editor.sheet.parts[-2:]] == [(1, 3), (3, 3)]
+    editor.remove()
+    assert len(editor.sheet.parts) == 5
+    editor.history(editor.undo, editor.redo)
+    assert len(editor.sheet.parts) == 7
+
+
+def test_all_rotated_terminal_tags(editor):
+    sheet = Schematic()
+    for i, kind in enumerate("JRCLDQUP"):
+        sheet = sheet.add(kind, (i % 5, i // 5))
+    editor.replace(sheet)
+    editor.view.select_all()
+    for _ in range(4):
+        editor.view.rotate()
+        for part in editor.sheet.parts:
+            for name in part.pins:
+                location = pin(editor, name)
+                assert editor.cell(location) == part.cell
+    assert editor.sheet == sheet
 
 
 def test_changed_sheet_rejects_pending_route_even_after_undo(editor):

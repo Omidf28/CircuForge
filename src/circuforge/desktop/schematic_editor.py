@@ -5,6 +5,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from pydantic import ValidationError
 
+from circuforge.desktop.drawing_tools import DrawingTools
+from circuforge.domain.schematic_edits import delete_parts, transform
 from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.guide import PARTS, TIPS
 from circuforge.desktop.part_library import PRESETS, UNITS, PartPicker, pin_summary
@@ -72,7 +74,7 @@ class SchematicEditor(ttk.Frame):
         self.canvas.bind("<B1-Motion>", self.motion)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", lambda _: self.cancel())
-        self.canvas.bind("<Delete>", lambda _: self.remove())
+        self.view = DrawingTools(self)
         window.bind("<Escape>", lambda _: self.cancel())
         self.tabs = ttk.Notebook(self)
         self.tabs.grid(row=1, column=1, sticky="nsew", padx=(10, 0))
@@ -220,7 +222,7 @@ class SchematicEditor(ttk.Frame):
 
     def tab_changed(self, _event):
         self.library.cancel()
-        if self.pending or self.tool:
+        if self.pending or self.tool or self.view.pasting:
             self.cancel()
         self.update_tip()
 
@@ -268,8 +270,14 @@ class SchematicEditor(ttk.Frame):
 
     def refresh_route(self):
         """A background route must not replace a pending value in the editor."""
-        if self.routed_sheet != self.sheet:
-            self.routed_sheet = None
+        if self.routed_sheet and self.routed_sheet != self.sheet:
+            # The drawing angle does not affect footprint poses or routing inputs.
+            omit = {"parts": {"__all__": {"turns"}}}
+            if self.routed_sheet.model_dump(exclude=omit) == self.sheet.model_dump(exclude=omit):
+                self.routed_sheet = self.sheet
+            else:
+                self.routed_sheet = None
+        if self.routed_sheet is None:
             self.copper_route = None
         self.update_tip()
         if not self.sheet.supports_pcb:
@@ -304,6 +312,11 @@ class SchematicEditor(ttk.Frame):
             self.notice.set(str(exc))
 
     def select(self, item):
+        self.view.pasting = False
+        self.view.group = (item if isinstance(item, frozenset) else
+                           frozenset([item]) if isinstance(item, str) else frozenset())
+        if isinstance(item, frozenset):
+            item = next(iter(item)) if len(item) == 1 else None
         self.selected = item
         self.pending = self.tool = self.drag = None
         part = self.current_part
@@ -354,10 +367,10 @@ class SchematicEditor(ttk.Frame):
     def drop_cell(self, event):
         x = event.x_root - self.canvas.winfo_rootx()
         y = event.y_root - self.canvas.winfo_rooty()
-        w, h = self.scale()
-        if (0 <= x < min(self.canvas.winfo_width(), COLS*w)
-                and 0 <= y < min(self.canvas.winfo_height(), ROWS*h)):
-            return x // w, y // h
+        if 0 <= x < self.canvas.winfo_width() and 0 <= y < self.canvas.winfo_height():
+            col, row = self.view.cell(x, y)
+            if 0 <= col < COLS and 0 <= row < ROWS:
+                return col, row
 
     def placement_error(self, kind, cell):
         if self.has_pending_value():
@@ -374,8 +387,7 @@ class SchematicEditor(ttk.Frame):
         self.canvas.delete("drop")
         if kind is None or (cell := self.drop_cell(event)) is None:
             return
-        w, h = self.scale()
-        x, y = cell[0]*w, cell[1]*h
+        x, y, w, h = self.view.box(cell)
         error = self.placement_error(kind, cell)
         palette = self.theme.colors if self.theme else LIGHT
         color = palette.warning if error else palette.accent
@@ -400,7 +412,8 @@ class SchematicEditor(ttk.Frame):
     def update_properties(self, *_):
         part = self.current_part
         if not part:
-            self.detail.configure(text="Drag to place or click a part")
+            n = len(self.view.group)
+            self.detail.configure(text=f"{n} selected · Ctrl+C to copy" if n else "Drag to place or click a part")
             return
         text = pin_summary(self.sheet, part)
         if part.ref[0] in PRESETS:
@@ -426,7 +439,7 @@ class SchematicEditor(ttk.Frame):
             return
         if updated != self.sheet:
             if len(updated.parts) > len(self.sheet.parts):
-                select = updated.parts[-1].ref
+                select = frozenset(p.ref for p in updated.parts[len(self.sheet.parts):])
             self.undo.append(self.sheet)
             del self.undo[:-100]
             self.redo.clear()
@@ -447,18 +460,23 @@ class SchematicEditor(ttk.Frame):
             self.change(self.sheet.edit, self.selected, value=self.value.get().strip(), select=self.selected)
 
     def remove(self):
-        if self.selected:
+        if self.view.group:
+            self.change(delete_parts, self.sheet, self.view.group)
+        elif self.selected:
             self.change(self.sheet.remove, self.selected)
 
     def scale(self):
         return cell_size(self.canvas)
 
     def cell(self, event):
-        w, h = self.scale()
-        return event.x // w, event.y // h
+        return self.view.cell(event.x, event.y)
 
     def press(self, event):
         self.canvas.focus_set()
+        self.canvas.delete("guide")
+        if self.view.pasting:
+            self.view.insert(self.cell(event))
+            return
         if self.tool:
             self.place_part(self.tool, self.cell(event))
             return
@@ -480,8 +498,14 @@ class SchematicEditor(ttk.Frame):
                     self.draw()
                 return
             if kind == "part":
-                self.select(name)
-                self.drag = (name, event.x, event.y)
+                if getattr(event, "state", 0) & 1:
+                    if self.view.editable():
+                        self.view.choose(self.view.group ^ {name})
+                    return
+                if name not in self.view.group:
+                    self.select(name)
+                if self.view.editable():
+                    self.drag = (name, event.x, event.y)
                 return
             if kind == "wire":
                 self.select(self.sheet.wires[int(name)])
@@ -489,16 +513,27 @@ class SchematicEditor(ttk.Frame):
         self.cancel()
 
     def motion(self, event):
+        if self.pending or self.view.pasting:
+            self.view.hover(event)
         if self.drag:
             ref, x, y = self.drag
-            self.canvas.move("part:" + ref, event.x-x, event.y-y)
+            for name in self.view.group:
+                self.canvas.move("part:" + name, event.x-x, event.y-y)
             self.drag = ref, event.x, event.y
 
     def release(self, event):
+        if self.pending:
+            target = self.view.pin_at(event)
+            if target and target != self.pending:
+                self.change(self.sheet.connect, self.pending, target)
+            return
         if self.drag:
             ref = self.drag[0]
             self.drag = None
-            self.change(self.sheet.edit, ref, cell=self.cell(event), select=ref)
+            part = next(p for p in self.sheet.parts if p.ref == ref)
+            col, row = self.cell(event)
+            self.change(transform, self.sheet, self.view.group, delta=(col-part.col, row-part.row),
+                        select=self.view.group)
 
     def run_transient(self, *, meter=False):
         try:
@@ -601,7 +636,8 @@ class SchematicEditor(ttk.Frame):
 
     def draw(self):
         draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool,
-                       palette=self.theme.colors if self.theme else None)
+                       palette=self.theme.colors if self.theme else None, group=self.view.group)
+        self.view.render()
 
     def confirm_leave(self):
         return self.sheet == self.saved or messagebox.askyesno(
@@ -611,6 +647,7 @@ class SchematicEditor(ttk.Frame):
         if self.confirm_leave():
             self.close_board()
             self.clear_search()
+            self.view.reset()
             self.sheet = self.saved = sheet
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
