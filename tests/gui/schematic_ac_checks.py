@@ -281,3 +281,90 @@ def test_cycle_setting_and_measured_phase(desktop, tmp_path):
     assert any("-72.200°" in line and "8 ms capture" in line for line in labels)
     bar.reset()
     assert bar.snapshot().cycles == 4
+
+
+def test_meter_pin_and_wire_picks_and_power(desktop, tmp_path):
+    from types import SimpleNamespace
+    from circuforge.desktop.meter import MeterView, quantity
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    sheet = editor.sheet
+    editor.meter.invoke()
+    assert app.controller.busy
+    assert all(b.instate(["disabled"]) for b in (editor.transient, editor.meter, editor.simulate_button))
+    wait_for_run(app)
+    assert "Meter captured" in editor.notice.get(), editor.notice.get()
+    view, = windows[-1].winfo_children()
+    assert isinstance(view, MeterView)
+    assert list(view.table.get_children()) == ["C1", "C2", "J1", "R1", "R2"]
+    assert view.table.set("R1", "power") == quantity(view.capture.power["R1"], "W")
+    assert view.location("V+") == "J1.2" and view.location("V−") == "J1.3"
+
+    def click_pin(key, pin):
+        view.active.set(key)
+        x, y, u, v = view.canvas.coords("pin:" + pin)
+        view.pick(SimpleNamespace(x=(x+u)/2, y=(y+v)/2))
+        assert view.location(key) == pin
+
+    click_pin("V+", "R1.1")
+    click_pin("V−", "R1.2")
+    click_pin("I", "R1.1")
+    assert view.values["A", "rms"].get().endswith("mA")
+    before = view.values["V", "dc"].get()
+    view.swap()
+    assert view.location("V−") == "R1.1" and view.values["V", "dc"].get() != before
+    view.active.set("I")
+    line = view.canvas.coords("wire:1")
+    view.pick(SimpleNamespace(x=(line[2]+line[6])/2, y=line[5]))
+    assert view.location("I") == sheet.wires[1]
+    view.active.set("V+")
+    view.pick(SimpleNamespace(x=(line[2]+line[6])/2, y=line[5]))
+    assert view.location("V+") == sheet.wires[1][0]
+    assert editor.sheet == sheet and not editor.pending
+    assert len(list(tmp_path.glob("*/probes.csv"))) == 1
+    editor.change(editor.sheet.edit, "R1", value="2k")
+    assert view.capture.sheet == sheet and editor.sheet != sheet
+    assert not editor.meter.instate(["disabled"])
+
+
+def test_meter_invalid_and_stale_runs(desktop, tmp_path):
+    app, editor, windows = desktop
+    editor.generator.settings["Sine"]["cycles"].set("17")
+    editor.meter.invoke()
+    assert not app.controller.busy and not list(tmp_path.iterdir())
+    editor.generator.reset()
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.meter.invoke()
+    editor.change(editor.sheet.edit, "R1", value="3k")
+    wait_for_run(app)
+    assert "changed" in editor.notice.get() and len(windows) == 1
+    assert not editor.meter.instate(["disabled"])
+
+
+def test_parallel_wire_clears_current_only_and_recovers(desktop):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.change(editor.sheet.connect, "C1.1", "R2.1")
+    editor.meter.invoke()
+    wait_for_run(app)
+    view, = windows[-1].winfo_children()
+    voltage = view.values["V", "rms"].get()
+    view.pickers["I"].current(view.locations["I"].index(("C1.1", "R2.1")))
+    view.select("I")
+    assert "no unique current" in view.status.get()
+    assert view.values["V", "rms"].get() == voltage
+    assert all(field.get() == "—" for (unit, _), field in view.values.items() if unit == "A")
+    view.pickers["I"].current(view.locations["I"].index("R2.1"))
+    view.select("I")
+    assert "no unique current" not in view.status.get()
+    assert view.values["A", "rms"].get().endswith("mA")

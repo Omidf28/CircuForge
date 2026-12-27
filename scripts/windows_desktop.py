@@ -30,6 +30,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.simulation.schematic import measure_sheet
     from circuforge.domain.schematic_examples import half_wave, npn_switch
     from circuforge.simulation.transient import measure_transient
+    from circuforge.simulation.meter import measure_meter
     from circuforge.domain.generator import Generator
     from circuforge.desktop.scope import scope_figure
     from circuforge.desktop.spectrum import spectrum_figure
@@ -48,6 +49,11 @@ def smoke_test(archive: Path) -> dict:
             traces[drive] = np.interp([.00025, .00075], capture.time_s, capture.vout).tolist()
         divider = two_stage().remove("C1").remove("C2").remove(("J1.2", "R2.2"))
         divider = divider.connect("J1.2", "R2.1").connect("J1.3", "R2.2")
+        meter = measure_meter(divider, Path(directory) / "meter",
+                              drive=Generator(frequency_hz=2500, amplitude_v=2, offset_v=1))
+        meter_check = {"drop_rms_v": meter.readings(meter.voltage("R1.1", "R1.2"))["rms"],
+                       "current_dc_a": meter.readings(meter.current(("J1.1", "R1.1")))["dc"],
+                       "power_w": meter.power}
         readings = {}
         for drive in (Generator(frequency_hz=2500, amplitude_v=2, offset_v=1),
                       Generator(waveform="Pulse", frequency_hz=400, amplitude_v=2.5,
@@ -147,6 +153,7 @@ def smoke_test(archive: Path) -> dict:
             "readings": readings,
             "spectra": spectra,
             "scope_check": scope_check,
+            "meter": meter_check,
             "ladder_hz": ladder_hz, "ladder_points": len(ladder.response.frequency_hz),
             "assembly": packages, "ladder_zip": hashlib.sha256(custom_zip.read_bytes()).hexdigest(),
             "plane": {"area_mm2": sum((u-x)*(v-y) for x, y, u, v in stitched.plane),

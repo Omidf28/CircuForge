@@ -148,6 +148,12 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                                 or not math.isclose(ch["thd_percent"], thd, abs_tol=.001)):
                             raise ValueError(f"Unexpected {kind} spectrum for {name}")
                 controls = result["scope_check"]
+                meter = result["meter"]
+                if (not math.isclose(meter["drop_rms_v"], math.sqrt(3) / 2, rel_tol=2e-5)
+                        or not math.isclose(meter["current_dc_a"], .0005, rel_tol=2e-5)
+                        or any(not math.isclose(meter["power_w"][ref], expected, rel_tol=2e-5)
+                               for ref, expected in (("R1", .00075), ("R2", .00075), ("J1", -.0015)))):
+                    raise ValueError("Unexpected divider voltage, current or power")
                 if (controls["stable_cycle"] != 3
                         or not math.isclose(controls["phase_deg"], -72.19939, abs_tol=.005)
                         or not math.isclose(controls["trigger_s"], .00625, abs_tol=1e-8)):
@@ -190,6 +196,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
             "readings": result["readings"],
             "spectra": result["spectra"],
             "scope_check": result["scope_check"],
+            "meter": result["meter"],
             "models": result["models"], "methods": result["methods"], "fabrication": result["fabrication"],
             "files": len(expected_files), "ladder_hz": result["ladder_hz"],
             "ladder_points": result["ladder_points"], "assembly": result["assembly"],
@@ -212,7 +219,7 @@ if __name__ == "__main__":
                          previous_version=args.previous_version)
         if any(report[key] != upgrade[key] for key in ("methods", "fabrication", "files",
                                                         "ladder_hz", "ladder_points", "ladder_zip", "models",
-                                                        "transient", "readings", "spectra", "scope_check")):
+                                                        "transient", "readings", "spectra", "scope_check", "meter")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
                              "uninstall": upgrade["uninstall"], "layout": "preserved"}

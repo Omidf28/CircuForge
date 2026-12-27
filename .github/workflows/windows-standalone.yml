@@ -14,6 +14,7 @@ on:
       - tests/unit/test_standalone.py
       - tests/**/test_schematic_ac.py
       - tests/**/test_transient.py
+      - tests/**/test_meter.py
       - tests/gui/scope_checks.py
       - tests/gui/schematic_ac_checks.py
       - examples/passive-ladder.json
@@ -87,7 +88,7 @@ jobs:
           $previous = Get-Item previous/CircuForge-0.5.0-x64-preview-Setup.exe
           $version = ./.venv/Scripts/python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
           $env:CIRCUFORGE_NGSPICE = (Get-Item build/Spice64/bin/ngspice_con.exe).FullName
-          ./.venv/Scripts/python -m pytest -q tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_transient.py tests/integration/test_transient.py
+          ./.venv/Scripts/python -m pytest -q tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py
           if ($LASTEXITCODE) { throw 'Source simulator checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }

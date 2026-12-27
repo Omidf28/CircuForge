@@ -7,13 +7,11 @@ from pydantic import ValidationError
 
 from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
-from circuforge.domain.schematic import COLS, ROWS, PORTS, TERMINALS, Schematic, two_stage
+from circuforge.desktop.schematic_canvas import GREEN, H, INK, W, cell_size, draw_schematic
+from circuforge.domain.schematic import COLS, ROWS, Schematic, two_stage
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.synthesis.kicad_board import export_schematic_board
-
-INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
-W, H = 144, 112
 
 
 class SchematicEditor(ttk.Frame):
@@ -25,6 +23,7 @@ class SchematicEditor(ttk.Frame):
         self.routing_options = RoutingOptions()
         self.on_run = on_run
         self.run_drive = None
+        self.run_meter = False
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
         self.selected = self.pending = self.tool = self.drag = None
@@ -94,6 +93,9 @@ class SchematicEditor(ttk.Frame):
         self.bias.bind("<<ComboboxSelected>>", self.apply_bias)
         self.generator = GeneratorBar(self, self.run_transient)
         self.drive, self.transient = self.generator.drive, self.generator.run
+        self.meter = ttk.Button(self.generator, text="Meter", width=7,
+                                command=lambda: self.run_transient(meter=True))
+        self.meter.pack(side="right", padx=(4, 0), before=self.transient)
         if on_run is not None:
             self.generator.grid(row=2, column=0, columnspan=2, sticky="ew")
         ttk.Label(side, text="WIRES", foreground=GREEN).pack(anchor="w", pady=(12, 3))
@@ -203,7 +205,7 @@ class SchematicEditor(ttk.Frame):
             self.change(self.sheet.remove, self.selected)
 
     def scale(self):
-        return max(W, self.canvas.winfo_width() // COLS), max(H, self.canvas.winfo_height() // ROWS)
+        return cell_size(self.canvas)
 
     def cell(self, event):
         w, h = self.scale()
@@ -252,13 +254,13 @@ class SchematicEditor(ttk.Frame):
             self.drag = None
             self.change(self.sheet.edit, ref, cell=self.cell(event), select=ref)
 
-    def run_transient(self):
+    def run_transient(self, *, meter=False):
         try:
-            self.simulate(self.generator.snapshot())
+            self.simulate(self.generator.snapshot(), meter=meter)
         except ValueError as exc:
             self.notice.set(str(exc))
 
-    def simulate(self, drive=None):
+    def simulate(self, drive=None, *, meter=False):
         if self.on_run is None:
             return
         selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
@@ -266,6 +268,7 @@ class SchematicEditor(ttk.Frame):
             self.notice.set("Apply the edited value before running the sweep.")
             return
         self.run_drive = drive
+        self.run_meter = meter
         try:
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
@@ -273,6 +276,10 @@ class SchematicEditor(ttk.Frame):
             return
         self.simulate_button.configure(state="disabled", text="Running…")
         self.transient.configure(state="disabled")
+        self.meter.configure(state="disabled")
+        if meter:
+            self.notice.set(f"Measuring all pins   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   AC bias ignored")
+            return
         if drive:
             self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   {drive.cycles} cycles / {drive.cycles * drive.period:.5g} s   ·   AC bias ignored")
             return
@@ -281,7 +288,8 @@ class SchematicEditor(ttk.Frame):
     def finish_run(self, event, open_path):
         self.simulate_button.configure(state="normal", text="Simulate AC")
         self.transient.configure(state="normal")
-        mode = "Transient" if self.run_drive else "AC"
+        self.meter.configure(state="normal")
+        mode = "Meter" if self.run_meter else "Transient" if self.run_drive else "AC"
         if event.error:
             self.notice.set(mode + " failed — " + " ".join(event.error.split())[:108])
             return
@@ -290,9 +298,13 @@ class SchematicEditor(ttk.Frame):
             return
         from circuforge.desktop.schematic_plot import show_measurement
         from circuforge.desktop.scope import show_scope
-        label = "Transient captured" if self.run_drive else "AC verified"
+        label = mode + " captured" if self.run_drive else "AC verified"
         self.notice.set(f"{label}    ·    Results saved in {event.output.name}")
         try:
+            if self.run_meter:
+                from circuforge.desktop.meter import MeterView
+                MeterView(tk.Toplevel(self.window), event.measurement, event.output, open_path)
+                return
             plot = show_scope if self.run_drive else show_measurement
             plot(self.window, event.measurement, event.output, open_path)
         except (tk.TclError, OSError, ValueError, ImportError) as exc:
@@ -313,90 +325,7 @@ class SchematicEditor(ttk.Frame):
         self.board = SheetBoard(tk.Toplevel(self.window), self)
 
     def draw(self):
-        c = self.canvas
-        c.delete("all")
-        w, h = self.scale()
-        for col in range(COLS):
-            for row in range(ROWS):
-                x, y = col*w + w//2, row*h + h//2
-                c.create_oval(x-2, y-2, x+2, y+2, fill="#b4ccd5", outline="")
-        pins = {}
-        for part in self.sheet.parts:
-            x, y = part.col*w + w//2, part.row*h + h//2
-            selected = part.ref == self.selected
-            tag = "part:" + part.ref
-            color = ORANGE if selected else INK
-            c.create_rectangle(x-51, y-45, x+51, y+45, fill="white",
-                               outline=color if selected else "#d7e4eb", tags=tag)
-            if part.ref == "J1":
-                c.create_text(x-33, y, text="J1", fill=color, tags=tag)
-                for i, pin in enumerate(part.pins):
-                    py = y + (i-1)*28
-                    pins[pin] = x+51, py
-                    c.create_text(x+12, py, text=PORTS[pin], fill=color, tags=tag)
-            elif part.ref == "P1":
-                pins["P1.1"] = x+51, y
-                c.create_text(x, y-15, text="P1", fill=color, tags=tag)
-                c.create_text(x, y+9, text="+5 V DC", fill=GREEN, tags=tag)
-            elif part.ref[0] in ("Q", "U"):
-                amp = part.ref.startswith("U")
-                offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
-                c.create_text(x, y-32, text=part.ref, fill=color, tags=tag)
-                c.create_text(x, y+32, text=part.value, fill=GREEN, tags=tag)
-                for pin, label, (dx, dy) in zip(part.pins, TERMINALS[part.ref[0]], offsets):
-                    pins[pin] = x+dx, y+dy
-                    c.create_text(x+dx*.64, y+dy, text=label, fill=color, tags=tag)
-                if amp:
-                    c.create_polygon(x-18, y-21, x-18, y+21, x+18, y,
-                                     fill="", outline=color, width=2, tags=tag)
-                else:
-                    c.create_line(x-8, y-15, x-8, y+15, width=3, fill=color, tags=tag)
-                    c.create_line(x-21, y, x-8, y, width=2, fill=color, tags=tag)
-                    for sign in (-1, 1):
-                        c.create_line(x-8, y+sign*5, x+15, y+sign*15, width=2,
-                                      arrow="last" if sign == 1 else "none", fill=color, tags=tag)
-            else:
-                pins[part.pins[0]], pins[part.pins[1]] = (x-51, y), (x+51, y)
-                c.create_text(x, y-26, text=part.ref, fill=color, font=("Segoe UI", 11, "bold"), tags=tag)
-                c.create_text(x, y+25, text=part.value, fill=GREEN, tags=tag)
-                if part.ref.startswith("R"):
-                    c.create_line(x-51,y,x-22,y,x-16,y-9,x-8,y+9,x,y-9,x+8,y+9,
-                                  x+16,y-9,x+22,y,x+51,y, fill=color, width=2, tags=tag)
-                elif part.ref.startswith("D"):
-                    c.create_line(x-51, y, x+51, y, fill=color, width=2, tags=tag)
-                    c.create_polygon(x-12, y-13, x-12, y+13, x+10, y, fill=color, tags=tag)
-                    c.create_line(x+10, y-13, x+10, y+13, fill=color, width=3, tags=tag)
-                    for dx, label in zip((-34, 34), TERMINALS["D"]):
-                        c.create_text(x+dx, y-12, text=label, fill=color, tags=tag)
-                elif part.ref.startswith("L"):
-                    for dx in (-24, -12, 0, 12):
-                        c.create_arc(x+dx, y-10, x+dx+12, y+10, start=0, extent=180,
-                                     style="arc", outline=color, width=2, tags=tag)
-                    for sign in (-1, 1):
-                        c.create_line(x+sign*51, y, x+sign*24, y, fill=color, width=2, tags=tag)
-                else:
-                    for sign in (-1, 1):
-                        c.create_line(x+sign*51, y, x+sign*5, y, fill=color, width=2, tags=tag)
-                        c.create_line(x+sign*5, y-12, x+sign*5, y+12, fill=color, width=3, tags=tag)
-        for i, wire in enumerate(self.sheet.wires):
-            a, b = wire
-            x, y = pins[a]
-            u, v = pins[b]
-            # Leave each terminal horizontally, turn in the cell gutters.
-            left = x + (-12 if x % w < w//2 else 12)
-            right = u + (-12 if u % w < w//2 else 12)
-            lane = max(y//h, v//h)*h + 4 + (i % 3)*3
-            path = (left, y, left, lane, right, lane, right, v)
-            if y == v and 0 < (u-x)*(left-x) and (left-x)*(right-u) < 0 and abs(u-x) < w:
-                path = ()
-            c.create_line(x, y, *path, u, v, fill=ORANGE if wire == self.selected else GREEN,
-                          width=4 if wire == self.selected else 2, tags=f"wire:{i}")
-        if isinstance(self.selected, tuple):
-            c.tag_raise(f"wire:{self.sheet.wires.index(self.selected)}")
-        for pin, (x, y) in pins.items():
-            c.create_oval(x-6, y-6, x+6, y+6, fill=ORANGE if pin == self.pending else GREEN,
-                          outline="white", tags="pin:" + pin)
-        c.configure(cursor="crosshair" if self.pending or self.tool else "arrow")
+        draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool)
 
     def confirm_leave(self):
         return self.sheet == self.saved or messagebox.askyesno(

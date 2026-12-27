@@ -95,6 +95,11 @@ def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
     if len(rows) < g.cycles * 500 + 1 or not np.isfinite(rows).all():
         raise ValueError("Incomplete or nonfinite waveform")
     t, vin, vout = np.array(rows).T
+    _check_input(t, vin, g)
+    return t, vin, vout
+
+
+def _check_input(t: np.ndarray, vin: np.ndarray, g: Generator) -> None:
     phase = t * g.frequency_hz
     if (t[0] != 0 or abs(phase[-1] - g.cycles) > g.cycles * 6e-7 or np.any(np.diff(t) <= 0)
             or np.max(np.diff(phase)) > .00202):
@@ -123,7 +128,6 @@ def parse_trace(text: str, drive: Generator | str) -> tuple[np.ndarray, ...]:
     rounding = decade * np.where(vin < 0, 5e-6, 5e-7)
     if np.any(np.abs(vin - expected) > rounding + tolerance * g.amplitude_v):
         raise ValueError("Measured input differs from the selected source")
-    return t, vin, vout
 
 
 def measure_transient(sheet: Schematic, output: Path, executable: str | None = None,

@@ -42,7 +42,8 @@ def _clean(text: str, workdir: str) -> str:
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text)
 
 
-def _execute(executable: str, args: list[str], workdir: str, timeout: float):
+def _execute(executable: str, args: list[str], workdir: str, timeout: float,
+             *, extra_output: Path | None = None):
     """Spool output to disk; poll size and wall-clock to bound runaway output.
 
     This is a local trusted executable guard, not an OS security sandbox.
@@ -50,6 +51,13 @@ def _execute(executable: str, args: list[str], workdir: str, timeout: float):
     """
     started = time.monotonic()
     paths = [Path(workdir) / "stdout.log", Path(workdir) / "stderr.log"]
+
+    def output_size():
+        size = sum(p.stat().st_size for p in paths)
+        if extra_output is not None and extra_output.exists():
+            size += extra_output.stat().st_size
+        return size
+
     with paths[0].open("wb") as out, paths[1].open("wb") as err:
         try:
             process = subprocess.Popen([executable, *args], cwd=workdir, stdin=subprocess.DEVNULL,
@@ -64,7 +72,7 @@ def _execute(executable: str, args: list[str], workdir: str, timeout: float):
                 if time.monotonic() - started > timeout:
                     status = "timeout"
                     break
-                if sum(p.stat().st_size for p in paths) > MAX_OUTPUT_BYTES:
+                if output_size() > MAX_OUTPUT_BYTES:
                     status = "output_limit"
                     break
                 time.sleep(0.01)
@@ -72,7 +80,7 @@ def _execute(executable: str, args: list[str], workdir: str, timeout: float):
             if process.poll() is None:
                 process.kill()
             process.wait()
-    if sum(p.stat().st_size for p in paths) > MAX_OUTPUT_BYTES:
+    if output_size() > MAX_OUTPUT_BYTES:
         status = status or "output_limit"
     logs = []
     for path in paths:

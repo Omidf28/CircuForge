@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from circuforge.domain.schematic import Schematic
     from circuforge.simulation.schematic import SheetMeasurement
     from circuforge.simulation.transient import Capture
+    from circuforge.simulation.meter import MeterCapture
     from circuforge.evaluation.response_comparison import ResponseComparisonPlot
 
 TOPOLOGIES = {"Low-pass": "rc_lowpass", "High-pass": "rc_highpass"}
@@ -180,7 +181,7 @@ class RunEvent:
     response_verification: dict | None = None
     bundle_design: Literal["A", "B"] | None = None
     response_plot: ResponseComparisonPlot | None = None
-    measurement: SheetMeasurement | Capture | None = None
+    measurement: SheetMeasurement | Capture | MeterCapture | None = None
 
 
 class RunController:
@@ -205,23 +206,30 @@ class RunController:
         return output
 
     def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None,
-                        *, drive: Generator | str | None = None) -> Path:
+                        *, drive: Generator | str | None = None, meter: bool = False) -> Path:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
+        from circuforge.simulation.meter import measure_meter, meter_netlist
         from circuforge.simulation.schematic import measure_sheet
+        from circuforge.simulation.transient import measure_transient, transient_netlist
         from circuforge.synthesis.schematic_ac import branches
 
-        from circuforge.simulation.transient import measure_transient, transient_netlist
-
-        if drive is None:
+        if meter:
+            if drive is None:
+                raise ValueError("Select a generator waveform for the meter")
+            meter_netlist(sheet, drive)
+        elif drive is None:
             branches(sheet)
         else:
             transient_netlist(sheet, drive)
         output = root.expanduser().resolve() / f"schematic-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
 
         def run():
-            result = (measure_sheet(sheet, output, executable) if drive is None
-                      else measure_transient(sheet, output, executable, drive=drive))
+            if drive is None:
+                result = measure_sheet(sheet, output, executable)
+            else:
+                measure = measure_meter if meter else measure_transient
+                result = measure(sheet, output, executable, drive=drive)
             return RunEvent(output, kind="schematic", measurement=result)
 
         self._launch(output, run, "schematic")
