@@ -80,7 +80,9 @@ def smoke_test(archive: Path) -> dict:
             "loss_w": thermal.parts["R1"].loss_w, "temp_c": thermal.parts["R1"].temperature_c,
             "alerts": {ref: row.warnings for ref, row in thermal.parts.items() if row.warnings}}
         from circuforge.simulation.copper_heat import CopperCycle
-        layout = route_schematic(hot, RoutingOptions(ground_plane=True, stitch=True, current_ma=500))
+        from circuforge.simulation.thermal_placement import optimize
+        thermal_options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+        layout = route_schematic(hot, thermal_options)
         metal = CopperCycle(thermal, Timing(), hot, BoardMaterial(), layout)
         metal_plot = HeatPlot(hot, metal)
         metal_plot.layer = 1
@@ -89,6 +91,12 @@ def smoke_test(archive: Path) -> dict:
         meter_check["copper_heat"] = {
             "front": float(metal.field(60.).max()), "back": metal_plot.hotspot[0],
             "parts": metal.temperatures(60.), "stitches": layout.stitches}
+        placement = optimize(metal, thermal_options)
+        meter_check["placement"] = {
+            "tested": placement.evaluated, "length_mm": placement.after.length_mm,
+            "vias": placement.after.vias, "stitches": placement.cycle.route.stitches,
+            "part_c": placement.after.part_c, "board_c": placement.after.board_c,
+            "hot": sorted(placement.cycle.crossings())}
         readings = {}
         for drive in (Generator(frequency_hz=2500, amplitude_v=2, offset_v=1),
                       Generator(waveform="Pulse", frequency_hz=400, amplitude_v=2.5,

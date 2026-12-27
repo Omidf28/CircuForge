@@ -602,3 +602,68 @@ def test_routed_meter_captures_copper_and_preserves_both_faces(desktop):
     view.refresh()
     assert view.side.instate(["disabled"])
     assert "PCB max 62.60" in view.readout.get()
+
+
+def test_thermal_placement_preview_apply_undo_and_stale_guard(desktop):
+    from pathlib import Path
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    original = Schematic.load(Path(__file__).resolve().parents[2] / "examples/meter-overload.json")
+    editor.replace(original)
+    editor.preview()
+    board = editor.board
+
+    def wait_for(view):
+        deadline = time.monotonic()+55
+        while view.job is not None and time.monotonic() < deadline:
+            app.root.update()
+            time.sleep(.01)
+        assert view.job is None
+
+    board.ground_plane.set(True)
+    board.stitch_toggle.invoke()
+    board.current_ma.set("500")
+    board.auto.invoke()
+    wait_for(board)
+    editor.meter.invoke()
+    wait_for_run(app)
+    meter, = windows[-1].winfo_children()
+    meter.open_thermal()
+    panel = meter.thermal
+    panel.settings["ambient"].set("50")
+    panel.simulate.invoke()
+    view = panel.history
+    view.switch.invoke()
+    assert view.placement.instate(["disabled"])
+    view.stack.set("All copper")
+    view.refresh()
+    view.placement.invoke()
+    preview = editor.placement_view
+    preview.search.invoke()
+    preview.stop.invoke()
+    wait_for(preview)
+    assert "cancelled" in preview.message.get()
+    preview.search.invoke()
+    wait_for(preview)
+    assert preview.apply.instate(["!disabled"]), preview.message.get()
+    assert editor.sheet == original and "R1" in preview.warning.get()
+    assert "39.67" in preview.summary.get()
+    preview.toggle.invoke()
+    assert not preview.preview.get()
+    assert preview.apply.instate(["disabled"])
+    preview.toggle.invoke()
+    preview.apply.invoke()
+    assert editor.sheet != original and editor.copper_route == preview.result.cycle.route
+    assert editor.routed_sheet == editor.sheet and meter.capture.sheet == original
+    assert "39.67" in board.status.get()
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet == original and editor.copper_route is None
+    preview.commit()
+    assert editor.sheet == original and "No edits" in preview.message.get()
+    preview.winfo_toplevel().destroy()
+    assert editor.placement_view is None

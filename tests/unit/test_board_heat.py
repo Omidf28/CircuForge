@@ -130,3 +130,47 @@ def test_copper_union_layer_width_and_drill_masks():
     full = area(plane=((0., 0., 70., 56.),))
     assert full[1].sum() == pytest.approx(70*56 - 3*np.pi*.5**2, abs=.15)
     np.testing.assert_array_equal(full[0], base[0])
+
+
+def test_placement_ranking_rejects_tradeoffs_and_rewards_fewer_vias():
+    from circuforge.simulation.thermal_placement import Metrics
+
+    base = Metrics(110., 61., 80., 2)
+    assert base.gain(base, 50.) == 0.
+    assert replace(base, vias=1).gain(base, 50.) > replace(base, length_mm=79.).gain(base, 50.)
+    for worse in ({"part_c": 111.}, {"board_c": 62.}, {"length_mm": 81.}, {"vias": 3}):
+        assert replace(Metrics(101., 58., 50., 0), **worse).gain(base, 50.) == 0.
+
+
+def test_thermal_placement_guards_and_locked_rotation():
+    from concurrent.futures import CancelledError
+    from threading import Event
+
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic
+    from circuforge.simulation.copper_heat import CopperCycle
+    from circuforge.simulation.thermal_placement import optimize
+
+    options = RoutingOptions()
+    sheet = SHEET.place("R2", Pose(x_mm=49., y_mm=7., rotation_deg=90))
+    cycle = CopperCycle(model(sheet=sheet).report, Timing(), sheet, BoardMaterial(),
+                        route_schematic(sheet, options))
+    for locks in ({"J1", "R1", "R2"}, {"R3"}):
+        with pytest.raises(ValueError):
+            optimize(cycle, options, frozenset(locks))
+    for budget in (True, 13, 0):
+        with pytest.raises(ValueError, match="budget"):
+            optimize(cycle, options, budget=budget)
+    with pytest.raises(ValueError, match="differs"):
+        optimize(cycle, RoutingOptions(current_ma=500))
+    with pytest.raises(ValueError, match="All copper"):
+        optimize(replace(cycle, stack="Bare stack"), options)
+    with pytest.raises(ValueError, match="nonzero"):
+        optimize(replace(cycle, report=model(load=0., second=0.).report), options)
+    stop = Event()
+    stop.set()
+    with pytest.raises(CancelledError):
+        optimize(cycle, options, cancel=stop)
+    result = optimize(cycle, options, frozenset({"R2"}), budget=3)
+    assert result.cycle.sheet.parts[2] == sheet.parts[2]
+    assert result.cycle.sheet.parts[0] == sheet.parts[0]
+    assert result.attempted <= 3

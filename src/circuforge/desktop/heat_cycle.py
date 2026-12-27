@@ -120,6 +120,7 @@ class HeatView(ttk.Frame):
         super().__init__(window, padding=10)
         self.pack(fill="both", expand=True)
         self.owner = owner
+        self.placement = None
         self.timer = None
         window.title("CircuForge   /   Heating and cooling")
         window.minsize(800, 520)
@@ -157,6 +158,9 @@ class HeatView(ttk.Frame):
                     + ("rear plane" if route.plane else "no plane") if route else
                     "For copper, autoroute in PCB / 3D first, then run Meter again.")
             ttk.Label(metal, text=hint).pack(side="left")
+            if route and owner.editor is not None:
+                self.placement = ttk.Button(metal, text="Optimize placement…", command=self.optimize)
+                self.placement.pack(side="right")
             for key, title in (("conductivity", "In-plane W/(m·K)"), ("capacity_mj_m3k", "MJ/(m³·K)"),
                                ("convection", "Air W/(m²·K)"), ("contact_percent", "PCB path %")):
                 ttk.Label(self.properties, text=title).pack(side="left", padx=(5, 3))
@@ -182,8 +186,24 @@ class HeatView(ttk.Frame):
         self.bind("<Destroy>", self.close)
         self.refresh()
 
+    def optimize(self):
+        from circuforge.desktop.thermal_placement import PlacementView
+        editor = self.owner.editor
+        if editor.placement_view is not None and editor.placement_view.winfo_exists():
+            editor.placement_view.winfo_toplevel().lift()
+            return
+        self.refresh()
+        if self.placement.instate(["disabled"]):
+            return
+        editor.placement_view = PlacementView(tk.Toplevel(self.winfo_toplevel()), self)
+
     def refresh(self):
         self.stop()
+        if self.placement is not None:
+            self.placement.configure(state="disabled")
+            preview = self.owner.editor.placement_view
+            if preview is not None and preview.winfo_exists() and preview.source is self:
+                preview.winfo_toplevel().destroy()
         if self.coupled.get():
             self.properties.pack(before=self.details, fill="x", pady=(6, 0))
         elif self.options:
@@ -213,6 +233,8 @@ class HeatView(ttk.Frame):
         else:
             cycle = HeatCycle(self.owner.report, timing)
         self.cycle = cycle
+        if self.placement is not None and isinstance(cycle, CopperCycle) and cycle.stack == "All copper":
+            self.placement.configure(state="normal")
         if self.options:
             self.side.configure(state="readonly" if isinstance(cycle, CopperCycle) else "disabled")
         self.export.configure(text="Save ZIP" if self.coupled.get() else "Save CSV")

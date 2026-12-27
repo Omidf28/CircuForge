@@ -19,6 +19,8 @@ class SchematicEditor(ttk.Frame):
         super().__init__(window, padding=10)
         self.window = window
         self.board = None
+        self.placement_view = None
+        self.placement_job = None
         self.routed_sheet = None
         self.copper_route = self.run_route = None
         self.routing_options = RoutingOptions()
@@ -271,6 +273,7 @@ class SchematicEditor(ttk.Frame):
             return
         self.run_drive = drive
         self.run_meter = meter
+        self.run_options = self.routing_options
         self.run_route = self.copper_route if meter and self.routed_sheet == self.sheet else None
         try:
             self.on_run(self)
@@ -307,7 +310,7 @@ class SchematicEditor(ttk.Frame):
             if self.run_meter:
                 from circuforge.desktop.meter import MeterView
                 MeterView(tk.Toplevel(self.window), event.measurement, event.output, open_path,
-                          route=self.run_route)
+                          route=self.run_route, editor=self, routing_options=self.run_options)
                 return
             plot = show_scope if self.run_drive else show_measurement
             plot(self.window, event.measurement, event.output, open_path)

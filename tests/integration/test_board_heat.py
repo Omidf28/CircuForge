@@ -144,3 +144,37 @@ def test_two_slab_heat_balance_and_via_effect(overload, tmp_path):
         np.testing.assert_allclose(table[:, 2:4], all_cu.samples[:, 360:])
     with pytest.raises(ValueError):
         all_cu.field(0, 2)
+
+
+def test_reroute_overload_remeasure_and_check_placement(overload, tmp_path):
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic, length_mm
+    from circuforge.simulation.copper_heat import CopperCycle
+    from circuforge.simulation.thermal_placement import optimize
+
+    options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+    sheet = overload.sheet
+    initial = CopperCycle(overload.report, overload.timing, sheet, overload.material,
+                          route_schematic(sheet, options))
+    result = optimize(initial, options)
+    assert result.attempted == result.evaluated == 12
+    new = result.cycle.sheet
+    assert not new.placement_errors() and new.nets() == sheet.nets()
+    assert new.wires == sheet.wires and new.parts[0] == sheet.parts[0]
+    assert all(p.pcb is None for p in sheet.parts)
+    assert [p.position_mm for p in new.parts[1:]] == [(14., 14.), (14., 28.)]
+    rerouted = route_schematic(new, options)
+    assert rerouted == result.cycle.route
+    assert len(rerouted.vias) == rerouted.stitches == 1
+    assert length_mm(rerouted) == pytest.approx(39.67336, abs=.0001)
+    assert result.after.length_mm < result.before.length_mm
+    again = measure_meter(new, tmp_path/"placed", executable_path(), drive="Sine")
+    report = thermal_report(again, ambient_c=50.)
+    for ref in ("R1", "R2"):
+        assert report.parts[ref].loss_w == pytest.approx(overload.report.parts[ref].loss_w, abs=1e-12)
+    check = CopperCycle(report, overload.timing, new, overload.material, rerouted)
+    assert check.samples[:, :360].max() == pytest.approx(result.after.board_c, abs=.002)
+    assert check.samples[:, 360:].max() == pytest.approx(result.after.part_c, abs=.002)
+    assert result.before.board_c - result.after.board_c > 4
+    assert result.before.part_c - result.after.part_c > 2
+    assert set(check.crossings()) == {"R1", "R2"}
+    assert all(check.crossings()[ref] > initial.crossings()[ref] for ref in check.refs)

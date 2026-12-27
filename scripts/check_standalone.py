@@ -164,6 +164,13 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                         or not math.isclose(copper_heat["parts"]["R1"], 116.31924, abs_tol=.002)
                         or not math.isclose(copper_heat["parts"]["R2"], 115.92599, abs_tol=.002)):
                     raise ValueError("Unexpected routed PCB thermal response")
+                placement = meter["placement"]
+                if (placement["tested"] != 12 or placement["hot"] != ["R1", "R2"]
+                        or placement["vias"] != 1 or placement["stitches"] != 1
+                        or not math.isclose(placement["length_mm"], 39.67336, abs_tol=.001)
+                        or not math.isclose(placement["part_c"], 113.49669, abs_tol=.002)
+                        or not math.isclose(placement["board_c"], 57.54761, abs_tol=.002)):
+                    raise ValueError("Unexpected thermal placement on overload example")
                 if (spread["cells"] != 180 or not math.isclose(spread["max_c"], 62.60246, abs_tol=.002)
                         or not math.isclose(spread["cooled_c"], 53.84197, abs_tol=.002)):
                     raise ValueError("Unexpected board temperature field")
