@@ -105,3 +105,28 @@ def test_full_board_path_and_strongest_cooling():
     assert cool.temperatures(60)["R1"] < cycle.temperatures(60)["R1"]
     np.testing.assert_allclose(cycle.field(60), cycle.field(60)[:, ::-1], rtol=1e-10)
     assert cycle.field(60).max() < cycle.temperatures(60)["R1"]
+
+
+def test_copper_union_layer_width_and_drill_masks():
+    from types import SimpleNamespace
+    from circuforge.domain.board_routing import Trace
+    from circuforge.simulation.copper_heat import coverage
+
+    def area(*traces, plane=()):
+        route = SimpleNamespace(traces=traces, plane=plane, vias=())
+        return coverage(SHEET, route, True) * (.07 * .056 * 1e6 / CELLS)
+
+    trace = Trace("demo", "VIN", (10., 30.), (30., 50.), .4, "F.Cu")
+    base = area()
+    front = area(trace)
+    np.testing.assert_array_equal(front, area(trace, trace))
+    np.testing.assert_array_equal(front[1], base[1])
+    expected = 20 * np.sqrt(2)*.4 + np.pi*.2**2
+    assert (front-base).sum() == pytest.approx(expected, rel=.1)
+    wide = area(replace(trace, width_mm=.8))
+    assert (wide-base).sum() > 1.8*(front-base).sum()
+    back = area(replace(trace, layer="B.Cu"))
+    np.testing.assert_allclose(back[1]-base[1], front[0]-base[0], atol=1e-12)
+    full = area(plane=((0., 0., 70., 56.),))
+    assert full[1].sum() == pytest.approx(70*56 - 3*np.pi*.5**2, abs=.15)
+    np.testing.assert_array_equal(full[0], base[0])

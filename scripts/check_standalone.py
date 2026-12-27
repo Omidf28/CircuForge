@@ -157,6 +157,13 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                 stress = meter["stress"]
                 cycle = meter["cycle"]
                 spread = meter["board_heat"]
+                copper_heat = meter["copper_heat"]
+                if (copper_heat["stitches"] != 1
+                        or not math.isclose(copper_heat["front"], 61.85647, abs_tol=.002)
+                        or not math.isclose(copper_heat["back"], 54.97237, abs_tol=.002)
+                        or not math.isclose(copper_heat["parts"]["R1"], 116.31924, abs_tol=.002)
+                        or not math.isclose(copper_heat["parts"]["R2"], 115.92599, abs_tol=.002)):
+                    raise ValueError("Unexpected routed PCB thermal response")
                 if (spread["cells"] != 180 or not math.isclose(spread["max_c"], 62.60246, abs_tol=.002)
                         or not math.isclose(spread["cooled_c"], 53.84197, abs_tol=.002)):
                     raise ValueError("Unexpected board temperature field")

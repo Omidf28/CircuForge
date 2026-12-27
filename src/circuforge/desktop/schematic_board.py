@@ -262,11 +262,12 @@ class SheetBoard(ttk.Frame):
         if self.editor.sheet is not sheet:
             return
         try:
-            job.result()
+            route = job.result()
         except ValueError as exc:
             self.status.set(str(exc))
             return
         self.editor.routed_sheet = sheet
+        self.editor.copper_route = route
         self.editor.refresh()
 
     def clear_route(self):

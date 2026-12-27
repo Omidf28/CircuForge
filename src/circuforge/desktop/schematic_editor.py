@@ -20,6 +20,7 @@ class SchematicEditor(ttk.Frame):
         self.window = window
         self.board = None
         self.routed_sheet = None
+        self.copper_route = self.run_route = None
         self.routing_options = RoutingOptions()
         self.on_run = on_run
         self.run_drive = None
@@ -123,6 +124,7 @@ class SchematicEditor(ttk.Frame):
         self.select(selected)
         if self.routed_sheet != self.sheet:
             self.routed_sheet = None
+            self.copper_route = None
         if self.board is not None and self.board.winfo_exists():
             self.board.refresh()
         try:
@@ -269,6 +271,7 @@ class SchematicEditor(ttk.Frame):
             return
         self.run_drive = drive
         self.run_meter = meter
+        self.run_route = self.copper_route if meter and self.routed_sheet == self.sheet else None
         try:
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
@@ -303,7 +306,8 @@ class SchematicEditor(ttk.Frame):
         try:
             if self.run_meter:
                 from circuforge.desktop.meter import MeterView
-                MeterView(tk.Toplevel(self.window), event.measurement, event.output, open_path)
+                MeterView(tk.Toplevel(self.window), event.measurement, event.output, open_path,
+                          route=self.run_route)
                 return
             plot = show_scope if self.run_drive else show_measurement
             plot(self.window, event.measurement, event.output, open_path)

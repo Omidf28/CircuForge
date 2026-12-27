@@ -548,3 +548,57 @@ def test_board_spreading_view_controls_and_export(desktop):
     view.canvas.draw()
     assert view.plot.tiles is None and "109.39" in view.readout.get()
     assert view.export.cget("text") == "Save CSV"
+
+
+def test_routed_meter_captures_copper_and_preserves_both_faces(desktop):
+    from pathlib import Path
+    from zipfile import ZipFile
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.replace(Schematic.load(Path(__file__).resolve().parents[2] / "examples/meter-overload.json"))
+    editor.preview()
+    board = editor.board
+    board.ground_plane.set(True)
+    board.stitch_toggle.invoke()
+    board.current_ma.set("500")
+    board.auto.invoke()
+    deadline = time.monotonic()+15
+    while board.job is not None and time.monotonic() < deadline:
+        app.root.update()
+        time.sleep(.01)
+    assert editor.copper_route is not None, board.status.get()
+    editor.meter.invoke()
+    board.clear_route()
+    assert editor.copper_route is None
+    wait_for_run(app)
+    meter, = windows[-1].winfo_children()
+    assert meter.route.stitches == 1
+    meter.open_thermal()
+    app.root.update_idletasks()
+    panel = meter.thermal
+    panel.settings["ambient"].set("50")
+    panel.simulate.invoke()
+    view = panel.history
+    view.switch.invoke()
+    view.stack.set("All copper")
+    view.refresh()
+    view.canvas.draw()
+    assert "Front max 61.86" in view.readout.get()
+    view.side.current(1)
+    view.seek(60)
+    view.canvas.draw()
+    assert "Back max 54.97" in view.readout.get()
+    assert "Back slab" in view.plot.board.get_title()
+    view.export.invoke()
+    path, = meter.output.glob("temperatures-*.zip")
+    with ZipFile(path) as data:
+        assert json.loads(data.read("board-model.json"))["route"]["stitches"] == 1
+    view.stack.current(0)
+    view.refresh()
+    assert view.side.instate(["disabled"])
+    assert "PCB max 62.60" in view.readout.get()

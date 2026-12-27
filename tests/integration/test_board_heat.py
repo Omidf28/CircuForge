@@ -89,3 +89,58 @@ def test_placement_and_archive(overload, tmp_path):
         np.testing.assert_allclose(samples[:, 4:], near.samples[:, :180])
     with pytest.raises(FileExistsError):
         near.save(dest)
+
+
+def test_two_slab_heat_balance_and_via_effect(overload, tmp_path):
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic
+    from circuforge.simulation.copper_heat import CopperCycle, STACKS
+    from scipy.sparse import csr_matrix
+
+    route = route_schematic(overload.sheet, RoutingOptions(ground_plane=True, stitch=True, current_ma=500))
+    models = [CopperCycle(overload.report, Timing(), overload.sheet, BoardMaterial(), route, mode)
+              for mode in STACKS]
+    bare, traces, plane, all_cu = models
+    assert len(route.vias) == route.stitches == 1
+    assert not bare.fraction.any()
+    assert 0 < traces.fraction[1].mean() < .01
+    assert plane.fraction[1].mean() > .95
+    np.testing.assert_array_equal(traces.fraction[0], plane.fraction[0])
+    np.testing.assert_array_equal(plane.fraction, all_cu.fraction)
+    assert all_cu.temperatures(60)["R2"] < plane.temperatures(60)["R2"] - .4
+    assert plane.field(60).max() < traces.field(60).max() < bare.field(60).max()
+    assert all_cu.field(60, 1).max() > plane.field(60, 1).max()
+    net = all_cu.network
+    # Check the sum of extra front-to-back links against the annular barrel area.
+    difference = net.conductance - plane.network.conductance
+    barrel_area = np.pi * (.00022**2 - .00020**2)
+    assert -difference[:180, 180:360].sum() == pytest.approx(390 * barrel_area/.0016)
+    assert (net.capacity-plane.network.capacity).sum() == pytest.approx(3.45e6 * barrel_area*.0016)
+    np.testing.assert_allclose(net.conductance, net.conductance.T)
+    air = np.r_[np.full(360, 10*.07*.056/180), [.25/200]*2]
+    np.testing.assert_allclose(net.conductance.sum(axis=1), air, atol=1e-13)
+    # Independent time integration and heat rejected to air.
+    g = csr_matrix(net.conductance)
+    state = np.zeros(363)
+    for start, on in ((0, True), (60, False)):
+        def rhs(t, y):
+            return np.r_[(net.power*on-g@y[:-1])/net.capacity, air@y[:-1]]
+        sol = solve_ivp(rhs, (start, start+60), state, method="DOP853",
+                        t_eval=np.linspace(start, start+60, 301), max_step=.2, rtol=1e-12, atol=1e-13)
+        assert sol.success
+        actual = all_cu.samples[0:301] if on else all_cu.samples[300:]
+        np.testing.assert_allclose(actual, sol.y[:-1].T + 50., atol=2e-7, rtol=0)
+        np.testing.assert_allclose((actual-50)@net.capacity + sol.y[-1],
+                                   net.power.sum()*np.minimum(sol.t, 60), atol=1e-8, rtol=0)
+        state = sol.y[:, -1]
+    dest = tmp_path / "metal.zip"
+    all_cu.save(dest)
+    with ZipFile(dest) as z:
+        info = json.loads(z.read("board-model.json"))
+        assert info["model"] == "two-slab-v1" and info["stack"] == "All copper"
+        assert len(info["front_fraction"]) == len(info["back_fraction"]) == 180
+        table = np.loadtxt(BytesIO(z.read("temperatures.csv")), delimiter=",", skiprows=1)
+        assert table.shape == (601, 364)
+        np.testing.assert_allclose(table[:, 4:], all_cu.samples[:, :360])
+        np.testing.assert_allclose(table[:, 2:4], all_cu.samples[:, 360:])
+    with pytest.raises(ValueError):
+        all_cu.field(0, 2)

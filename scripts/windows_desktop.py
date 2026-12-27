@@ -79,6 +79,16 @@ def smoke_test(archive: Path) -> dict:
             "ohms": loaded.resistance("J1.1", "J1.3").ohms,
             "loss_w": thermal.parts["R1"].loss_w, "temp_c": thermal.parts["R1"].temperature_c,
             "alerts": {ref: row.warnings for ref, row in thermal.parts.items() if row.warnings}}
+        from circuforge.simulation.copper_heat import CopperCycle
+        layout = route_schematic(hot, RoutingOptions(ground_plane=True, stitch=True, current_ma=500))
+        metal = CopperCycle(thermal, Timing(), hot, BoardMaterial(), layout)
+        metal_plot = HeatPlot(hot, metal)
+        metal_plot.layer = 1
+        metal_plot.seek(60.)
+        FigureCanvasAgg(metal_plot.figure).draw()
+        meter_check["copper_heat"] = {
+            "front": float(metal.field(60.).max()), "back": metal_plot.hotspot[0],
+            "parts": metal.temperatures(60.), "stitches": layout.stitches}
         readings = {}
         for drive in (Generator(frequency_hz=2500, amplitude_v=2, offset_v=1),
                       Generator(waveform="Pulse", frequency_hz=400, amplitude_v=2.5,

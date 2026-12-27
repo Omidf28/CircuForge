@@ -130,7 +130,7 @@ class BoardCycle(HeatCycle):
     def _rise(self, times, *, parts_only=False):
         rates, coefficients = self._modes
         if parts_only:
-            coefficients = coefficients[CELLS:]
+            coefficients = coefficients[-len(self.refs):]
         t = np.asarray(times, dtype=float)[..., None]
         on = np.minimum(t, self.timing.on_s)
         response = -np.expm1(-rates * on) * np.exp(-rates * (t-on))
@@ -174,15 +174,20 @@ class BoardCycle(HeatCycle):
                     lambda t: self.temperatures(t)[ref] - limit, grid[j-1], grid[j])
         return result
 
+    def metadata(self):
+        return {"model": "uniform-plate-v1"}
+
     def save(self, path: Path):
         """Save the model and matched time series in a new archive."""
         output = StringIO()
         writer = csv.writer(output)
+        count = self.samples.shape[1] - len(self.refs)
+        faces = ("cell",) if count == CELLS else ("front", "back")
         writer.writerow(["time_s", "power_on", *(ref + "_C" for ref in self.refs),
-                         *(f"cell_{i}_C" for i in range(CELLS))])
+                         *(f"{face}_{i}_C" for face in faces for i in range(CELLS))])
         for t, row in zip(self.times, self.samples, strict=True):
-            writer.writerow([t, int(t < self.timing.on_s), *row[CELLS:], *row[:CELLS]])
-        model = {"model": "uniform-plate-v1", "material": self.material.model_dump(),
+            writer.writerow([t, int(t < self.timing.on_s), *row[count:], *row[:count]])
+        model = {**self.metadata(), "material": self.material.model_dump(),
                  "units": {"conductivity": "W/(m K)", "capacity_mj_m3k": "MJ/(m³ K)",
                            "convection": "W/(m² K) per face", "contact_percent": "% of conductance"},
                  "timing": self.timing.model_dump(), "limits": self.report.summary(),

@@ -24,9 +24,10 @@ def quantity(value, unit):
 class MeterView(ttk.Frame):
     """Independent picks on a read-only copy so later edits cannot change a reading."""
 
-    def __init__(self, window, capture: MeterCapture, output, open_path):
+    def __init__(self, window, capture: MeterCapture, output, open_path, *, route=None):
         super().__init__(window, padding=10)
         self.capture = capture
+        self.route = route
         self.output = output
         self.overrides = {}
         self.report = thermal_report(capture)

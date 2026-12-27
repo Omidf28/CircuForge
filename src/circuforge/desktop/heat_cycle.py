@@ -17,6 +17,7 @@ from circuforge.simulation.board_heat import (
     BoardCycle, BoardMaterial, CELLS, DX_MM, DY_MM, NX, NY, centre_mm,
 )
 from circuforge.simulation.heat_cycle import HeatCycle, Timing
+from circuforge.simulation.copper_heat import CopperCycle, STACKS
 
 
 class _BoardSurface(Poly3DCollection):
@@ -39,10 +40,11 @@ class HeatPlot:
         self.cycle = cycle
         self.figure = fig = Figure(figsize=(10, 5), dpi=100, facecolor="#eef4f5")
         coupled = isinstance(cycle, BoardCycle)
+        self.layer = 0
         refs = tuple(cycle.temperatures(0))
         if coupled:
-            curves = cycle.samples[:, CELLS:].T
-            hottest = cycle.samples[:, :CELLS].max(axis=1)
+            curves = cycle.samples[:, -len(refs):].T
+            hottest = cycle.samples[:, :-len(refs)].max(axis=1)
         else:
             samples = [cycle.temperatures(t) for t in cycle.times]
             curves = [[s[ref] for s in samples] for ref in refs]
@@ -76,7 +78,12 @@ class HeatPlot:
         for ref, curve in zip(refs, curves, strict=True):
             color = colormaps["tab10"](len(axes.lines) % 10)
             axes.plot(cycle.times, curve, label=ref, color=color, lw=2)
-        if coupled:
+        if isinstance(cycle, CopperCycle):
+            for i, (side, color) in enumerate((("Front", "#782860"), ("Back", "#007769"))):
+                peak = cycle.samples[:, i*CELLS:(i+1)*CELLS].max(axis=1)
+                axes.plot(cycle.times, peak, label=side + " max", color=color, ls="--", lw=2)
+            self.board = board
+        elif coupled:
             axes.plot(cycle.times, hottest, label="Hottest PCB cell", color="#782860", ls="--", lw=2)
         for limit in sorted({cycle.report.parts[r].limits.max_c for r in refs}):
             if low <= limit <= high + .2*(high-low):
@@ -89,7 +96,12 @@ class HeatPlot:
         values = self.cycle.temperatures(seconds)
         self.cursor.set_xdata([seconds, seconds])
         if self.tiles is not None:
-            field = self.cycle.field(seconds).ravel()
+            if isinstance(self.cycle, CopperCycle):
+                field = self.cycle.field(seconds, self.layer).ravel()
+                self.board.set_title(("Front" if not self.layer else "Back") +
+                                     " slab   /   Top projection", fontsize=10)
+            else:
+                field = self.cycle.field(seconds).ravel()
             self.tiles.set_facecolor(self.pcb_scale.to_rgba(field))
             self.hotspot = float(field.max()), centre_mm(int(field.argmax()))
         for ref, (mesh, label) in self.packages.items():
@@ -128,6 +140,23 @@ class HeatView(ttk.Frame):
                                           command=self.refresh)
             self.switch.pack(side="left", padx=8)
             self.properties = ttk.Frame(self)
+            metal = ttk.Frame(self.properties)
+            metal.pack(side="bottom", fill="x", pady=(4, 0))
+            ttk.Label(metal, text="Model").pack(side="left")
+            route = owner.route
+            self.stack = ttk.Combobox(metal, width=16, state="readonly" if route else "disabled",
+                                      values=("Uniform", *STACKS))
+            self.stack.current(0)
+            self.stack.pack(side="left", padx=5)
+            self.stack.bind("<<ComboboxSelected>>", lambda _: self.refresh())
+            self.side = ttk.Combobox(metal, width=10, state="disabled", values=("Front", "Back"))
+            self.side.current(0)
+            self.side.pack(side="left", padx=4)
+            self.side.bind("<<ComboboxSelected>>", lambda _: self.seek(self.slider.get()))
+            hint = (f"{len(route.traces)} traces · {len(route.vias)} vias · "
+                    + ("rear plane" if route.plane else "no plane") if route else
+                    "For copper, autoroute in PCB / 3D first, then run Meter again.")
+            ttk.Label(metal, text=hint).pack(side="left")
             for key, title in (("conductivity", "In-plane W/(m·K)"), ("capacity_mj_m3k", "MJ/(m³·K)"),
                                ("convection", "Air W/(m²·K)"), ("contact_percent", "PCB path %")):
                 ttk.Label(self.properties, text=title).pack(side="left", padx=(5, 3))
@@ -168,7 +197,11 @@ class HeatView(ttk.Frame):
         if self.coupled.get():
             try:
                 material = BoardMaterial(**{k: float(v.get()) for k, v in self.options.items()})
-                cycle = BoardCycle(self.owner.report, timing, sheet, material)
+                if self.stack.current() > 0 and self.owner.route:
+                    cycle = CopperCycle(self.owner.report, timing, sheet, material,
+                                        self.owner.route, self.stack.get())
+                else:
+                    cycle = BoardCycle(self.owner.report, timing, sheet, material)
                 cycle.temperatures(timing.on_s)  # Validate before replacing the previous view.
             except ValidationError:
                 self.info.set("Use conductivity 0.05–400, capacity 0.1–10, air 0.1–500 and PCB share 0–100%. "
@@ -180,6 +213,8 @@ class HeatView(ttk.Frame):
         else:
             cycle = HeatCycle(self.owner.report, timing)
         self.cycle = cycle
+        if self.options:
+            self.side.configure(state="readonly" if isinstance(cycle, CopperCycle) else "disabled")
         self.export.configure(text="Save ZIP" if self.coupled.get() else "Save CSV")
         self.jump.configure(text="Power off" if self.coupled.get() else "Peak")
         if self.canvas:
@@ -193,6 +228,8 @@ class HeatView(ttk.Frame):
         board = "Uncolored parts have no estimate." if self.plot.packages else "No PCB for this schematic."
         if self.coupled.get():
             board = "Uniform PCB. Path % splits conductance. Separate scales for cells and parts."
+        if isinstance(cycle, CopperCycle):
+            board = cycle.stack + " · Two slabs, example material. Separate PCB and part scales."
         self.info.set(f"Mean loss for {timing.on_s:g} s, then zero for {timing.cool_s:g} s. "
                       f"Ambient {self.owner.report.ambient_c:g} °C. {board} "
                       + ("First limit detected for " + alerts if alerts else "No temperature limit detected."))
@@ -204,13 +241,16 @@ class HeatView(ttk.Frame):
 
     def seek(self, value):
         seconds = min(self.cycle.duration, max(0., float(value)))
+        if isinstance(self.cycle, CopperCycle):
+            self.plot.layer = self.side.current()
         values = self.plot.seek(seconds)
         mode = "Heating" if seconds < self.cycle.timing.on_s else "Cooling"
         fields = [f"{mode}  {seconds:.3g} s"]
         if self.plot.hotspot:
             hottest, (x, y) = self.plot.hotspot
             location = f" at ({x:.1f}, {y:.1f}) mm" if hottest > self.cycle.report.ambient_c + .005 else ""
-            fields.append(f"PCB max {hottest:.2f} °C{location}")
+            face = self.side.get() if isinstance(self.cycle, CopperCycle) else "PCB"
+            fields.append(f"{face} max {hottest:.2f} °C{location}")
         for ref, temp in values.items():
             hot = temp >= self.cycle.report.parts[ref].limits.max_c
             fields.append(f"{ref}  {temp:.2f} °C" + (" HOT" if hot else ""))
