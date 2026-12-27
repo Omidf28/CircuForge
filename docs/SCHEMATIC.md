@@ -6,6 +6,40 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Drawing tools in 0.5.23
+
+Open the [vertical capacitor example](../examples/rotated-ladder.json)
+and run **Simulate AC**. With the ideal source and unloaded output,
+the two-stage circuit measures about 595.62 Hz, just like the original.
+
+Click the drawing to use its shortcuts. The **Edit** menu also works
+without a mouse wheel. Text fields retain their normal clipboard keys.
+
+| Task | Gesture |
+| --- | --- |
+| Zoom around the pointer | Mouse wheel, or use + and − for centred zoom |
+| Pan or reset | Drag with the middle button. Press 0 to return to 100% |
+| Wire | Drag from pin to pin or click two pins. Esc cancels |
+| Select several symbols | Shift+click to toggle each one, Ctrl+A selects all |
+| Move or delete the selection | Drag one selected symbol or press Delete |
+| Turn each selected symbol clockwise | Press R for a quarter turn |
+| Duplicate a section | Ctrl+C, Ctrl+V, then click the top-left cell of the copy |
+
+Try selecting R1 and R2 in the example. Copy them and paste at the
+first cell of the bottom row. R3 and R4 share one wire. Their external
+connections still need wiring. Undo removes the pair and wire together.
+
+The editor keeps its own clipboard. Copies retain values, orientation
+and internal wires. Each receives a fresh reference and default board
+position. Occupied cells, out-of-bounds copies and duplicate J1 or P1
+are rejected as a group. The grid remains five columns by four rows.
+Zoom ranges from 50% to 300%. Wire crossings never create junctions.
+
+Rotation changes the drawing only. Pin numbers, existing PCB poses and
+completed routes survive a turn. Unrotated symbols still save in the
+original format. Open files containing the optional `turns` field
+in 0.5.23 or newer.
+
 ## Parts library in 0.5.22
 
 Press **Ctrl+F** in the editor. Choose a group and search within it.

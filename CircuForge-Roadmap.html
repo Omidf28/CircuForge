@@ -3539,6 +3539,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "f5d1975 passed 630 selected unit/integration tests and 124 withdrawn widget checks. The new library produced the reference ladder and verified a 595.62 Hz cutoff. Local install and upgrade from 0.5.21 passed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C86",
+          "owner": "Codex",
+          "title": "Add interactive schematic navigation, wiring and group editing",
+          "action": "Zoom and pan the drawing, drag between pins, rotate symbols independently from PCB poses and edit or copy multiple parts as one operation.",
+          "deliverable": "0.5.23 Windows preview with Edit menu, keyboard controls, Persian guide and a two-stage example with vertical capacitors.",
+          "acceptance": "Verify all symbol rotations, netlist and PCB invariance, drag wiring, transformed coordinates, atomic copies, undo, simulation, installation and upgrade.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C85"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "8649103 passed 632 selected unit/integration tests and 128 withdrawn widget checks. The rotated ladder measured 595.6198656523627 Hz. Local installation and upgrade from 0.5.22 passed. See planning/HANDOFF.md."
         }
       ]
     }

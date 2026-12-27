@@ -1,5 +1,62 @@
 # CircuForge — portable handoff
 
+## P8-C86 Interactive schematic editing — 2026-12-27
+
+[Edit menu and mouse controls](../docs/SCHEMATIC.md#drawing-tools-in-0523)
+in 8649103. Symbol quarter turns are separate from PCB pose. Group
+movement, paste and deletion validate complete sheets before committing
+one undo entry. Copy retains internal wires, values and symbol direction.
+External wires and PCB poses stay with the source. The clipboard is
+local to one editor. The canvas still has 5 × 4 cells. Save rotated
+symbols for version 0.5.23 or newer. Older files open without changes.
+
+The 632 selected unit/integration and 128 withdrawn widget tests passed
+(106 editor/board/scope, 18 main window, four layout). During development
+repeated Tk initialization failed intermittently while reading Tcl files.
+The schematic checks now reuse a module interpreter with a fresh hidden
+window per test. The final combined editor suite passed. Four mapped
+layout cases remain excluded. No screen capture or native mouse testing.
+
+Tests cover four turns of all symbols, netlist identity, a retained copper
+snapshot after rotation and undo, pin-to-pin dragging with zoom and pan,
+copy collisions, reference assignment and transformed placement. The
+all-symbol rotation test ran the two-stage AC sweep after a change of
+theme and undo. A separate [example](../examples/rotated-ladder.json)
+turns C1 and C2 only. With a 1 V AC source, zero source resistance and
+infinite load, ngspice 47 returned 595.6198656523627 Hz. The 1201 complex
+samples matched 1/(1+3x+x²) for x=j2πf·10⁻⁴ at relative tolerance 2e-5.
+The delivered JSON was reloaded and compared to the simulated sheet.
+
+Use PYTHONPATH=src and CIRCUFORGE_NGSPICE pointing at ngspice 47.
+Temporary paths are abbreviated below.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc27 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc27/CircuForge-0.5.23-x64-preview-Setup.exe --version 0.5.23 --previous rc26/CircuForge-0.5.22-x64-preview-Setup.exe --previous-version 0.5.22
+python planning/render_plan.py --output-dir rendered27
+```
+
+Local preview SHA-256 verified against the sidecar and receipt:
+`70731bb5df78edaa31aec5a2f83a9b76556f187be79dc528b1f86d01704dd08a`.
+The separate bundled reference circuit measured 1591.4877459159616 Hz
+on fresh install, reinstall and upgrade. The upgrade preserved the
+layout and both uninstall checks passed. The source digest matched and
+the archive index included drawing_tools and schematic_edits. All four
+roadmap outputs matched the validated 203-task render after line ending
+normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52159721846)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52159721766)
+passed on 8649103. The CI upgrade from 0.5.0 preserved the layout.
+The artifact download timed out. The receipt retrieved from the job
+log agreed with the local receipt excluding binary hash and upgrade
+origin, with 1e-11 relative and 1e-15 absolute numeric tolerance.
+Only the local installer sidecar was independently checked.
+
 ## P8-C85 Visual parts library — 2026-12-27
 
 [Library and inspector](../docs/SCHEMATIC.md#parts-library-in-0522)
