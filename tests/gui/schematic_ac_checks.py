@@ -497,3 +497,54 @@ def test_thermal_cycle_and_3d_colors(desktop):
     panel.apply.invoke()
     assert not view.winfo_exists() and view.timer is None
     assert meter.report.parts["R1"].limits.tau_s == 5
+
+
+def test_board_spreading_view_controls_and_export(desktop):
+    from pathlib import Path
+    from zipfile import ZipFile
+    import numpy as np
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.replace(Schematic.load(Path(__file__).resolve().parents[2] / "examples/meter-overload.json"))
+    editor.meter.invoke()
+    wait_for_run(app)
+    meter, = windows[-1].winfo_children()
+    meter.open_thermal()
+    app.root.update_idletasks()
+    panel = meter.thermal
+    panel.settings["ambient"].set("50")
+    panel.simulate.invoke()
+    view = panel.history
+    assert view.plot.tiles is None
+    view.switch.invoke()
+    view.canvas.draw()
+    assert "PCB max 62.60" in view.readout.get()
+    assert "116.54" in view.readout.get()
+    assert view.export.cget("text") == "Save ZIP"
+    hot = view.plot.tiles.get_facecolor().copy()
+    assert hot.shape == (180, 4)
+    assert np.unique(hot, axis=0).shape[0] > 12
+    view.slider.set(0)
+    view.canvas.draw()
+    assert np.unique(view.plot.tiles.get_facecolor(), axis=0).shape[0] == 1
+    previous = view.cycle
+    view.options["conductivity"].set("inf")
+    view.refresh()
+    assert view.cycle is previous and "retained" in view.info.get()
+    view.options["conductivity"].set("12")
+    view.refresh()
+    assert view.cycle.material.conductivity == 12
+    assert view.plot.hotspot[0] < 62
+    view.export.invoke()
+    archive, = meter.output.glob("temperatures-*.zip")
+    with ZipFile(archive) as data:
+        assert json.loads(data.read("board-model.json"))["material"]["conductivity"] == 12
+    view.switch.invoke()
+    view.canvas.draw()
+    assert view.plot.tiles is None and "109.39" in view.readout.get()
+    assert view.export.cget("text") == "Save CSV"

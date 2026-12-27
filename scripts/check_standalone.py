@@ -156,9 +156,16 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                     raise ValueError("Unexpected divider voltage, current or power")
                 stress = meter["stress"]
                 cycle = meter["cycle"]
+                spread = meter["board_heat"]
+                if (spread["cells"] != 180 or not math.isclose(spread["max_c"], 62.60246, abs_tol=.002)
+                        or not math.isclose(spread["cooled_c"], 53.84197, abs_tol=.002)):
+                    raise ValueError("Unexpected board temperature field")
                 if cycle["packages"] != ["J1", "R1", "R2"]:
                     raise ValueError("Incomplete thermal board")
                 for ref in ("R1", "R2"):
+                    if (not math.isclose(spread["parts"][ref], 116.54002, abs_tol=.002)
+                            or not math.isclose(spread["crossings"][ref], 28.22502, abs_tol=.002)):
+                        raise ValueError("Unexpected coupled overload response")
                     if (not math.isclose(cycle["peak"][ref], 109.38675, abs_tol=.002)
                             or not math.isclose(cycle["end"][ref], 52.95669, abs_tol=.002)
                             or not math.isclose(cycle["crossings"][ref], 32.19086, abs_tol=.002)):

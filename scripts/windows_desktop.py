@@ -66,6 +66,15 @@ def smoke_test(archive: Path) -> dict:
         FigureCanvasAgg(plot.figure).draw()
         meter_check["cycle"] = {"peak": peak, "end": cycle.temperatures(120.),
                                 "crossings": cycle.crossings(), "packages": sorted(plot.packages)}
+        from circuforge.simulation.board_heat import BoardCycle, BoardMaterial
+        spread = BoardCycle(thermal, Timing(), hot, BoardMaterial())
+        board_plot = HeatPlot(hot, spread)
+        board_plot.seek(60.)
+        FigureCanvasAgg(board_plot.figure).draw()
+        meter_check["board_heat"] = {
+            "parts": spread.temperatures(60.), "crossings": spread.crossings(),
+            "cells": len(board_plot.tiles.get_facecolor()), "max_c": board_plot.hotspot[0],
+            "cooled_c": float(spread.field(120.).max())}
         meter_check["stress"] = {
             "ohms": loaded.resistance("J1.1", "J1.3").ohms,
             "loss_w": thermal.parts["R1"].loss_w, "temp_c": thermal.parts["R1"].temperature_c,
