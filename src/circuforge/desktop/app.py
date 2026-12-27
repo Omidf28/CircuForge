@@ -196,16 +196,21 @@ class DesktopApp:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self._styles()
         from circuforge.desktop.start import StartPage
-        header = tk.Frame(root, bg=INK)
+        from circuforge.desktop.studio_theme import StudioTheme, icon_button
+        self.theme = StudioTheme(root)
+        header = self.header = tk.Frame(root, bg=INK)
         header.pack(fill="x")
         tk.Label(header, text="CircuForge", bg=INK, fg="white", font=("Segoe UI", 19, "bold")).pack(
             side="left", padx=(20, 22), pady=10)
         nav = self.nav = tk.Frame(header, bg=INK)
         self.home_button = ttk.Button(nav, text="Home", command=self.show_home)
         self.home_button.pack(side="left")
-        ttk.Button(nav, text="Schematic…", command=self.open_schematic).pack(side="left", padx=5)
-        ttk.Button(nav, text="Reference PCB…", command=self.open_reference_board).pack(side="left")
+        icon_button(nav, "draw", text="Schematic…", command=self.open_schematic).pack(side="left", padx=5)
+        icon_button(nav, "board", text="Reference PCB…", command=self.open_reference_board).pack(side="left")
         tk.Label(header, text=__version__, bg=INK, fg="#b8d5e7").pack(side="right", padx=18)
+        self.theme_button = icon_button(header, "theme", command=self.toggle_theme)
+        self.theme_button.pack(side="right", padx=8)
+        root.bind("<F7>", self.toggle_theme)
         self.persian = tk.BooleanVar(root)
         self.guide_button = ttk.Checkbutton(header, text="راهنمای فارسی", variable=self.persian,
                                             command=lambda: self.home.language(self.persian.get()))
@@ -388,6 +393,7 @@ class DesktopApp:
             variable.trace_add("write", self._changed)
         self._poll_id = self.root.after(80, self._poll)
         self.root.bind("<Destroy>", self._cancel_poll, add="+")
+        self.apply_theme()
 
     def _build_response_option_panel(self, foot, row, labels, hint):
         panel = tk.Frame(foot, bg=BG)
@@ -610,7 +616,7 @@ class DesktopApp:
         axis.grid(True, alpha=.18)
         if points or report is not None:
             axis.legend(loc="best", frameon=False, fontsize=8)
-        self.tradeoff_canvas.draw_idle()
+        self.theme.paint_plot(self.tradeoff_canvas)
 
     def _draw_tolerance_bands(self, report=None):
         if report is None and not self._tolerance_bands:
@@ -643,7 +649,7 @@ class DesktopApp:
                     self._tolerance_bands.append(artist)
         self.axes[0].legend(fontsize=8, loc="best", frameon=False)
         if self.canvas.get_tk_widget().winfo_manager():
-            self.canvas.draw_idle()
+            self.theme.paint_plot(self.canvas)
 
     def _save_tolerance_report(self):
         report = self._tolerance_report
@@ -712,6 +718,25 @@ class DesktopApp:
             message = f"Saved {path.name}"
         self.tolerance_save_label.configure(text=message)
         self.tolerance_save_label.grid()
+
+    def toggle_theme(self, _event=None):
+        self.theme.toggle()
+        self.apply_theme()
+        return "break"
+
+    def apply_theme(self):
+        p = self.theme.colors
+        self.root.configure(bg=p.page)
+        for area in (self.header, self.home, self.filter_page):
+            self.theme.apply(area)
+        self.home.paint_symbols(p)
+        self._diagram(self.diagram_candidate)
+        self.theme.paint_plot(self.canvas)
+        if self.tradeoff_canvas is not None:
+            self.theme.paint_plot(self.tradeoff_canvas)
+        for editor in self._board_editors:
+            if editor.winfo_exists() and hasattr(editor, "apply_theme"):
+                editor.apply_theme()
 
     def show_home(self):
         self.filter_page.pack_forget()
@@ -839,14 +864,17 @@ class DesktopApp:
                  font=("Segoe UI", 8)).grid(row=4, column=0, columnspan=2, sticky="w")
 
     def _diagram(self, candidate=None):
+        self.diagram_candidate = candidate
+        p = self.theme.colors
         canvas = self.diagram
+        canvas.configure(bg=p.field)
         canvas.delete("all")
-        color = INK
+        color = p.text
         low = self.variables["topology"].get() == "Low-pass"
         if candidate is not None:
             low = candidate.topology == "rc_lowpass"
-        canvas.create_text(17, 26, text="IN", fill=MUTED, anchor="w", font=("Segoe UI", 8, "bold"))
-        canvas.create_text(254, 26, text="OUT", fill=MUTED, anchor="w", font=("Segoe UI", 8, "bold"))
+        canvas.create_text(17, 26, text="IN", fill=p.muted, anchor="w", font=("Segoe UI", 8, "bold"))
+        canvas.create_text(254, 26, text="OUT", fill=p.muted, anchor="w", font=("Segoe UI", 8, "bold"))
         canvas.create_line(20, 51, 78, 51, fill=color, width=2)
         if low:
             canvas.create_line(78, 51, 84, 43, 94, 59, 104, 43, 114, 59, 124, 43, 134, 59, 140, 51, fill=color, width=2)
@@ -856,7 +884,7 @@ class DesktopApp:
             canvas.create_line(114, 38, 114, 64, fill=color, width=2)
             canvas.create_line(114, 51, 140, 51, fill=color, width=2)
         canvas.create_line(140, 51, 275, 51, fill=color, width=2)
-        canvas.create_oval(216, 48, 222, 54, fill=TEAL, outline=TEAL)
+        canvas.create_oval(216, 48, 222, 54, fill=p.accent, outline=p.accent)
         if low:
             canvas.create_line(219, 51, 219, 74, fill=color, width=2)
             canvas.create_line(206, 74, 232, 74, fill=color, width=2)
@@ -868,8 +896,8 @@ class DesktopApp:
             canvas.create_line(219 - span, y, 219 + span, y, fill=color, width=2)
         r = f"{candidate.resistance_ohm:.5g} Ω" if candidate else "R"
         c = f"{candidate.capacitance_f * 1e9:.5g} nF" if candidate else "C"
-        canvas.create_text(109, 25, text=r if low else c, fill=TEAL, font=("Segoe UI", 9, "bold"))
-        canvas.create_text(150, 84, text=c if low else r, fill=TEAL, font=("Segoe UI", 9, "bold"))
+        canvas.create_text(109, 25, text=r if low else c, fill=p.accent, font=("Segoe UI", 9, "bold"))
+        canvas.create_text(150, 84, text=c if low else r, fill=p.accent, font=("Segoe UI", 9, "bold"))
 
     def _clear_response(self):
         # The axes share frequency. Clear both before restoring log scale,
@@ -889,7 +917,7 @@ class DesktopApp:
         self.axes[0].text(.5, .5, "Your measured frequency response appears here", transform=self.axes[0].transAxes,
                           ha="center", va="center", color=MUTED, fontsize=11)
         self.axes[1].set_xlabel("Frequency · Hz", color=MUTED)
-        self.canvas.draw_idle()
+        self.theme.paint_plot(self.canvas)
 
     def _changed(self, *args, mark_stale=True):
         manual = self.variables["mode"].get() == "Simulate R/C"
@@ -1544,7 +1572,7 @@ class DesktopApp:
             axis.spines[["top", "right"]].set_visible(False)
         self.axes[0].legend(fontsize=8, loc="best", frameon=False)
         self.axes[1].set_xlabel("Frequency · Hz", color=MUTED)
-        self.canvas.draw_idle()
+        self.theme.paint_plot(self.canvas)
 
     def open_results(self):
         if self.output:
@@ -1603,7 +1631,8 @@ class DesktopApp:
 
         self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
         editor = build_schematic_editor(tk.Toplevel(self.root), self._run_schematic,
-                                        persian=self.persian.get())
+                                        persian=self.persian.get(), theme=self.theme)
+        editor.window.bind("<F7>", self.toggle_theme)
         self._board_editors.append(editor)
         if example:
             editor.examples.invoke(example)

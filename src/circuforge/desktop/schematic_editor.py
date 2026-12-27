@@ -9,6 +9,7 @@ from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.guide import PartPicker, TIPS
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.desktop.schematic_canvas import GREEN, H, INK, W, cell_size, draw_schematic
+from circuforge.desktop.studio_theme import icon_button
 from circuforge.domain.schematic import COLS, ROWS, Schematic, two_stage
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
@@ -16,8 +17,9 @@ from circuforge.synthesis.kicad_board import export_schematic_board
 
 
 class SchematicEditor(ttk.Frame):
-    def __init__(self, window, on_run=None, *, persian=False):
+    def __init__(self, window, on_run=None, *, persian=False, theme=None):
         super().__init__(window, padding=7)
+        self.theme = theme
         self.window = window
         self.board = None
         self.on_board = False
@@ -39,13 +41,15 @@ class SchematicEditor(ttk.Frame):
         self.rowconfigure(1, weight=1)
         tools = self.tools = ttk.Frame(self)
         tools.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
-        for label, action in (
-            ("New", lambda: self.replace(Schematic())),
-            ("Open…", self.open), ("Save as…", self.save),
-            ("Undo", lambda: self.history(self.undo, self.redo)),
-            ("Redo", lambda: self.history(self.redo, self.undo)),
+        for icon, label, action in (
+            ("new", "New", lambda: self.replace(Schematic())),
+            ("open", "Open…", self.open), ("save", "Save as…", self.save),
+            ("undo", "Undo", lambda: self.history(self.undo, self.redo)),
+            ("redo", "Redo", lambda: self.history(self.redo, self.undo)),
         ):
-            ttk.Button(tools, text=label, command=action, width=8).pack(side="left", padx=2)
+            if icon == "undo":
+                ttk.Separator(tools, orient="vertical").pack(side="left", fill="y", padx=5)
+            icon_button(tools, icon, text=label, command=action, width=-4).pack(side="left", padx=2)
         examples = ttk.Menubutton(tools, text="Examples")
         self.examples = tk.Menu(examples, tearoff=False)
         for name, factory in EXAMPLES.items():
@@ -55,9 +59,9 @@ class SchematicEditor(ttk.Frame):
         self.persian = tk.BooleanVar(self, persian)
         ttk.Checkbutton(tools, text="راهنمای فارسی", variable=self.persian,
                         command=self.update_tip).pack(side="right", padx=5)
-        self.fold = ttk.Button(tools, text="Hide tools   F8", command=self.toggle_tools)
+        self.fold = icon_button(tools, "tools", text="Hide tools   F8", command=self.toggle_tools)
         self.fold.pack(side="right")
-        self.quick_board = ttk.Button(tools, text="Board", command=self.preview)
+        self.quick_board = icon_button(tools, "board", text="Board", command=self.preview)
         self.quick_board.pack(side="right", padx=5)
         self.canvas = tk.Canvas(self, width=COLS*W, height=ROWS*H, bg="#f4f8fa",
                                 highlightthickness=1, highlightbackground="#bfd1d9")
@@ -125,7 +129,7 @@ class SchematicEditor(ttk.Frame):
         self.board_button = ttk.Button(pcb, text="Place & route", command=lambda: self.preview(0),
                                        style="Task.TButton")
         self.board_button.pack(fill="x")
-        self.view_3d = ttk.Button(pcb, text="View 3D assembly", command=lambda: self.preview(1))
+        self.view_3d = icon_button(pcb, "cube", text="View 3D assembly", command=lambda: self.preview(1))
         self.view_3d.pack(fill="x", pady=4)
         ttk.Separator(pcb).pack(fill="x", pady=12)
         ttk.Label(pcb, text="EXPORT", foreground=GREEN).pack(anchor="w")
@@ -157,6 +161,14 @@ class SchematicEditor(ttk.Frame):
         window.bind("<Control-Key-3>", lambda _: self.preview(0))
         window.bind("<Control-Key-4>", lambda _: self.preview(1))
         self.refresh()
+        self.apply_theme()
+
+    def apply_theme(self):
+        if self.theme:
+            self.theme.apply(self)
+            if self.board:
+                self.board.paint_hint()
+            self.draw()
 
     def toggle_tools(self, _event=None):
         if self.on_board:
@@ -494,7 +506,8 @@ class SchematicEditor(ttk.Frame):
         self.title()
 
     def draw(self):
-        draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool)
+        draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool,
+                       palette=self.theme.colors if self.theme else None)
 
     def confirm_leave(self):
         return self.sheet == self.saved or messagebox.askyesno(
@@ -560,9 +573,9 @@ class SchematicEditor(ttk.Frame):
             self.window.destroy()
 
 
-def build_schematic_editor(window, on_run=None, *, persian=False):
+def build_schematic_editor(window, on_run=None, *, persian=False, theme=None):
     window.minsize(1020, 620)
-    editor = SchematicEditor(window, on_run, persian=persian)
+    editor = SchematicEditor(window, on_run, persian=persian, theme=theme)
     editor.pack(fill="both", expand=True)
     window.protocol("WM_DELETE_WINDOW", editor.close)
     return editor

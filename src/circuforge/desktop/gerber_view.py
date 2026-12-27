@@ -60,6 +60,8 @@ class GerberView(ttk.Frame):
         self.factor = 1.
         self.live = True
         self.current()
+        if drawing and editor.theme:
+            editor.theme.apply(self)
 
     def current(self):
         self.live = True
@@ -145,6 +147,8 @@ class GerberView(ttk.Frame):
         if films and not any(v.get() for v in self.visible.values()):
             self.visible[next(iter(films))].set(True)
         self.fit()
+        if self.drawing and self.editor.theme:
+            self.editor.theme.apply(self.sidebar)
 
     def fit(self):
         self.factor = 1.

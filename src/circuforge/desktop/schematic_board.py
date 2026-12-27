@@ -4,6 +4,8 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import ttk
 
+from circuforge.desktop.studio_theme import icon_button
+
 from pydantic import ValidationError
 
 from circuforge.domain.board_placement import courtyard, placed_pads
@@ -124,6 +126,7 @@ class SheetBoard(ttk.Frame):
     def __init__(self, editor):
         super().__init__(editor)
         self.editor = editor
+        self.theme = editor.theme
         self.tools_open = True
         self.zoom = 1.
         self.drag = self.figure_canvas = None
@@ -182,22 +185,26 @@ class SheetBoard(ttk.Frame):
         self.footer = tk.Label(self, textvariable=self.status, width=1, bg=INK, fg="white",
                                anchor="w", justify="left", wraplength=960, padx=10, pady=6)
         self.footer.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        if editor.theme:
+            editor.theme.apply(self)
+            self.paint_hint()
 
     def navigation(self):
         editor = self.editor
         bar = self.nav = ttk.Frame(self)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 5))
-        self.back = ttk.Button(bar, text="← Schematic", command=lambda: editor.show_mode("Draw", reveal=False))
+        self.back = icon_button(bar, "draw", text="Schematic", command=lambda: editor.show_mode("Draw", reveal=False))
         self.back.pack(side="left")
         if editor.on_run is not None:
-            self.test = ttk.Button(bar, text="Test circuit", command=lambda: editor.show_mode("Test"))
+            self.test = icon_button(bar, "test", text="Test circuit", command=lambda: editor.show_mode("Test"))
             self.test.pack(side="left", padx=4)
         for name, src, dst in (("Undo", editor.undo, editor.redo), ("Redo", editor.redo, editor.undo)):
-            ttk.Button(bar, text=name, command=lambda s=src, d=dst: editor.history(s, d)).pack(side="left", padx=2)
-        self.fold = ttk.Button(bar, text="Hide tools   F8", command=self.toggle_tools)
+            icon_button(bar, name.lower(), text=name, width=-4,
+                        command=lambda s=src, d=dst: editor.history(s, d)).pack(side="left", padx=2)
+        self.fold = icon_button(bar, "tools", text="Hide tools   F8", command=self.toggle_tools)
         self.fold.pack(side="right")
         ttk.Button(bar, text="Export KiCad PCB…", command=editor.export).pack(side="right", padx=5)
-        ttk.Button(bar, text="Save drawing…", command=editor.save).pack(side="right")
+        icon_button(bar, "save", text="Save drawing…", command=editor.save).pack(side="right")
 
     def toggle_tools(self):
         if self.tabs.select() != str(self.artwork):
@@ -271,13 +278,22 @@ class SheetBoard(ttk.Frame):
                 raise ValueError
             options = RoutingOptions(ground_plane=plane, stitch=self.stitch.get(), current_ma=int(current))
         except ValueError:
-            self.width_hint.configure(text="Enter 0–1000 mA", foreground="#b9421f")
+            self.width_hint.configure(text="Enter 0–1000 mA")
             self.options_valid = False
         else:
             self.editor.routing_options = options
-            self.width_hint.configure(text=f"VIN / VOUT / GND   {options.port_width_mm:.2f} mm",
-                                      foreground="#087868")
+            self.width_hint.configure(text=f"VIN / VOUT / GND   {options.port_width_mm:.2f} mm")
             self.options_valid = True
+        self.paint_hint()
+
+    def paint_hint(self):
+        palette = self.editor.theme.colors if self.editor.theme else None
+        ok, error = (palette.accent, palette.warning) if palette else ("#087868", "#b9421f")
+        self.width_hint.configure(foreground=ok if self.options_valid else error)
+        if self.figure_canvas and palette:
+            self.axes.set_facecolor(palette.field)
+            self.figure_canvas.figure.set_facecolor(palette.field)
+            self.figure_canvas.draw_idle()
 
     def options_changed(self, *_):
         if not self.ground_plane.get() and self.stitch.get():
@@ -418,6 +434,9 @@ class SheetBoard(ttk.Frame):
             ttk.Label(bar, text="   Drag to orbit · right-drag to zoom").pack(side="left")
             self.figure_canvas = EmbeddedFigureCanvas(fig, master=self.solid)
             self.figure_canvas.get_tk_widget().pack(fill="both", expand=True)
+            if self.theme:
+                self.theme.apply(bar)
+                self.paint_hint()
         sheet = self.editor.sheet
         draw_assembly(self.axes, sheet, self.ref.get(), self.active_route())
         self.figure_canvas.draw_idle()

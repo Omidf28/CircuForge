@@ -781,3 +781,80 @@ def test_switch_views_without_windows_or_recomputing_copper(desktop, monkeypatch
     editor.focus_search(None)
     assert not editor.on_board and editor.tabs.select() == str(editor.panels["Draw"])
     assert len(windows) == count
+
+
+def test_session_theme_preserves_edit_and_copper(desktop):
+    from circuforge.desktop.studio_theme import DARK, LIGHT
+
+    app, editor, windows = desktop
+    app.root.update()
+    assert app.theme.colors is LIGHT
+    editor.select("R1")
+    editor.value.set("680")
+    app.theme_button.invoke()
+    app.root.update()
+    assert app.theme.colors is DARK
+    assert editor.value.get() == "680" and editor.selected == "R1"
+    assert editor.canvas.cget("background") == DARK.field
+    assert str(editor.value_title.cget("foreground")) == DARK.accent
+    assert str(editor.quick_board.cget("image"))
+    assert app.home.symbols["Filter"].cget("background") == DARK.panel
+    editor.apply.invoke()
+    editor.quick_board.invoke()
+    board = editor.board
+    board.current_ma.set("bad")
+    assert str(board.width_hint.cget("foreground")) == DARK.warning
+    app.toggle_theme()
+    assert str(board.width_hint.cget("foreground")) == LIGHT.warning
+    assert board.auto.instate(["disabled"])
+    board.current_ma.set("500")
+    board.auto.invoke()
+    end = time.monotonic() + 20
+    while board.job is not None and time.monotonic() < end:
+        app.root.update()
+        time.sleep(.01)
+    copper = editor.copper_route
+    assert copper
+    editor.preview(1)
+    app.root.update()
+    board.view((90, -90))
+    app.theme_button.invoke()
+    app.root.update()
+    assert editor.copper_route is copper and board.axes.elev == 90
+    assert board.current_ma.get() == "500"
+    editor.preview(2)
+    app.root.update()
+    assert board.gerber.films
+    layers = {key: value.get() for key, value in board.gerber.visible.items()}
+    for _ in range(4):
+        app.theme_button.invoke()
+        app.root.update()
+        assert {k: v.get() for k, v in board.gerber.visible.items()} == layers
+        assert editor.copper_route is copper
+    app.home.buttons["Schematic"].invoke()
+    new = app._board_editors[-1]
+    assert new.canvas.cget("background") == DARK.field
+    new.close()
+    app.theme_button.invoke()
+    assert app.theme.colors is LIGHT and editor.canvas.cget("background") == LIGHT.field
+    assert not app.controller.busy
+
+
+def test_theme_contrast_and_image_reuse(desktop):
+    app, editor, _ = desktop
+
+    def luminance(rgb):
+        channels = [v / 65535 for v in app.root.winfo_rgb(rgb)]
+        linear = [v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in channels]
+        return sum(a*b for a, b in zip(linear, (.2126, .7152, .0722)))
+
+    for _ in range(2):
+        app.theme_button.invoke()
+        p = app.theme.colors
+        for ink in (p.text, p.muted, p.accent, p.warning):
+            for paper in (p.panel, p.field):
+                dark, light = sorted((luminance(ink), luminance(paper)))
+                assert (light+.05)/(dark+.05) >= 4.5, (ink, paper)
+        assert app.theme.icon("undo") is app.theme.icon("undo")
+        assert app.theme.style.lookup("Studio.TEntry", "fieldbackground") == p.field
+        assert app.theme.style.lookup("Studio.TButton", "foreground", ("disabled",)) == p.muted

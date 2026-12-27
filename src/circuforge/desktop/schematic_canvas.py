@@ -9,21 +9,27 @@ def cell_size(canvas):
     return max(W, canvas.winfo_width() // COLS), max(H, canvas.winfo_height() // ROWS)
 
 
-def draw_schematic(c, sheet, selection=None, pending=None, tool=None):
+def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette=None):
+    ink, wire_color, highlight = INK, GREEN, ORANGE
+    paper, grid, border = "white", "#b4ccd5", "#d7e4eb"
+    if palette:
+        ink, wire_color, highlight = palette.text, palette.accent, palette.warning
+        paper, grid, border = palette.panel, palette.muted, palette.line
+        c.configure(bg=palette.field, highlightbackground=border)
     c.delete("all")
     w, h = cell_size(c)
     for col in range(COLS):
         for row in range(ROWS):
             x, y = col*w + w//2, row*h + h//2
-            c.create_oval(x-2, y-2, x+2, y+2, fill="#b4ccd5", outline="")
+            c.create_oval(x-2, y-2, x+2, y+2, fill=grid, outline="")
     pins = {}
     for part in sheet.parts:
         x, y = part.col*w + w//2, part.row*h + h//2
         selected = part.ref == selection
         tag = "part:" + part.ref
-        color = ORANGE if selected else INK
-        c.create_rectangle(x-51, y-45, x+51, y+45, fill="white",
-                           outline=color if selected else "#d7e4eb", tags=tag)
+        color = highlight if selected else ink
+        c.create_rectangle(x-51, y-45, x+51, y+45, fill=paper,
+                           outline=color if selected else border, tags=tag)
         if part.ref == "J1":
             c.create_text(x-33, y, text="J1", fill=color, tags=tag)
             for i, pin in enumerate(part.pins):
@@ -33,12 +39,12 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None):
         elif part.ref == "P1":
             pins["P1.1"] = x+51, y
             c.create_text(x, y-15, text="P1", fill=color, tags=tag)
-            c.create_text(x, y+9, text="+5 V DC", fill=GREEN, tags=tag)
+            c.create_text(x, y+9, text="+5 V DC", fill=wire_color, tags=tag)
         elif part.ref[0] in ("Q", "U"):
             amp = part.ref.startswith("U")
             offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
             c.create_text(x, y-32, text=part.ref, fill=color, tags=tag)
-            c.create_text(x, y+32, text=part.value, fill=GREEN, tags=tag)
+            c.create_text(x, y+32, text=part.value, fill=wire_color, tags=tag)
             for pin, label, (dx, dy) in zip(part.pins, TERMINALS[part.ref[0]], offsets):
                 pins[pin] = x+dx, y+dy
                 c.create_text(x+dx*.64, y+dy, text=label, fill=color, tags=tag)
@@ -54,7 +60,7 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None):
         else:
             pins[part.pins[0]], pins[part.pins[1]] = (x-51, y), (x+51, y)
             c.create_text(x, y-26, text=part.ref, fill=color, font=("Segoe UI", 11, "bold"), tags=tag)
-            c.create_text(x, y+25, text=part.value, fill=GREEN, tags=tag)
+            c.create_text(x, y+25, text=part.value, fill=wire_color, tags=tag)
             if part.ref.startswith("R"):
                 c.create_line(x-51,y,x-22,y,x-16,y-9,x-8,y+9,x,y-9,x+8,y+9,
                               x+16,y-9,x+22,y,x+51,y, fill=color, width=2, tags=tag)
@@ -85,12 +91,12 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None):
         path = (left, y, left, lane, right, lane, right, v)
         if y == v and 0 < (u-x)*(left-x) and (left-x)*(right-u) < 0 and abs(u-x) < w:
             path = ()
-        c.create_line(x, y, *path, u, v, fill=ORANGE if wire == selection else GREEN,
+        c.create_line(x, y, *path, u, v, fill=highlight if wire == selection else wire_color,
                       width=4 if wire == selection else 2, tags=f"wire:{i}")
     if isinstance(selection, tuple):
         c.tag_raise(f"wire:{sheet.wires.index(selection)}")
     for pin, (x, y) in pins.items():
-        c.create_oval(x-6, y-6, x+6, y+6, fill=ORANGE if pin == pending else GREEN,
-                      outline="white", tags="pin:" + pin)
+        c.create_oval(x-6, y-6, x+6, y+6, fill=highlight if pin == pending else wire_color,
+                      outline=paper, tags="pin:" + pin)
     c.configure(cursor="crosshair" if pending or tool else "arrow")
     return pins

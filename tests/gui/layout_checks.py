@@ -122,12 +122,18 @@ def test_embedded_board_withdrawn(tmp_path, width, height):
     root = tk.Tk()
     root.withdraw()
     try:
-        DesktopApp(root, output_root=tmp_path)
+        app = DesktopApp(root, output_root=tmp_path)
         window = tk.Toplevel(root)
         window.withdraw()
         window.geometry(f"{width}x{height}")
         root.update_idletasks()
-        editor = build_schematic_editor(window, lambda _: None)
+        editor = build_schematic_editor(window, lambda _: None, theme=app.theme)
+        app._board_editors.append(editor)
+        app.theme_button.invoke()
+        root.update_idletasks()
+        for tool in editor.tools.winfo_children():
+            assert tool.winfo_width() >= tool.winfo_reqwidth()
+        assert editor.tools.winfo_width() <= width
         editor.quick_board.invoke()
         board = editor.board
         root.update()

@@ -64,6 +64,16 @@ def test_open_saved_design_keeps_target_miss_form_and_previous_result(tmp_path, 
         app.filter_button.invoke()
         assert app.result == saved and app.output == source and not app.controller.busy
         assert all(axis.get_xscale() == "log" and axis.get_xlim()[0] > 0 for axis in app.axes)
+        line = app.axes[0].lines[0]
+        app.axes[0].set_xlim(45., 7800.)
+        limits = app.axes[0].get_xlim()
+        for _ in range(2):
+            app.theme_button.invoke()
+            app.canvas.draw()
+            assert app.axes[0].get_xlim() == limits
+            assert app.axes[0].lines[0] is line
+            assert line.get_color() == app.theme.colors.accent
+            assert app.result == saved and app.output == source
         assert app.status.get().startswith("TARGET MISSED") and "No new simulator calls" in app.details.get()
         assert app.metrics["calls"].get() == "1"
         assert all(axis.lines for axis in app.axes)
