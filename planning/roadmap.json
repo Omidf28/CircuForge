@@ -3463,6 +3463,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "a38aa05 passed 625 unit/integration and 89 withdrawn widget tests. The routed overload reached front and rear cell maxima of 61.8565 and 54.9724 °C at switch-off. Local installation and upgrade from 0.5.16 passed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C81",
+          "owner": "Codex",
+          "title": "Optimize routed passive placements for temperature, board hotspots, trace length and via count",
+          "action": "Evaluate legal placements with fixed measured losses and routing settings. Preserve locked parts, angles and stitching. Preview the proposal before applying it to the editor.",
+          "deliverable": "Cancelable route and heat search, comparison, apply and undo in 0.5.18.",
+          "acceptance": "Rerun the overload with ngspice. Verify unchanged power, cooler sampled peaks, shorter copper and preserved stitching. Exercise the via objective on the two-stage RC board, the withdrawn interface and installed build.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C80"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "025b5b1 plus the two-stage regression passed 629 unit/integration tests and 90 withdrawn widget checks. Peak part 116.32 to 113.50 °C, PCB 61.86 to 57.55 °C, length 114.40 to 39.67 mm with one stitch. Both overload alerts remain. See planning/HANDOFF.md."
         }
       ]
     }

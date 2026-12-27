@@ -6,6 +6,46 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Thermal placement in 0.5.18
+
+1. Follow [Routed copper](#routed-copper-in-0517) below through **All copper**.
+   Keep the drawing and route unchanged. For the overload comparison use
+   50 °C ambient, the default material and 60 s each of heating and cooling.
+2. Click **Optimize placement…**. Select any passives to hold fixed for
+   this search. J1 is always fixed. All rotations stay unchanged.
+3. Choose **Try up to 12 layouts**. The search runs in the background.
+   Cancellation takes effect between candidates. **Show proposal** switches
+   between the two routed boards. Check the temperature warning as well as
+   the sampled peaks, trace length in mm and via count.
+4. With the proposal visible, choose **Apply proposal + copper**. This
+   updates the drawing in one undo step. Run **Meter** again to view the
+   new heat map. Existing recordings retain the original geometry.
+   **Undo** restores the old positions and clears the route. Run **Autoroute**
+   to regenerate copper after undo or after reopening a saved drawing.
+
+The search tries strips near the connector and then moves individual
+parts around the best candidate, prioritizing higher losses. It checks
+footprint clearances and reroutes with the original settings. Each trial
+uses the same measured power, timing and two-sided copper model. Parts
+without a loss estimate contribute no heating. The estimator samples both
+faces and packages during heating and cooldown, including 120 extra early
+cooldown samples. Short peaks between samples can be missed.
+
+The score averages fractional reductions in hottest part rise, hottest
+board rise, total trace length and via count. Each denominator has a
+floor of one in its own units. A layout must improve the score without
+worsening any of these four metrics, losing a ground stitch or adding
+a new part to the temperature alert list. If no layout qualifies, the
+original stays in place. An individual cooler part can still get hotter.
+This bounded search offers no guarantee of a global optimum.
+
+In the overload example R1 and R2 moved to (14, 14) and (14, 28) mm.
+The hottest sampled board cell fell from 61.86 to 57.55 °C and the
+hottest resistor from 116.32 to 113.50 °C. Trace length fell from
+114.40 to 39.67 mm with one ground stitch in both layouts.
+**Both resistors still exceed the example power and temperature limits.**
+Routing and placement do not change the electrical loss in this model.
+
 ## Routed copper in 0.5.17
 
 1. Open [meter-overload.json](../examples/meter-overload.json) in **Schematic…**.

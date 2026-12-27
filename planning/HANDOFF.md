@@ -1,5 +1,79 @@
 # CircuForge — portable handoff
 
+## P8-C81 Thermal placement — 2026-12-27
+
+[Desktop instructions](../docs/SCHEMATIC.md#thermal-placement-in-0518)
+for 025b5b1. Use the P8-C80 overload settings below, including 500 mA
+routing preset, GND plane, stitching, 50 °C ambient and 60 s on / 60 s
+off. The connector stays fixed. No optional locks in this run.
+
+| Sampled metric | Original | Proposal |
+| --- | ---: | ---: |
+| Hottest modeled part | 116.3192 °C | 113.4967 °C |
+| Hottest PCB cell across both faces | 61.8647 °C | 57.5476 °C |
+| Trace length | 114.3970 mm | 39.6734 mm |
+| Vias including stitches | 1 | 1 |
+| First R1 crossing of 100 °C | 28.0371 s | 29.7626 s |
+| First R2 crossing of 100 °C | 28.2294 s | 29.8685 s |
+
+All 12 candidates evaluated. R1 moved from (21, 7) to (14, 14) mm
+and R2 from (49, 7) to (14, 28) mm. Both remained at 0°. A separate
+ngspice 47 run on the new drawing reproduced 312.491775 mW per resistor
+with no change in electrical connectivity. Both still exceed 250 mW
+and 100 °C. A shorter trace is not a remedy for electrical overload.
+
+A separate sensitivity check translated both resistors together by
+each nonzero pair of offsets in {−1, 0, 1} mm and rerouted each board.
+All eight retained one via. Sampled part peaks ranged from 113.64 to
+114.04 °C, PCB peaks from 58.21 to 59.53 °C and lengths from 36.61 to
+42.79 mm. Grid alignment affects these uncalibrated results. With R2
+locked at its original position a separate search retained that pose
+and reached 115.84 °C, 61.02 °C and 105.91 mm.
+
+Without a plane the same 500 mA run retained zero vias and reduced
+the sampled board peak from 64.1151 to 59.3617 °C. Enabling the plane
+without stitching gave 62.0535 to 57.5529 °C with zero vias. Repeating
+the fully stitched search returned the same metrics. Starting from the
+proposal, a new search retained it when no qualifying improvement was found.
+
+On two_stage() with the same settings, the search removed one routing
+via, keeping both ground stitches (3 → 2 total vias, 213.47 → 89.61 mm).
+Capacitor ESR was unset. Only the modeled resistors supplied heat.
+A regression now exercises this second case. No global optimality or
+hardware thermal validation is claimed. The local comparison.zip contains
+both layouts, generated KiCad boards, thermal archives and ngspice captures.
+ZIP integrity, placement readback, footprint and via counts checked.
+Native KiCad DRC on these two specific exports was not run.
+
+Automated checks passed 629 selected unit/integration tests including
+the additional ladder regression and 90 withdrawn Tk tests. The desktop
+check covers cancel, preview, apply, undo and stale capture protection.
+No native window review. Use PYTHONPATH=src and CIRCUFORGE_NGSPICE set
+to ngspice 47. Shortened paths below.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/build_standalone.py --output rc22 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc22/CircuForge-0.5.18-x64-preview-Setup.exe --version 0.5.18 --previous rc21/CircuForge-0.5.17-x64-preview-Setup.exe --previous-version 0.5.17
+python planning/render_plan.py --output-dir rendered22
+```
+
+Local fresh install, reinstall, upgrade from 0.5.17 with layout retained
+and uninstall passed. The bundled solver reproduced all four metrics
+and both thermal warnings. The frozen source digest matched. The
+unsigned preview SHA-256 matched the local receipt and sidecar:
+`007d1402e72031d837004a6074afa2dfd94aeae782b3d45f1c3785b9ff71cd19`.
+No installer published.
+
+GitHub [Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52104392179)
+and [KiCad reference checks](https://github.com/Omidf28/CircuForge/actions/runs/52104392171)
+passed for 025b5b1. The [second Windows run](https://github.com/Omidf28/CircuForge/actions/runs/52104798504)
+passed with the additional two-stage regression in 23555d3. Both CI
+checks upgraded from 0.5.0. Each sidecar matched its own build receipt.
+Excluding installer hash and upgrade origin, both receipts matched the
+local results within 1e-11 relative or 1e-15 absolute tolerance.
+
 ## P8-C80 Routed copper and two-sided heating — 2026-12-27
 
 [Reproduce the overload](../docs/SCHEMATIC.md#routed-copper-in-0517)

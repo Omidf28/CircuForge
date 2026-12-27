@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.17 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.18 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -26,7 +26,7 @@ Use a new output directory for every build.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.17-x64-preview-Setup.exe --version 0.5.17 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.18-x64-preview-Setup.exe --version 0.5.18 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -45,7 +45,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.17 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.18 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and
@@ -70,7 +70,10 @@ and the first crossing for both parts near 28.225 s. See
 The [routed overload](SCHEMATIC.md#routed-copper-in-0517) also checks
 a ground stitch and both sides at switch-off. The front and back
 maxima are 61.86 °C and 54.97 °C. R1 reaches 116.32 °C and R2
-115.93 °C at 60 s. Fresh and upgraded measurements must agree.
+115.93 °C at 60 s. The [thermal placement](SCHEMATIC.md#thermal-placement-in-0518)
+check evaluates 12 layouts, verifies 39.67 mm of copper, one ground
+stitch, both warnings and the two sampled temperature maxima.
+Fresh and upgraded measurements must agree.
 The pulse reference includes both finite edges. The checker also runs
 the triangle and sawtooth examples at 2.5 kHz with 2 V peak and a +1 V
 offset, renders both [FFT plots](SCHEMATIC.md#fft-and-thd-in-0511)
