@@ -70,7 +70,11 @@ No installer was published.
 
 The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52070967004)
 passed on 5eee9ff. The [separate Windows runner](https://github.com/Omidf28/CircuForge/actions/runs/52070966999)
-uses the 0.5.0 upgrade baseline. The installer results above are local.
+also passed, including upgrade from 0.5.0. Its checksum matched its own
+installer receipt. Both runs returned 20 Ω and both warnings on R1 and
+R2. Aside from the different build digests and upgrade baselines, the
+receipts differed only by floating-point rounding, at most 3 × 10⁻¹⁴ °C
+for temperature and 2 × 10⁻¹⁶ W for dissipation.
 
 ## P8-C76 Virtual multimeter and terminal power — 2026-12-27
 
