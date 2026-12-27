@@ -3022,6 +3022,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** 518e5d1 passed 630 selected unit/integration tests and 119 withdrawn widget checks. Both chart themes rendered from a real ngspice run. Local installation and upgrade from 0.5.20 passed. See planning/HANDOFF.md.
 
+#### P8-C85 · Codex · Redesign the schematic parts library and selection inspector
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Filter typed symbols by group, aliases and bilingual names. Preview drops on the grid, show pin connections and validate common or custom values.
+
+**Deliverable:** 0.5.22 Windows preview with a searchable visual picker, drag placement, property controls and Persian guide.
+
+**Acceptance:** Check both palettes, compact and large drops, cancellations, occupied cells, undo, pending edits, presets and a ladder built from scratch with real ngspice. Verify install and upgrade.
+
+**Depends on:** P8-C84
+
+**Evidence:** f5d1975 passed 630 selected unit/integration tests and 124 withdrawn widget checks. The new library produced the reference ladder and verified a 595.62 Hz cutoff. Local install and upgrade from 0.5.21 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

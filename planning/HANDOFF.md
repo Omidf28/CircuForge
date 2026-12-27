@@ -1,5 +1,58 @@
 # CircuForge — portable handoff
 
+## P8-C85 Visual parts library — 2026-12-27
+
+[Library and inspector](../docs/SCHEMATIC.md#parts-library-in-0522)
+in f5d1975. Use Ctrl+F from the editor, then filter by group, reference
+letter, English or Persian name, alias or default value. The eight
+symbols retain the original typed models. R, C and J have footprints.
+Other models remain simulation-only. Presets and manual input share
+the normal schematic validator. The wired count describes explicit
+pin connections and does not establish circuit validity.
+
+The 630 selected unit/integration and 124 withdrawn widget tests passed
+(102 editor/board/scope, 18 main window, four layout). The new checks
+cover symbol icons in both themes, category and search combinations,
+compact and larger drag coordinates, cancellation, occupied cells,
+undo/redo, fixed models, invalid and pending values. The test creates
+the withdrawn window at the chosen dimensions before building its
+children to avoid a one-pixel canvas. Pointer callbacks used synthetic
+coordinates, with no native input, mapped windows or pixel QA. Four
+mapped layout cases were excluded.
+
+A blank drawing received J1, two resistors and two capacitors through
+the library callbacks. Seven pin pairs were wired through the canvas.
+The resulting sheet equaled two_stage() and its real ngspice AC report
+passed the 595.6201 Hz crossing assertion at 1e-5 relative tolerance.
+
+Use PYTHONPATH=src and CIRCUFORGE_NGSPICE pointing at ngspice 47.
+Temporary paths are abbreviated below.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc26 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc26/CircuForge-0.5.22-x64-preview-Setup.exe --version 0.5.22 --previous rc25/CircuForge-0.5.21-x64-preview-Setup.exe --previous-version 0.5.21
+python planning/render_plan.py --output-dir rendered26
+```
+
+Local preview SHA-256 verified against the sidecar and receipt:
+`64da94ae27b4105c7b56821291be7b6523fffa895260ae1dc93995bba636b89d`.
+The bundled reference circuit returned 1591.4877459159616 Hz on fresh
+install, reinstall and upgrade. The upgrade preserved the layout and
+both uninstall checks passed. The source digest matched and the archive
+index included part_library. All four roadmap outputs matched the
+validated 202-task render after line ending normalization.
+
+[Windows preview](https://github.com/Omidf28/CircuForge/actions/runs/52144708072)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52144708011)
+passed on f5d1975. The CI upgrade from 0.5.0 preserved the layout.
+The CI installer hash matched its own sidecar. Receipts agreed
+excluding the binary hash and upgrade origin, allowing numeric
+differences up to 1e-11 relative or 1e-15 absolute.
+
 ## P8-C84 Studio themes — 2026-12-27
 
 [Appearance and keyboard controls](../docs/DESKTOP.md#appearance-in-0521)

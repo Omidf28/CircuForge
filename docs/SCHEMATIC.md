@@ -6,6 +6,29 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Parts library in 0.5.22
+
+Press **Ctrl+F** in the editor. Choose a group and search within it.
+The × button clears both filters. Try `خازن`, `100n`, `op-amp` or `connector`.
+The cards pair each symbol with a letter and name in both themes.
+
+| Group | Symbols | Available in PCB layout |
+| --- | --- | --- |
+| Passives | R resistor, C capacitor, L inductor | R and C |
+| Semiconductors & ICs | D diode, Q NPN, U op amp | None |
+| Ports & power | J signal header, P +5 V rail | J |
+
+Drag a card to preview the default value. Release over a free cell.
+An occupied cell or duplicate header or supply shows a warning. Escape
+or a drop outside the grid cancels the gesture. A click followed by
+a grid click also works. Undo removes the placement in one step.
+
+The selected part shows pin order, how many pins have a wire, and
+whether that part has a footprint. A wire count alone cannot verify
+a circuit. For R, C and L, choose a preset or type a positive value.
+**Apply** becomes available when the typed model accepts the value.
+Use **Apply** or Enter before adding another part. Other models are fixed.
+
 ## One editor in 0.5.20
 
 Choose **Board** to switch from the drawing to the last board tab. Use
@@ -26,7 +49,7 @@ The drawing and board remember their tool visibility separately. Gerber
 uses the full editor width automatically. Going back to the drawing
 selects the part you inspected on the board. Switching views reuses
 the copper and camera angle. Changing the circuit or placement invalidates
-copper. Finish editing a value with **Apply value** before opening the board.
+copper. Finish editing a value with **Apply** before opening the board.
 Wait for **Routed** before using Meter to capture copper for thermal analysis.
 
 ## Editor tools in 0.5.19
@@ -630,7 +653,7 @@ was −5.932126 dB at −72.199393°.
 
 ## Edit the example
 
-1. Select R2, enter `4.7k`, then press Enter or **Apply value**. Drag R2
+1. Select R2, enter `4.7k`, then press Enter or **Apply**. Drag R2
    to another grid position. The wires stay attached to its pins.
 2. Select a wire in the side list and choose **Delete selected**. The
    status line identifies an open pin if the circuit is incomplete.

@@ -2839,6 +2839,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "518e5d1 passed 630 selected unit/integration tests and 119 withdrawn widget checks. Both chart themes rendered from a real ngspice run. Local installation and upgrade from 0.5.20 passed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C85",
+          "owner": "Codex",
+          "title": "Redesign the schematic parts library and selection inspector",
+          "action": "Filter typed symbols by group, aliases and bilingual names. Preview drops on the grid, show pin connections and validate common or custom values.",
+          "deliverable": "0.5.22 Windows preview with a searchable visual picker, drag placement, property controls and Persian guide.",
+          "acceptance": "Check both palettes, compact and large drops, cancellations, occupied cells, undo, pending edits, presets and a ladder built from scratch with real ngspice. Verify install and upgrade.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C84"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "f5d1975 passed 630 selected unit/integration tests and 124 withdrawn widget checks. The new library produced the reference ladder and verified a 595.62 Hz cutoff. Local install and upgrade from 0.5.21 passed. See planning/HANDOFF.md."
         }
       ]
     }
