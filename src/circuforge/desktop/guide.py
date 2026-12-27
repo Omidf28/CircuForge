@@ -9,8 +9,8 @@ PARTS = {
 }
 
 TIPS = {
-    "Draw": ("F shows all 10 × 8 cells. Drag to snap between pins. Orange rings mark unwired pins. Esc cancels.",
-             "برای دیدن کل صفحه F را بزن. از پایه‌ای به پایهٔ دیگر بکش. حلقهٔ نارنجی یعنی پایه هنوز سیم ندارد."),
+    "Draw": ("F full sheet   ·   Drag a wire up or down   ·   N name network   ·   W arrange wires   ·   Orange ring = open pin",
+             "برای دیدن کل صفحه F را بزن. سیم را بالا یا پایین بکش. نام شبکه با N و مرتب‌سازی با W انجام می‌شود."),
     "capacity": ("Simulation only. This board supports up to 20 parts.",
                  "این برد حداکثر ۲۰ قطعه می‌پذیرد. شبیه‌سازی همچنان در دسترس است."),
     "Test": ("AC plots gain and phase. Transient shows waves over time. Meter measures voltage, current and power.",

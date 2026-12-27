@@ -96,7 +96,44 @@ class Symbol(Model):
                          rotation_deg=self.pcb.rotation_deg if self.pcb else 0)
 
 
+class WireStyle(Model):
+    wire: Wire
+    lane: int | None = Field(default=None, strict=True, ge=0, le=DRAW_ROWS)
+    label: str | None = Field(default=None, pattern=r"^[\p{L}_][\p{L}\p{N}_-]{0,15}$")
+
+
 class Schematic(Model):
+    styles: tuple[WireStyle, ...] | None = Field(default=None, max_length=64)
+
+    def connected_wires(self, wire: Wire) -> set[Wire]:
+        pins = set(wire)
+        while True:
+            previous = len(pins)
+            for a, b in self.wires:
+                if a in pins or b in pins:
+                    pins.update((a, b))
+            if len(pins) == previous:
+                return {edge for edge in self.wires if edge[0] in pins}
+
+    def layout(self, *, wire=None, lane=None, label=None, tidy=False) -> Self:
+        styles = {item.wire: item for item in self.styles or ()}
+        if tidy:
+            styles = {key: WireStyle(wire=key, label=item.label)
+                      for key, item in styles.items() if item.label}
+        else:
+            if wire not in self.wires:
+                raise ValueError("Select a wire first")
+            old = styles.get(wire, WireStyle(wire=wire))
+            if label is not None:
+                for key in self.connected_wires(wire):
+                    if key in styles:
+                        styles[key] = WireStyle(wire=key, lane=styles[key].lane)
+                styles[wire] = WireStyle(wire=wire, lane=old.lane, label=label or None)
+            else:
+                styles[wire] = WireStyle(wire=wire, lane=lane, label=old.label)
+        items = tuple(v for v in styles.values() if v.label or v.lane is not None)
+        return type(self)(parts=self.parts, wires=self.wires, bias_mv=self.bias_mv, styles=items or None)
+
     schema_version: Literal["circuforge-passive-v1", "circuforge-models-v2"] = "circuforge-passive-v1"
     parts: tuple[Symbol, ...] = Field(default=(), max_length=MAX_PARTS)
     wires: tuple[Wire, ...] = Field(default=(), max_length=64)
@@ -115,7 +152,7 @@ class Schematic(Model):
     def with_bias(self, millivolts: int) -> Self:
         if self.bias_mv is None:
             raise ValueError("DC bias requires a diode or transistor")
-        return type(self)(parts=self.parts, wires=self.wires, bias_mv=millivolts)
+        return type(self)(styles=self.styles, parts=self.parts, wires=self.wires, bias_mv=millivolts)
 
     @model_validator(mode="after")
     def check_drawing(self) -> Self:
@@ -135,6 +172,19 @@ class Schematic(Model):
             if key in seen:
                 raise ValueError("These pins already have a wire")
             seen.add(key)
+        if self.styles:
+            marked = set()
+            named = set()
+            used = set()
+            for style in self.styles:
+                if style.wire not in self.wires or style.wire in marked:
+                    raise ValueError("Unknown or duplicate wire style")
+                marked.add(style.wire)
+                if style.label:
+                    if style.wire in named or style.label.casefold() in used:
+                        raise ValueError("Use one unique label per network. Clear a label before merging.")
+                    named.update(self.connected_wires(style.wire))
+                    used.add(style.label.casefold())
         if any(p.ref[0] in "DQ" for p in self.parts):
             if self.bias_mv is None:
                 object.__setattr__(self, "bias_mv", 1000)
@@ -155,7 +205,7 @@ class Schematic(Model):
             raise ValueError("Only one J1, one P1 and up to 19 parts per component type are supported")
         part = Symbol(ref=ref, value=DEFAULTS[kind],
                       col=cell[0], row=cell[1])
-        return type(self)(parts=(*self.parts, part), wires=self.wires, bias_mv=self.bias_mv)
+        return type(self)(styles=self.styles, parts=(*self.parts, part), wires=self.wires, bias_mv=self.bias_mv)
 
     def edit(self, ref: str, *, cell: Cell | None = None, value: str | None = None) -> Self:
         original = next((p for p in self.parts if p.ref == ref), None)
@@ -166,7 +216,7 @@ class Schematic(Model):
         if value is not None:
             part = Symbol(**{**part.model_dump(), "value": value})
         parts = tuple(part if p.ref == ref else p for p in self.parts)
-        return type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
+        return type(self)(styles=self.styles, parts=parts, wires=self.wires, bias_mv=self.bias_mv)
 
     def placement_errors(self, only: str | None = None) -> tuple[str, ...]:
         if len(self.parts) > BOARD_CAPACITY:
@@ -189,20 +239,21 @@ class Schematic(Model):
         if not any(p.ref == ref for p in self.parts):
             raise ValueError("Unknown board component")
         parts = tuple(Symbol(**{**p.model_dump(), "pcb": pose}) if p.ref == ref else p for p in self.parts)
-        updated = type(self)(parts=parts, wires=self.wires, bias_mv=self.bias_mv)
+        updated = type(self)(styles=self.styles, parts=parts, wires=self.wires, bias_mv=self.bias_mv)
         if errors := updated.placement_errors(ref):
             raise ValueError(errors[0])
         return updated
 
     def connect(self, a: str, b: str) -> Self:
-        return type(self)(parts=self.parts, wires=(*self.wires, (a, b)), bias_mv=self.bias_mv)
+        return type(self)(styles=self.styles, parts=self.parts, wires=(*self.wires, (a, b)), bias_mv=self.bias_mv)
 
     def remove(self, item: str | Wire) -> Self:
         parts = tuple(p for p in self.parts if p.ref != item)
         pins = {pin for p in parts for pin in p.pins}
         wires = tuple(w for w in self.wires if w != item and pins.issuperset(w))
         bias = self.bias_mv if any(p.ref[0] in "DQ" for p in parts) else None
-        return type(self)(parts=parts, wires=wires, bias_mv=bias)
+        styles = tuple(s for s in self.styles or () if s.wire in wires)
+        return type(self)(styles=styles or None, parts=parts, wires=wires, bias_mv=bias)
 
     def nets(self) -> dict[str, str]:
         """Resolve transitive connections and reject unsafe or incomplete boards."""

@@ -39,6 +39,7 @@ class SchematicEditor(ttk.Frame):
         self.run_meter = False
         self.sheet = self.saved = two_stage()
         self.undo, self.redo = [], []
+        self.wire_drag = self.wire_preview = None
         self.selected = self.pending = self.tool = self.drag = None
         self.notice = tk.StringVar(self)
         self.value = tk.StringVar(self)
@@ -156,6 +157,7 @@ class SchematicEditor(ttk.Frame):
                                   activestyle="none", selectbackground=GREEN, relief="flat")
         self.listing.pack(fill="both", expand=True)
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
+        self.listing.bind("<n>", lambda _: self.view.rename())
         self.listing.bind("<Delete>", lambda _: self.remove())
         ttk.Button(side, text="Delete selected", command=self.remove).pack(fill="x", pady=4)
         self.status_bar = tk.Label(self, textvariable=self.notice, anchor="w", bg=INK, fg="white",
@@ -260,8 +262,10 @@ class SchematicEditor(ttk.Frame):
     def refresh(self, selected=None):
         self.library.cancel()
         self.listing.delete(0, "end")
+        labels = {edge: style.label for style in self.sheet.styles or () if style.label
+                  for edge in self.sheet.connected_wires(style.wire)}
         for a, b in self.sheet.wires:
-            self.listing.insert("end", f"  {a}  —  {b}")
+            self.listing.insert("end", f"  {a}  —  {b}  {labels.get((a, b), '')}")
         self.title()
         self.bias.current((self.sheet.bias_mv or 0) // 100)
         self.bias.configure(state="readonly" if self.sheet.bias_mv is not None else "disabled")
@@ -274,7 +278,7 @@ class SchematicEditor(ttk.Frame):
         """A background route must not replace a pending value in the editor."""
         if self.routed_sheet and self.routed_sheet != self.sheet:
             # The drawing angle does not affect footprint poses or routing inputs.
-            omit = {"parts": {"__all__": {"turns"}}}
+            omit = {"styles": True, "parts": {"__all__": {"turns"}}}
             if self.routed_sheet.model_dump(exclude=omit) == self.sheet.model_dump(exclude=omit):
                 self.routed_sheet = self.sheet
             else:
@@ -322,6 +326,7 @@ class SchematicEditor(ttk.Frame):
                            frozenset([item]) if isinstance(item, str) else frozenset())
         if isinstance(item, frozenset):
             item = next(iter(item)) if len(item) == 1 else None
+        self.wire_drag = self.wire_preview = None
         self.selected = item
         self.pending = self.tool = self.drag = None
         part = self.current_part
@@ -337,6 +342,7 @@ class SchematicEditor(ttk.Frame):
             index = self.sheet.wires.index(item)
             self.listing.selection_set(index)
             self.listing.see(index)
+            self.notice.set("Drag the wire to another row   ·   N names the network   ·   W arranges wires")
         self.draw()
 
     def pick_wire(self, _event):
@@ -517,10 +523,17 @@ class SchematicEditor(ttk.Frame):
                 return
             if kind == "wire":
                 self.select(self.sheet.wires[int(name)])
+                self.wire_drag = event.y
                 return
         self.cancel()
 
     def motion(self, event):
+        if self.wire_drag is not None and abs(event.y-self.wire_drag) >= 5:
+            _, top, _, height = self.view.box((0, 0))
+            lane = max(0, min(DRAW_ROWS, round((event.y-top)/height)))
+            self.wire_preview = (self.selected, lane)
+            self.draw()
+            return
         if self.pending or self.view.pasting:
             self.view.hover(event)
         if self.drag:
@@ -530,6 +543,13 @@ class SchematicEditor(ttk.Frame):
             self.drag = ref, event.x, event.y
 
     def release(self, event):
+        if self.wire_drag is not None:
+            self.wire_drag = None
+            if self.wire_preview:
+                wire, lane = self.wire_preview
+                self.wire_preview = None
+                self.change(self.sheet.layout, wire=wire, lane=lane, select=wire)
+            return
         if self.pending:
             target = self.view.pin_at(event)
             if target and target != self.pending:
@@ -644,7 +664,8 @@ class SchematicEditor(ttk.Frame):
 
     def draw(self):
         draw_schematic(self.canvas, self.sheet, self.selected, self.pending, self.tool,
-                       palette=self.theme.colors if self.theme else None, group=self.view.group)
+                       palette=self.theme.colors if self.theme else None, group=self.view.group,
+                       editing=True, preview=self.wire_preview)
         wired = {pin for wire in self.sheet.wires for pin in wire}
         warning = self.theme.colors.warning if self.theme else LIGHT.warning
         for part in self.sheet.parts:

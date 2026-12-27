@@ -170,6 +170,25 @@ def test_live_electrical_conflicts_on_incomplete_sheet():
         follower.nets()
 
 
+def test_wire_styles_preserve_netlist_and_clear_deleted_anchors():
+    from circuforge.synthesis.schematic_ac import schematic_netlist
+    sheet = two_stage()
+    wire = sheet.wires[1]
+    styled = sheet.layout(wire=wire, label="Stage_1").layout(wire=wire, lane=8)
+    assert schematic_netlist(sheet) == schematic_netlist(styled)
+    assert styled.edit("R1", value="2k").styles == styled.styles
+    assert styled.remove(wire).styles is None
+    assert styled.remove("R1").styles is None
+    assert styled.layout(tidy=True).styles[0].label == "Stage_1"
+    assert styled.layout(wire=sheet.wires[2], label="میانی").styles[-1].label == "میانی"
+    with pytest.raises(ValueError):
+        styled.layout(wire=sheet.wires[0], label="stage_1")
+    with pytest.raises(ValueError):
+        styled.layout(wire=wire, lane=9)
+    with pytest.raises(ValueError):
+        styled.layout(wire=wire, label="bad label!")
+
+
 def test_reject_invalid_layouts():
     with pytest.raises(ValueError):
         Symbol(ref="R0", value="1k", col=0, row=0)

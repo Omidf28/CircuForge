@@ -22,7 +22,7 @@ def transform(sheet: Schematic, refs: Collection[str], *, delta: Cell = (0, 0),
             if rotate:
                 part = Symbol(**{**part.model_dump(), "turns": ((part.turns or 0)+1) % 4 or None})
         parts.append(part)
-    return Schematic(parts=tuple(parts), wires=sheet.wires, bias_mv=sheet.bias_mv)
+    return Schematic(styles=sheet.styles, parts=tuple(parts), wires=sheet.wires, bias_mv=sheet.bias_mv)
 
 
 def fragment(sheet: Schematic, refs: Collection[str]) -> Schematic:
@@ -45,7 +45,7 @@ def paste(sheet: Schematic, clip: Schematic, anchor: Cell) -> Schematic:
                          value=p.value, turns=p.turns) for p in clip.parts)
     pins = {old: new for p, q in zip(clip.parts, parts) for old, new in zip(p.pins, q.pins)}
     wires = tuple((pins[a], pins[b]) for a, b in clip.wires)
-    return Schematic(parts=sheet.parts+parts, wires=sheet.wires+wires, bias_mv=result.bias_mv)
+    return Schematic(styles=sheet.styles, parts=sheet.parts+parts, wires=sheet.wires+wires, bias_mv=result.bias_mv)
 
 
 def delete_parts(sheet: Schematic, refs: Collection[str]) -> Schematic:

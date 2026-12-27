@@ -1,4 +1,6 @@
 """Shared pin, symbol and wire geometry for editing and read-only probes."""
+from circuforge.desktop.wire_layout import draw_wires
+from circuforge.desktop.studio_theme import LIGHT
 from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS, PORTS, TERMINALS
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
@@ -49,7 +51,7 @@ def wire_path(a, b, w, h, index):
     return tuple(n for pair in points for n in pair)
 
 
-def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette=None, group=()):
+def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette=None, group=(), editing=False, preview=None):
     ink, wire_color, highlight = INK, GREEN, ORANGE
     paper, grid, border = "white", "#b4ccd5", "#d7e4eb"
     if palette:
@@ -123,11 +125,14 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                     c.create_line(x+sign*5, y-12, x+sign*5, y+12, fill=color, width=3, tags=tag)
         if part.turns:
             rotate_symbol(c, part, pins, x, y)
-    for i, wire in enumerate(sheet.wires):
-        a, b = wire
-        c.create_line(*wire_path(pins[a], pins[b], w, h, i),
-                      fill=highlight if wire == selection else wire_color,
-                      width=4 if wire == selection else 2, tags=f"wire:{i}")
+    if editing:
+        draw_wires(c, sheet, pins, w, h, selection, palette or LIGHT, preview)
+    else:
+        for i, wire in enumerate(sheet.wires):
+            a, b = wire
+            c.create_line(*wire_path(pins[a], pins[b], w, h, i),
+                          fill=highlight if wire == selection else wire_color,
+                          width=4 if wire == selection else 2, tags=f"wire:{i}")
     if isinstance(selection, tuple):
         c.tag_raise(f"wire:{sheet.wires.index(selection)}")
     for pin, (x, y) in pins.items():

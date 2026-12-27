@@ -386,6 +386,43 @@ def test_magnetic_guard_and_unwired_pin(editor):
     assert editor.sheet.placement_errors() == ()
 
 
+def test_parallel_wire_layout(editor, monkeypatch, tmp_path):
+    from circuforge.desktop import drawing_tools
+    from circuforge.desktop.wire_layout import junctions
+
+    assert not list(junctions([[(0, 4), (8, 4)], [(4, 0), (4, 8)]]))
+    assert list(junctions([[(0, 4), (8, 4)], [(4, 0), (4, 4)]])) == [(4, 4)]
+    source = Schematic.load(Path(__file__).parents[2] / "examples/parallel-32.json")
+    editor.replace(source)
+    canvas = editor.canvas
+    assert canvas.find_withtag("junction")
+    before = [canvas.coords(f"wire:{i}") for i in range(62)]
+    for coords in before:
+        assert all(x == u or y == v for x, y, u, v in
+                   zip(coords[::2], coords[1::2], coords[2::2], coords[3::2]))
+    editor.select(source.wires[-1])
+    monkeypatch.setattr(drawing_tools.simpledialog, "askstring", lambda *a, **kw: "Return")
+    editor.view.rename()
+    assert canvas.find_withtag("netlabel")
+    coords = before[-1]
+    x, y = (coords[4]+coords[6])/2, coords[5]
+    editor.press(point(x, y))
+    assert editor.selected == source.wires[-1]
+    editor.motion(point(x, 220))
+    assert editor.wire_preview and canvas.coords("wire:61") != coords
+    editor.release(point(x, 220))
+    assert editor.sheet.nets() == source.nets()
+    assert editor.sheet.wires == source.wires
+    saved = tmp_path / "styled.json"
+    editor.sheet.save(saved)
+    assert Schematic.load(saved) == editor.sheet
+    editor.view.arrange()
+    assert [canvas.coords(f"wire:{i}") for i in range(62)] == before
+    assert canvas.find_withtag("netlabel")
+    editor.history(editor.undo, editor.redo)
+    assert canvas.coords("wire:61") != coords
+
+
 def test_view_and_wire_guide(editor):
     editor.replace(two_stage().remove(("J1.1", "R1.1")))
     view = editor.view

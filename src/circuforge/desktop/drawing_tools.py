@@ -1,7 +1,7 @@
 """View transforms and selection tools belonging to one schematic editor."""
 from math import hypot
 import tkinter as tk
-from tkinter import ttk
+from tkinter import simpledialog, ttk
 
 from circuforge.desktop.schematic_canvas import cell_size
 from circuforge.desktop.studio_theme import LIGHT
@@ -20,6 +20,8 @@ class DrawingTools:
         self.button.configure(menu=menu)
         self.button.pack(side="left")
         for label, key, action in (
+                ("Name network…", "n", self.rename),
+                ("Arrange wires", "w", self.arrange),
                 ("Rotate clockwise", "r", self.rotate),
                 ("Select all", "Control-a", self.select_all),
                 ("Copy selection", "Control-c", self.copy),
@@ -45,6 +47,24 @@ class DrawingTools:
         self.canvas.delete("guide")
         if self.editor.pending:
             self.editor.notice.set(f"From {self.editor.pending}    ·    Choose a second pin")
+
+    def rename(self):
+        editor = self.editor
+        wire = editor.selected
+        if not isinstance(wire, tuple):
+            editor.notice.set("Select a wire on the drawing or in Connections first.")
+            return
+        network = editor.sheet.connected_wires(wire)
+        current = next((s.label for s in editor.sheet.styles or ()
+                        if s.label and s.wire in network), "")
+        value = simpledialog.askstring("Network label", "Display name (blank clears, up to 16 characters)",
+                                       initialvalue=current, parent=editor.window)
+        if value is not None:
+            editor.change(editor.sheet.layout, wire=wire, label=value.strip(), select=wire)
+
+    def arrange(self):
+        if self.editable():
+            self.editor.change(self.editor.sheet.layout, tidy=True)
 
     def reset(self):
         self.factor = 1.
