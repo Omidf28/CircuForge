@@ -12,8 +12,12 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-The 0.5.14 desktop adds [resistance, temperature estimates and power alerts](docs/SCHEMATIC.md#resistance-and-power-limits-in-0514).
-Try **Schematic… → Open…** with the [overload example](examples/meter-overload.json),
+The 0.5.15 desktop adds [heating and cooling curves with a 3D temperature map](docs/SCHEMATIC.md#heating-and-cooling-in-0515).
+In **Temperature and power limits…**, set ambient to 50 °C and click
+**Heating / 3D…**. Scrub the time slider or play the two-minute cycle.
+
+For [resistance, temperature estimates and power alerts](docs/SCHEMATIC.md#resistance-and-power-limits-in-0514),
+try **Schematic… → Open…** with the [overload example](examples/meter-overload.json),
 then choose **Meter**. Select **J1.1** and **J1.3** for 20 Ω. Both
 resistors exceed the illustrative 250 mW rating. Open **Temperature
 and power limits…** to change the assumptions and save the results.

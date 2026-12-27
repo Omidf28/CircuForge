@@ -6,6 +6,45 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Heating and cooling in 0.5.15
+
+Open the [overload example](../examples/meter-overload.json), keep the
+default sine and click **Meter → Temperature and power limits…**.
+Enter 50 °C ambient and choose **Heating / 3D…**. This applies the current
+part settings and opens the cycle at peak temperature. Press **Play**,
+move the time slider, or choose **Peak** to return to power-off. Drag
+the board to orbit. Edit powered and cooling durations (0.01–86,400 s
+each) and click **Recalculate**. **Save CSV** writes a new file to the
+meter output folder, with seconds, power state and °C per modeled part.
+The 601 points include the exact switching instant and both endpoints.
+
+The 3D view uses the captured schematic's PCB placements. A common
+color scale spans ambient to peak temperature, with a minimum span of
+1 °C. Use the numerical labels and **HOT** indicator to check limits.
+The board substrate and unmodeled parts have no simulated temperatures.
+Simulation-only schematics show curves without a PCB. Equal traces
+overlap, as they do for the two identical resistors here.
+
+### Model and reference run
+
+Each component starts at ambient. Its initial time constant is an
+illustrative 20 s. Adjust **Time constant s** for each part and press
+**Apply** before switching parts. Applying changes closes the old plot.
+If thermal capacitance C in J/K is available, use τ = θ × C.
+The first-order model uses constant mean loss P from the complete
+electrical recording during power-on and zero loss during cooling.
+For elapsed time t after each change, the temperature is
+`T_final + (T_start − T_final) exp(−t/τ)`, where T_final is ambient
+plus P × θ. Limit times come from the inverse exponential, independently
+of the plotting grid. Thermal coupling, temperature feedback to ngspice,
+spatial heat flow in the board and pulse-rating checks are outside this model.
+
+With 312.492 mW per resistor, θ = 200 °C/W, τ = 20 s and ambient 50 °C,
+both parts reach 100 °C after 32.19 s. At 60 s they reach 109.39 °C.
+After 60 s of cooling they return to 52.96 °C. A ten-second powered
+interval stays below 100 °C even though the steady-state projection
+is 112.50 °C. The power-rating warning still applies during that interval.
+
 ## Resistance and power limits in 0.5.14
 
 ### Try the overload example
@@ -64,8 +103,8 @@ and [Vishay's resistor thermal management note](https://www.vishay.com/docs/2884
 A blank ESR or DCR leaves the loss and temperature unknown. An explicit
 zero models an ideal lossless part. These inputs affect the estimate only.
 They do not change the circuit or feed temperatures back into ngspice.
-The model omits warm-up time, thermal coupling, pulse overload capability
-and cooling dynamics. Use the results for comparing assumptions, without
+The steady-state table omits warm-up and cooling times. Use the separate
+heating view to inspect the cycle. Compare assumptions without
 treating them as measured temperatures or proof of hardware safety.
 
 **Near limit** starts at 80% of the entered rating, **Power limit** at

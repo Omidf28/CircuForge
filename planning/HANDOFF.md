@@ -1,5 +1,66 @@
 # CircuForge — portable handoff
 
+## P8-C78 Thermal transients and 3D temperature map — 2026-12-27
+
+[Heating / 3D](../docs/SCHEMATIC.md#heating-and-cooling-in-0515) in
+b8ce6bb projects the mean electrical losses from the meter recording
+through independent first-order thermal models. The board view colors
+the actual front package meshes and their labels. The substrate and
+unknown losses have no temperature field. Simulation-only drawings
+show curves. This is an uncoupled estimate with fixed ambient, without
+board diffusion, pulse-rating checks or feedback into ngspice.
+
+The [overload fixture](../examples/meter-overload.json) used a 5 V peak,
+1 kHz sine and four cycles. ngspice 47 produced 312.491775 mW per 10 Ω
+resistor. Assumptions were 200 °C/W, 20 s time constants, 50 °C ambient,
+a 100 °C limit, 60 s on and 60 s off. The 250 mW power warning applies
+during heating, independently of the delayed temperature crossing.
+
+| Event | Time | Estimated R1 and R2 temperature |
+| --- | ---: | ---: |
+| Start | 0 s | 50.000 °C |
+| Limit | 32.190864 s | 100.000 °C |
+| Switch off | 60 s | 109.386745 °C |
+| End | 120 s | 52.956692 °C |
+
+SciPy solve_ivp independently integrated C dT/dt = P − (T − Ta)/θ
+for 0.1 and 0.05 J/K. Both heating and cooling passed at 121 points
+per interval within 2e-8 °C. The 10 s model crossed at 16.09543 s.
+A short 10 s powered interval produced no temperature crossing.
+A separate sweep checked monotonicity and crossings for the Cartesian
+product of τ in {0.001, 1, 10, 20, 1000000}, on-time in {0.01, 1, 60,
+86400} and cooling in {0.01, 60, 86400} seconds. Seven built-in examples
+rendered offscreen at 0, 15 and 95 s. The local Heat-cycle.zip contains
+the recording, model settings, a 601-row thermal CSV and a 61-frame
+render from the same plot. ZIP readback and the switch sample passed.
+
+Automatic local verification passed 601 unit/integration and 87
+withdrawn Tk checks without skips. The GUI tests exercised slider and
+mesh updates, export, invalid timing and timer cleanup. No live screen
+inspection was performed. Use PYTHONPATH=src, CIRCUFORGE_NGSPICE set
+to ngspice 47 and the build environment with the following commands
+(input paths abbreviated).
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/build_standalone.py --output rc19 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc19/CircuForge-0.5.15-x64-preview-Setup.exe --version 0.5.15 --previous previous/CircuForge-0.5.14-x64-preview-Setup.exe --previous-version 0.5.14
+python planning/render_plan.py --output-dir rendered19
+```
+
+Fresh install, reinstall, upgrade and uninstall passed locally. The saved
+layout survived. The source digest matched the freeze stamp. The unsigned
+local preview SHA-256 was
+`397236a96d9ada4616d3c89004fd0c6908396f6df0674e4e00be364ce264d845`.
+No installer was published.
+
+[KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52075017980)
+and [Windows installer checks](https://github.com/Omidf28/CircuForge/actions/runs/52075017975)
+passed. CI upgraded from 0.5.0 and verified its own installer hash.
+Both receipts recorded the J1, R1 and R2 package meshes. Thermal results
+agreed within 3 × 10⁻¹⁴ °C and the first crossing times within 3 × 10⁻¹⁴ s.
+
 ## P8-C77 DC ohmmeter, temperature estimates and power alerts — 2026-12-27
 
 [Meter changes](../docs/SCHEMATIC.md#resistance-and-power-limits-in-0514)

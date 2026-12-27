@@ -2734,6 +2734,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "5eee9ff passed 594 unit/integration and 86 withdrawn widget checks. Four DC sweep fixtures and 1,744 exact nodal references agreed. The installed overload test reported 312.49 mW and 112.50 °C at 50 °C ambient with example thermal settings. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C78",
+          "owner": "Codex",
+          "title": "Simulate thermal transients and map temperatures onto the 3D assembly",
+          "action": "Apply captured mean losses for a timed heating interval and cool each part to ambient with its own time constant. Link the curves, cursor and package colors.",
+          "deliverable": "Heating and cooling controls, first limit crossings, 3D temperature map and CSV export in the 0.5.15 Windows preview.",
+          "acceptance": "Check the overload fixture against independent ODE integration. Verify timing, thermal limit transitions, actual package colors, CSV output, installation and upgrade.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C77"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "b8ce6bb passed 601 unit/integration and 87 withdrawn widget tests. With 50 °C ambient and 20 s time constants both resistors reached 100 °C at 32.191 s, peaked at 109.387 °C and cooled to 52.957 °C. See planning/HANDOFF.md."
         }
       ]
     }

@@ -2924,6 +2924,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 5eee9ff passed 594 unit/integration and 86 withdrawn widget checks. Four DC sweep fixtures and 1,744 exact nodal references agreed. The installed overload test reported 312.49 mW and 112.50 °C at 50 °C ambient with example thermal settings. See planning/HANDOFF.md.
 
+#### P8-C78 · Codex · Simulate thermal transients and map temperatures onto the 3D assembly
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Apply captured mean losses for a timed heating interval and cool each part to ambient with its own time constant. Link the curves, cursor and package colors.
+
+**Deliverable:** Heating and cooling controls, first limit crossings, 3D temperature map and CSV export in the 0.5.15 Windows preview.
+
+**Acceptance:** Check the overload fixture against independent ODE integration. Verify timing, thermal limit transitions, actual package colors, CSV output, installation and upgrade.
+
+**Depends on:** P8-C77
+
+**Evidence:** b8ce6bb passed 601 unit/integration and 87 withdrawn widget tests. With 50 °C ambient and 20 s time constants both resistors reached 100 °C at 32.191 s, peaked at 109.387 °C and cooled to 52.957 °C. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
