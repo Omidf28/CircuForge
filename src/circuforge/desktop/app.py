@@ -163,7 +163,10 @@ def _response_verification_message(result: dict, *, displayed_a: bool = True) ->
 
 
 class DesktopApp:
-    def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None):
+    def __init__(self, root: tk.Tk, *, output_root: Path, executable: str | None = None,
+                 projects_root: Path | None = None):
+        from circuforge.desktop.project_store import ProjectStore
+        self.projects = ProjectStore(projects_root or output_root / ".projects")
         from matplotlib.figure import Figure
 
         from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
@@ -216,6 +219,8 @@ class DesktopApp:
                                             command=lambda: self.home.language(self.persian.get()))
         self.guide_button.pack(side="right")
         self.home = StartPage(root, self)
+        self.projects_button = ttk.Button(self.home, text="Projects & recovery…", command=self.open_projects)
+        self.projects_button.grid(row=0, column=2, sticky="e", pady=(0, 10))
         self.filter_button = self.home.buttons["Filter"]
         saved = self.home.saved
         self.saved_design_button = ttk.Button(saved, text="Open folder…", command=self.open_saved_design)
@@ -1626,7 +1631,12 @@ class DesktopApp:
     def _confirm_board_edits(self):
         return all(editor.confirm_leave() for editor in self._board_editors if editor.winfo_exists())
 
-    def open_schematic(self, example=None, mode="Draw"):
+    def open_projects(self):
+        from circuforge.desktop.project_browser import ProjectBrowser
+        return ProjectBrowser(tk.Toplevel(self.root), self)
+
+    def open_schematic(self, example=None, mode="Draw", *, revision=None, drawing=None):
+        from circuforge.desktop.project_store import ProjectSession
         from circuforge.desktop.schematic_editor import build_schematic_editor
 
         self._board_editors = [editor for editor in self._board_editors if editor.winfo_exists()]
@@ -1634,6 +1644,14 @@ class DesktopApp:
                                         persian=self.persian.get(), theme=self.theme)
         editor.window.bind("<F7>", self.toggle_theme)
         self._board_editors.append(editor)
+        if drawing is not None:
+            editor.replace(drawing)
+        editor.session = ProjectSession(self.projects, editor.sheet, revision=revision)
+        editor.view.menu.insert_command(0, label="Projects & recovery…", command=self.open_projects)
+        editor.view.menu.insert_command(1, label="Save project version…", accelerator="Ctrl+S",
+                                        command=editor.checkpoint)
+        editor.view.menu.insert_separator(2)
+        editor.title()
         if example:
             editor.examples.invoke(example)
             editor.show_mode(mode)
@@ -1666,7 +1684,8 @@ def main(argv=None):
     root = None
     try:
         root = tk.Tk()
-        DesktopApp(root, output_root=args.output_root, executable=args.ngspice)
+        library = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "CircuForge" / "Projects"
+        DesktopApp(root, output_root=args.output_root, executable=args.ngspice, projects_root=library)
     except (tk.TclError, ImportError) as exc:
         if root is not None:
             root.destroy()

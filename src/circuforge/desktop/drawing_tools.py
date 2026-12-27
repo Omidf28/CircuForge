@@ -19,6 +19,7 @@ class DrawingTools:
         menu = tk.Menu(self.button, tearoff=False)
         self.button.configure(menu=menu)
         self.button.pack(side="left")
+        self.menu = menu
         for label, key, action in (
                 ("Name network…", "n", self.rename),
                 ("Arrange wires", "w", self.arrange),

@@ -1,0 +1,88 @@
+"""Local schematic history. Every edit is a single SQLite transaction."""
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+import sqlite3
+from uuid import uuid4
+
+from circuforge.domain.schematic import Schematic
+
+
+@dataclass(frozen=True)
+class Revision:
+    number: int
+    project: str
+    name: str
+    kind: str
+    timestamp: str
+
+
+class ProjectStore:
+    def __init__(self, folder: Path):
+        self.path = folder / "schematics.sqlite3"
+
+    @contextmanager
+    def connection(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path, timeout=.25)) as db, db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("""CREATE TABLE IF NOT EXISTS versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
+                name TEXT NOT NULL, kind TEXT NOT NULL,
+                created TEXT DEFAULT CURRENT_TIMESTAMP, drawing TEXT NOT NULL)""")
+            db.execute("CREATE INDEX IF NOT EXISTS history ON versions(project,id)")
+            yield db
+
+    def list_versions(self, project=None):
+        columns = "id, project, name, kind, datetime(created,'localtime')"
+        with self.connection() as db:
+            if project is None:
+                rows = db.execute(f"""SELECT {columns} FROM versions WHERE id IN
+                                    (SELECT max(id) FROM versions GROUP BY project)
+                                    ORDER BY id DESC""")
+            else:
+                rows = db.execute(f"SELECT {columns} FROM versions WHERE project=? ORDER BY id DESC",
+                                  (project,))
+            return [Revision(*row) for row in rows]
+
+    def load(self, number: int) -> Schematic:
+        with self.connection() as db:
+            row = db.execute("SELECT substr(drawing,1,65537) FROM versions WHERE id=?", (number,)).fetchone()
+        if not row or len(row[0]) > 65536:
+            raise ValueError("Missing or oversized revision")
+        return Schematic.model_validate_json(row[0])
+
+
+class ProjectSession:
+    def __init__(self, store: ProjectStore, initial: Schematic, name="", revision=None):
+        self.store = store
+        self.project = revision.project if revision else uuid4().hex
+        self.name = revision.name if revision else name or "Circuit " + self.project[:6]
+        self.last = revision.number if revision else None
+        self.initial = initial
+
+    def record(self, sheet: Schematic, kind="Autosave", name=None):
+        title = (self.name if name is None else name).strip()
+        if not 1 <= len(title) <= 80 or not title.isprintable():
+            raise ValueError("Enter a project name of 1 to 80 printable characters")
+        project = self.project
+        with self.store.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            latest, = db.execute("SELECT max(id) FROM versions WHERE project=?", (project,)).fetchone()
+            # A historical revision or another open window must not displace newer work.
+            if latest != self.last:
+                project = uuid4().hex
+                title = title[:70] + " (copy)"
+
+            def insert(drawing, label):
+                return db.execute("INSERT INTO versions(project,name,kind,drawing) VALUES(?,?,?,?)",
+                                  (project, title, label,
+                                   drawing.model_dump_json(exclude_none=True))).lastrowid
+
+            if latest != self.last or (self.last is None and sheet != self.initial):
+                insert(self.initial, "Original")
+            number = insert(sheet, kind)
+            db.execute("""DELETE FROM versions WHERE id IN (
+                SELECT id FROM versions WHERE project=? AND kind='Autosave'
+                ORDER BY id DESC LIMIT -1 OFFSET 50)""", (project,))
+        self.project, self.last, self.name, self.initial = project, number, title, sheet

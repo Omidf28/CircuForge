@@ -25,7 +25,7 @@ def interpreter():
 
 
 @pytest.fixture
-def desktop(tmp_path, monkeypatch, interpreter, request):
+def desktop(tmp_path, monkeypatch, interpreter, request, tmp_path_factory):
     gc.collect()
     root = tk.Toplevel(interpreter)
     root.withdraw()
@@ -42,7 +42,7 @@ def desktop(tmp_path, monkeypatch, interpreter, request):
         return window
 
     monkeypatch.setattr(tk, "Toplevel", hidden)
-    app = DesktopApp(root, output_root=tmp_path)
+    app = DesktopApp(root, output_root=tmp_path, projects_root=tmp_path_factory.mktemp("projects"))
     try:
         app.open_schematic()
         yield app, app._board_editors[0], windows
@@ -60,6 +60,81 @@ def wait_for_run(app):
         if time.monotonic() > limit:
             pytest.fail("AC worker timeout")
         time.sleep(.01)
+
+
+def test_project_recovery_preview_and_history(desktop, monkeypatch):
+    from tkinter import simpledialog
+    from circuforge.desktop.project_store import ProjectStore
+
+    app, editor, windows = desktop
+    original = editor.sheet
+    editor.select("R1")
+    editor.value.set("470")
+    editor.apply.invoke()
+    changed = editor.sheet
+    assert not editor.save_error and editor.confirm_leave()
+    # Reconnect from disk after a committed change without invoking Save or Close.
+    app.projects = ProjectStore(app.projects.path.parent)
+    view = app.open_projects()
+    app.root.update()
+    assert view.sheet == changed and view.canvas.find_withtag("part:R1")
+    assert view.open_button.cget("text") == "Recover draft"
+    view.open_button.invoke()
+    recovered = app._board_editors[-1]
+    assert recovered.sheet == changed
+    monkeypatch.setattr(simpledialog, "askstring", lambda *a, **kw: "فیلتر")
+    recovered.checkpoint()
+    assert recovered.session.name == "فیلتر"
+    assert recovered.saved == changed
+    view = app.open_projects()
+    assert view.recent.get(0) == "فیلتر"
+    view.history.selection_clear(0, "end")
+    view.history.selection_set(2)
+    view.preview()
+    assert view.sheet == original
+    view.open()
+    restored = app._board_editors[-1]
+    restored.change(restored.sheet.edit, "C2", value="22n")
+    assert restored.session.project != recovered.session.project
+    assert len(app.projects.list_versions()) == 2
+    assert app.projects.load(recovered.session.last) == changed
+    restored.history(restored.undo, restored.redo)
+    assert app.projects.load(restored.session.last) == original
+
+
+def test_project_preview_named_parallel_and_invalid_revision(desktop):
+    from pathlib import Path
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, _ = desktop
+    sheet = Schematic.load(Path(__file__).parents[2] / "examples/named-parallel-32.json")
+    editor.replace(sheet, "Parallel")
+    editor.view.arrange()
+    view = app.open_projects()
+    app.root.update()
+    assert view.sheet == editor.sheet
+    assert view.canvas.find_withtag("netlabel") and view.canvas.find_withtag("junction")
+    with app.projects.connection() as db:
+        db.execute("UPDATE versions SET drawing=? WHERE id=?", ("invalid", editor.session.last))
+    view.reload()
+    assert view.open_button.instate(["disabled"]) and view.sheet is None
+    view.history.selection_clear(0, "end")
+    view.history.selection_set(1)
+    view.preview()
+    assert view.sheet == sheet
+    view.open()
+    assert app._board_editors[-1].sheet == sheet
+
+
+def test_project_write_failure_preserves_edit(desktop, monkeypatch):
+    app, editor, _ = desktop
+    def fail(*args):
+        raise OSError("full")
+    monkeypatch.setattr(editor.session, "record", fail)
+    editor.change(editor.sheet.edit, "R1", value="220", select="R1")
+    assert editor.current_part.value == "220"
+    assert editor.save_error and "save failed" in editor.notice.get()
+    assert "Autosave failed" in editor.window.title()
 
 
 def test_schematic_button_and_snapshot(desktop, tmp_path):

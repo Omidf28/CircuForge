@@ -1,0 +1,129 @@
+"""Browse recent projects and inspect a validated revision before reopening it."""
+import sqlite3
+import tkinter as tk
+from tkinter import ttk
+
+from circuforge.desktop.schematic_canvas import draw_schematic
+
+
+class ProjectBrowser(ttk.Frame):
+    def __init__(self, window, app):
+        super().__init__(window, padding=16)
+        self.app = app
+        self.store = app.projects
+        self.sheet = self.revision = None
+        window.title("CircuForge   /   Projects")
+        window.minsize(840, 510)
+        self.pack(fill="both", expand=True)
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure((1, 3), weight=1)
+        ttk.Label(self, text="Recent projects", font=("Segoe UI", 12, "bold")).grid(
+            row=0, column=0, sticky="w", pady=6)
+        ttk.Label(self, text="Version history").grid(row=2, column=0, sticky="w", pady=6)
+        self.recent = self.listbox(1, self.choose_project)
+        self.history = self.listbox(3, self.preview)
+        self.heading = ttk.Label(self, text="Circuit preview", font=("Segoe UI", 12, "bold"))
+        self.heading.grid(row=0, column=1, sticky="w", padx=14)
+        self.canvas = tk.Canvas(self, width=510, height=320, highlightthickness=0)
+        self.canvas.grid(row=1, column=1, rowspan=3, sticky="nsew", padx=(14, 0))
+        self.canvas.bind("<Configure>", self.render)
+        self.status = ttk.Label(self, wraplength=480)
+        self.status.grid(row=4, column=1, sticky="w", padx=14, pady=8)
+        ttk.Button(self, text="Refresh", command=self.reload).grid(row=4, column=0, sticky="ew")
+        self.open_button = ttk.Button(self, text="Open version", command=self.open)
+        self.open_button.grid(row=5, column=1, sticky="e")
+        self.history.bind("<Double-Button-1>", self.open)
+        app.theme.apply(self)
+        self.reload()
+
+    def listbox(self, row, callback):
+        box = ttk.Frame(self)
+        box.grid(row=row, column=0, sticky="nsew")
+        view = tk.Listbox(box, width=40, height=8, exportselection=False, relief="flat")
+        scroll = ttk.Scrollbar(box, command=view.yview)
+        scroll.pack(side="right", fill="y")
+        view.configure(yscrollcommand=scroll.set)
+        view.pack(fill="both", expand=True)
+        view.bind("<<ListboxSelect>>", callback)
+        return view
+
+    def clear(self, message):
+        self.sheet = self.revision = None
+        self.canvas.delete("all")
+        self.heading.configure(text="Circuit preview")
+        self.status.configure(text=message)
+        self.open_button.state(["disabled"])
+
+    def reload(self):
+        self.clear("Edit a schematic or press Ctrl+S to start a project.")
+        self.recent.delete(0, "end")
+        self.history.delete(0, "end")
+        try:
+            self.projects = self.store.list_versions()
+        except (sqlite3.Error, OSError):
+            self.clear("Project library unavailable. Check disk space and folder permissions.")
+            return
+        for row in self.projects:
+            prefix = "Draft   " if row.kind == "Autosave" else ""
+            self.recent.insert("end", prefix + row.name)
+        if self.projects:
+            self.recent.selection_set(0)
+            self.choose_project()
+
+    def choose_project(self, _event=None):
+        if not self.recent.curselection():
+            return
+        self.history.delete(0, "end")
+        project = self.projects[self.recent.curselection()[0]]
+        try:
+            self.versions = self.store.list_versions(project.project)
+        except (sqlite3.Error, OSError):
+            self.clear("Could not read project history.")
+            return
+        for row in self.versions:
+            self.history.insert("end", f"{row.timestamp}    {row.kind}   #{row.number}")
+        self.history.selection_set(0)
+        self.preview()
+
+    def preview(self, _event=None):
+        if not self.history.curselection():
+            return
+        index = self.history.curselection()[0]
+        row = self.versions[index]
+        try:
+            self.sheet = self.store.load(row.number)
+        except (sqlite3.Error, OSError, ValueError, TypeError):
+            self.clear("Unreadable revision. Select another version.")
+            return
+        self.revision = row
+        self.heading.configure(text=row.name[:36])
+        self.status.configure(text=f"{len(self.sheet.parts)} parts   ·   {len(self.sheet.wires)} wires"
+                              + ("   ·   Edits will start a copy." if index else ""))
+        label = "Restore a copy" if index else "Recover draft" if row.kind == "Autosave" else "Open project"
+        self.open_button.configure(text=label, state="normal")
+        self.render()
+
+    def render(self, _event=None):
+        if self.sheet is None:
+            return
+        c = self.canvas
+        draw_schematic(c, self.sheet, editing=True, palette=self.app.theme.colors)
+        for item in c.find_all():
+            if not c.gettags(item):
+                c.delete(item)
+        if not self.sheet.parts:
+            c.create_text(140, 60, text="Blank schematic", fill=self.app.theme.colors.text)
+            return
+        x, y, u, v = c.bbox("all")
+        w, h = max(50, c.winfo_width()), max(50, c.winfo_height())
+        scale = min((w-30)/(u-x), (h-30)/(v-y), 1.5)
+        c.scale("all", 0, 0, scale, scale)
+        c.move("all", (w-(x+u)*scale)/2, (h-(y+v)*scale)/2)
+        for item in c.find_all():
+            if c.type(item) == "text":
+                c.itemconfigure(item, font=("Segoe UI", max(5, round(10*scale))))
+
+    def open(self, _event=None):
+        if self.sheet is not None:
+            self.app.open_schematic(revision=self.revision, drawing=self.sheet)
+            self.winfo_toplevel().destroy()

@@ -1,7 +1,10 @@
 """Pin-to-pin editor for typed small-signal schematics."""
+import sqlite3
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from circuforge.desktop.project_store import ProjectSession
 
 from pydantic import ValidationError
 
@@ -24,6 +27,8 @@ from circuforge.synthesis.kicad_board import export_schematic_board
 class SchematicEditor(ttk.Frame):
     def __init__(self, window, on_run=None, *, persian=False, theme=None):
         super().__init__(window, padding=7)
+        self.session = None
+        self.save_error = False
         self.theme = theme
         self.window = window
         self.board = None
@@ -166,6 +171,7 @@ class SchematicEditor(ttk.Frame):
         self.tip = ttk.Label(self, wraplength=940, padding=(6, 4), foreground=GREEN)
         self.tip.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
+        window.bind("<Control-s>", self.checkpoint)
         window.bind("<Control-f>", self.focus_search)
         window.bind("<F8>", self.toggle_tools)
         window.bind("<Control-Key-1>", lambda _: self.show_mode("Draw"))
@@ -204,6 +210,9 @@ class SchematicEditor(ttk.Frame):
 
     def title(self):
         page = "Board   ·   70 × 56 mm" if self.on_board else "Schematic"
+        if self.session:
+            state = "Autosave failed" if self.save_error else "Saved locally" if self.session.last else "Ctrl+S to name"
+            page += f"   /   {self.session.name}   ·   {state}"
         self.window.title(f"CircuForge   /   {page}" + ("  *" if self.sheet != self.saved else ""))
 
     def show_mode(self, name, *, reveal=True):
@@ -439,6 +448,33 @@ class SchematicEditor(ttk.Frame):
                 self.apply.state(["!disabled"])
         self.detail.configure(text=text)
 
+    def record(self, kind="Autosave", name=None):
+        if not self.session:
+            return
+        try:
+            self.session.record(self.sheet, kind, name)
+        except (sqlite3.Error, OSError, ValueError):
+            self.save_error = True
+            self.notice.set("Project save failed. Check the name and free space, or use Save as… for a JSON copy.")
+        else:
+            self.save_error = False
+        self.title()
+
+    def checkpoint(self, _event=None):
+        if self.session and not self.on_board:
+            if self.has_pending_value():
+                self.notice.set("Apply the edited value before saving a version.")
+                return "break"
+            name = simpledialog.askstring("Save version", "Project name", parent=self.window,
+                                          initialvalue=self.session.name)
+            if name is not None:
+                self.record("Checkpoint", name.strip())
+                if not self.save_error:
+                    self.saved = self.sheet
+                    self.title()
+                    self.notice.set("Version saved in Projects & recovery.")
+        return "break"
+
     def change(self, operation, *args, select=None, **kwargs):
         try:
             updated = operation(*args, **kwargs)
@@ -450,7 +486,8 @@ class SchematicEditor(ttk.Frame):
             self.notice.set(str(exc))
             self.draw()
             return
-        if updated != self.sheet:
+        changed = updated != self.sheet
+        if changed:
             if len(updated.parts) > len(self.sheet.parts):
                 select = frozenset(p.ref for p in updated.parts[len(self.sheet.parts):])
             self.undo.append(self.sheet)
@@ -458,12 +495,15 @@ class SchematicEditor(ttk.Frame):
             self.redo.clear()
             self.sheet = updated
         self.refresh(select)
+        if changed:
+            self.record()
 
     def history(self, source, target):
         if source:
             target.append(self.sheet)
             self.sheet = source.pop()
             self.refresh()
+            self.record()
 
     def apply_bias(self, _event):
         self.change(self.sheet.with_bias, self.bias.current() * 100)
@@ -675,15 +715,24 @@ class SchematicEditor(ttk.Frame):
         self.view.render()
 
     def confirm_leave(self):
+        if self.session and self.has_pending_value():
+            if not messagebox.askyesno("Unapplied value", "Discard the uncommitted component value?",
+                                        parent=self.window):
+                return False
+        if self.session and self.session.last and not self.save_error and self.session.initial == self.sheet:
+            return True
         return self.sheet == self.saved or messagebox.askyesno(
             "Unsaved schematic", "Discard unsaved schematic changes?", parent=self.window)
 
-    def replace(self, sheet):
+    def replace(self, sheet, name=""):
         if self.confirm_leave():
             self.close_board()
             self.clear_search()
             self.view.reset()
             self.sheet = self.saved = sheet
+            if self.session:
+                self.session = ProjectSession(self.session.store, sheet, name)
+                self.save_error = False
             if any(p.col >= COLS or p.row >= ROWS for p in sheet.parts):
                 self.view.factor = .5
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
@@ -693,12 +742,14 @@ class SchematicEditor(ttk.Frame):
             self.redo.clear()
             self.undo.clear()
             self.refresh()
+            if name:
+                self.record("Opened")
 
     def open(self):
         path = filedialog.askopenfilename(parent=self.window, filetypes=[("Schematic JSON", "*.json")])
         if path:
             try:
-                self.replace(Schematic.load(Path(path)))
+                self.replace(Schematic.load(Path(path)), Path(path).stem)
             except (ValueError, OSError) as exc:
                 self.notice.set("Cannot open schematic. " + str(exc).splitlines()[0][:90])
 
@@ -731,6 +782,8 @@ class SchematicEditor(ttk.Frame):
                     self.saved = self.sheet
                     self.refresh()
                 self.notice.set("Saved " + Path(path).name)
+                if not pcb:
+                    self.record("Exported", Path(path).stem)
         except (ValueError, OSError) as exc:
             self.notice.set(str(exc).splitlines()[0][:110])
         if board:
