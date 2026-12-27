@@ -12,7 +12,9 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.27**, [save a portable circuit](docs/PORTABLE.md) with **Ctrl+Shift+S**.
+[Save a portable circuit](docs/PORTABLE.md) with **Ctrl+Shift+S**.
+The portable-history source build adds drawing revisions and custom thermal
+settings. Use the same build on the receiving computer.
 Try the [routed ladder with three measurements](examples/portable-ladder.cforge).
 Open [Projects & recovery](docs/DESKTOP.md#project-library-in-0526)
 on Home to preview recent circuits and recover drafts. Applied schematic

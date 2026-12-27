@@ -3,7 +3,8 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running CircuForge 0.5.27.
+3. Copy that one file to a computer running the same build. Use the
+   portable-history build on both machines for files with history or heat settings.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
 4. Choose **Board** to inspect the layout and copper. Use **Edit → Saved
@@ -33,12 +34,28 @@ Electrical edits exclude stale measurements. Run the analyses again to
 include new results. Changing display labels or moving parts does not
 discard a matching measurement.
 
-Local autosave and Ctrl+S keep drawing history only. Keep the original
-portable file to reopen its results and copper. Use a new portable filename
-for the next snapshot. Local history, raw logs, generated fabrication files,
-instrument cursors, custom thermal overrides and machine-specific paths
-are outside the format. This release covers the custom schematic editor,
-not the separate fixed RC practice board.
+## Drawing history and heat settings
+
+Ctrl+Shift+S includes the current project's retained drawing revisions up to
+the open revision, including names, original UTC timestamps, checkpoints and
+up to 50 retained autosaves. Review earlier drawings and names before sharing.
+Opening the file creates a separate local project. Reopen Projects & recovery
+to inspect its versions. Each import gets fresh local IDs. History stores
+drawings only. The current snapshot carries copper, captures and heat settings.
+Keep the portable file for those data. Ctrl+S remains a local drawing checkpoint.
+
+In Meter, apply the ambient temperature and component limits before saving.
+Use Recalculate to commit the heating and cooling intervals, board material,
+heat spreading and copper model. Open the saved Meter and heating view to
+recompute estimates from stored samples. The estimates depend on your inputs.
+The [history sample](../examples/portable-history.cforge) includes three
+versions, 41.5 °C ambient, R2 and C1 overrides and a 75 s / 35 s copper cycle.
+
+Old 0.5.27 files open with default heat settings and no embedded revisions.
+Older readers reject files with extended fields. If the manifest exceeds
+2 MiB, export fails without silently dropping history. Raw logs, generated
+fabrication files, cursors and machine paths stay local. This feature applies
+to custom schematics.
 
 ## Format and verification
 

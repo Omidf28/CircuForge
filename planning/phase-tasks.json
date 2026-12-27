@@ -2929,6 +2929,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "d845f1d passed 644 selected unit/integration and 136 withdrawn UI tests. GitHub Windows opened and re-saved the laptop sample with all three results. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C91",
+          "owner": "Codex",
+          "title": "Carry drawing history and thermal settings between computers",
+          "action": "Transfer retained revisions, ambient, limits, thermal timing and board parameters with the current snapshot.",
+          "deliverable": "Extended CFORGE/1 source build and portable-history.cforge.",
+          "acceptance": "Restore into independent projects and re-export matching data on a separate Windows runner without ngspice.",
+          "effort": 3,
+          "dependsOn": ["P8-C90"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "259b0cd passed 646 selected unit/integration and 114 withdrawn UI checks. Windows run 52185825852 passed the portable transfer step."
         }
       ]
     }

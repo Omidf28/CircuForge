@@ -1,5 +1,21 @@
 # CircuForge — portable handoff
 
+## P8-C91 Portable history and thermal settings
+
+Source 259b0cd. [Windows transfer step](https://github.com/Omidf28/CircuForge/actions/runs/52185825852)
+passed before installing ngspice. The laptop fixture loaded twice into distinct
+SQLite projects, preserving UTC labels and drawings. Re-export matched the
+original payload. Older snapshots remain readable. See [limits](../docs/PORTABLE.md).
+No new installer release or visual inspection claimed.
+
+Local selected suites passed 646 and 114 tests respectively. Withdrawn widgets
+applied 39.5 °C, 45 mW, 123 s cooling and convection 17 before saving again.
+
+```
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+```
+
 ## P8-C90 Portable circuit snapshots — 2026-12-28
 
 [Transfer guide and file limits](../docs/PORTABLE.md) in d845f1d.

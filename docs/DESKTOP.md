@@ -1,6 +1,9 @@
 # Simple local desktop
 
-## Transfer a circuit in 0.5.27
+## Transfer a circuit
+
+The portable-history build includes retained revisions and applied thermal
+settings. Use matching builds for [extended snapshots](PORTABLE.md).
 
 Choose **Edit → Save portable project…** to take the current circuit,
 board and recorded results to another computer. Open the file with

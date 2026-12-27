@@ -3106,6 +3106,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** d845f1d passed 644 selected unit/integration and 136 withdrawn UI tests. GitHub Windows opened and re-saved the laptop sample with all three results. See planning/HANDOFF.md.
 
+#### P8-C91 · Codex · Carry drawing history and thermal settings between computers
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Transfer retained revisions, ambient, limits, thermal timing and board parameters with the current snapshot.
+
+**Deliverable:** Extended CFORGE/1 source build and portable-history.cforge.
+
+**Acceptance:** Restore into independent projects and re-export matching data on a separate Windows runner without ngspice.
+
+**Depends on:** P8-C90
+
+**Evidence:** 259b0cd passed 646 selected unit/integration and 114 withdrawn UI checks. Windows run 52185825852 passed the portable transfer step.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
