@@ -1,5 +1,73 @@
 # CircuForge — portable handoff
 
+## P8-C76 Virtual multimeter and terminal power — 2026-12-27
+
+[Meter usage](../docs/SCHEMATIC.md#virtual-multimeter-in-0513) in
+84f5a71 covers pin and wire selection on a read-only snapshot. A single
+bounded ngspice 47 transient run captures node voltages and zero-volt
+sensor currents. A wire reading requires a unique path. A loop clears
+the current display while voltage and part power remain available.
+J1 represents the ideal source and common return. Watts are signed
+terminal power, including changes in stored energy. U has no model of
+internal supply losses.
+
+The first implementation trapezoidally averaged instantaneous power.
+The 16-cycle sawtooth and pulse divider tests failed with relative errors
+of 0.03614% and 0.03107%. Integrating the product of interpolated voltage
+and current on each interval fixed both without relaxing the 0.002%
+limit. Only the corrected rc17b build is accepted. The four input shapes
+passed. The full 20-symbol series ladder ran for 16 cycles with 41 pins.
+
+The local Meter-examples.zip contains eight complete captures. Readback
+checked the generated circuit text against the typed inputs, every
+instantaneous power column against the exported voltage and current,
+and mean power using a separate endpoint and slope formula. The largest
+absolute sum of simultaneous terminal powers was below 7 × 10⁻¹⁶ W.
+Across all eight, the largest relative difference in VOUT RMS against
+separate uninstrumented `measure_transient` runs was below 1.32 × 10⁻⁷.
+The comparison includes rounding in the scope's text table.
+
+| Circuit | Drive | Samples | Selected measurements |
+| --- | --- | ---: | --- |
+| 1 kΩ / 1 kΩ divider | 2.5 kHz sine, 2 V peak, +1 V | 2008 | R1 0.86601781 V RMS, 0.500000 mA DC, +0.74998684 mW |
+| Two-stage RC | Default sine | 2014 | R1 2.291202 V RMS, 2.291202 mA RMS, +5.249607 mW |
+| Diode clamp | Default sine | 2008 | D1 +0.868822 mW |
+| RL low-pass | Default sine | 2012 | R1 +12.450761 mW |
+| NPN follower | Default sine | 2008 | Q1 +1.137518 mW |
+| Op amp ×10 | Default sine | 2012 | U1 −124.959225 mW |
+| Half-wave rectifier | Default sine | 2008 | D1 +0.868822 mW |
+| NPN switch | Default pulse | 2058 | P1 −12.399869 mW, Q1 +0.336881 mW |
+
+All rows use four cycles. The default sine is 1 kHz, 5 V peak and
+zero offset. The default pulse is 1 kHz, 0–5 V and 50% duty.
+The RC capacitors' mean powers over 4 ms give 184.239 and 289.121 nJ.
+Final voltages independently imply 184.235 and 289.120 nJ via CV²/2.
+
+Automatic local acceptance passed 564 unit/integration tests and 84
+withdrawn widget tests without skips. There was no native visual review.
+Commands below use the build environment's Python, the existing
+CIRCUFORGE_NGSPICE setting and shortened local input paths.
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short
+python scripts/build_standalone.py --output rc17b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc17b/CircuForge-0.5.13-x64-preview-Setup.exe --version 0.5.13 --previous previous/CircuForge-0.5.12-x64-preview-Setup.exe --previous-version 0.5.12
+python planning/render_plan.py --output-dir rendered17
+```
+
+Fresh install, reinstall, upgrade and uninstall passed with the saved
+board preserved. The local unsigned preview SHA-256 was
+`e1a014fd2ac1018fa30c5eada11a83a253fb7968f241a000bce4742fa617ee90`.
+The source digest matched the freeze stamp. No installer was published.
+
+The [KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52069314896)
+and [Windows installer checks](https://github.com/Omidf28/CircuForge/actions/runs/52069314824)
+passed on 84f5a71. The CI installer checksum matched its own receipt.
+All reported measurements were identical locally and in CI. Only the
+installer digest and previous version (0.5.12 locally, 0.5.0 in CI)
+differed between the two receipts.
+
 ## P8-C75 Recording length, trigger, scales and phase — 2026-12-26
 
 [Scope controls](../docs/SCHEMATIC.md#scope-controls-and-phase-in-0512)

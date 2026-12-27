@@ -3389,6 +3389,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "0e2eac5 passed 532 unit/integration and 81 withdrawn widget tests. Eight-cycle sine phase measured −72.19988° with a 200.56 µs delay. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C76",
+          "owner": "Codex",
+          "title": "Probe schematic voltages, branch currents and terminal power",
+          "action": "Capture every pin in one typed transient run, move differential probes on a read-only drawing and resolve directed wire currents when unique.",
+          "deliverable": "Virtual multimeter with DC, RMS, AC RMS and extremes, signed mean watts per part and time series in the 0.5.13 Windows preview.",
+          "acceptance": "Verify power and polarity with all four generator shapes, test KCL and power balance across the component examples, reject ambiguous wire readings and check installation and upgrade.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C75"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "84f5a71 passed 564 unit/integration and 84 withdrawn widget checks. The four divider waveforms met 0.002% power tolerance. Seven built-in examples passed current and power balance with ngspice 47. See planning/HANDOFF.md."
         }
       ]
     }

@@ -6,6 +6,64 @@ connects each stage output to GND. Start with the included
 [drawing](../examples/passive-ladder.json) or inspect the corresponding
 [editable KiCad board](../examples/passive-ladder.kicad_pcb).
 
+## Virtual multimeter in 0.5.13
+
+1. Choose **Schematic… → Examples → Two-stage RC**. Leave **Sine**
+   at 1 kHz, 5 V peak, zero offset and four cycles. Click **Meter**.
+2. In the captured drawing, choose **V+** and click the left pin of R1.
+   Choose **V−** and click its right pin. You can also select connected
+   wires or use the lists to reach overlapping points. **Swap V ±**
+   reverses the polarity. Both contacts on the same net give zero volts.
+3. Choose **I** and click R1.1. The meter displays the signed time
+   average (DC), total RMS, AC RMS after subtracting the mean, minimum
+   and maximum. At R1 expect 2.2912 V RMS and 2.2912 mA RMS. Its mean
+   power is about 5.2496 mW. Selecting a power row highlights the symbol.
+4. Move any probe without another simulation. The drawing in the meter
+   is read-only. To measure edits or another waveform, return to the
+   editor and run **Meter** again. A schematic change during a run
+   suppresses the obsolete result window.
+
+### How to read the signs
+
+Pin current is positive into the component. **I** on a wire points from
+the first endpoint to the second. The application sums terminal currents
+on the far side using Kirchhoff's current law, including forks. If another
+ideal wire path joins those endpoints, the current split is indeterminate.
+The meter clears only the current column and lets you select a terminal.
+
+The table reports mean electrical power at the model terminals. Positive
+means net absorption and negative means delivery. J1 represents the input
+generator and shared return. J1.2 is unloaded, and J1.3 also carries
+the implicit ground returns of the supply and ideal amplifier. P1 is
+the 5 V source. A transistor includes collector, base and emitter power.
+The op amp omits internal rail losses. An ideal capacitor or inductor
+can end a recording with more or less stored energy, so its reading
+can be nonzero. These readings cannot predict case temperature.
+
+### Data and numerical method
+
+The generator settings determine the complete transient recording, including
+startup. AC bias has no effect. Ideal zero-volt sources in series with the
+terminals measure currents without adding resistance. The engine checks
+the native ngspice binary plot, channel names, finite samples, time grid
+and input waveform. The temporary plot and simulator logs share an 8 MiB
+limit per run. The batch process has a 10 second time limit.
+
+For every sample interval, voltage and current vary linearly between the
+measured endpoints. Their product is quadratic. The meter integrates that
+product exactly for the interpolated signals, sums over all pins of each
+part and divides by the full recording time. RMS uses the same time
+weighting. Accuracy still depends on the model and sampling resolution.
+
+**Open results folder** shows `schematic.json`, the generated
+`circuit.cir`, two logs, `probes.csv` and `measurement.json`. The CSV
+contains seconds, volts by net, amperes by pin and instantaneous watts
+by part. The JSON includes the pin map, generator settings, readings
+relative to ground, mean watts and their signed sum. To reproduce a
+differential reading, subtract the two voltage columns before computing
+the time-weighted RMS. The meter measures simulated voltage and current
+only. It does not inject an ohmmeter test signal.
+
 ## Scope controls and phase in 0.5.12
 
 Open **Schematic… → Examples → Two-stage RC**. Select **Sine** at

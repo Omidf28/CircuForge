@@ -12,8 +12,14 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-The 0.5.12 desktop adds [scope controls and phase](docs/SCHEMATIC.md#scope-controls-and-phase-in-0512).
-Try **Schematic… → Examples → Two-stage RC** at 1 kHz with eight cycles, then
+In the 0.5.13 desktop, open **Schematic… → Meter** to
+[probe voltage, current and power](docs/SCHEMATIC.md#virtual-multimeter-in-0513).
+On the default two-stage RC example, select **V+** at R1.1, **V−** at R1.2
+and **I** at R1.1. With the default sine, expect about 2.291 V RMS across
+R1 and 2.291 mA RMS through it. Move the probes without rerunning ngspice.
+
+To use the [scope controls and phase](docs/SCHEMATIC.md#scope-controls-and-phase-in-0512),
+start with **Schematic… → Examples → Two-stage RC** at 1 kHz with eight cycles, then
 choose **Transient**. Set the trigger source, level, edge and horizontal
 and vertical scales. The scope checks settling before reporting the
 fundamental phase difference.
