@@ -25,7 +25,7 @@ def interpreter():
 
 
 @pytest.fixture
-def desktop(tmp_path, monkeypatch, interpreter):
+def desktop(tmp_path, monkeypatch, interpreter, request):
     gc.collect()
     root = tk.Toplevel(interpreter)
     root.withdraw()
@@ -35,6 +35,9 @@ def desktop(tmp_path, monkeypatch, interpreter):
     def hidden(*args, **kwargs):
         window = original(*args, **kwargs)
         window.withdraw()
+        if not windows and hasattr(request, "param"):
+            window.geometry(request.param)
+            window.update_idletasks()
         windows.append(window)
         return window
 
@@ -781,6 +784,141 @@ def test_switch_views_without_windows_or_recomputing_copper(desktop, monkeypatch
     editor.focus_search(None)
     assert not editor.on_board and editor.tabs.select() == str(editor.panels["Draw"])
     assert len(windows) == count
+
+
+@pytest.mark.parametrize("desktop", ["1020x620"], indirect=True)
+def test_library_categories_search_and_icons(desktop):
+    app, editor, _ = desktop
+    app.root.update()
+    picker = editor.library
+    width = editor.canvas.winfo_width()
+    assert width >= 720
+    for index, expected in enumerate(("RCLDQUJP", "RCL", "DQU", "JP")):
+        picker.group.current(index)
+        picker.group.event_generate("<<ComboboxSelected>>")
+        app.root.update()
+        assert "".join(k for k, b in picker.buttons.items() if b.winfo_manager()) == expected
+        assert editor.canvas.winfo_width() == width
+    editor.query.set("coil")
+    assert picker.empty.winfo_manager()
+    editor.clear_search()
+    for query, key in (("coil", "L"), ("op-amp", "U"), ("آپ‌امپ", "U"), ("ترانزيستور", "Q"),
+                       ("100n", "C"), ("connector", "J"), ("power", "P")):
+        editor.query.set(query)
+        assert [k for k, b in picker.buttons.items() if b.winfo_manager()] == [key]
+    editor.clear_search()
+    first = {str(b.cget("image")) for b in picker.buttons.values()}
+    assert len(first) == 8
+    app.theme_button.invoke()
+    assert first.isdisjoint(str(b.cget("image")) for b in picker.buttons.values())
+
+
+@pytest.mark.parametrize("desktop", ["1020x620", "1260x900"], indirect=True)
+def test_library_pointer_gestures_and_history(desktop):
+    from types import SimpleNamespace
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, _ = desktop
+    editor.replace(Schematic())
+    app.root.update()
+    picker, canvas = editor.library, editor.canvas
+    button = picker.buttons["R"]
+    start = SimpleNamespace(x_root=button.winfo_rootx()+3, y_root=button.winfo_rooty()+3, x=3, y=3)
+    w, h = editor.scale()
+    target = SimpleNamespace(x_root=canvas.winfo_rootx()+2*w+5, y_root=canvas.winfo_rooty()+h+5)
+    outside = SimpleNamespace(x_root=canvas.winfo_rootx()-1, y_root=target.y_root)
+    picker.begin("R", start)
+    picker.finish(start)
+    assert editor.tool == "R" and not editor.sheet.parts
+    editor.cancel()
+    picker.begin("R", start)
+    picker.move(target)
+    assert canvas.find_withtag("drop")
+    editor.cancel()
+    picker.finish(target)
+    assert not canvas.find_withtag("drop") and not editor.sheet.parts
+    picker.begin("R", start)
+    picker.finish(outside)
+    assert not editor.undo
+    picker.begin("R", start)
+    picker.finish(target)
+    assert editor.selected == "R1" and editor.current_part.cell == (2, 1)
+    assert editor.entry.get() == "1k" and "0/2 wired" in editor.detail.cget("text")
+    picker.begin("C", start)
+    picker.move(target)
+    assert canvas.itemcget(canvas.find_withtag("drop")[-1], "text") == "Occupied"
+    picker.finish(target)
+    assert len(editor.undo) == 1 and editor.selected == "R1"
+    editor.history(editor.undo, editor.redo)
+    assert not editor.sheet.parts
+    editor.history(editor.redo, editor.undo)
+    assert editor.sheet.parts[0].cell == (2, 1)
+
+
+@pytest.mark.parametrize("desktop", ["1020x620"], indirect=True)
+def test_new_library_ladder_simulation(desktop, tmp_path):
+    from types import SimpleNamespace
+    from circuforge.domain.schematic import Schematic, two_stage
+
+    app, editor, _ = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.replace(Schematic())
+    app.root.update()
+    reference = two_stage()
+    picker, canvas = editor.library, editor.canvas
+    for part in reference.parts:
+        key = part.ref[0]
+        editor.query.set(key)
+        app.root.update()
+        button = picker.buttons[key]
+        start = SimpleNamespace(x_root=button.winfo_rootx()+3, y_root=button.winfo_rooty()+3)
+        w, h = editor.scale()
+        end = SimpleNamespace(x_root=canvas.winfo_rootx()+part.col*w+w//2,
+                              y_root=canvas.winfo_rooty()+part.row*h+h//2)
+        picker.begin(key, start)
+        picker.move(end)
+        picker.finish(end)
+        assert editor.current_part == part
+    for wire in reference.wires:
+        for pin in wire:
+            x, y, u, v = canvas.coords("pin:"+pin)
+            editor.press(SimpleNamespace(x=int((x+u)/2), y=int((y+v)/2)))
+    assert editor.sheet == reference
+    editor.simulate_button.invoke()
+    wait_for_run(app)
+    assert "AC verified" in editor.notice.get()
+    report, = tmp_path.glob("*/measurement.json")
+    assert json.loads(report.read_text())["crossings_hz"] == pytest.approx([595.6201], rel=1e-5)
+
+
+def test_properties_and_pending_library_edits(desktop):
+    app, editor, _ = desktop
+    editor.select("R1")
+    assert "2/2 wired" in editor.detail.cget("text")
+    assert "4.7k" in editor.entry.cget("values")
+    original = editor.sheet
+    editor.value.set("-10")
+    assert editor.apply.instate(["disabled"]) and "Positive" in editor.detail.cget("text")
+    editor.components["D"].invoke()
+    editor.place_part("C", (4, 3))
+    assert editor.value.get() == "-10" and editor.sheet is original
+    editor.value.set("4.7k")
+    editor.apply.invoke()
+    assert editor.current_part.value == "4.7k"
+    editor.select("J1")
+    assert "VIN / VOUT / GND" in editor.detail.cget("text")
+    assert editor.entry.instate(["disabled"]) and editor.apply.instate(["disabled"])
+    assert "already exists" in editor.placement_error("J", (99, 99))
+    editor.select(None)
+    cell = next((x, y) for x in range(5) for y in range(4)
+                if (x, y) not in {p.cell for p in editor.sheet.parts})
+    editor.place_part("Q", cell)
+    assert "C / B / E" in editor.detail.cget("text")
+    assert "Sim only" in editor.detail.cget("text")
+    assert editor.board_button.instate(["disabled"])
 
 
 def test_session_theme_preserves_edit_and_copper(desktop):

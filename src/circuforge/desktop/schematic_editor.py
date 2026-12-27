@@ -6,11 +6,12 @@ from tkinter import filedialog, messagebox, ttk
 from pydantic import ValidationError
 
 from circuforge.desktop.generator import GeneratorBar
-from circuforge.desktop.guide import PartPicker, TIPS
+from circuforge.desktop.guide import PARTS, TIPS
+from circuforge.desktop.part_library import PRESETS, UNITS, PartPicker, pin_summary
 from circuforge.desktop.schematic_board import SheetBoard, draw_board
 from circuforge.desktop.schematic_canvas import GREEN, H, INK, W, cell_size, draw_schematic
-from circuforge.desktop.studio_theme import icon_button
-from circuforge.domain.schematic import COLS, ROWS, Schematic, two_stage
+from circuforge.desktop.studio_theme import LIGHT, icon_button
+from circuforge.domain.schematic import COLS, DEFAULTS, ROWS, Schematic, two_stage
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.synthesis.kicad_board import export_schematic_board
@@ -89,18 +90,24 @@ class SchematicEditor(ttk.Frame):
         self.find = ttk.Entry(search, textvariable=self.query, width=11)
         self.find.bind("<Return>", self.pick_match)
         self.find.pack(side="left", fill="x", expand=True, padx=4)
-        ttk.Button(search, text="×", width=2, command=lambda: self.query.set("")).pack(side="right")
-        self.library = PartPicker(side, self.arm)
+        ttk.Button(search, text="×", width=2, command=self.clear_search).pack(side="right")
+        self.library = PartPicker(side, self.arm, self.preview_drop,
+                                  lambda kind, event: self.place_part(kind, self.drop_cell(event)))
         self.library.pack(fill="x")
         self.components = self.library.buttons
         self.query.trace_add("write", lambda *_: self.library.filter(self.query.get()))
         self.value_title = ttk.Label(side, text="Select a part to edit", foreground=GREEN)
         self.value_title.pack(anchor="w", pady=(7, 2))
-        self.entry = ttk.Entry(side, textvariable=self.value, width=18)
-        self.entry.pack(fill="x")
+        row = ttk.Frame(side)
+        row.pack(fill="x")
+        self.entry = ttk.Combobox(row, textvariable=self.value, width=10)
+        self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", lambda _: self.apply_value())
-        self.apply = ttk.Button(side, text="Apply value", command=self.apply_value)
-        self.apply.pack(fill="x", pady=2)
+        self.apply = ttk.Button(row, text="Apply", width=6, command=self.apply_value)
+        self.apply.pack(side="right", padx=(4, 0))
+        self.detail = ttk.Label(side, foreground="#40576c", wraplength=234)
+        self.detail.pack(anchor="w", pady=2)
+        self.value.trace_add("write", self.update_properties)
         test = self.panels.get("Test")
         if test is None:
             test = ttk.Frame(self)
@@ -141,7 +148,7 @@ class SchematicEditor(ttk.Frame):
             ttk.Button(pcb, text="Go to measurements", command=lambda: self.show_mode("Test")).pack(
                 side="bottom", fill="x")
         ttk.Label(side, text="Connections", foreground=GREEN).pack(anchor="w", pady=(5, 2))
-        self.listing = tk.Listbox(side, width=21, height=3, exportselection=False,
+        self.listing = tk.Listbox(side, width=21, height=2, exportselection=False,
                                   activestyle="none", selectbackground=GREEN, relief="flat")
         self.listing.pack(fill="both", expand=True)
         self.listing.bind("<<ListboxSelect>>", self.pick_wire)
@@ -166,11 +173,13 @@ class SchematicEditor(ttk.Frame):
     def apply_theme(self):
         if self.theme:
             self.theme.apply(self)
+            self.library.reserve_width()
             if self.board:
                 self.board.paint_hint()
             self.draw()
 
     def toggle_tools(self, _event=None):
+        self.library.cancel()
         if self.on_board:
             self.board.toggle_tools()
         else:
@@ -210,6 +219,7 @@ class SchematicEditor(ttk.Frame):
         self.update_tip()
 
     def tab_changed(self, _event):
+        self.library.cancel()
         if self.pending or self.tool:
             self.cancel()
         self.update_tip()
@@ -219,6 +229,10 @@ class SchematicEditor(ttk.Frame):
         self.find.focus_set()
         self.find.selection_range(0, "end")
         return "break"
+
+    def clear_search(self):
+        self.library.group.current(0)
+        self.query.set("")
 
     def pick_match(self, _event):
         matches = [key for key, button in self.components.items() if button.winfo_manager()]
@@ -240,6 +254,7 @@ class SchematicEditor(ttk.Frame):
                            justify="right" if fa else "left")
 
     def refresh(self, selected=None):
+        self.library.cancel()
         self.listing.delete(0, "end")
         for a, b in self.sheet.wires:
             self.listing.insert("end", f"  {a}  —  {b}")
@@ -291,13 +306,14 @@ class SchematicEditor(ttk.Frame):
     def select(self, item):
         self.selected = item
         self.pending = self.tool = self.drag = None
-        part = next((p for p in self.sheet.parts if p.ref == item), None)
-        unit = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)"}
-        self.value_title.configure(text=f"{part.ref}   {unit.get(part.ref[0], 'Fixed model')}"
+        part = self.current_part
+        kind = part.ref[0] if part else ""
+        self.entry.configure(values=PRESETS.get(kind, ()))
+        self.value_title.configure(text=f"{part.ref}   {UNITS.get(kind, PARTS[kind][0])}"
                                    if part else "Select a part to edit")
-        self.value.set(part.value if part else "")
         for control in (self.entry, self.apply):
             control.configure(state="normal" if part and part.ref[0] in "RCL" else "disabled")
+        self.value.set(part.value if part else "")
         self.listing.selection_clear(0, "end")
         if isinstance(item, tuple):
             index = self.sheet.wires.index(item)
@@ -310,16 +326,92 @@ class SchematicEditor(ttk.Frame):
             self.select(self.sheet.wires[indices[0]])
 
     def cancel(self):
+        if self.library.gesture:
+            self.library.cancel()
+            return
         if self.on_board:
             self.board.refresh()
         else:
             self.refresh()
 
+    @property
+    def current_part(self):
+        return next((p for p in self.sheet.parts if p.ref == self.selected), None)
+
+    def has_pending_value(self):
+        part = self.current_part
+        return part is not None and self.value.get().strip() != part.value
+
     def arm(self, kind):
+        if self.has_pending_value():
+            self.notice.set("Apply the edited value first")
+            return
         self.select(None)
         self.tool = kind
         self.draw()
         self.notice.set("Click an empty cell to place the component. Esc cancels.")
+
+    def drop_cell(self, event):
+        x = event.x_root - self.canvas.winfo_rootx()
+        y = event.y_root - self.canvas.winfo_rooty()
+        w, h = self.scale()
+        if (0 <= x < min(self.canvas.winfo_width(), COLS*w)
+                and 0 <= y < min(self.canvas.winfo_height(), ROWS*h)):
+            return x // w, y // h
+
+    def placement_error(self, kind, cell):
+        if self.has_pending_value():
+            return "Apply the edited value first"
+        if any(p.cell == cell for p in self.sheet.parts):
+            return "Occupied"
+        if kind in "JP" and any(p.ref == kind+"1" for p in self.sheet.parts):
+            return f"{kind}1 already exists"
+        if sum(p.ref[0] == kind for p in self.sheet.parts) >= 19:
+            return f"Limit of 19 {kind} parts"
+        return ""
+
+    def preview_drop(self, kind, event):
+        self.canvas.delete("drop")
+        if kind is None or (cell := self.drop_cell(event)) is None:
+            return
+        w, h = self.scale()
+        x, y = cell[0]*w, cell[1]*h
+        error = self.placement_error(kind, cell)
+        palette = self.theme.colors if self.theme else LIGHT
+        color = palette.warning if error else palette.accent
+        self.canvas.create_rectangle(x+3, y+3, x+w-3, y+h-3, outline=color,
+                                     width=2, dash=(5, 3), tags="drop")
+        label = self.canvas.create_text(x+w//2, y+h//2, fill=color, width=w-16, justify="center",
+                                        text=error or f"{PARTS[kind][0]}\n{DEFAULTS[kind]}", tags="drop")
+        left, top, right, bottom = self.canvas.bbox(label)
+        backdrop = self.canvas.create_rectangle(left-4, top-3, right+4, bottom+3,
+                                                fill=palette.panel, outline=color, tags="drop")
+        self.canvas.tag_lower(backdrop, label)
+
+    def place_part(self, kind, cell):
+        if cell is None:
+            return
+        if error := self.placement_error(kind, cell):
+            self.notice.set(error)
+            return
+        self.canvas.focus_set()
+        self.change(self.sheet.add, kind, cell)
+
+    def update_properties(self, *_):
+        part = self.current_part
+        if not part:
+            self.detail.configure(text="Drag to place or click a part")
+            return
+        text = pin_summary(self.sheet, part)
+        if part.ref[0] in PRESETS:
+            try:
+                self.sheet.edit(part.ref, value=self.value.get().strip())
+            except ValueError:
+                text = "Positive value, e.g. " + DEFAULTS[part.ref[0]]
+                self.apply.state(["disabled"])
+            else:
+                self.apply.state(["!disabled"])
+        self.detail.configure(text=text)
 
     def change(self, operation, *args, select=None, **kwargs):
         try:
@@ -333,6 +425,8 @@ class SchematicEditor(ttk.Frame):
             self.draw()
             return
         if updated != self.sheet:
+            if len(updated.parts) > len(self.sheet.parts):
+                select = updated.parts[-1].ref
             self.undo.append(self.sheet)
             del self.undo[:-100]
             self.redo.clear()
@@ -366,7 +460,7 @@ class SchematicEditor(ttk.Frame):
     def press(self, event):
         self.canvas.focus_set()
         if self.tool:
-            self.change(self.sheet.add, self.tool, self.cell(event))
+            self.place_part(self.tool, self.cell(event))
             return
         hits = self.canvas.find_overlapping(event.x-3, event.y-3, event.x+3, event.y+3)
         for hit in reversed(hits):
@@ -415,8 +509,7 @@ class SchematicEditor(ttk.Frame):
     def simulate(self, drive=None, *, meter=False):
         if self.on_run is None:
             return
-        selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
-        if selected and self.value.get().strip() != selected.value:
+        if self.has_pending_value():
             self.notice.set("Apply the edited value before running the sweep.")
             return
         self.run_drive = drive
@@ -473,6 +566,7 @@ class SchematicEditor(ttk.Frame):
             self.board = None
 
     def preview(self, page=None):
+        self.library.cancel()
         if self.on_board:
             if page is not None:
                 self.board.tabs.select(page)
@@ -485,7 +579,7 @@ class SchematicEditor(ttk.Frame):
         except ValueError as exc:
             self.notice.set(str(exc))
             return
-        selected = next((p for p in self.sheet.parts if p.ref == self.selected), None)
+        selected = self.current_part
         if selected and self.value.get().strip() != selected.value:
             self.show_mode("Draw")
             self.notice.set("Apply the edited value before opening the board.")
@@ -516,7 +610,7 @@ class SchematicEditor(ttk.Frame):
     def replace(self, sheet):
         if self.confirm_leave():
             self.close_board()
-            self.query.set("")
+            self.clear_search()
             self.sheet = self.saved = sheet
             self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
             self.routed_sheet = None
