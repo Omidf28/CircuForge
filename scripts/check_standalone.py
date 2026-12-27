@@ -154,6 +154,12 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                         or any(not math.isclose(meter["power_w"][ref], expected, rel_tol=2e-5)
                                for ref, expected in (("R1", .00075), ("R2", .00075), ("J1", -.0015)))):
                     raise ValueError("Unexpected divider voltage, current or power")
+                stress = meter["stress"]
+                if (not math.isclose(stress["ohms"], 20, rel_tol=1e-14)
+                        or not math.isclose(stress["loss_w"], .3125, rel_tol=3e-5)
+                        or not math.isclose(stress["temp_c"], 112.5, abs_tol=.002)
+                        or stress["alerts"] != {ref: ["Power limit", "Hot"] for ref in ("R1", "R2")}):
+                    raise ValueError("Incorrect resistance, thermal projection or overload warnings")
                 if (controls["stable_cycle"] != 3
                         or not math.isclose(controls["phase_deg"], -72.19939, abs_tol=.005)
                         or not math.isclose(controls["trigger_s"], .00625, abs_tol=1e-8)):

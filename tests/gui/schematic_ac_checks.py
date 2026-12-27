@@ -368,3 +368,86 @@ def test_parallel_wire_clears_current_only_and_recovers(desktop):
     view.select("I")
     assert "no unique current" not in view.status.get()
     assert view.values["A", "rms"].get().endswith("mA")
+
+
+def test_ohms_and_series_loss_settings_remain_bound_to_capture(desktop, tmp_path):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.meter.invoke()
+    wait_for_run(app)
+    meter, = windows[-1].winfo_children()
+    assert "open circuit" in meter.ohms.get()
+    meter.pickers["V−"].current(meter.locations["V−"].index("J1.1"))
+    meter.select("V−")
+    assert meter.ohms.get() == "2 kΩ"
+    meter.swap()
+    assert meter.ohms.get() == "2 kΩ"
+    meter.pickers["V−"].current(meter.locations["V−"].index("R1.1"))
+    meter.select("V−")
+    assert meter.ohms.get() == "0 Ω"
+    assert meter.table.set("C1", "temp") == "—"
+    meter.table.selection_set("C1")
+    meter.thermal_button.invoke()
+    app.root.update_idletasks()
+    t = meter.thermal
+    assert t.title.get() == "C1" and t.entries["series"].instate(["!disabled"])
+    t.settings["series"].set("0.5")
+    t.settings["ambient"].set("45")
+    t.apply.invoke()
+    assert meter.report.parts["C1"].temperature_c > 45
+    assert meter.table.set("C1", "temp") == t.table.set("C1", "temp")
+    assert meter.report.parts["C2"].temperature_c is None
+    t.save()
+    t.save()
+    files = list(tmp_path.glob("*/thermal-*.json"))
+    assert len(files) == 2
+    saved = json.loads(files[0].read_text(encoding="utf-8"))
+    assert saved["edited_parts"] == ["C1"]
+    assert saved["parts"]["C1"]["limits"]["series_ohm"] == .5
+    assert saved["ambient_c"] == 45
+    assert json.loads((meter.output / "measurement.json").read_text())["thermal"]["ambient_c"] == 25
+    t.reset()
+    assert meter.report.parts["C1"].temperature_c is None
+    assert meter.report.ambient_c == 45 and not meter.overrides
+
+
+def test_meter_thermal_overload_edit_and_invalid_input(desktop):
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    divider = editor.sheet.remove("C1").remove("C2").remove(("J1.2", "R2.2"))
+    divider = divider.connect("J1.2", "R2.1").connect("J1.3", "R2.2")
+    editor.replace(divider.edit("R1", value="10").edit("R2", value="10"))
+    editor.meter.invoke()
+    wait_for_run(app)
+    view, = windows[-1].winfo_children()
+    assert "2 at/over" in view.alert.get() and "limit" in view.table.item("R1", "tags")
+    view.thermal_button.invoke()
+    app.root.update_idletasks()
+    t = view.thermal
+    assert t.title.get() == "R1" and t.entries["series"].instate(["disabled"])
+    original = view.report
+    for invalid in ("nan", "-1", "inf", "", "bad"):
+        t.settings["rated"].set(invalid)
+        t.apply.invoke()
+        assert "No change" in t.message.get() and view.report is original
+    t.settings["rated"].set("500")
+    t.settings["ambient"].set("50")
+    t.apply.invoke()
+    assert t.table.set("R1", "status") == "Hot"
+    assert t.table.set("R2", "status") == "Power limit + Hot"
+    t.settings["max"].set("125")
+    t.apply.invoke()
+    assert view.table.set("R1", "status") == "Below limits"
+    assert "1 at/over" in view.alert.get()
+    t.choose("J1")
+    assert t.entries["rated"].instate(["disabled"])
+    t.winfo_toplevel().destroy()
+    view.thermal_button.invoke()
+    assert view.report.parts["R1"].limits.rated_w == .5
+    assert view.thermal.table.set("R2", "status") == "Power limit + Hot"

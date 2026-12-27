@@ -1,5 +1,6 @@
 """Non-loading voltage and current probes for the bounded schematic generator."""
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
+from functools import cached_property
 import json
 from pathlib import Path
 import tempfile
@@ -10,6 +11,8 @@ from circuforge.domain.generator import Generator, validated_generator
 from circuforge.domain.schematic import Schematic
 from circuforge.simulation.ngspice import SimulationError, _execute, preflight
 from circuforge.simulation.probe_trace import read_trace
+from circuforge.simulation.resistance import Resistance, resistance_table
+from circuforge.simulation.thermal import thermal_report
 from circuforge.simulation.transient import _source, channel_metrics
 from circuforge.synthesis.schematic_ac import branches, component_lines
 
@@ -68,6 +71,14 @@ class MeterCapture:
     amps: dict[str, np.ndarray]
     watts: dict[str, np.ndarray]
 
+    @cached_property
+    def dc_pairs(self) -> dict[tuple[str, str], Resistance]:
+        return resistance_table(self.sheet)
+
+    def resistance(self, positive: str, negative: str = "J1.3") -> Resistance:
+        a, b = sorted((self.nets[positive], self.nets[negative]))
+        return self.dc_pairs[a, b]
+
     def voltage(self, positive: str, negative: str = "J1.3") -> np.ndarray:
         return self.volts[self.nets[positive]] - self.volts[self.nets[negative]]
 
@@ -118,6 +129,11 @@ class MeterCapture:
             "pins": self.nets, "net_v": {n: self.readings(v) for n, v in self.volts.items()},
             "pin_a": {pin: self.readings(i) for pin, i in self.amps.items()},
             "mean_w": power, "sum_w": sum(power.values()),
+            "resistance": {
+                "mode": "DC network with external sources unplugged, open C and shorted L",
+                "pairs": [{"nets": [a, b], **asdict(result)}
+                          for (a, b), result in self.dc_pairs.items()]},
+            "thermal": thermal_report(self).summary(),
             "integration": "Full capture. Linear voltage and current between samples.",
             "convention": "Current into pin. Positive terminal power absorbed. J1 represents VIN "
                           "and the common ground return. U excludes internal supply losses.",

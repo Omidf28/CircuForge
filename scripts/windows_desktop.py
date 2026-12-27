@@ -31,6 +31,7 @@ def smoke_test(archive: Path) -> dict:
     from circuforge.domain.schematic_examples import half_wave, npn_switch
     from circuforge.simulation.transient import measure_transient
     from circuforge.simulation.meter import measure_meter
+    from circuforge.simulation.thermal import thermal_report
     from circuforge.domain.generator import Generator
     from circuforge.desktop.scope import scope_figure
     from circuforge.desktop.spectrum import spectrum_figure
@@ -54,6 +55,13 @@ def smoke_test(archive: Path) -> dict:
         meter_check = {"drop_rms_v": meter.readings(meter.voltage("R1.1", "R1.2"))["rms"],
                        "current_dc_a": meter.readings(meter.current(("J1.1", "R1.1")))["dc"],
                        "power_w": meter.power}
+        hot = divider.edit("R1", value="10").edit("R2", value="10")
+        loaded = measure_meter(hot, Path(directory) / "hot", drive="Sine")
+        thermal = thermal_report(loaded, ambient_c=50.)
+        meter_check["stress"] = {
+            "ohms": loaded.resistance("J1.1", "J1.3").ohms,
+            "loss_w": thermal.parts["R1"].loss_w, "temp_c": thermal.parts["R1"].temperature_c,
+            "alerts": {ref: row.warnings for ref, row in thermal.parts.items() if row.warnings}}
         readings = {}
         for drive in (Generator(frequency_hz=2500, amplitude_v=2, offset_v=1),
                       Generator(waveform="Pulse", frequency_hz=400, amplitude_v=2.5,

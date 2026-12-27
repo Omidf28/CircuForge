@@ -3,8 +3,10 @@ import tkinter as tk
 from tkinter import ttk
 
 from circuforge.desktop.schematic_canvas import GREEN, INK, H, W, draw_schematic
+from circuforge.desktop.thermal import ThermalView, status, style_rows, tags
 from circuforge.domain.schematic import COLS, ROWS
 from circuforge.simulation.meter import MeterCapture
+from circuforge.simulation.thermal import thermal_report
 
 COLORS = {"V+": "#c24023", "V−": "#3054b5", "I": "#8a319d"}
 
@@ -12,7 +14,7 @@ COLORS = {"V+": "#c24023", "V−": "#3054b5", "I": "#8a319d"}
 def quantity(value, unit):
     if value == 0:
         return f"0 {unit}"
-    for scale, prefix in ((1e6, "M"), (1e3, "k"), (1, ""), (.001, "m"),
+    for scale, prefix in ((1e12, "T"), (1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (.001, "m"),
                           (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")):
         if abs(value) >= scale:
             return f"{value/scale:.5g} {prefix}{unit}"
@@ -25,6 +27,10 @@ class MeterView(ttk.Frame):
     def __init__(self, window, capture: MeterCapture, output, open_path):
         super().__init__(window, padding=10)
         self.capture = capture
+        self.output = output
+        self.overrides = {}
+        self.report = thermal_report(capture)
+        self.thermal = None
         self.pack(fill="both", expand=True)
         window.title("CircuForge   /   Virtual multimeter")
         window.minsize(880, 555)
@@ -83,7 +89,7 @@ class MeterView(ttk.Frame):
         side = ttk.Frame(self, padding=(12, 0, 0, 0))
         side.grid(row=2, column=1, sticky="nsew")
         side.columnconfigure((1, 2), weight=1)
-        side.rowconfigure(7, weight=1)
+        side.rowconfigure(8, weight=1)
         for col, label in enumerate(("READING", "V+ − V−", "CURRENT")):
             ttk.Label(side, text=label, foreground=GREEN).grid(row=0, column=col, sticky="e" if col else "w")
         self.values = {}
@@ -95,28 +101,75 @@ class MeterView(ttk.Frame):
                 self.values[unit, key] = value
                 tk.Label(side, textvariable=value, width=14, anchor="e", font=("Consolas", 10),
                          fg="white", bg=INK, padx=5, pady=4).grid(row=row, column=col, sticky="ew")
-        ttk.Label(side, text="MEAN TERMINAL POWER", foreground=GREEN).grid(
-            row=6, column=0, columnspan=3, pady=(13, 5), sticky="w")
-        table = self.table = ttk.Treeview(side, columns=("part", "power"), show="headings", height=6)
+        self.ohms = tk.StringVar(self)
+        ttk.Label(side, text="DC Ω   /   V+ to V− with sources unplugged", foreground=GREEN).grid(
+            row=6, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        tk.Label(side, textvariable=self.ohms, font=("Consolas", 11, "bold"), bg=INK,
+                 fg="white", anchor="e", padx=6, pady=4).grid(
+            row=7, column=0, columnspan=3, sticky="ew", pady=(0, 8))
+        table = self.table = ttk.Treeview(side, columns=("part", "power", "temp", "status"),
+                                         show="headings", height=6, selectmode="browse")
         table.heading("part", text="Part")
-        table.heading("power", text="Net absorbed")
-        table.column("part", width=115)
-        table.column("power", width=130, anchor="e")
-        table.grid(row=7, column=0, columnspan=3, sticky="nsew")
+        table.heading("power", text="Mean power")
+        table.heading("temp", text="Est. °C")
+        table.heading("status", text="Status")
+        table.column("part", width=64)
+        table.column("power", width=96, anchor="e")
+        table.column("temp", width=66, anchor="e")
+        table.column("status", width=130)
+        table.grid(row=8, column=0, columnspan=3, sticky="nsew")
         scroll = ttk.Scrollbar(side, command=table.yview)
-        scroll.grid(row=7, column=3, sticky="ns")
+        scroll.grid(row=8, column=3, sticky="ns")
         table.configure(yscrollcommand=scroll.set)
-        table.tag_configure("delivers", foreground="#3054b5")
-        for ref, watts in capture.power.items():
-            name = "J1  /  VIN" if ref == "J1" else ref
-            table.insert("", "end", iid=ref, values=(name, quantity(watts, "W")),
-                         tags=("delivers",) if watts < 0 else ())
+        style_rows(table)
         table.bind("<<TreeviewSelect>>", self.highlight)
-        ttk.Label(side, text="− delivers energy     + absorbs energy\nModel terminals only, including stored energy.",
-                  foreground=INK).grid(row=8, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        table.bind("<Double-Button-1>", lambda _: self.open_thermal())
+        self.alert = tk.StringVar(self)
+        self.banner = tk.Label(side, textvariable=self.alert, anchor="w", padx=5, pady=4)
+        self.banner.grid(row=9, column=0, columnspan=3, sticky="ew")
+        self.assumptions = tk.StringVar(self)
+        ttk.Label(side, textvariable=self.assumptions, foreground=INK).grid(
+            row=10, column=0, columnspan=3, sticky="w", pady=4)
+        self.thermal_button = ttk.Button(side, text="Temperature and power limits…", command=self.open_thermal)
+        self.thermal_button.grid(row=11, column=0, columnspan=3, sticky="ew")
+        self.refresh_power()
         tk.Label(self, textvariable=self.status, bg=INK, fg="white", anchor="w", padx=8, pady=7).grid(
             row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
         self.redraw()
+
+    def refresh_power(self):
+        alerts, flagged = [], []
+        for ref, watts in self.capture.power.items():
+            name = "J1 / VIN" if ref == "J1" else ref
+            row = self.report.parts[ref]
+            temp = "—" if row.temperature_c is None else f"{row.temperature_c:.2f}"
+            values = (name, quantity(watts, "W"), temp, status(row))
+            if self.table.exists(ref):
+                self.table.item(ref, values=values, tags=tags(row))
+            else:
+                self.table.insert("", "end", iid=ref, values=values, tags=tags(row))
+            if row.warnings:
+                (alerts if tags(row) == ("limit",) else flagged).append(ref)
+        if alerts or flagged:
+            message = f"{len(alerts)} at/over limit    ·    {len(flagged)} near limit"
+            self.banner.configure(bg="#a92419" if alerts else "#86430d", fg="white")
+            self.table.see((alerts or flagged)[0])
+        else:
+            count = sum(r.loss_w is not None for r in self.report.parts.values())
+            message = f"{count} of {len(self.report.parts)} parts estimated   ·   No alerts on estimates"
+            self.banner.configure(bg="#e5edf2", fg=INK)
+        self.alert.set(message)
+        self.assumptions.set(f"Ambient {self.report.ambient_c:g} °C   ·   Example limits unless edited\n"
+                             "− delivers   + absorbs   ·   Power includes storage")
+
+    def open_thermal(self):
+        selected = next(iter(self.table.selection()), None)
+        if self.thermal is None or not self.thermal.winfo_exists():
+            self.thermal = ThermalView(tk.Toplevel(self.winfo_toplevel()), self, selected)
+        else:
+            if selected:
+                self.thermal.choose(selected)
+            self.thermal.winfo_toplevel().lift()
 
     def location(self, key):
         return self.locations[key][self.pickers[key].current()]
@@ -176,6 +229,13 @@ class MeterView(ttk.Frame):
 
     def redraw(self):
         self.draw()
+        dc = self.capture.resistance(self.location("V+"), self.location("V−"))
+        if dc.status == "nonlinear":
+            self.ohms.set("Unavailable · active network")
+        elif dc.status == "open":
+            self.ohms.set("OL · open circuit")
+        else:
+            self.ohms.set(quantity(dc.ohms, "Ω"))
         v = self.capture.voltage(self.location("V+"), self.location("V−"))
         readings = {"V": self.capture.readings(v), "A": {}}
         try:

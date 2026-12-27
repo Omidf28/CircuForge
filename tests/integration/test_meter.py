@@ -130,3 +130,100 @@ def test_full_sheet_series_ladder_at_max_capture_length(tmp_path, spice):
     for index in range(1, 20):
         np.testing.assert_allclose(m.current(f"R{index}.1"), m.voltage("J1.1") / 19000, atol=1e-12)
         assert m.power[f"R{index}"] == pytest.approx(12.5 / (19**2 * 1000), rel=3e-5)
+
+
+def bridge():
+    s = divider().add("R", (1, 2)).add("R", (2, 2)).add("R", (3, 2))
+    s = s.edit("R3", value="2k").edit("R4", value="4k").edit("R5", value="3k")
+    return (s.connect("R3.1", "J1.1").connect("R3.2", "R4.1").connect("R4.2", "J1.3")
+            .connect("R5.1", "J1.2").connect("R5.2", "R3.2"))
+
+
+@pytest.mark.parametrize("kind", ["series", "parallel", "bridge", "inductor"])
+def test_disconnected_ohmmeter_against_independent_dc_current_sweep(tmp_path, spice, kind):
+    """Independent fixed test fixtures. Sweep ±1 mA between the actual test points."""
+    from circuforge.domain.schematic_examples import rl_lowpass
+
+    fixtures = {
+        "series": (two_stage(), "J1.2", ["R1 a b 1k", "R2 b 0 1k"]),
+        "parallel": (divider().add("R", (1, 3)).connect("R3.1", "J1.1").connect("R3.2", "J1.3"),
+                     "J1.3", ["R1 a b 1k", "R2 b 0 1k", "R3 a 0 1k"]),
+        "bridge": (bridge(), "J1.3", ["R1 a b 1k", "R2 b 0 1k", "R3 a c 2k", "R4 c 0 4k", "R5 b c 3k"]),
+        "inductor": (rl_lowpass(), "J1.3", ["L1 a b 10m", "R1 b 0 1k"]),
+    }
+    sheet, negative, components = fixtures[kind]
+    recording = measure_meter(sheet, tmp_path / "meter", spice, drive="Sine")
+    result = recording.resistance("J1.1", negative)
+    assert result == recording.resistance(negative, "J1.1")
+    assert result.status == "measured"
+    circuit = ["Ohmmeter reference", "Itest 0 a 0", *components, ".dc Itest -1m 1m 2m",
+               ".print dc v(a)", ".end", ""]
+    (tmp_path / "test.cir").write_text("\n".join(circuit), encoding="ascii")
+    stdout, _, _, _ = ngspice._execute(spice, ["-n", "-b", "test.cir"], str(tmp_path), 10.)
+    rows = [line.split() for line in stdout.splitlines() if line.split()[:1] in (["0"], ["1"])]
+    assert len(rows) == 2
+    for row, expected in zip(rows, (-.001, .001)):
+        assert float(row[1]) == pytest.approx(expected)
+        assert float(row[2]) / expected == pytest.approx(result.ohms, rel=2e-6)
+    raw = json.loads((tmp_path / "meter/measurement.json").read_text())
+    pair = sorted(["VIN", recording.nets[negative]])
+    saved, = [entry for entry in raw["resistance"]["pairs"] if entry["nets"] == pair]
+    assert saved["ohms"] == result.ohms
+
+
+def test_thermal_stress_and_ambient_without_another_run(tmp_path, spice):
+    from circuforge.simulation.thermal import Limits, thermal_report
+
+    sheet = divider().edit("R1", value="10").edit("R2", value="10")
+    m = measure_meter(sheet, tmp_path / "stress", spice, drive="Sine")
+    assert m.resistance("J1.1", "J1.3").ohms == pytest.approx(20, rel=1e-14, abs=0.)
+    default = json.loads((tmp_path / "stress/measurement.json").read_text())["thermal"]
+    for key in ("R1", "R2"):
+        # 5 Vpeak divided equally, (2.5 / sqrt(2))^2 / 10 = 312.5 mW.
+        row = default["parts"][key]
+        assert row["loss_w"] == pytest.approx(.3125, rel=3e-5)
+        assert row["temperature_c"] == pytest.approx(87.5, abs=.002)
+        assert row["warnings"] == ["Power limit"]
+    custom = Limits(rated_w=.5, theta_c_per_w=100)
+    report = thermal_report(m, ambient_c=50, overrides={"R1": custom})
+    assert report.parts["R1"].temperature_c == pytest.approx(81.25, abs=.002)
+    assert report.parts["R1"].warnings == ()
+    assert report.parts["R2"].temperature_c == pytest.approx(112.5, abs=.002)
+    assert report.parts["R2"].warnings == ("Power limit", "Hot")
+    assert report.parts["J1"].temperature_c is None and not report.parts["J1"].warnings
+    for invalid in ({"R9": custom}, {"J1": custom}, {"R1": Limits(series_ohm=3)},
+                    {"R1": custom.model_copy(update={"rated_w": -1})}):
+        with pytest.raises(ValueError):
+            thermal_report(m, overrides=invalid)
+    with pytest.raises(ValueError):
+        thermal_report(m, ambient_c=float("nan"))
+
+
+@pytest.mark.parametrize("name,ref", [("Two-stage RC", "C1"), ("RL low-pass", "L1")])
+def test_reactive_energy_never_automatically_counted_as_heat(tmp_path, spice, name, ref):
+    from circuforge.simulation.thermal import Limits, thermal_report
+
+    m = measure_meter(EXAMPLES[name](), tmp_path / "sample", spice, drive="Sine")
+    assert abs(m.power[ref]) > 1e-9
+    unknown = thermal_report(m).parts[ref]
+    assert unknown.loss_w is None and unknown.temperature_c is None and not unknown.warnings
+    ideal = thermal_report(m, overrides={ref: Limits(series_ohm=0)}).parts[ref]
+    assert ideal.loss_w == 0 and ideal.temperature_c == 25
+    row = thermal_report(m, overrides={ref: Limits(series_ohm=.5)}).parts[ref]
+    i = m.current(ref + ".1")
+    expected = np.dot(np.diff(m.time_s), .25*(i[1:]**2 + i[:-1]**2)) / m.time_s[-1]
+    assert row.loss_w == pytest.approx(expected, rel=5e-5)
+    assert row.temperature_c == pytest.approx(25 + 200*expected, abs=.0001)
+
+
+@pytest.mark.parametrize("name,ref", [
+    ("Half-wave rectifier", "D1"), ("NPN switch", "Q1"), ("Op amp ×10", "U1")])
+def test_semiconductor_loss_models(tmp_path, spice, name, ref):
+    from circuforge.simulation.thermal import thermal_report
+
+    m = measure_meter(EXAMPLES[name](), tmp_path / "sample", spice, drive="Pulse")
+    row = thermal_report(m).parts[ref]
+    if ref == "U1":
+        assert row.temperature_c is None and row.loss_w is None
+    else:
+        assert row.loss_w == pytest.approx(m.power[ref]) and row.temperature_c > 25
