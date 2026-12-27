@@ -178,3 +178,28 @@ def test_reroute_overload_remeasure_and_check_placement(overload, tmp_path):
     assert result.before.part_c - result.after.part_c > 2
     assert set(check.crossings()) == {"R1", "R2"}
     assert all(check.crossings()[ref] > initial.crossings()[ref] for ref in check.refs)
+
+
+def test_thermal_placement_eliminates_signal_via_on_two_stage_board(tmp_path):
+    from circuforge.domain.schematic import two_stage
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic
+    from circuforge.simulation.copper_heat import CopperCycle
+    from circuforge.simulation.thermal_placement import optimize
+
+    try:
+        spice = executable_path()
+    except SimulationError:
+        pytest.skip("Requires ngspice")
+    sheet = two_stage()
+    run = measure_meter(sheet, tmp_path / "ladder", spice, drive="Sine")
+    options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
+    base = CopperCycle(thermal_report(run, ambient_c=50.), Timing(), sheet,
+                       BoardMaterial(), route_schematic(sheet, options))
+    result = optimize(base, options)
+    assert result.cycle.sheet.nets() == sheet.nets()
+    assert not result.cycle.sheet.placement_errors()
+    assert result.before.vias == 3 and result.after.vias == 2
+    assert base.route.stitches == result.cycle.route.stitches == 2
+    assert result.after.length_mm < result.before.length_mm
+    assert result.after.part_c <= result.before.part_c
+    assert result.after.board_c <= result.before.board_c
