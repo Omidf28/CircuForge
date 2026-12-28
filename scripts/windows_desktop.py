@@ -12,6 +12,7 @@ def transfer_test(source: Path, destination: Path) -> dict:
     """Exercise the frozen reader, SQLite history and writer in a clean profile."""
     from circuforge.desktop.project_store import ProjectSession, ProjectStore
     from circuforge.domain.revisions import compare, restore
+    from circuforge.domain.pcb_completion import completion_trials
     from circuforge.domain.pcb_revisions import BoardState, BoardVersion, compare_boards, restore_board
     from circuforge.domain.schematic_router import RoutingOptions, route_schematic
     from circuforge.portable import load_project, save_project
@@ -39,6 +40,10 @@ def transfer_test(source: Path, destination: Path) -> dict:
         copy.record(edited.sheet, "Checkpoint", board=edited.board)
         if session.store.load_board(copy.last) != edited or compare_boards(board, edited) != (via,):
             raise RuntimeError("Incomplete PCB restore")
+        stitch = next(c for c in compare_boards(other, board) if c.field == "Via")
+        extra = next((a for a in completion_trials(other, board, [stitch]) if a), ())
+        if len(extra) != 4 or restore_board(other, board, [stitch, *extra]).board.route.stitches != 1:
+            raise RuntimeError("Could not restore a single ground stitch with its supporting tracks")
     heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),

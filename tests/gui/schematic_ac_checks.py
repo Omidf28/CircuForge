@@ -126,6 +126,88 @@ def test_project_preview_named_parallel_and_invalid_revision(desktop):
     assert app._board_editors[-1].sheet == sheet
 
 
+def test_compare_pcb_completion_preview_cancel_undo_save(desktop):
+    from pathlib import Path
+    from circuforge.domain.schematic_router import length_mm
+
+    app, _, _ = desktop
+    assert app.open_portable(Path(__file__).parents[2] / "examples/compare-pcb.cforge", pytest.fail)
+    original = app._board_editors[-1].session
+    history = original.versions()
+    browser = app.open_projects()
+    view = browser.compare(True)
+    view.pickers[0].current(1)
+    view.pickers[1].current(0)
+    view.load()
+    view.layer.set("B.Cu")
+    assert view.related.instate(["disabled"])
+    row = next(i for i, c in enumerate(view.changes) if c.field == "Via")
+    view.table.selection_set(str(row))
+    view.toggle()
+    assert view.save.instate(["disabled"])
+    view.related.invoke()
+    assert view.related.cget("text") == "Cancel search"
+    view.related.invoke()
+    assert view._timer is None and view.selection == {row}
+
+    def suggest():
+        view.related.invoke()
+        deadline = time.monotonic() + 12
+        while view._timer is not None and time.monotonic() < deadline:
+            app.root.update()
+            time.sleep(.005)
+        assert view.preview.get() and view.layer.get() == "Both"
+        assert view.related.cget("text") == "Undo additions"
+        assert len(view.selection) == 5 and view.table.set(str(row), "Use") == "[x]"
+        assert all(view.table.set(str(i), "Use") == "[+]" for i in view.selection - {row})
+        right = view.canvases[1]
+        assert len(right.find_withtag("via")) == 2
+        assert f"{length_mm(view.draft.board.route):.2f} mm" in right.itemcget("summary", "text")
+        assert not view.save.instate(["disabled"])
+
+    suggest()
+    view.related.invoke()
+    assert view.selection == {row} and view.layer.get() == "B.Cu"
+    assert view.draft is None and not view.preview.get()
+    suggest()
+    assert original.versions() == history
+    draft = view.draft
+    view.save.invoke()
+    copy = app._board_editors[-1]
+    assert copy.session.project != original.project and original.versions() == history
+    assert copy.copper_route == draft.board.route and copy.copper_route.stitches == 1
+    assert app.projects.load_board(copy.session.last) == draft
+
+
+def test_compare_pcb_completion_cancels_on_change_and_close(desktop):
+    from pathlib import Path
+
+    app, _, _ = desktop
+    assert app.open_portable(Path(__file__).parents[2] / "examples/compare-pcb.cforge", pytest.fail)
+    view = app.open_projects().compare(True)
+    view.pickers[1].current(2)
+    view.load()
+    row = next(i for i, c in enumerate(view.changes) if c.field == "Rotation")
+    view.table.selection_set(str(row))
+    view.toggle()
+    view.related.invoke()
+    assert view._timer
+    view.select_all(False)
+    assert view._timer is None and view.related.instate(["disabled"])
+    view.toggle()
+    view.related.invoke()
+    assert view._timer
+    view.load()
+    assert view._timer is None and not view.selection
+    view.table.selection_set(str(row))
+    view.toggle()
+    view.related.invoke()
+    assert view._timer
+    view.winfo_toplevel().destroy()
+    assert view._timer is None
+    app.root.update()
+
+
 def test_compare_pcb_via_preview_and_reopen(desktop, tmp_path):
     from pathlib import Path
     from types import SimpleNamespace

@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 
 from circuforge.desktop.project_store import ProjectSession, ProjectStore
+from circuforge.domain.pcb_completion import completion_trials
 from circuforge.domain.pcb_revisions import (
     BoardState, BoardVersion, compare_boards, restore_board, validate_copper,
 )
@@ -25,6 +26,54 @@ def boards():
         return BoardVersion(sheet, BoardState(options=opt, route=route_schematic(sheet, opt)))
     return (project, routed(sheet, project.options), routed(sheet, RoutingOptions(True, False, 500)),
             routed(two_stage(), project.options))
+
+
+def test_completion_for_either_stitch_is_minimal(boards):
+    _, source, base, _ = boards
+    changes = compare_boards(base, source)
+    for via in (c for c in changes if c.field == "Via"):
+        trials = list(completion_trials(base, source, [via]))
+        assert len(trials) <= 255 and not any(trials[:-1])
+        extra = trials[-1]
+        assert sorted(c.field for c in extra) == ["F.Cu"] * 3 + ["Stitching"]
+        result = restore_board(base, source, [via, *extra])
+        assert result.board.route.stitches == 1
+        assert set(compare_boards(base, result)) == {via, *extra}
+        for size in range(4):
+            for subset in combinations([c for c in changes if c != via], size):
+                with pytest.raises(ValueError):
+                    restore_board(base, source, [via, *subset])
+
+
+def test_completion_groups_routed_rotation_in_both_directions(boards):
+    _, a, _, b = boards
+    for base, source in ((a, b), (b, a)):
+        changes = compare_boards(base, source)
+        angle = next(c for c in changes if c.field == "Rotation")
+        trials = list(completion_trials(base, source, [angle]))
+        assert len(trials) <= 3
+        assert set(trials[-1]) == set(changes) - {angle}
+        result = restore_board(base, source, [angle, *trials[-1]])
+        assert result.board == source.board
+        assert result.sheet.wires == base.sheet.wires
+
+
+def test_completion_rejects_stale_or_empty_and_leaves_valid_selection_alone(boards):
+    _, base, source, _ = boards
+    via = next(c for c in compare_boards(base, source) if c.field == "Via")
+    assert list(completion_trials(base, source, [via])) == []
+    for selection in ([], [via]):
+        with pytest.raises(ValueError, match="current comparison"):
+            list(completion_trials(source, base, selection))
+
+
+def test_completion_never_suggests_erasing_all_routes(boards):
+    _, base, _, other = boards
+    blank = BoardVersion(other.sheet, BoardState())
+    angle = next(c for c in compare_boards(base, blank) if c.field == "Rotation")
+    with pytest.raises(ValueError):
+        restore_board(base, blank, [angle])
+    assert list(completion_trials(base, blank, [angle])) == []
 
 
 def test_restore_pose_and_both_layers(boards):

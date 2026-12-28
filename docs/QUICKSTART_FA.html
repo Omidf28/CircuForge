@@ -22,12 +22,13 @@ aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
 @media(max-width:520px){header b{float:none;display:block}main{padding:.7rem}}
 @media print{details{break-inside:avoid}details>*{display:block}}
 </style>
-<header><div><b dir="ltr">CircuForge · 0.5.30</b><h1>از کجا شروع کنم؟</h1></div></header>
+<header><div><b dir="ltr">CircuForge · 0.5.31</b><h1>از کجا شروع کنم؟</h1></div></header>
 <main>
 <p>در صفحهٔ اصلی، «راهنمای فارسی» را فعال کن. با انتخاب هر عنوان زیر، مراحل کار را می‌بینی. نام دکمه‌ها به همان شکل داخل برنامه آمده است.</p>
 <details open>
 <summary>چطور تغییرات برد، مسیر مسی و Via را برگردانم؟</summary>
 <p>نمونهٔ جداگانهٔ <bdi>compare-pcb.cforge</bdi> را باز کن. دوباره به <bdi>Projects &amp; recovery</bdi> برو و <bdi>Compare PCB…</bdi> را بزن. برد پایه سمت چپ است و تغییرها را از نسخهٔ سمت راست می‌گیری. برای دیدن تغییر جای مقاومت R2 و زاویهٔ آن، قدیمی‌ترین نسخه را سمت راست انتخاب کن.</p>
+<p>برای امتحان دستیار، فقط ردیف <bdi>Rotation</bdi> مقاومت R2 را تیک بزن و <bdi>Find related</bdi> را انتخاب کن. ردیف‌های پیشنهادی با <bdi>[+]</bdi> مشخص می‌شوند. طول مسیرها و تعداد ویاها را در بالای هر نما مقایسه کن. با <bdi>Undo additions</bdi> به انتخاب اولیه برگرد یا با <bdi>Save PCB copy</bdi> نتیجه را در پروژه‌ای جدا ذخیره کن.</p>
 <p>با گزینهٔ <bdi>Show layer</bdi> لایه را عوض کن. خط پیوسته روی برد و خط‌چین پشت برد است. در ستون <bdi>Use</bdi> یک قطعه، مسیر یا Via را انتخاب کن. با <bdi>Select net</bdi> همهٔ تغییرات مسیر و Via در همان شبکه انتخاب می‌شوند. پیش‌نمایش را با <bdi>Preview result</bdi> و ذخیرهٔ مستقل را با <bdi>Save PCB copy</bdi> انجام بده.</p>
 <p>اگر جابه‌جایی قطعه اتصال را قطع می‌کند، تغییرهای مرتبط را هم انتخاب کن یا فقط ردیف‌های مکان و زاویه را انتخاب و <bdi>Placement only</bdi> را فعال کن. این گزینه مس را فقط در کپی جدید پاک می‌کند. نسخه‌های قدیمی که مس ذخیره نکرده‌اند با <bdi>No saved copper</bdi> مشخص می‌شوند.</p>
 </details>
@@ -40,7 +41,7 @@ aside{padding:.7rem 1rem;border-right:4px solid #c06822;background:#fff4de}
 <details>
 <summary>چطور کل پروژه را روی کامپیوتر دیگری باز کنم؟</summary>
 <p>مقدار قطعات را با <bdi>Apply</bdi> ثبت کن. بعد از پایان شبیه‌سازی و مسیرکشی به شماتیک برگرد و <kbd>Ctrl+Shift+S</kbd> را بزن. برای ذخیرهٔ فایل <bdi>.cforge</bdi> نام جدیدی انتخاب کن. فقط همین فایل را منتقل کن.</p>
-<p>روی هر دو رایانه نسخهٔ ۰٫۵٫۳۰ را اجرا کن. در <bdi>Projects &amp; recovery</bdi> گزینهٔ <bdi>Open .cforge…</bdi> را بزن. از <bdi>Board</bdi> برد را ببین و از <bdi>Edit → Saved results</bdi> نتایج را بدون اجرای مجدد شبیه‌سازی باز کن.</p>
+<p>روی هر دو رایانه نسخهٔ ۰٫۵٫۳۱ را اجرا کن. در <bdi>Projects &amp; recovery</bdi> گزینهٔ <bdi>Open .cforge…</bdi> را بزن. از <bdi>Board</bdi> برد را ببین و از <bdi>Edit → Saved results</bdi> نتایج را بدون اجرای مجدد شبیه‌سازی باز کن.</p>
 <p>برای تمرین، فایل <bdi>portable-history.cforge</bdi> را باز کن. با باز کردن دوبارهٔ <bdi>Projects &amp; recovery</bdi> سه نسخهٔ شماتیک را می‌بینی. هر بار که فایل را وارد می‌کنی یک پروژهٔ مستقل ساخته می‌شود. نمونهٔ <bdi>portable-ladder.cforge</bdi> با فرمت قبلی ذخیره شده و تاریخچه ندارد.</p>
 <p>از <bdi>Edit → Saved results → Meter</bdi> وارد <bdi>Temperature and power limits…</bdi> شو. در نمونهٔ دارای تاریخچه، دمای محیط ۴۱٫۵ درجه و توان مجاز R2 برابر ۱۲ میلی‌وات است. برای ذخیرهٔ تنظیمات جدید، تغییرات قطعات را اعمال کن و پس از تغییر زمان گرم‌شدن، خنک‌شدن یا مشخصات برد، <bdi>Recalculate</bdi> را بزن. سپس در شماتیک از <kbd>Ctrl+Shift+S</kbd> استفاده کن.</p>
 <p>نسخه‌های جدید شماتیک و برد، تنظیمات مسیرکشی و مس موجود را نگه می‌دارند. قبل از اشتراک‌گذاری، نام و محتوای نسخه‌ها را بررسی کن. تنظیمات حرارتی و آخرین نتایج سازگار مربوط به وضعیت فعلی‌اند. پس از تغییر مقدار قطعات یا سیم‌کشی، دوباره آزمایش بگیر.</p>
