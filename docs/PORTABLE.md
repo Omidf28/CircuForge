@@ -3,7 +3,7 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running the same build. Use 0.5.30
+3. Copy that one file to a computer running the same build. Use 0.5.31
    on both machines for files with history or heat settings.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
@@ -44,6 +44,10 @@ to inspect its versions or [restore selected changes](DESKTOP.md#compare-version
 Each import gets fresh local IDs. Version 0.5.30 adds the available PCB
 geometry, routing presets, tracks, plane and vias to each checkpoint.
 Try the [PCB comparison example](../examples/compare-pcb.cforge) included in the Windows transfer ZIP.
+In 0.5.31, [Find related](DESKTOP.md#find-related-pcb-changes-in-0531)
+works on the imported checkpoints. Suggestions stay in the comparison
+window until you save a copy. Export that copy separately to transfer
+the chosen geometry and its starting checkpoint.
 Older drawings retain their original placement. A legacy file's current
 copper is associated only with the matching current revision on import.
 Keep the portable file for the current captures and thermal settings.

@@ -1,5 +1,76 @@
 # CircuForge — portable handoff
 
+## P8-C95 Related PCB changes in 0.5.31
+
+[Desktop guide](../docs/DESKTOP.md#find-related-pcb-changes-in-0531).
+The request to continue selective PCB restore led to a cancellable search
+for related rows on supported custom boards. The search uses existing
+history and rejects any mismatch between the selected plus suggested
+rows and the actual result. It reuses the full PCB validator. Clearing
+the starting route is never suggested. It does not write until Save PCB
+copy. Manual editing after a suggestion ends one-click undo.
+
+For at most eight related additions and 48 total changes, try subsets by
+size. Larger changes are grouped by affected networks, moved parts and
+routing options. There is no global minimality or completeness guarantee.
+Work yields between validation attempts. A single check may take longer
+than the 12 ms scheduling target.
+
+### Local checks
+
+Application source a5d791f, updated Persian guide and native tests f202fe1.
+Reused the four P8-C94 pytest commands below with PYTHONPATH=src, Python
+3.12 and ngspice 47. Observed 669 unit/integration and 143 withdrawn
+widget checks (121 + 18 + 4). Four visible checks remained deselected.
+The [sample](../examples/compare-pcb.cforge) has nine changes between
+the last two versions. The independent subset table found 13 valid
+selections per direction including the empty selection. All 499 invalid
+selections each way were completed with a minimum number of additions.
+The largest addition count was seven going from zero stitches to two,
+and six in reverse. Valid selections needed no suggestions.
+
+A separate withdrawn widget exercise checked refusal to clear copper,
+restored R2 with 24 supporting rows (183.24 to 213.47 mm), undid the
+proposal and saved a separate single-stitch copy. Reopening the two
+checkpoints preserved the source. The new GND stitch at (37.25, 35.50)
+mm split one trace, changing 22 tracks to 23 and one via to two. Track
+length stayed at 183.24 mm. Parsed KiCad nets, widths, layers, endpoints,
+via positions, sizes and drills matched the reopened geometry. The local
+illustration plots that geometry without the ground fill. No mapped
+windows, screenshots or pixel QA.
+
+```text
+python scripts/check_pcb_completion.py
+python scripts/build_standalone.py --output rc35 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc35/CircuForge-0.5.31-x64-preview-Setup.exe --version 0.5.31 --previous rc34b/CircuForge-0.5.30-x64-preview-Setup.exe --previous-version 0.5.30 --transfer-dir Standalone-0.5.31-pcb-restore-assist
+python planning/render_plan.py --output-dir rendered35
+```
+
+The unsigned preview passed install, reinstall, 0.5.30 upgrade and both
+uninstalls with the saved project and layout intact. The frozen app also
+checked a four-addition stitch restore. The six-member ZIP passed CRC,
+source digest and checksum checks. All three samples round-tripped in
+a separate process under a Persian path with the simulator unavailable.
+The extra assisted.cforge, assisted.kicad_pcb and assisted.png examples
+are local companions outside the ZIP.
+
+Local Setup SHA-256
+`33aec2364de1a489b26507b1c7c30da3031d3f69c06cabf0cdb71a45c55cfb8e`.
+Local transfer ZIP SHA-256
+`7087aa1dfc64cb80c12a5f139201bc4356f7c764d4d01c4ee9d4ca0965de0e3e`.
+
+### GitHub checks
+
+[KiCad 9](https://github.com/Omidf28/CircuForge/actions/runs/52308251962)
+passed on f202fe1. The schematic XML reports 91 tests with no failures,
+errors or skips. Both single-stitch choices passed native geometry and
+design rule checks before and after zone refill.
+[Windows CI](https://github.com/Omidf28/CircuForge/actions/runs/52308252533)
+passed on the same revision. The downloaded installation receipt matched
+the local one within 1e-11 relative or 1e-15 absolute tolerance, excluding
+the independently built Setup digest and baseline version (CI upgraded
+from 0.5.0). The workflow publishes verification evidence only.
+
 ## P8-C94 PCB comparison and selective restore in 0.5.30
 
 [Desktop guide](../docs/DESKTOP.md#compare-pcb-in-0530) and

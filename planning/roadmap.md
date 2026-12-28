@@ -3162,6 +3162,20 @@ Status: done · Estimate: 6 active hours
 
 **Evidence:** 3fe8523 passed 665 selected unit/integration and 141 withdrawn UI tests. All 1024 stitch selections checked. Native KiCad restored board passed before and after refill. See planning/HANDOFF.md.
 
+#### P8-C95 · Codex · Suggest related PCB changes before saving a selective restore
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Find a valid combination of saved placements, routing options and copper for an incomplete selection. Mark additions, support cancellation and undo, and show track length.
+
+**Deliverable:** Find related in Compare PCB, a reproducible subset checker and Windows 0.5.31 preview.
+
+**Acceptance:** Verify all 1024 ground stitch selections in both directions combined, cancellation, undo, source preservation, Windows upgrade and both single-stitch copies in KiCad before and after refill.
+
+**Depends on:** P8-C94
+
+**Evidence:** f202fe1 passed 669 selected unit/integration and 143 withdrawn UI tests. Both suggested boards passed native KiCad checks. All 998 invalid sample selections received a smallest valid completion. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

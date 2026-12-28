@@ -1,5 +1,40 @@
 # Simple local desktop
 
+## Find related PCB changes in 0.5.31
+
+Open the [PCB history sample](../examples/compare-pcb.cforge) from
+**Projects & recovery → Open .cforge…**. Reopen Projects, select the
+imported project and choose **Compare PCB…**. Each pane shows the total
+length of track centerlines in millimeters on both layers, excluding
+via barrels. Layer filters only change visibility.
+
+* **Add a single ground via.** Choose the second version from the top
+  on the left and the newest on the right. Click **Use** for either
+  GND via. Saving is blocked because the starting trace has no split
+  there. Click **Find related**. It adds the stitching option, removes
+  the old run and adds two shorter runs. The right preview now has 23
+  tracks and two vias, including the original signal via.
+* **Recover R2's angle and copper.** Start with the latest version and
+  choose the third entry from the top on the right. Select **Rotation**
+  for R2 and click **Find related**. The result includes R2's position
+  and the changes on N1 and VOUT. The oldest entry has no saved copper.
+
+Manual selections show **[x]** and suggested additions show **[+]**.
+Use **Cancel search** while checking, or **Undo additions** to return
+to the manual selection and previous layer. Editing the selection
+yourself takes over the current rows and ends one-click undo.
+Only **Save PCB copy** writes the new project. You can still use
+**Placement only** for an explicitly unrouted copy.
+
+The button is available for an invalid partial selection. Suggestions
+use only differences between the two saved boards. They never autoroute
+or clear all copper to make a selection pass. When there are at most
+eight related additions and 48 differences, the search tries smaller
+subsets first (at most 255 trials). Otherwise it checks groups of affected
+nets, placements and routing options. Grouped suggestions may include
+extra changes or miss a valid combination. If none is found, the original
+selection remains available for manual editing.
+
 ## Compare PCB in 0.5.30
 
 Open [compare-pcb.cforge](../examples/compare-pcb.cforge) using **Projects &

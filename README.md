@@ -12,10 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.30**, [compare PCB versions](docs/DESKTOP.md#compare-pcb-in-0530).
+In **0.5.31**, [find related PCB changes](docs/DESKTOP.md#find-related-pcb-changes-in-0531).
 Open the [PCB history sample](examples/compare-pcb.cforge) and choose
 **Projects & recovery → Compare PCB…**. Preview changes to placement,
-tracks and vias before saving a separate copy.
+tracks and vias before saving a separate copy. When one edit would
+break a connection, use **Find related** to preview a checked combination.
 
 [Compare schematic versions](docs/DESKTOP.md#compare-versions-in-0529)
 side by side. Restore selected values, placements or wires into an independent copy.
