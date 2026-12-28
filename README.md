@@ -12,6 +12,10 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
+In **0.5.29**, [compare schematic versions](docs/DESKTOP.md#compare-versions-in-0529)
+side by side. Restore selected values, placements or wires into an independent copy.
+Try **Projects & recovery → Compare versions…** after opening the history sample below.
+
 [Save a portable circuit](docs/PORTABLE.md) with **Ctrl+Shift+S**.
 Version 0.5.28 includes drawing revisions and custom thermal settings.
 Use the same version on the receiving computer.

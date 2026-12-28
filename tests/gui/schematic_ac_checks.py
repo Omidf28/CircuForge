@@ -126,6 +126,119 @@ def test_project_preview_named_parallel_and_invalid_revision(desktop):
     assert app._board_editors[-1].sheet == sheet
 
 
+def test_compare_restore_into_independent_checkpoint(desktop, monkeypatch):
+    from circuforge.desktop.project_store import ProjectSession
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.portable import save_project, load_project
+    from circuforge.domain.schematic import two_stage
+
+    app, editor, _ = desktop
+    original = two_stage()
+    editor.replace(original, "Filter")
+    first = original.edit("R1", value="330").layout(wire=original.wires[0], label="Input")
+    editor.change(lambda: first)
+    latest = first.edit("C2", value="22n").remove(first.wires[-1])
+    editor.change(lambda: latest)
+    previous = editor.session.versions()
+    browser = app.open_projects()
+    view = browser.compare()
+    app.root.update()
+    assert view.base == latest and view.source == first
+    assert view.save.instate(["disabled"])
+    assert view.canvases[1].find_withtag("diff-Add")
+    view.pickers[1].current(2)
+    view.load()
+    assert len(view.changes) == 4
+    assert view.canvases[0].find_withtag("diff-Change")
+    index = next(i for i, change in enumerate(view.changes) if change.key == "R1")
+    view.table.selection_set(str(index))
+    view.toggle()
+    assert view.draft == latest.edit("R1", value="1k")
+    view.preview_button.invoke()
+    assert view.sheets()[1] == view.draft
+    assert not view.canvases[1].find_withtag("diff-Add")
+    view.select_all(True)
+    assert view.draft == original
+    view.select_all(False)
+    assert view.draft is None and not view.preview.get()
+    assert view.save.instate(["disabled"])
+    wire = next(i for i, change in enumerate(view.changes) if change.field == "Wire")
+    view.table.selection_set(str(wire))
+    view.toggle()
+    assert view.draft.nets() == first.nets()
+    assert view.draft.parts == latest.parts
+    with monkeypatch.context() as patch:
+        def fail(*args):
+            raise OSError("no space")
+        patch.setattr(ProjectSession, "record", fail)
+        view.save.invoke()
+        assert "Could not save" in view.status.cget("text")
+        assert len(app.projects.list_versions()) == 1
+    view.save.invoke()
+    copy = app._board_editors[-1]
+    assert copy.sheet == view.draft and copy.session.project != editor.session.project
+    assert editor.sheet == latest and editor.session.versions() == previous
+    assert [v.drawing for v in copy.session.versions()] == [latest, view.draft]
+    target = app.projects.path.parent / "restored.cforge"
+    save_project(snapshot(copy), target)
+    assert load_project(target).history == copy.session.versions()
+
+
+def test_compare_parallel_drawing_canvas_and_selection(desktop):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, _ = desktop
+    sheet = Schematic.load(Path(__file__).parents[2] / "examples/named-parallel-32.json")
+    editor.replace(sheet, "Parallel")
+    editor.change(sheet.edit, "C15", value="220n")
+    editor.change(editor.sheet.layout, wire=sheet.wires[0], lane=5)
+    browser = app.open_projects()
+    view = browser.compare()
+    view.pickers[1].current(2)
+    view.load()
+    app.root.update()
+    canvas = view.canvases[0]
+    assert canvas.find_withtag("netlabel") and canvas.find_withtag("junction")
+    box = canvas.bbox("part:C15")
+    view.locate(SimpleNamespace(x=(box[0]+box[2])/2, y=(box[1]+box[3])/2), 0)
+    app.root.update()
+    assert canvas.find_withtag("focused")
+    view.toggle()
+    assert view.draft == sheet.layout(wire=sheet.wires[0], lane=5)
+    view.preview_button.invoke()
+    assert view.canvases[1].find_withtag("diff-Change")
+    view.pickers[0].current(2)
+    view.load()
+    assert not view.changes and not view.preview.get() and not view.selection
+    assert view.save.instate(["disabled"])
+
+
+def test_compare_short_and_unreadable_history(desktop):
+    from circuforge.domain.schematic import Schematic
+
+    app, editor, _ = desktop
+    empty = Schematic().add("J", (0, 0)).add("R", (1, 0))
+    editor.replace(empty.connect("J1.1", "R1.1"), "Partial")
+    browser = app.open_projects()
+    assert browser.compare_button.instate(["disabled"])
+    editor.change(lambda: empty.connect("J1.2", "R1.1"))
+    browser.reload()
+    view = browser.compare()
+    add = next(i for i, row in enumerate(view.changes) if row.action == "Add")
+    view.table.selection_set(str(add))
+    view.toggle()
+    assert view.save.instate(["disabled"]) and "Short" in view.status.cget("text")
+    view.select_all(True)
+    assert view.draft == view.source
+    with app.projects.connection() as db:
+        db.execute("UPDATE versions SET drawing='invalid' WHERE id=?", (view.versions[1].number,))
+    view.load()
+    assert view.save.instate(["disabled"]) and not view.canvases[0].find_all()
+    assert not view.table.get_children()
+
+
 def test_project_write_failure_preserves_edit(desktop, monkeypatch):
     app, editor, _ = desktop
     def fail(*args):

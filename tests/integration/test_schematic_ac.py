@@ -23,6 +23,24 @@ def spice():
 
 
 @pytest.mark.integration
+def test_partial_revision_restoration_matches_ladder_physics(spice, tmp_path):
+    from circuforge.domain.revisions import compare, restore
+    from circuforge.domain.schematic import two_stage
+
+    source = two_stage()
+    base = source.edit("R1", value="220").edit("C2", value="47n").remove(source.wires[-1])
+    changes = compare(base, source)
+    merged = restore(base, source, [c for c in changes if c.key != "C2"])
+    assert merged.nets() == source.nets()
+    measured = measure_sheet(merged, tmp_path / "restored", spice)
+    s = 2j * np.pi * measured.response.frequency_hz
+    r1 = r2 = 1000.
+    c1, c2 = 100e-9, 47e-9
+    response = 1 / (1 + s*(r1*c1 + (r1+r2)*c2) + s*s*r1*r2*c1*c2)
+    np.testing.assert_allclose(measured.response.transfer, response, rtol=2e-5)
+
+
+@pytest.mark.integration
 def test_expanded_sheet_parallel_rc(spice, tmp_path):
     # Sixteen 1 kΩ resistors in parallel feed fifteen 100 nF capacitors.
     sheet = Schematic().add("J", (0, 0))

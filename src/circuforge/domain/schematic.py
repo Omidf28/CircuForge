@@ -261,9 +261,12 @@ class Schematic(Model):
 
     def check_connection(self, a: str, b: str) -> Self:
         """Reject hard conflicts even when other terminals are still unwired."""
-        candidate = self.connect(a, b)
-        candidate._resolve(partial=True)
-        return candidate
+        return self.connect(a, b).validate_draft()
+
+    def validate_draft(self) -> Self:
+        """Allow unfinished drawings but reject shorts and conflicting drivers."""
+        self._resolve(partial=True)
+        return self
 
     def _resolve(self, *, partial: bool) -> dict[str, str]:
         pins = {pin for part in self.parts for pin in part.pins}

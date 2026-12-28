@@ -1,5 +1,39 @@
 # Simple local desktop
 
+## Compare versions in 0.5.29
+
+Open **Projects & recovery**. Choose a project with at least two versions,
+select an older drawing and click **Compare versions…**. Both selectors
+can use any revision in this project. Start with the latest on the left
+and take selected changes from the right. The two charts share a scale.
+
+1. Click a highlighted symbol or wire to find it in the list. Select a
+   row to emphasize the corresponding drawing item. Green adds to the
+   starting drawing, orange removes and blue changes an existing item.
+   Action and value columns give the same information in text.
+2. Click the **Use** cell or press **Space** on a row. Select values,
+   schematic cells, rotation, PCB poses, wire connections, labels,
+   routing lanes and VIN bias separately. Cell numbers start at one.
+   A footprint on Automatic follows its drawing cell.
+3. Turn on **Preview result** to compare the proposed result against the
+   starting version. Turn it off to see the source again. Switching either
+   version clears selections. Missing endpoints, occupied cells, invalid
+   labels and electrical shorts block the copy. Select related changes
+   together. Incomplete drafts can be saved for further wiring.
+4. **Restore into new copy** saves the starting drawing and restored
+   checkpoint as a separate project and opens the result. Both input
+   versions and any open editors stay unchanged.
+
+Try [portable-history.cforge](../examples/portable-history.cforge).
+Compare the last checkpoint with the first to see R2 change from 1k to
+5k. The middle and last snapshots have identical drawings.
+
+Parts match by reference. Wires match by unordered pin pairs. Rewiring
+an endpoint gives a removal and an addition. Automatic paths can change
+when a symbol moves without changing the pin pair. Version history covers
+drawings only. Re-run measurements, review thermal settings and regenerate
+copper in the copy before exporting a new portable file.
+
 ## Transfer a circuit
 
 Version 0.5.28 includes retained revisions and applied thermal

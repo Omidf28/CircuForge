@@ -30,6 +30,8 @@ class ProjectBrowser(ttk.Frame):
         self.status = ttk.Label(self, wraplength=480)
         self.status.grid(row=4, column=1, sticky="w", padx=14, pady=8)
         ttk.Button(self, text="Refresh", command=self.reload).grid(row=4, column=0, sticky="ew")
+        self.compare_button = ttk.Button(self, text="Compare versions…", command=self.compare)
+        self.compare_button.grid(row=5, column=1, sticky="w", padx=14)
         self.open_button = ttk.Button(self, text="Open version", command=self.open)
         self.open_button.grid(row=5, column=1, sticky="e")
         ttk.Button(self, text="Open .cforge…", command=self.import_file).grid(row=5, column=0, sticky="ew")
@@ -61,6 +63,7 @@ class ProjectBrowser(ttk.Frame):
         self.heading.configure(text="Circuit preview")
         self.status.configure(text=message)
         self.open_button.state(["disabled"])
+        self.compare_button.state(["disabled"])
 
     def reload(self):
         self.clear("Edit a schematic or press Ctrl+S to start a project.")
@@ -90,6 +93,9 @@ class ProjectBrowser(ttk.Frame):
             return
         for row in self.versions:
             self.history.insert("end", f"{row.timestamp}    {row.kind}   #{row.number}")
+        if not self.versions:
+            self.clear("No versions available. Refresh the project list.")
+            return
         self.history.selection_set(0)
         self.preview()
 
@@ -109,7 +115,15 @@ class ProjectBrowser(ttk.Frame):
                               + ("   ·   Edits will start a copy." if index else ""))
         label = "Restore a copy" if index else "Recover draft" if row.kind == "Autosave" else "Open project"
         self.open_button.configure(text=label, state="normal")
+        self.compare_button.configure(state="normal" if len(self.versions) > 1 else "disabled")
         self.render()
+
+    def compare(self):
+        from circuforge.desktop.revision_compare import RevisionCompare
+
+        if self.revision is not None and len(self.versions) > 1:
+            index = self.versions.index(self.revision)
+            return RevisionCompare(tk.Toplevel(self.winfo_toplevel()), self, index or 1)
 
     def render(self, _event=None):
         if self.sheet is None:

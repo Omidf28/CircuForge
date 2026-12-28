@@ -11,6 +11,7 @@ import traceback
 def transfer_test(source: Path, destination: Path) -> dict:
     """Exercise the frozen reader, SQLite history and writer in a clean profile."""
     from circuforge.desktop.project_store import ProjectSession, ProjectStore
+    from circuforge.domain.revisions import compare, restore
     from circuforge.portable import load_project, save_project
     from circuforge.simulation.thermal import thermal_report
 
@@ -19,12 +20,20 @@ def transfer_test(source: Path, destination: Path) -> dict:
         session = ProjectSession(ProjectStore(Path(directory)), project.sheet)
         session.import_versions(project.history)
         project.history = session.versions()
+        # Recover the missing connection and retain a later, unrelated edit.
+        source = project.history[0].drawing
+        base = project.sheet.remove(project.sheet.wires[-1])
+        changes = compare(base, source)
+        partial = restore(base, source, [c for c in changes if c.field == "Wire"])
+        if partial != project.sheet or not any(c.field == "Value" for c in changes):
+            raise RuntimeError("Selective restore changed an unrelated field")
         save_project(project, destination)
     heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),
             "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
-            "stack": project.thermal.stack, "segments": len(project.copper.traces)}
+            "stack": project.thermal.stack, "segments": len(project.copper.traces),
+            "restored_wires": len(partial.wires)}
 
 
 def smoke_test(archive: Path) -> dict:

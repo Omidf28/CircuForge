@@ -95,7 +95,7 @@ class ProjectSession:
                                        self.initial.model_dump_json(exclude_none=True))).lastrowid
         self.project, self.last, self.name = project, number, history[-1].name
 
-    def record(self, sheet: Schematic, kind="Autosave", name=None):
+    def record(self, sheet: Schematic, kind="Autosave", name=None) -> Revision:
         title = (self.name if name is None else name).strip()
         if not 1 <= len(title) <= 80 or not title.isprintable():
             raise ValueError("Enter a project name of 1 to 80 printable characters")
@@ -116,7 +116,10 @@ class ProjectSession:
             if latest != self.last or (self.last is None and sheet != self.initial):
                 insert(self.initial, "Original")
             number = insert(sheet, kind)
+            created, = db.execute("SELECT datetime(created,'localtime') FROM versions WHERE id=?",
+                                  (number,)).fetchone()
             db.execute("""DELETE FROM versions WHERE id IN (
                 SELECT id FROM versions WHERE project=? AND kind='Autosave'
                 ORDER BY id DESC LIMIT -1 OFFSET 50)""", (project,))
         self.project, self.last, self.name, self.initial = project, number, title, sheet
+        return Revision(number, project, title, kind, created)
