@@ -54,10 +54,15 @@ def transfer_test(source: Path, destination: Path) -> dict:
         loaded = load_project(file)
         if loaded.timeline != project.timeline or loaded.history != project.history:
             raise RuntimeError("Portable edit history changed")
+        saved = session.record(board.sheet, board=board.board, timeline=loaded.timeline)
+        reopened = ProjectStore(Path(directory))
+        current = reopened.load_board(saved.number)
+        recovered = reopened.load_timeline(saved.number, current)
+        if current != board or recovered != loaded.timeline:
+            raise RuntimeError("Autosave lost the active board or edit history")
         edits = EditHistory(EDIT_LIMIT)
-        edits.restore(loaded.timeline.states, loaded.timeline.cursor)
+        edits.restore(recovered.states, recovered.cursor)
         undo, redo = len(edits.past), len(edits.future)
-        current = BoardVersion(loaded.sheet, BoardState(options=loaded.options, route=loaded.copper))
         for index in (3, 2, 1, 0, 2):
             current = edits.jump(current, index)
             if current != states[index] or edits.states(current) != states:
@@ -65,7 +70,7 @@ def transfer_test(source: Path, destination: Path) -> dict:
     heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),
-            "undo": undo, "redo": redo,
+            "undo": undo, "redo": redo, "autosave_states": len(recovered.states),
             "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
             "stack": project.thermal.stack, "segments": len(project.copper.traces),
             "restored_wires": len(partial.wires), "remaining_vias": len(edited.board.route.vias)}

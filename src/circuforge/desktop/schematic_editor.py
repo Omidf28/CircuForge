@@ -5,7 +5,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from circuforge.desktop.project_store import ProjectSession
-from circuforge.portable import EDIT_LIMIT, ThermalSettings
+from circuforge.portable import EDIT_LIMIT, EditTimeline, ThermalSettings
 
 from pydantic import ValidationError
 
@@ -471,10 +471,11 @@ class SchematicEditor(ttk.Frame):
         if not self.session:
             return
         try:
-            self.session.record(self.sheet, kind, name, self.snapshot().board)
+            current = self.snapshot()
+            self.session.record(current.sheet, kind, name, current.board, self.edit_timeline(current))
         except (sqlite3.Error, OSError, ValueError):
             self.save_error = True
-            self.notice.set("Project save failed. Check the name and free space, or use Save as… for a JSON copy.")
+            self.notice.set("Project save failed. Check the name and free space. Try Ctrl+Shift+S for a .cforge copy.")
         else:
             self.save_error = False
         self.title()
@@ -518,6 +519,24 @@ class SchematicEditor(ttk.Frame):
     def snapshot(self):
         route = self.copper_route if self.routed_sheet == self.sheet else None
         return BoardVersion(self.sheet, BoardState(options=self.routing_options, route=route))
+
+    def edit_timeline(self, current: BoardVersion) -> EditTimeline | None:
+        if self.undo or self.redo:
+            return EditTimeline(cursor=len(self.undo), states=self.timeline.states(current))
+        return None
+
+    def recover_history(self, number: int):
+        """Resume the saved cursor without replaying edits or writing a new revision."""
+        try:
+            timeline = self.session.store.load_timeline(number, self.snapshot())
+            if timeline is None:
+                return
+            self.timeline.restore(timeline.states, timeline.cursor)
+        except (sqlite3.Error, OSError, ValueError, TypeError, ArithmeticError, KeyError):
+            self.notice.set("Opened the saved drawing and board. Undo and Redo history could not be recovered.")
+            return
+        self.sync_history()
+        self.notice.set(f"History restored   ·   {len(self.undo)} Undo   ·   {len(self.redo)} Redo   ·   F9 History")
 
     def sync_history(self):
         self.history_panel.refresh()

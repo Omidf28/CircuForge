@@ -2,6 +2,7 @@
 from base64 import b64decode, encodebytes
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -79,6 +80,13 @@ class ThermalSettings(Environment):
         return self.model_copy(update={"overrides": {k: v for k, v in self.overrides.items() if k in refs}})
 
 
+@lru_cache(maxsize=EDIT_LIMIT + 1)
+def _check_routed_state(state: BoardVersion) -> None:
+    # Immutable snapshots repeat across consecutive autosaves. Validate only
+    # new geometry instead of rechecking up to 100 older boards per keystroke.
+    state.board.checked(state.sheet)
+
+
 class EditTimeline(Model):
     """All retained edits, oldest first, including the state at the cursor."""
 
@@ -91,14 +99,22 @@ class EditTimeline(Model):
             raise ValueError("Invalid edit history cursor")
         # A redo row is just as reachable as the active board. Validate each
         # distinct routed snapshot before it can enter a live editor.
-        for state in dict.fromkeys(self.states):
+        for state in self.states:
             if state.board.route is not None:
-                state.board.checked(state.sheet)
+                _check_routed_state(state)
         return self
 
     @property
     def current(self) -> BoardVersion:
         return self.states[self.cursor]
+
+    def encode_for(self, current: BoardVersion) -> bytes:
+        if self.current != current:
+            raise ValueError("Edit history does not match the current project")
+        data = self.model_dump_json().encode()
+        if len(data) > MAX_TIMELINE:
+            raise ValueError("Edit history exceeds portable size limits")
+        return data
 
 
 class Header(Model):
@@ -156,11 +172,7 @@ def save_project(project: Project, path: Path):
     timeline = b""
     if project.timeline is not None:
         board = BoardState(options=project.options, route=project.copper)
-        if project.timeline.current != BoardVersion(project.sheet, board):
-            raise ValueError("Edit history does not match the current project")
-        timeline = project.timeline.model_dump_json().encode()
-        if len(timeline) > MAX_TIMELINE:
-            raise ValueError("Edit history exceeds portable size limits")
+        timeline = project.timeline.encode_for(BoardVersion(project.sheet, board))
     blocks, results = [], {}
     for mode, item in sorted(project.results.items()):
         if item.sheet != project.sheet:

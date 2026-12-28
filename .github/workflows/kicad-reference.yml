@@ -32,7 +32,9 @@ on:
       - tests/**/test_kicad_project.py
       - tests/gui/board_placement_checks.py
       - tests/gui/edit_history_checks.py
+      - tests/gui/autosave_checks.py
       - tests/unit/test_edit_history.py
+      - tests/unit/test_project_store.py
       - tests/unit/test_portable.py
       - tests/gui/schematic_checks.py
       - tests/gui/pytest.ini
@@ -95,7 +97,8 @@ jobs:
       - name: Check history navigation and cross-view restores
         run: |
           xvfb-run -a .venv/bin/python -m pytest -q -o pythonpath= --junitxml evidence/edit-history-tests.xml \
-            tests/unit/test_edit_history.py tests/unit/test_portable.py tests/gui/edit_history_checks.py
+            tests/unit/test_edit_history.py tests/unit/test_portable.py tests/unit/test_project_store.py \
+            tests/gui/edit_history_checks.py tests/gui/autosave_checks.py
       - name: Run the grouped withdrawn desktop checks and validate the exported project
         env:
           CIRCUFORGE_KICAD_EVIDENCE: evidence

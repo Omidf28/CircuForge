@@ -4,9 +4,21 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 from uuid import uuid4
+import zlib
 
 from circuforge.domain.schematic import Schematic
 from circuforge.domain.pcb_revisions import BoardState, BoardVersion
+from circuforge.portable import EditTimeline, MAX_TIMELINE
+
+# Allow for zlib framing and incompressible data at the decoded size limit.
+_MAX_PACKED = MAX_TIMELINE + 65536
+
+
+def _pack_history(timeline: EditTimeline | None, sheet: Schematic, board: BoardState | None):
+    if timeline is None:
+        return None
+    raw = timeline.encode_for(BoardVersion(sheet, board or BoardState()))
+    return zlib.compress(raw, level=1)
 
 
 def _encode(board):
@@ -38,10 +50,14 @@ class ProjectStore:
             db.execute("""CREATE TABLE IF NOT EXISTS versions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
                 name TEXT NOT NULL, kind TEXT NOT NULL,
-                created TEXT DEFAULT CURRENT_TIMESTAMP, drawing TEXT NOT NULL)""")
+                created TEXT DEFAULT CURRENT_TIMESTAMP, drawing TEXT NOT NULL,
+                board TEXT, timeline BLOB)""")
             db.execute("CREATE INDEX IF NOT EXISTS history ON versions(project,id)")
-            if "board" not in {row[1] for row in db.execute("PRAGMA table_info(versions)")}:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(versions)")}
+            if "board" not in columns:
                 db.execute("ALTER TABLE versions ADD COLUMN board TEXT")
+            if "timeline" not in columns:
+                db.execute("ALTER TABLE versions ADD COLUMN timeline BLOB")
             yield db
 
     def list_versions(self, project=None):
@@ -67,6 +83,32 @@ class ProjectStore:
             raise ValueError("Missing or oversized revision")
         sheet = Schematic.model_validate_json(row[0])
         return BoardVersion(sheet, (_decode(row[1]) or BoardState()).checked(sheet))
+
+    def load_timeline(self, number: int, current: BoardVersion) -> EditTimeline | None:
+        """Read edits separately so a damaged history cannot hide the board."""
+        with self.connection() as db:
+            row = db.execute("""SELECT timeline IS NULL,
+                               CASE WHEN typeof(timeline)='blob' AND length(timeline) BETWEEN 1 AND ?
+                                    THEN timeline END
+                               FROM versions WHERE id=?""", (_MAX_PACKED, number)).fetchone()
+        if not row:
+            raise ValueError("Missing revision")
+        absent, packed = row
+        if absent:
+            return None
+        if packed is None:
+            raise ValueError("Invalid or oversized edit history")
+        stream = zlib.decompressobj()
+        try:
+            data = stream.decompress(packed, MAX_TIMELINE + 1)
+        except zlib.error as exc:
+            raise ValueError("Damaged edit history") from exc
+        if len(data) > MAX_TIMELINE or not stream.eof or stream.unused_data:
+            raise ValueError("Incomplete or oversized edit history")
+        timeline = EditTimeline.model_validate_json(data, strict=True)
+        if timeline.current != current:
+            raise ValueError("Edit history does not match this revision")
+        return timeline
 
 
 class ProjectSession:
@@ -96,10 +138,14 @@ class ProjectSession:
                                        drawing=Schematic.model_validate_json(raw)))
         return tuple(history)
 
-    def import_versions(self, history, active=None):
+    def import_versions(self, history, active=None, *, timeline: EditTimeline | None = None):
         """Populate a fresh project atomically, preserving UTC order and labels."""
         if self.last is not None or not history:
             raise ValueError("Expected a new project and nonempty history")
+        current = active
+        if current is None and history[-1].drawing == self.initial:
+            current = history[-1].board
+        packed = _pack_history(timeline, self.initial, current)
         project = uuid4().hex
         with self.store.connection() as db:
             for index, entry in enumerate(history):
@@ -114,14 +160,19 @@ class ProjectSession:
                 number = db.execute("""INSERT INTO versions(project,name,kind,drawing,board)
                                        VALUES(?,?,?,?,?)""", (project, history[-1].name, "Opened",
                                        self.initial.model_dump_json(exclude_none=True), _encode(active))).lastrowid
-        self.initial_board = active if history[-1].drawing != self.initial else active or history[-1].board
+            # Only the active revision carries the imported editor's cursor.
+            if packed is not None:
+                db.execute("UPDATE versions SET timeline=? WHERE id=?", (packed, number))
+        self.initial_board = current
         self.project, self.last, self.name = project, number, history[-1].name
 
-    def record(self, sheet: Schematic, kind="Autosave", name=None, board=None) -> Revision:
+    def record(self, sheet: Schematic, kind="Autosave", name=None, board=None,
+               timeline: EditTimeline | None = None) -> Revision:
         title = (self.name if name is None else name).strip()
         if not 1 <= len(title) <= 80 or not title.isprintable():
             raise ValueError("Enter a project name of 1 to 80 printable characters")
         project = self.project
+        packed = _pack_history(timeline, sheet, board)
         with self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             latest, = db.execute("SELECT max(id) FROM versions WHERE project=?", (project,)).fetchone()
@@ -130,15 +181,15 @@ class ProjectSession:
                 project = uuid4().hex
                 title = title[:70] + " (copy)"
 
-            def insert(drawing, label, state):
-                return db.execute("INSERT INTO versions(project,name,kind,drawing,board) VALUES(?,?,?,?,?)",
+            def insert(drawing, label, state, edits=None):
+                return db.execute("INSERT INTO versions(project,name,kind,drawing,board,timeline) VALUES(?,?,?,?,?,?)",
                                   (project, title, label,
-                                   drawing.model_dump_json(exclude_none=True), _encode(state))).lastrowid
+                                   drawing.model_dump_json(exclude_none=True), _encode(state), edits)).lastrowid
 
             if latest != self.last or (self.last is None and (
                     sheet != self.initial or _encode(board) != _encode(self.initial_board))):
                 insert(self.initial, "Original", self.initial_board)
-            number = insert(sheet, kind, board)
+            number = insert(sheet, kind, board, packed)
             created, = db.execute("SELECT datetime(created,'localtime') FROM versions WHERE id=?",
                                   (number,)).fetchone()
             db.execute("""DELETE FROM versions WHERE id IN (

@@ -9,7 +9,7 @@ from tkinter import filedialog
 import numpy as np
 
 from circuforge.domain.generator import WAVEFORMS
-from circuforge.portable import EditTimeline, Project, save_project
+from circuforge.portable import Project, save_project
 from circuforge.evaluation.records import write_response_csv
 
 
@@ -50,13 +50,10 @@ def snapshot(editor):
     bar = editor.generator
     data = matching_results(editor)
     current = editor.snapshot()
-    timeline = None
-    if editor.undo or editor.redo:
-        timeline = EditTimeline(cursor=len(editor.undo), states=editor.timeline.states(current))
     return Project(current.sheet, current.board.options, current.board.route,
                    bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data,
                    editor.session.versions() if editor.session else (),
-                   editor.thermal_settings.for_sheet(editor.sheet), timeline=timeline)
+                   editor.thermal_settings.for_sheet(editor.sheet), timeline=editor.edit_timeline(current))
 
 
 def _counts(project):
@@ -85,7 +82,8 @@ def restore(editor, project, name):
 
     editor.replace(project.sheet)
     if project.history:
-        editor.session.import_versions(project.history, BoardState(options=project.options, route=project.copper))
+        active = BoardState(options=project.options, route=project.copper)
+        editor.session.import_versions(project.history, active, timeline=project.timeline)
     editor.thermal_settings = project.thermal
     editor.routing_options = project.options
     editor.copper_route = project.copper

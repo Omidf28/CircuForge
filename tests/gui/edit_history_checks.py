@@ -85,17 +85,49 @@ def test_saved_history_survives_autosave_pruning(desktop, tmp_path):
     editor.jump_history(0)
     expected = editor.timeline.states(editor.snapshot())
     assert len(expected) == 101 and len(editor.session.versions()) < len(expected)
+    app.open_projects().open_button.invoke()
+    recovered = app._board_editors[-1]
+    assert not recovered.undo and len(recovered.redo) == 100
+    assert recovered.timeline.states(recovered.snapshot()) == expected
     file = tmp_path / "redo-only.cforge"
     save_project(snapshot(editor), file)
     editor.close()
     assert app.open_portable(file, pytest.fail)
     copy = app._board_editors[-1]
+    # Opening an imported project from the library before any new edits must
+    # also restore the exact F9 stack, regardless of the number of revisions.
+    app.open_projects().open_button.invoke()
+    imported = app._board_editors[-1]
+    assert imported.timeline.states(imported.snapshot()) == expected
+    assert not imported.undo and len(imported.redo) == 100
     assert not copy.undo and len(copy.redo) == 100
     assert copy.history_buttons["undo"].instate(["disabled"])
     for index in (1, 100, 51, 0):
         copy.jump_history(index)
         assert copy.snapshot() == expected[index]
         assert copy.timeline.states(copy.snapshot()) == expected
+
+
+def test_damaged_autosave_timeline_warns_but_keeps_board(desktop):
+    app, _, _ = desktop
+    path = Path(__file__).parents[2] / "examples/compare-pcb.cforge"
+    assert app.open_portable(path, pytest.fail)
+    editor = app._board_editors[-1]
+    editor.commit_board(None)
+    editor.history_buttons["undo"].invoke()
+    expected = editor.snapshot()
+    assert len(expected.board.route.vias) == 3
+    with app.projects.connection() as db:
+        db.execute("UPDATE versions SET timeline=? WHERE id=?", (b"broken", editor.session.last))
+    app.open_projects().open_button.invoke()
+    restored = app._board_editors[-1]
+    assert restored.snapshot() == expected and not restored.undo and not restored.redo
+    assert "could not be recovered" in restored.notice.get()
+    restored.commit_board(None)
+    app.open_projects().open_button.invoke()
+    reopened = app._board_editors[-1]
+    reopened.history_buttons["undo"].invoke()
+    assert reopened.snapshot() == expected
 
 
 def test_panel_history_limit_and_wire_edits(desktop):
