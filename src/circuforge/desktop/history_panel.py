@@ -2,8 +2,14 @@
 import tkinter as tk
 from tkinter import ttk
 
-from circuforge.domain.pcb_revisions import BoardVersion
 from circuforge.desktop.edit_history import bind_history
+from circuforge.desktop.studio_theme import LIGHT
+from circuforge.domain.pcb_revisions import BoardVersion
+
+
+def _copper_summary(tracks, vias):
+    return (f"{len(tracks)} {'track' if len(tracks) == 1 else 'tracks'}, "
+            f"{len(vias)} {'via' if len(vias) == 1 else 'vias'}")
 
 
 def _parts(old, new):
@@ -19,7 +25,7 @@ def _parts(old, new):
     names = ", ".join(changed)
     if hasattr(a, "pcb"):
         if a.value != b.value:
-            return f"Set {b.ref} to {b.value}"
+            return f"Set {b.ref} · {a.value} → {b.value}"
         if a.turns != b.turns:
             return f"Rotate symbol · {names}"
         if a.pcb == b.pcb:
@@ -28,7 +34,9 @@ def _parts(old, new):
             return f"Follow schematic · {names}"
         a, b = a.pcb, b.pcb
     angle = a.rotation_deg if a else 0
-    return ("Rotate footprint" if angle != b.rotation_deg else "Move footprint") + " · " + names
+    if angle != b.rotation_deg:
+        return f"Rotate footprint · {names} · {b.rotation_deg}°"
+    return f"Move footprint · {names}"
 
 
 def operation(old, new):
@@ -40,11 +48,16 @@ def operation(old, new):
             return part
         if set(a.wires) != set(b.wires):
             added = set(b.wires) - set(a.wires)
-            return ("Connect " if added else "Disconnect ") + " — ".join(min(added or set(a.wires)-set(b.wires)))
+            wire = min(added or set(a.wires) - set(b.wires))
+            return ("Connect " if added else "Disconnect ") + " — ".join(wire)
         if a.styles != b.styles:
             def labels(sheet):
                 return {s.wire: s.label for s in sheet.styles or () if s.label}
-            return "Rename network" if labels(a) != labels(b) else "Arrange wires"
+            previous, current = labels(a), labels(b)
+            if previous != current:
+                names = sorted(set(current.values()) - set(previous.values()))
+                return "Rename network · " + (", ".join(names) if names else "Clear label")
+            return "Arrange wires"
         if a.bias_mv != b.bias_mv:
             return f"Set bias · {b.bias_mv} mV" if b.bias_mv is not None else "Remove bias"
         x, y = old.board.options, new.board.options
@@ -56,7 +69,7 @@ def operation(old, new):
             return "Enable stitching" if y.stitch else "Disable stitching"
         route = new.board.route
         if route:
-            return f"Route copper · {len(route.traces)} tracks, {len(route.vias)} vias"
+            return "Route copper · " + _copper_summary(route.traces, route.vias)
         return "Clear copper" if old.board.route else "Edit schematic"
     for attr, text in (("size", "Change board outline"), ("holes", "Edit mounting holes"),
                        ("keepouts", "Edit keep-outs"), ("locked", "Change part locks"),
@@ -67,11 +80,17 @@ def operation(old, new):
         return part
     if new.copper is None:
         return "Restore automatic routing"
-    if old.copper and old.copper.locked_nets != new.copper.locked_nets:
-        return "Change net locks"
     if not new.copper.tracks:
         return "Clear copper"
-    return f"Edit copper · {len(new.copper.tracks)} tracks, {len(new.copper.vias)} vias"
+    if old.copper:
+        if old.copper.locked_nets != new.copper.locked_nets:
+            return "Change net locks"
+        removed = set(old.copper.vias) - set(new.copper.vias)
+        added = set(new.copper.vias) - set(old.copper.vias)
+        if len(added) + len(removed) == 1:
+            net, (x, y) = next(iter(added or removed))
+            return f"{'Add' if added else 'Remove'} {net} via · {x:g}, {y:g} mm"
+    return "Edit copper · " + _copper_summary(new.copper.tracks, new.copper.vias)
 
 
 class HistoryPanel:
@@ -81,19 +100,26 @@ class HistoryPanel:
 
     def open(self, _event=None):
         if self.window is not None and self.window.winfo_exists():
+            if self.window.state() == "iconic":
+                self.window.deiconify()
             self.window.lift()
             return
         window = self.window = tk.Toplevel(self.owner)
         window.title("CircuForge   /   History")
         window.minsize(330, 220)
-        panel = ttk.Frame(window, padding=12)
+        panel = self.panel = tk.Frame(window, padx=10, pady=10)
         panel.pack(fill="both", expand=True)
-        self.title = ttk.Label(panel)
-        self.title.pack(anchor="w", pady=(0, 8))
-        self.hint = ttk.Label(panel, wraplength=320)
-        self.hint.pack(side="bottom", anchor="w", pady=(8, 0))
-        tree = self.tree = ttk.Treeview(panel, columns=("step", "edit"), show="tree headings",
-                                        height=14, selectmode="browse")
+        self.header = tk.Frame(panel)
+        self.header.pack(fill="x", pady=(0, 9))
+        self.title = tk.Label(self.header, text="History", font=("Segoe UI", 12, "bold"))
+        self.title.pack(side="left")
+        self.count = tk.Label(self.header, padx=7, pady=3)
+        self.count.pack(side="right")
+        self.hint = tk.Label(panel, wraplength=290, anchor="w", justify="left")
+        self.hint.pack(side="bottom", fill="x", pady=(8, 0))
+        self.hint.bind("<Configure>", lambda event: self.hint.configure(wraplength=max(200, event.width-8)))
+        tree = self.tree = ttk.Treeview(panel, columns=("step", "edit"), show="tree",
+                                        height=11, selectmode="browse")
         tree.column("#0", width=37, stretch=False)
         self.icons = {}
         for name, color in (("wire", "#2c80d8"), ("copper", "#ce7534"),
@@ -110,21 +136,39 @@ class HistoryPanel:
                 for y in (2, 6, 10):
                     icon.put(color, to=(1, y, 13, y+2))
             self.icons[name] = icon
-        tree.heading("step", text="Step")
-        tree.heading("edit", text="Operation", anchor="w")
-        tree.column("step", width=60, anchor="center", stretch=False)
-        tree.column("edit", width=265)
+        tree.column("step", width=55, anchor="center", stretch=False)
+        tree.column("edit", width=275)
         scroll = ttk.Scrollbar(panel, command=tree.yview)
         scroll.pack(side="right", fill="y")
         tree.configure(yscrollcommand=scroll.set)
         tree.pack(fill="both", expand=True)
-        tree.tag_configure("future", foreground="#818995")
+        self.apply_theme()
         tree.bind("<Button-1>", self.click)
         tree.bind("<Return>", lambda _: self.choose(tree.focus()))
         window.bind("<Escape>", lambda _: window.destroy())
         window.bind("<F9>", lambda _: window.destroy())
         bind_history(window, lambda: self.move(-1), lambda: self.move(1))
         self.refresh()
+
+    def apply_theme(self):
+        if self.window is None or not self.window.winfo_exists():
+            return
+        theme = getattr(self.owner, "theme", None)
+        p = theme.colors if theme else LIGHT
+        self.panel.configure(bg=p.panel)
+        self.header.configure(bg=p.panel)
+        self.title.configure(bg=p.panel, fg=p.text)
+        self.count.configure(bg=p.field, fg=p.accent)
+        self.hint.configure(bg=p.panel, fg=p.muted)
+        self.tree.tag_configure("future", foreground=p.muted)
+        style = ttk.Style(self.tree)
+        # ttk styles are shared by all windows on the same Tcl interpreter.
+        style_name = "StudioHistory.Treeview" if theme else "History.Treeview"
+        self.tree.configure(style=style_name)
+        style.configure(style_name, background=p.field, fieldbackground=p.field,
+                        foreground=p.text, borderwidth=0, rowheight=max(24, round(self.tree.winfo_fpixels("20p"))))
+        style.map(style_name, background=[("selected", p.accent)],
+                  foreground=[("selected", p.panel)])
 
     def move(self, direction):
         target = len(self.owner.timeline.past) + direction
@@ -137,8 +181,9 @@ class HistoryPanel:
         history = self.owner.timeline
         states = history.states(self.current())
         cursor = len(history.past)
-        self.title.configure(text=f"History    /    {cursor} of {len(states)-1}    ·    {len(history.future)} ahead")
-        self.hint.configure(text="Click a step to restore it. A new edit replaces the steps ahead.")
+        self.count.configure(text=f"Step {cursor} of {len(states)-1}")
+        self.hint.configure(text="Click a step to restore it. A new edit replaces the steps ahead."
+                            if history.future else "Click any step to return to it.")
         tree = self.tree
         tree.delete(*tree.get_children())
         for i, state in enumerate(states):
@@ -146,7 +191,8 @@ class HistoryPanel:
             kind = "other"
             if label.startswith(("Connect", "Disconnect", "Arrange", "Rename")):
                 kind = "wire"
-            elif "copper" in label or "ground plane" in label or "stitching" in label:
+            elif label.startswith(("Apply placement", "Clear copper", "Route copper", "Edit copper",
+                                   "Restore automatic", "Enable", "Disable", "Toggle ground")) or " via · " in label:
                 kind = "copper"
             elif label.startswith(("Add", "Move", "Rotate", "Set", "Delete")):
                 kind = "part"

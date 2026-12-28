@@ -86,17 +86,17 @@ class BoardEditor(ttk.Frame):
 
         edit_actions = ttk.Frame(self)
         edit_actions.pack(fill="x", pady=(6, 0))
-        self.undo_button = ttk.Button(edit_actions, text="Undo", width=6, command=self.undo)
-        self.undo_button.pack(side="left", padx=(0, 6))
-        self.redo_button = ttk.Button(edit_actions, text="Redo", width=6, command=self.redo)
+        self.undo_button = ttk.Button(edit_actions, text="Undo", width=-1, command=self.undo)
+        self.undo_button.pack(side="left", padx=(0, 3))
+        self.redo_button = ttk.Button(edit_actions, text="Redo", width=-1, command=self.redo)
         self.redo_button.pack(side="left")
-        ttk.Button(edit_actions, text="History", width=-6, command=self.history_panel.open).pack(side="left", padx=3)
-        ttk.Label(edit_actions, text="Grid (mm)").pack(side="left", padx=(14, 4))
+        ttk.Button(edit_actions, text="History", width=-1, command=self.history_panel.open).pack(side="left", padx=3)
+        ttk.Label(edit_actions, text="Grid (mm)").pack(side="left", padx=(6, 3))
         self.grid_selector = ttk.Combobox(
-            edit_actions, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
+            edit_actions, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=4, state="readonly",
         )
         self.grid_selector.pack(side="left")
-        compare = ttk.Menubutton(edit_actions, text="Compare…")
+        compare = ttk.Menubutton(edit_actions, text="Compare…", width=-1)
         self.comparison_menu = tk.Menu(compare, tearoff=False)
         for label, loader, filetypes in (
             ("With saved layout…", load_layout, (("CircuForge layout", "*.json"),)),
@@ -107,7 +107,7 @@ class BoardEditor(ttk.Frame):
                 label=label, command=lambda read=loader, types=filetypes: self._compare_layout(read, types),
             )
         compare.configure(menu=self.comparison_menu)
-        compare.pack(side="left", padx=(12, 0))
+        compare.pack(side="left", padx=(5, 0))
         ttk.Button(edit_actions, text="Export routed RC…", command=self.export_routed_project).pack(side="right")
 
         controls = ttk.Frame(self)

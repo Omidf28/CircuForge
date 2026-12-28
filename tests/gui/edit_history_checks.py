@@ -9,6 +9,52 @@ from tests.gui.board_placement_checks import _route_mouse, board_scene
 from tests.gui.schematic_ac_checks import desktop, interpreter
 
 
+def test_panel_history_limit_and_wire_edits(desktop):
+    app, editor, _ = desktop
+    panel = editor.history_panel
+    assert editor.window.bind("<F9>")
+    panel.open()
+    states = [editor.snapshot()]
+    for i in range(105):
+        editor.change(editor.sheet.edit, "R1", value=str(2100+i))
+        states.append(editor.snapshot())
+    assert len(panel.tree.get_children()) == 101
+    for index in (0, 100, 35, 72, 90, 1, 14, 98, 100):
+        panel.choose(str(index))
+        assert editor.snapshot() == states[5+index]
+        assert app.projects.load_board(editor.session.last) == states[5+index]
+        assert panel.tree.selection() == (str(index),)
+        assert len(editor.redo) == 100-index and len(editor.undo) == index
+    panel.move(-1)
+    assert panel.tree.selection() == ("99",)
+    editor.change(editor.sheet.layout, wire=editor.sheet.wires[0], label="VOLT")
+    assert "Rename network" in panel.tree.set("100", "edit")
+    assert not editor.redo
+    editor.change(editor.sheet.layout, wire=editor.sheet.wires[0], lane=2)
+    assert "Arrange wires" in panel.tree.set("100", "edit")
+
+
+def test_history_operation_names():
+    from circuforge.desktop.history_panel import operation
+    from circuforge.domain.pcb_revisions import BoardState, BoardVersion
+    from circuforge.domain.schematic import Schematic
+    from circuforge.portable import load_project
+
+    sheet = Schematic()
+    resistor = sheet.add("R", (0, 0))
+    pair = resistor.add("C", (1, 0))
+    wired = pair.connect("R1.2", "C1.1")
+    for a, b, name in ((sheet, resistor, "Add R1"), (resistor, sheet, "Delete R1"),
+                       (pair, wired, "Connect"), (wired, pair, "Disconnect"),
+                       (pair, pair.edit("R1", cell=(0, 1)), "Move symbol")):
+        assert operation(BoardVersion(a, BoardState()), BoardVersion(b, BoardState())).startswith(name)
+    sample = load_project(Path(__file__).parents[2] / "examples/compare-pcb.cforge")
+    base = BoardVersion(sample.sheet, BoardState(options=sample.options))
+    routed = BoardVersion(sample.sheet, BoardState(options=sample.options, route=sample.copper))
+    assert operation(base, routed) == "Route copper · 24 tracks, 3 vias"
+    assert operation(routed, base) == "Clear copper"
+
+
 def test_history_panel_direct_jump_and_branch(desktop, monkeypatch):
     app, _, _ = desktop
     path = Path(__file__).parents[2] / "examples/compare-pcb.cforge"
@@ -73,7 +119,7 @@ def test_reference_panel_preserves_draft(board_scene, monkeypatch):
     editor.router.via()
     click(7, 14.08)
     routed = editor.layout
-    assert "vias" in panel.tree.set("1", "edit")
+    assert panel.tree.set("1", "edit").endswith(", 1 via")
     click(26, 15.95)
     panel.choose("0")
     assert editor.router.path and editor.layout == routed

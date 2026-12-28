@@ -202,6 +202,7 @@ class SchematicEditor(ttk.Frame):
     def apply_theme(self):
         if self.theme:
             self.theme.apply(self)
+            self.history_panel.apply_theme()
             self.library.reserve_width()
             if self.board:
                 self.board.paint_hint()
