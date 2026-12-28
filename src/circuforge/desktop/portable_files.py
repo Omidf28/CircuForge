@@ -9,7 +9,7 @@ from tkinter import filedialog
 import numpy as np
 
 from circuforge.domain.generator import WAVEFORMS
-from circuforge.portable import Project, save_project
+from circuforge.portable import EditTimeline, Project, save_project
 from circuforge.evaluation.records import write_response_csv
 
 
@@ -49,22 +49,33 @@ def snapshot(editor):
         raise ValueError("Wait for the measurement to finish.")
     bar = editor.generator
     data = matching_results(editor)
-    return Project(editor.sheet, editor.routing_options,
-                   editor.copper_route if editor.routed_sheet == editor.sheet else None,
+    current = editor.snapshot()
+    timeline = None
+    if editor.undo or editor.redo:
+        timeline = EditTimeline(cursor=len(editor.undo), states=editor.timeline.states(current))
+    return Project(current.sheet, current.board.options, current.board.route,
                    bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data,
                    editor.session.versions() if editor.session else (),
-                   editor.thermal_settings.for_sheet(editor.sheet))
+                   editor.thermal_settings.for_sheet(editor.sheet), timeline=timeline)
+
+
+def _counts(project):
+    if project.timeline is None:
+        return ""
+    cursor = project.timeline.cursor
+    return f"   ·   {cursor} Undo   ·   {len(project.timeline.states) - cursor - 1} Redo"
 
 
 def export(editor):
     try:
         project = snapshot(editor)
-        path = filedialog.asksaveasfilename(parent=editor.window, defaultextension=".cforge",
+        path = filedialog.asksaveasfilename(parent=editor.window, title="Save project" + _counts(project),
+                                            defaultextension=".cforge",
                                             filetypes=[("CircuForge project", "*.cforge")])
         if path:
             save_project(project, Path(path))
             editor.notice.set(f"Saved {Path(path).name}   ·   {len(project.history)} versions"
-                              f"   ·   {len(project.results)} measurements")
+                              f"   ·   {len(project.results)} measurements" + _counts(project))
     except (ValueError, OSError, sqlite3.Error) as exc:
         editor.notice.set("Cannot save project. " + str(exc).splitlines()[0][:100])
 
@@ -84,10 +95,12 @@ def restore(editor, project, name):
             variable.set(str(getattr(setting, key)))
     editor.generator.select(project.active)
     editor.measurements = dict(project.results)
+    if project.timeline is not None:
+        editor.timeline.restore(project.timeline.states, project.timeline.cursor)
     editor.refresh()
     if not project.history:
         editor.record("Opened", name[:80])
-    editor.notice.set(f"Opened {name}   ·   Edit → Saved results ({len(project.results)})")
+    editor.notice.set(f"Opened {name}" + _counts(project) + f"   ·   Edit → Saved results ({len(project.results)})")
 
 
 def show(editor, app, mode):

@@ -1,4 +1,4 @@
-"""CFORGE/1: bounded manifest plus little-endian float64 samples. No executable inputs."""
+"""CFORGE/1: bounded manifest, optional edit timeline and little-endian float64 samples."""
 from base64 import b64decode, encodebytes
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -17,7 +17,7 @@ from circuforge.simulation.copper_heat import STACKS
 from circuforge.artifacts import write_new_bytes
 from circuforge.domain.generator import Generator, WAVEFORMS, Waveform
 from circuforge.domain.schematic import Schematic, BOARD
-from circuforge.domain.pcb_revisions import BoardState
+from circuforge.domain.pcb_revisions import BoardState, BoardVersion
 from circuforge.domain.schematic_router import RoutingOptions, OptimizedRoute, route_schematic
 from circuforge.domain.specs import Model
 from circuforge.simulation.meter import MeterCapture
@@ -28,6 +28,8 @@ from circuforge.simulation.transient import Capture, _check_input
 
 MAGIC = b"CFORGE/1\n"
 MAX_HEADER = 2 * 1024**2
+MAX_TIMELINE = 8 * 1024**2
+EDIT_LIMIT = 100
 MAX_SIZE = 64 * 1024**2
 Measurement = SheetMeasurement | Capture | MeterCapture
 
@@ -77,6 +79,28 @@ class ThermalSettings(Environment):
         return self.model_copy(update={"overrides": {k: v for k, v in self.overrides.items() if k in refs}})
 
 
+class EditTimeline(Model):
+    """All retained edits, oldest first, including the state at the cursor."""
+
+    cursor: int = Field(strict=True, ge=0, le=EDIT_LIMIT)
+    states: tuple[BoardVersion, ...] = Field(min_length=2, max_length=EDIT_LIMIT + 1)
+
+    @model_validator(mode="after")
+    def check_states(self):
+        if self.cursor >= len(self.states):
+            raise ValueError("Invalid edit history cursor")
+        # A redo row is just as reachable as the active board. Validate each
+        # distinct routed snapshot before it can enter a live editor.
+        for state in dict.fromkeys(self.states):
+            if state.board.route is not None:
+                state.board.checked(state.sheet)
+        return self
+
+    @property
+    def current(self) -> BoardVersion:
+        return self.states[self.cursor]
+
+
 class Header(Model):
     sheet: Schematic
     options: RoutingOptions
@@ -86,6 +110,7 @@ class Header(Model):
     results: dict[Literal["AC", "Transient", "Meter"], Samples]
     history: tuple[Version, ...] = ()
     thermal: ThermalSettings = Field(default_factory=ThermalSettings)
+    timeline_bytes: int = Field(default=0, strict=True, ge=0, le=MAX_TIMELINE)
 
     @model_validator(mode="after")
     def check_parts(self):
@@ -108,6 +133,7 @@ class Project:
     results: dict[str, Measurement]
     history: tuple[Version, ...] = ()
     thermal: ThermalSettings = field(default_factory=ThermalSettings)
+    timeline: EditTimeline | None = None
 
 
 def _board(sheet, route):
@@ -127,6 +153,14 @@ def _channels(sheet):
 
 
 def save_project(project: Project, path: Path):
+    timeline = b""
+    if project.timeline is not None:
+        board = BoardState(options=project.options, route=project.copper)
+        if project.timeline.current != BoardVersion(project.sheet, board):
+            raise ValueError("Edit history does not match the current project")
+        timeline = project.timeline.model_dump_json().encode()
+        if len(timeline) > MAX_TIMELINE:
+            raise ValueError("Edit history exceeds portable size limits")
     blocks, results = [], {}
     for mode, item in sorted(project.results.items()):
         if item.sheet != project.sheet:
@@ -148,8 +182,10 @@ def save_project(project: Project, path: Path):
         blocks.append(np.stack(arrays).astype("<f8", copy=False).tobytes())
     header = Header(sheet=project.sheet, options=project.options, active=project.active,
                     settings=project.settings, results=results, board=_board(project.sheet, project.copper),
-                    history=project.history, thermal=project.thermal)
+                    history=project.history, thermal=project.thermal, timeline_bytes=len(timeline))
     omit = set()
+    if not timeline:
+        omit.add("timeline_bytes")
     if not header.history:
         omit.add("history")
     if header.thermal == ThermalSettings():
@@ -158,7 +194,7 @@ def save_project(project: Project, path: Path):
     if header.history:
         exclude["history"] = {i: {"board"} for i, v in enumerate(header.history) if v.board is None}
     encoded = header.model_dump_json(exclude=exclude).encode()
-    payload = len(encoded).to_bytes(4, "big") + encoded + b"".join(blocks)
+    payload = len(encoded).to_bytes(4, "big") + encoded + timeline + b"".join(blocks)
     if len(encoded) > MAX_HEADER or len(payload) + len(MAGIC) + 32 > MAX_SIZE:
         raise ValueError("Project exceeds portable size limits")
     write_new_bytes(path, MAGIC + encodebytes(sha256(payload).digest() + payload),
@@ -209,8 +245,21 @@ def load_project(path: Path) -> Project:
     if tuple(g.waveform for g in header.settings) != WAVEFORMS:
         raise ValueError("Incomplete generator presets")
     sheet = header.sheet
+    offset = 4 + size
+    timeline = None
     route = None
-    if header.board != _board(sheet, None):
+    if header.timeline_bytes:
+        end = offset + header.timeline_bytes
+        if end > len(payload):
+            raise ValueError("Truncated edit history")
+        timeline = EditTimeline.model_validate_json(payload[offset:end], strict=True)
+        offset = end
+        active = timeline.current
+        route = active.board.route
+        if (active.sheet != sheet or active.board.options != header.options
+                or _board(sheet, route) != header.board):
+            raise ValueError("Edit history does not match the current project")
+    elif header.board != _board(sheet, None):
         if not sheet.supports_pcb or not sheet.parts:
             raise ValueError("Invalid PCB")
         last = header.history[-1] if header.history else None
@@ -221,7 +270,6 @@ def load_project(path: Path) -> Project:
         route.require_traces()
         if header.board != _board(sheet, route):
             raise ValueError("Copper does not match drawing and routing settings")
-    offset = 4 + size
     results = {}
     for mode, spec in sorted(header.results.items()):
         cols = 1 + sum(map(len, _channels(sheet))) if mode == "Meter" else 3
@@ -236,4 +284,4 @@ def load_project(path: Path) -> Project:
     if "Meter" in results:
         thermal_report(results["Meter"], ambient_c=header.thermal.ambient_c, overrides=header.thermal.overrides)
     return Project(sheet, header.options, route, header.active, header.settings, results,
-                   header.history, header.thermal)
+                   header.history, header.thermal, timeline)

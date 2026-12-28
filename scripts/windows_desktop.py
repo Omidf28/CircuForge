@@ -10,12 +10,13 @@ import traceback
 
 def transfer_test(source: Path, destination: Path) -> dict:
     """Exercise the frozen reader, SQLite history and writer in a clean profile."""
+    from circuforge.desktop.edit_history import EditHistory
     from circuforge.desktop.project_store import ProjectSession, ProjectStore
     from circuforge.domain.revisions import compare, restore
     from circuforge.domain.pcb_completion import completion_trials
     from circuforge.domain.pcb_revisions import BoardState, BoardVersion, compare_boards, restore_board
     from circuforge.domain.schematic_router import RoutingOptions, route_schematic
-    from circuforge.portable import load_project, save_project
+    from circuforge.portable import EDIT_LIMIT, EditTimeline, load_project, save_project
     from circuforge.simulation.thermal import thermal_report
 
     project = load_project(source)
@@ -44,9 +45,27 @@ def transfer_test(source: Path, destination: Path) -> dict:
         extra = next((a for a in completion_trials(other, board, [stitch]) if a), ())
         if len(extra) != 4 or restore_board(other, board, [stitch, *extra]).board.route.stitches != 1:
             raise RuntimeError("Could not restore a single ground stitch with its supporting tracks")
+        # Preserve the legacy round trip above. Test the extended file separately
+        # with a hybrid via layout that cannot be rebuilt by the autorouter.
+        states = (BoardVersion(base, BoardState()), other, board, edited)
+        project.timeline = EditTimeline(cursor=2, states=states)
+        file = Path(directory) / "edits.cforge"
+        save_project(project, file)
+        loaded = load_project(file)
+        if loaded.timeline != project.timeline or loaded.history != project.history:
+            raise RuntimeError("Portable edit history changed")
+        edits = EditHistory(EDIT_LIMIT)
+        edits.restore(loaded.timeline.states, loaded.timeline.cursor)
+        undo, redo = len(edits.past), len(edits.future)
+        current = BoardVersion(loaded.sheet, BoardState(options=loaded.options, route=loaded.copper))
+        for index in (3, 2, 1, 0, 2):
+            current = edits.jump(current, index)
+            if current != states[index] or edits.states(current) != states:
+                raise RuntimeError("Undo or redo restored the wrong board")
     heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),
+            "undo": undo, "redo": redo,
             "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
             "stack": project.thermal.stack, "segments": len(project.copper.traces),
             "restored_wires": len(partial.wires), "remaining_vias": len(edited.board.route.vias)}

@@ -6,9 +6,10 @@ import json
 import pytest
 
 from circuforge.domain.generator import Generator, WAVEFORMS
+from circuforge.domain.pcb_revisions import BoardState, BoardVersion
 from circuforge.domain.schematic import Schematic
 from circuforge.domain.schematic_router import RoutingOptions
-from circuforge.portable import MAGIC, Project, load_project, save_project
+from circuforge.portable import EDIT_LIMIT, MAGIC, EditTimeline, Project, load_project, save_project
 
 SAMPLE = Path(__file__).parents[2] / "examples/portable-ladder.cforge"
 
@@ -21,6 +22,7 @@ def test_transfer_history_and_heat(tmp_path, monkeypatch):
     source = SAMPLE.with_name("portable-history.cforge")
     p = load_project(source)
     legacy = load_project(SAMPLE)
+    assert p.timeline is None and legacy.timeline is None
     assert not legacy.history and legacy.thermal.ambient_c == 25
     assert p.copper == legacy.copper and p.settings == legacy.settings
     assert set(p.results) == {"AC", "Transient", "Meter"}
@@ -112,4 +114,93 @@ def test_file_integrity_and_invalid_copper(tmp_path):
     body = len(encoded).to_bytes(4, "big") + encoded + body[4+size:]
     file.write_bytes(MAGIC+base64.encodebytes(sha256(body).digest()+body))
     with pytest.raises(ValueError, match="Copper"):
+        load_project(file)
+
+
+def _with_edits():
+    p = load_project(SAMPLE.with_name("compare-pcb.cforge"))
+    board = BoardVersion(p.sheet, BoardState(options=p.options, route=p.copper))
+    before = BoardVersion(p.sheet, BoardState(options=p.options))
+    after = BoardVersion(p.sheet.remove(p.sheet.wires[0]), BoardState())
+    p.timeline = EditTimeline(cursor=1, states=(before, board, after))
+    return p
+
+
+def test_live_history_is_independent_of_checkpoints_and_samples(tmp_path, monkeypatch):
+    project = _with_edits()
+    project.history = ()
+    target = tmp_path / "مدار.cforge"
+    save_project(project, target)
+    monkeypatch.setattr("circuforge.portable.route_schematic", lambda *_: pytest.fail("unexpected reroute"))
+    loaded = load_project(target)
+    assert loaded.timeline == project.timeline and not loaded.history
+    assert loaded.timeline.current.board.route == loaded.copper == project.copper
+    assert loaded.thermal == project.thermal and len(loaded.results) == 3
+    copy = tmp_path / "copy.cforge"
+    save_project(loaded, copy)
+    assert copy.read_bytes() == target.read_bytes()
+
+
+@pytest.mark.parametrize("cursor", [0, 37, EDIT_LIMIT])
+def test_full_history_simulation_only_drawing(tmp_path, cursor):
+    sheet = Schematic.load(SAMPLE.with_name("named-parallel-32.json"))
+    states = tuple(BoardVersion(sheet.edit("R1", value=str(i+2000)), BoardState())
+                   for i in range(EDIT_LIMIT + 1))
+    project = Project(states[cursor].sheet, RoutingOptions(), None, "Pulse",
+                      tuple(map(Generator.preset, WAVEFORMS)), {},
+                      timeline=EditTimeline(cursor=cursor, states=states))
+    file = tmp_path / "edits.cforge"
+    save_project(project, file)
+    assert load_project(file) == project
+
+
+def test_stale_timeline_and_size_limits_never_write_a_partial_file(tmp_path, monkeypatch):
+    project = _with_edits()
+    target = tmp_path / "rejected.cforge"
+    project.options = RoutingOptions()
+    with pytest.raises(ValueError, match="does not match"):
+        save_project(project, target)
+    project.options = project.timeline.current.board.options
+    monkeypatch.setattr("circuforge.portable.MAX_TIMELINE", 1)
+    with pytest.raises(ValueError, match="size limits"):
+        save_project(project, target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("damage", [
+    "cursor", "boolean", "active", "options", "copper", "undo", "redo", "too many", "extra", "truncated",
+])
+def test_reject_inconsistent_edits_even_with_new_checksum(tmp_path, damage):
+    p = _with_edits()
+    p.results = {}
+    file = tmp_path / "invalid.cforge"
+    save_project(p, file)
+    body = base64.b64decode(file.read_bytes()[len(MAGIC):])[32:]
+    offset = 4 + int.from_bytes(body[:4], "big")
+    header = json.loads(body[4:offset])
+    data = json.loads(body[offset:])
+    states = data["states"]
+    if damage == "cursor":
+        data["cursor"] = 3
+    elif damage == "boolean":
+        data["cursor"] = True
+    elif damage == "active":
+        states[1]["sheet"]["parts"][0]["turns"] = 1
+    elif damage == "options":
+        header["options"]["current_ma"] = 1
+    elif damage == "copper":
+        data["cursor"] = 0
+    elif damage in ("undo", "redo"):
+        states[0 if damage == "undo" else 2] = json.loads(json.dumps(states[1]))
+        states[0 if damage == "undo" else 2]["board"]["route"]["vias"][0]["drill_mm"] = 2
+    elif damage == "too many":
+        states.extend([states[0]] * EDIT_LIMIT)
+    elif damage == "extra":
+        data["command"] = "not a supported field"
+    block = json.dumps(data).encode()
+    header["timeline_bytes"] = len(block) + (damage == "truncated")
+    manifest = json.dumps(header).encode()
+    body = len(manifest).to_bytes(4, "big") + manifest + block
+    file.write_bytes(MAGIC + base64.encodebytes(sha256(body).digest() + body))
+    with pytest.raises(ValueError):
         load_project(file)

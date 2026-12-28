@@ -34,6 +34,14 @@ class EditHistory(Generic[T]):
     def states(self, current: T) -> tuple[T, ...]:
         return (*self.past, current, *reversed(self.future))
 
+    def restore(self, states: tuple[T, ...], cursor: int) -> None:
+        """Rebuild both stacks in place. The editor already owns states[cursor]."""
+        if not 0 <= cursor < len(states) or len(states) > self.past.maxlen + 1:
+            raise ValueError("Invalid edit history length or cursor")
+        self.reset()
+        self.past.extend(states[:cursor])
+        self.future.extend(reversed(states[cursor + 1:]))
+
     def jump(self, current: T, index: int) -> T:
         """Move the cursor without committing intermediate states to the editor."""
         if not 0 <= index <= len(self.past) + len(self.future):

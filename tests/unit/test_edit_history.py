@@ -1,7 +1,24 @@
 """History invariants shared by both desktop editors, without a Tk display."""
 from types import SimpleNamespace
 
+import pytest
+
 from circuforge.desktop.edit_history import EditHistory, bind_history
+
+
+def test_restore_keeps_stack_bindings_and_resets_the_input_group():
+    changes = EditHistory[int](3)
+    undo, redo = changes.past, changes.future
+    group = object()
+    changes.remember(9, group=group)
+    changes.restore((0, 1, 2, 3), 1)
+    assert (list(undo), list(redo)) == ([0], [3, 2])
+    for states, cursor in (((0, 1), -1), ((0, 1), 2), ((0, 1, 2, 3, 4), 2)):
+        with pytest.raises(ValueError):
+            changes.restore(states, cursor)
+        assert changes.states(1) == (0, 1, 2, 3)
+    changes.remember(1, group=group)
+    assert list(undo) == [0, 1] and not redo
 
 
 def test_jump_across_trimmed_history():

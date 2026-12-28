@@ -5,7 +5,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from circuforge.desktop.project_store import ProjectSession
-from circuforge.portable import ThermalSettings
+from circuforge.portable import EDIT_LIMIT, ThermalSettings
 
 from pydantic import ValidationError
 
@@ -49,7 +49,7 @@ class SchematicEditor(ttk.Frame):
         self.run_drive = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
-        self.timeline = EditHistory[BoardVersion](100)
+        self.timeline = EditHistory[BoardVersion](EDIT_LIMIT)
         self.undo, self.redo = self.timeline.past, self.timeline.future
         self.history_buttons = {}
         self.history_panel = HistoryPanel(self, self.snapshot, self.jump_history)
@@ -303,7 +303,6 @@ class SchematicEditor(ttk.Frame):
 
     def refresh_route(self):
         """A background route must not replace a pending value in the editor."""
-        self.sync_history()
         if self.routed_sheet and self.routed_sheet != self.sheet:
             # The drawing angle does not affect footprint poses or routing inputs.
             omit = {"styles": True, "parts": {"__all__": {"turns"}}}
@@ -313,6 +312,7 @@ class SchematicEditor(ttk.Frame):
                 self.routed_sheet = None
         if self.routed_sheet is None:
             self.copper_route = None
+        self.sync_history()
         self.update_tip()
         if not self.sheet.supports_pcb:
             hint = self.sheet.placement_errors()[0]

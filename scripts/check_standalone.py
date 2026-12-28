@@ -91,7 +91,7 @@ def validate_archive(path, reported, expected):
 
 
 def validate_transfer(source, restored, report):
-    if report != {"versions": 3, "results": ["AC", "Meter", "Transient"],
+    if report != {"versions": 3, "results": ["AC", "Meter", "Transient"], "undo": 2, "redo": 1,
                   "ambient_c": 41.5, "r2_rating_w": .012, "stack": "All copper", "segments": 24,
                   "restored_wires": 7, "remaining_vias": 2}:
         raise ValueError("Incomplete installed project transfer")

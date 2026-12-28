@@ -331,6 +331,13 @@ def test_compare_pcb_via_preview_and_reopen(desktop, tmp_path):
     copy = tmp_path / "undo-hybrid.cforge"
     save_project(snapshot(current), copy)
     assert load_project(copy).copper == hybrid.board.route
+    assert app.open_portable(copy, pytest.fail)
+    reopened = app._board_editors[-1]
+    assert reopened.snapshot() == hybrid
+    reopened.history_buttons["redo"].invoke()
+    assert reopened.snapshot() == moved
+    reopened.history_buttons["undo"].invoke()
+    assert reopened.snapshot() == hybrid
     current.history_buttons["redo"].invoke()
     assert current.snapshot() == moved
 

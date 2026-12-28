@@ -10,6 +10,94 @@ from tests.gui.board_placement_checks import _route_mouse, board_scene
 from tests.gui.schematic_ac_checks import desktop, interpreter
 
 
+def test_saved_panel_reopens_at_cursor_and_can_branch(desktop, tmp_path, monkeypatch):
+    from circuforge.desktop import portable_files
+    from circuforge.portable import load_project, save_project
+
+    app, _, _ = desktop
+    path = Path(__file__).parents[2] / "examples/compare-pcb.cforge"
+    assert app.open_portable(path, pytest.fail)
+    editor = app._board_editors[-1]
+    editor.preview(0)
+    board = editor.board
+    board.ref.set("R2")
+    board.refresh()
+    board.rotate()
+    board.back.invoke()
+    editor.change(editor.sheet.edit, "R1", value="3k")
+    editor.change(editor.sheet.layout, wire=editor.sheet.wires[0], label="Sense")
+    editor.change(editor.sheet.remove, editor.sheet.wires[0])
+    panel = editor.history_panel
+    panel.open()
+    panel.choose("2")
+    expected = editor.timeline.states(editor.snapshot())
+    rows = [panel.tree.set(row, "edit") for row in panel.tree.get_children()]
+    versions = editor.session.versions()
+    first = tmp_path / "saved.cforge"
+    monkeypatch.setattr(portable_files.filedialog, "asksaveasfilename", lambda **kw: str(first))
+    portable_files.export(editor)
+    assert "2 Undo" in editor.notice.get() and "2 Redo" in editor.notice.get()
+    editor.close()
+    assert not editor.window.winfo_exists()
+
+    assert app.open_portable(first, pytest.fail)
+    copy = app._board_editors[-1]
+    assert copy.session.versions() == versions
+    assert copy.snapshot() == expected[2] and len(copy.undo) == len(copy.redo) == 2
+    assert all(b.instate(["!disabled"]) for b in copy.history_buttons.values())
+    panel = copy.history_panel
+    panel.open()
+    assert panel.tree.selection() == ("2",)
+    assert [panel.tree.set(row, "edit") for row in panel.tree.get_children()] == rows
+    assert "future" in panel.tree.item("4", "tags")
+    for direction, index in (("undo", 1), ("undo", 0), ("redo", 1), ("redo", 2),
+                             ("redo", 3), ("redo", 4)):
+        copy.history_buttons[direction].invoke()
+        assert copy.snapshot() == expected[index]
+        assert copy.timeline.states(copy.snapshot()) == expected
+        assert app.projects.load_board(copy.session.last) == expected[index]
+    panel.choose("0")
+    copy.preview(0)
+    assert copy.board.canvas.find_withtag("track") and len(copy.copper_route.vias) == 3
+    copy.board.history_buttons["redo"].invoke()
+    assert copy.snapshot() == expected[1] and not copy.copper_route
+    copy.board.back.invoke()
+    copy.change(copy.sheet.edit, "R1", value="5k")
+    assert not copy.redo and copy.history_buttons["redo"].instate(["disabled"])
+    second = tmp_path / "branch.cforge"
+    save_project(portable_files.snapshot(copy), second)
+    assert load_project(second).timeline.states == (*expected[:2], copy.snapshot())
+    assert load_project(first).timeline.states == expected
+    assert app.open_portable(second, pytest.fail)
+    branch = app._board_editors[-1]
+    assert branch.snapshot() == copy.snapshot() and len(branch.undo) == 2 and not branch.redo
+    branch.history_buttons["undo"].invoke()
+    assert branch.snapshot() == expected[1] and branch.snapshot() != copy.snapshot()
+
+
+def test_saved_history_survives_autosave_pruning(desktop, tmp_path):
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.portable import save_project
+
+    app, editor, _ = desktop
+    for i in range(105):
+        editor.change(editor.sheet.edit, "R1", value=str(2200 + i))
+    editor.jump_history(0)
+    expected = editor.timeline.states(editor.snapshot())
+    assert len(expected) == 101 and len(editor.session.versions()) < len(expected)
+    file = tmp_path / "redo-only.cforge"
+    save_project(snapshot(editor), file)
+    editor.close()
+    assert app.open_portable(file, pytest.fail)
+    copy = app._board_editors[-1]
+    assert not copy.undo and len(copy.redo) == 100
+    assert copy.history_buttons["undo"].instate(["disabled"])
+    for index in (1, 100, 51, 0):
+        copy.jump_history(index)
+        assert copy.snapshot() == expected[index]
+        assert copy.timeline.states(copy.snapshot()) == expected
+
+
 def test_panel_history_limit_and_wire_edits(desktop):
     app, editor, _ = desktop
     panel = editor.history_panel
