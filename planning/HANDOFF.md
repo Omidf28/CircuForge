@@ -1,5 +1,66 @@
 # CircuForge — portable handoff
 
+## P8-C92 Windows transfer preview 0.5.28
+
+Build source 2b0a86a. The [Windows checker](../scripts/check_standalone.py)
+now runs the packaged reader and writer during fresh install, reinstall
+and upgrade. The installed program restores a history in isolated SQLite
+storage and re-exports the full drawing, route, meter data and settings.
+The checker compares the snapshot after normalizing Windows newlines.
+It also requires three revisions, AC, Meter and Transient data, 24 segments,
+41.5 °C ambient, 12 mW R2 rating and the All copper model.
+
+Local setup, reinstall and upgrade from 0.5.27 passed. Both uninstalls
+preserved only the two user files in the temporary installation directory.
+The baseline and upgraded RC results were both 1591.4877459159616 Hz.
+No changes were made to the owner's regular installation. No visible UI
+test, public binary release or code signing. See [Windows preview](../docs/WINDOWS_STANDALONE.md).
+
+The [transfer ZIP](../docs/PORTABLE.md) includes Setup, its checksum, the
+Persian quickstart and both example file generations. Source digest,
+ZIP integrity, sidecar and five member checks passed. An independent
+process opened the extracted projects in a Persian-named directory with
+the simulator disabled. Both crossed at 595.6198656523627 Hz from stored
+data. Re-export matched both originals. For the history example, the
+restored copper model predicted 41.51447 °C at R2 after 75 s, using
+the archived meter data. This is an estimate, not a physical measurement.
+
+Additional rollback check in a temporary database: import three revisions,
+edit the oldest with R1 set to 2k, then inject a SQLite trigger to abort a
+second import at its Autosave row. Reopening showed three original rows,
+two independent edit rows and zero partial rows. PRAGMA integrity_check
+returned ok.
+
+Local SHA-256 values
+
+- Setup `9f4c036f8c92fde4d0ed437ce06ddc8208c69df9c594f4f465782cbaf8ddce46`
+- Transfer ZIP `0e8dadf2fb7f39ff0377f53a0e46f10e7d9085577585c155f288e8251cbc38b3`
+
+Commands used Python 3.12, PYTHONPATH=src and ngspice 47. Paths abbreviated.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc32 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc32/CircuForge-0.5.28-x64-preview-Setup.exe --version 0.5.28 --previous rc31/CircuForge-0.5.27-x64-preview-Setup.exe --previous-version 0.5.27 --transfer-dir Standalone-0.5.28-portable-history
+python planning/render_plan.py --output-dir rendered32
+```
+
+648 selected unit and integration checks passed. Withdrawn widget runs
+passed 114 editor/board/scope, 18 other and four layout tests. Four
+visible tests were deselected. [Windows CI](https://github.com/Omidf28/CircuForge/actions/runs/52256097732)
+passed the older 0.5.0 upgrade, both example generations and ZIP checks.
+The receipt matched local values with 1e-11 relative or 1e-15 absolute
+tolerance, excluding installer hash and upgrade origin. The independently
+built binaries differ. CI Setup SHA-256 was
+`2180a351229e02ae972b5ff9b2089b893c50b0993cb864e80b0709c7edea8c72`
+and CI transfer ZIP SHA-256 was
+`f87b05c1b4ff18446a1c102e3eb18283e103e5ca081df5e4161964fa3751a5b0`.
+[KiCad and wheel checks](https://github.com/Omidf28/CircuForge/actions/runs/52256097649)
+also passed, including the [updated guide](https://github.com/Omidf28/CircuForge/actions/runs/52256768965).
+
 ## P8-C91 Portable history and thermal settings
 
 Source 259b0cd. [Windows transfer step](https://github.com/Omidf28/CircuForge/actions/runs/52185825852)

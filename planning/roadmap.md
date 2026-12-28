@@ -3120,6 +3120,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 259b0cd passed 646 selected unit/integration and 114 withdrawn UI checks. Windows run 52185825852 passed the portable transfer step.
 
+#### P8-C92 · Codex · Verify installed Windows transfers with history and heat settings
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Re-export the saved project from the frozen application and verify both sample generations inside the Windows transfer ZIP.
+
+**Deliverable:** Local 0.5.28 Windows preview, guide and automated ZIP and installer checks.
+
+**Acceptance:** Check fresh install, reinstall, upgrade, uninstall and preservation of user data. Verify source content, ZIP and hashes locally and on Windows CI.
+
+**Depends on:** P8-C91
+
+**Evidence:** 2b0a86a passed 648 selected unit/integration tests and 136 withdrawn UI checks. Upgrade from 0.5.27 locally and 0.5.0 on Windows CI. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
