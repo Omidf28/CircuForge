@@ -17,6 +17,7 @@ from circuforge.simulation.copper_heat import STACKS
 from circuforge.artifacts import write_new_bytes
 from circuforge.domain.generator import Generator, WAVEFORMS, Waveform
 from circuforge.domain.schematic import Schematic, BOARD
+from circuforge.domain.pcb_revisions import BoardState
 from circuforge.domain.schematic_router import RoutingOptions, OptimizedRoute, route_schematic
 from circuforge.domain.specs import Model
 from circuforge.simulation.meter import MeterCapture
@@ -41,6 +42,7 @@ class Version(Model):
     kind: Literal["Original", "Opened", "Autosave", "Checkpoint", "Exported"]
     created: str = Field(min_length=19, max_length=19)
     drawing: Schematic
+    board: BoardState | None = None
 
     @field_validator("created")
     @classmethod
@@ -152,7 +154,10 @@ def save_project(project: Project, path: Path):
         omit.add("history")
     if header.thermal == ThermalSettings():
         omit.add("thermal")
-    encoded = header.model_dump_json(exclude=omit).encode()
+    exclude = dict.fromkeys(omit, True)
+    if header.history:
+        exclude["history"] = {i: {"board"} for i, v in enumerate(header.history) if v.board is None}
+    encoded = header.model_dump_json(exclude=exclude).encode()
     payload = len(encoded).to_bytes(4, "big") + encoded + b"".join(blocks)
     if len(encoded) > MAX_HEADER or len(payload) + len(MAGIC) + 32 > MAX_SIZE:
         raise ValueError("Project exceeds portable size limits")
@@ -208,7 +213,11 @@ def load_project(path: Path) -> Project:
     if header.board != _board(sheet, None):
         if not sheet.supports_pcb or not sheet.parts:
             raise ValueError("Invalid PCB")
-        route = route_schematic(sheet, header.options)
+        last = header.history[-1] if header.history else None
+        if last and last.drawing == sheet and last.board and last.board.options == header.options and last.board.route:
+            route = last.board.checked(sheet).route
+        else:
+            route = route_schematic(sheet, header.options)
         route.require_traces()
         if header.board != _board(sheet, route):
             raise ValueError("Copper does not match drawing and routing settings")

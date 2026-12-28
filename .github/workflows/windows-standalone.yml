@@ -25,6 +25,7 @@ on:
       - docs/QUICKSTART_FA.html
       - tests/unit/test_portable.py
       - tests/unit/test_revisions.py
+      - tests/unit/test_pcb_revisions.py
       - pyproject.toml
       - src/circuforge/**
 
@@ -56,7 +57,7 @@ jobs:
           ./.venv/Scripts/python -m pip check
           ./.venv/Scripts/python -m pytest -q tests/unit/test_standalone.py tests/unit/test_fabrication.py tests/unit/test_cam_review.py
       - name: Open the laptop export on Windows before installing ngspice
-        run: ./.venv/Scripts/python -m pytest -v tests/unit/test_portable.py tests/unit/test_revisions.py
+        run: ./.venv/Scripts/python -m pytest -v tests/unit/test_portable.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py
       - name: Fetch pinned build inputs
         run: |
           $ErrorActionPreference = 'Stop'

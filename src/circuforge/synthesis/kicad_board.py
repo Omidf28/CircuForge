@@ -93,7 +93,7 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
 
 
 def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False,
-                           options: RoutingOptions = RoutingOptions()) -> None:
+                           options: RoutingOptions = RoutingOptions(), route=None) -> None:
     """Generate a two-layer board, deriving any requested copper from this sheet."""
     if path.suffix.lower() != ".kicad_pcb":
         raise ValueError("Choose a .kicad_pcb filename")
@@ -112,7 +112,8 @@ def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False
         pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
         lines.append(_render_footprint(part.footprint, part.ref, part.value, pads, None))
     if routed:
-        route = route_schematic(sheet, options)
+        from circuforge.domain.pcb_revisions import validate_copper
+        route = route_schematic(sheet, options) if route is None else validate_copper(sheet, options, route)
         lines.extend(_tracks(route, ids))
         if options.ground_plane:
             lines.extend(_ground_zone(BOARD, route.plane, DEFAULT_RULES, ids["GND"]))

@@ -108,8 +108,8 @@ class GerberView(ttk.Frame):
         try:
             if not self.live or self.drawing() != snapshot:
                 raise ValueError("Board changed. Review the current board before exporting.")
-            sheet, options = snapshot
-            export_schematic_fabrication(sheet, Path(path), options=options)
+            sheet, options, route = snapshot
+            export_schematic_fabrication(sheet, Path(path), options=options, route=route)
         except (ValueError, OSError) as exc:
             self.status.set(f"Export blocked · {exc}")
             return

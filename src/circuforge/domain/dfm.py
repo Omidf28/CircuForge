@@ -35,10 +35,11 @@ def review(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) -> tuple[Ch
     return _dimensions(checks, pins(layout), layout.holes, layout.size, route, rules, plane)
 
 
-def review_schematic(sheet: Schematic, options: RoutingOptions = RoutingOptions()) -> tuple[Check, ...]:
+def review_schematic(sheet: Schematic, options: RoutingOptions = RoutingOptions(), route=None) -> tuple[Check, ...]:
     """Review the same validated, immutable routing result used for manufacturing."""
     try:
-        route = route_schematic(sheet, options)
+        from circuforge.domain.pcb_revisions import validate_copper
+        route = route_schematic(sheet, options) if route is None else validate_copper(sheet, options, route)
         pads = schematic_pads(sheet)
     except ValueError as exc:
         return (Check("Placement and routing", False, str(exc)),)

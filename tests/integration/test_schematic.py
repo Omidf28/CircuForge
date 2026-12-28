@@ -100,15 +100,28 @@ def test_native_routed_ladder(tmp_path, case):
         _check_drc(path)
 
 
-@pytest.mark.parametrize("case", ["compact", "rotated"])
+@pytest.mark.parametrize("case", ["compact", "rotated", "restored"])
 def test_native_stitched_ladder_before_and_after_refill(tmp_path, case):
     pcbnew = pytest.importorskip("pcbnew")
-    sheet = _ladder(case)
     options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
-    route = route_schematic(sheet, options)
     path = tmp_path / "stitched.kicad_pcb"
-    export_schematic_board(sheet, path, routed=True, options=options)
-    assert route.stitches == 2
+    if case == "restored":
+        from circuforge.domain.pcb_revisions import BoardVersion, compare_boards, restore_board
+        from circuforge.portable import load_project
+
+        project = load_project(Path(__file__).parents[2] / "examples/compare-pcb.cforge")
+        old, plain, rotated = (BoardVersion(v.drawing, v.board) for v in project.history if v.board)
+        moved = restore_board(old, rotated, compare_boards(old, rotated))
+        via = next(c for c in compare_boards(moved, plain) if c.field == "Via")
+        mixed = restore_board(moved, plain, [via])
+        sheet, route = mixed.sheet, mixed.board.route
+        assert route.stitches == 1 and len(route.vias) == 2 and len(route.traces) == 24
+        export_schematic_board(sheet, path, routed=True, options=options, route=route)
+    else:
+        sheet = _ladder(case)
+        route = route_schematic(sheet, options)
+        export_schematic_board(sheet, path, routed=True, options=options)
+        assert route.stitches == 2
     assert {t.net: t.width_mm for t in route.traces} == {
         "VIN": .4, "VOUT": .4, "GND": .4, "N1": .25}
     expected = Counter((t.net, t.layer, pcbnew.FromMM(t.width_mm), frozenset((t.start, t.end)))
@@ -121,6 +134,10 @@ def test_native_stitched_ladder_before_and_after_refill(tmp_path, case):
 
     for stage in ("generated", "refilled"):
         board = pcbnew.LoadBoard(str(path))
+        if case == "restored":
+            part, = (fp for fp in board.GetFootprints() if fp.GetReference() == "R2")
+            assert mm(part.GetPosition()) == pytest.approx((42.125, 21.25))
+            assert part.GetOrientationDegrees() % 360 == pytest.approx(270)
         zone, = board.Zones()
         assert not zone.GetIsRuleArea()
         assert zone.GetNetname() == "GND" and zone.GetLayer() == pcbnew.B_Cu

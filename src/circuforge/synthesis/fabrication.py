@@ -164,12 +164,13 @@ def fabrication_files(layout: BoardLayout, rules: RoutingRules = DEFAULT_RULES) 
                   route, plane, review(layout, rules))
 
 
-def schematic_files(sheet: Schematic, options: RoutingOptions = RoutingOptions()) -> dict[str, bytes]:
+def schematic_files(sheet: Schematic, options: RoutingOptions = RoutingOptions(), route=None) -> dict[str, bytes]:
     """Build all layers and assembly data from one validated drawing and routing profile."""
     sheet = Schematic.model_validate(sheet.model_dump())
-    route = route_schematic(sheet, options)
+    from circuforge.domain.pcb_revisions import validate_copper
+    route = route_schematic(sheet, options) if route is None else validate_copper(sheet, options, route)
     parts = tuple(_Part(p.ref, p.value, p.footprint) for p in sorted(sheet.parts, key=lambda p: p.ref))
-    return _files(parts, BOARD, (), (), route, route.plane, review_schematic(sheet, options))
+    return _files(parts, BOARD, (), (), route, route.plane, review_schematic(sheet, options, route))
 
 
 def _files(parts, size, exclusions, holes, route, plane, checks):
@@ -229,12 +230,12 @@ def export_fabrication(layout: BoardLayout, output: Path, *, rules: RoutingRules
 
 
 def export_schematic_fabrication(sheet: Schematic, output: Path, *,
-                                 options: RoutingOptions = RoutingOptions()) -> None:
+                                 options: RoutingOptions = RoutingOptions(), route=None) -> None:
     """Write a new ZIP only if every drawing and local DFM check passed."""
     if output.suffix.lower() != ".zip":
         raise ValueError("Choose a .zip filename")
     require_new_path(output)
-    _write_archive(output, schematic_files(sheet, options))
+    _write_archive(output, schematic_files(sheet, options, route))
 
 
 def _write_archive(output, data):

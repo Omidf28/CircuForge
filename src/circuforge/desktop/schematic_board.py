@@ -347,10 +347,12 @@ class SheetBoard(ttk.Frame):
         self.editor.routed_sheet = sheet
         self.editor.copper_route = route
         self.editor.refresh_route()
+        self.editor.record()
 
     def clear_route(self):
         self.editor.routed_sheet = None
         self.editor.refresh()
+        self.editor.record()
 
     def refresh(self):
         sheet = self.editor.sheet
@@ -402,7 +404,7 @@ class SheetBoard(ttk.Frame):
             raise ValueError("Enter a whole current from 0 to 1000 mA.")
         if self.editor.routed_sheet != self.editor.sheet:
             raise ValueError("Choose Autoroute to generate Gerber layers and run local DFM checks.")
-        return self.editor.sheet, self.editor.routing_options
+        return self.editor.sheet, self.editor.routing_options, self.active_route()
 
     def refresh_artwork(self):
         if self.tabs.index("current") != 2:

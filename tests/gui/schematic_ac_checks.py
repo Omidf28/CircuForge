@@ -126,6 +126,86 @@ def test_project_preview_named_parallel_and_invalid_revision(desktop):
     assert app._board_editors[-1].sheet == sheet
 
 
+def test_compare_pcb_via_preview_and_reopen(desktop, tmp_path):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic
+    from circuforge.portable import save_project, load_project
+
+    app, _, _ = desktop
+    assert app.open_portable(Path(__file__).parents[2] / "examples/portable-history.cforge", pytest.fail)
+    editor = app._board_editors[-1]
+    original = editor.copper_route
+    editor.routing_options = RoutingOptions(True, False, 500)
+    editor.copper_route = route_schematic(editor.sheet, editor.routing_options)
+    editor.record("Checkpoint")
+    browser = app.open_projects()
+    assert not browser.pcb_button.instate(["disabled"])
+    view = browser.compare(True)
+    view.pickers[0].current(1)
+    view.pickers[1].current(0)
+    view.load()
+    app.root.update()
+    left, right = view.canvases
+    assert len(left.find_withtag("via")) == 3 and len(right.find_withtag("via")) == 1
+    assert left.find_withtag("diff-Remove") and right.find_withtag("diff-Add")
+    view.layer.set("F.Cu")
+    view.render()
+    assert all(left.itemcget(obj, "state") == "hidden" for obj in left.find_withtag("B.Cu"))
+    view.layer.set("Both")
+    view.render()
+    via = next(item for item in left.find_withtag("via") if "diff-Remove" in left.gettags(item))
+    a, b, x, y = left.bbox(via)
+    view.locate(SimpleNamespace(x=(a+x)/2, y=(b+y)/2), 0)
+    assert view.changes[int(view.table.selection()[0])].field == "Via"
+    view.select_net()
+    assert len(view.selection) == 8 and view.draft.board.route.stitches == 0
+    view.select_all(False)
+    view.toggle()
+    view.preview_button.invoke()
+    assert len(right.find_withtag("via")) == 2
+    view.save.invoke()
+    restored = app._board_editors[-1]
+    assert restored.session.project != editor.session.project
+    assert restored.copper_route.stitches == 1
+    assert app.projects.load_board(view.start.number).board.route == original
+    restored.preview(0)
+    assert len(restored.board.canvas.find_withtag("via")) == 2
+    restored.board.back.invoke()
+    path = tmp_path / "edited.cforge"
+    save_project(snapshot(restored), path)
+    assert load_project(path).copper == restored.copper_route
+    assert app.open_portable(path, pytest.fail)
+    browser = app.open_projects()
+    browser.open()
+    current = app._board_editors[-1]
+    assert current.copper_route == restored.copper_route
+    assert current.routing_options == restored.routing_options
+
+
+def test_compare_pcb_records_real_route_and_clear(desktop):
+    from circuforge.domain.schematic import two_stage
+
+    app, editor, _ = desktop
+    editor.replace(two_stage(), "Two stages")
+    editor.preview(0)
+    board = editor.board
+    board.auto.invoke()
+    deadline = time.monotonic() + 30
+    while board.job is not None and time.monotonic() < deadline:
+        app.root.update()
+        time.sleep(.01)
+    routed = editor.session.last
+    assert editor.copper_route and app.projects.load_board(routed).board.route == editor.copper_route
+    board.clear_route()
+    assert editor.session.last != routed
+    assert app.projects.load_board(editor.session.last).board.route is None
+    view = app.open_projects().compare(True)
+    view.select_all(True)
+    assert view.draft.board.route == app.projects.load_board(routed).board.route
+
+
 def test_compare_restore_into_independent_checkpoint(desktop, monkeypatch):
     from circuforge.desktop.project_store import ProjectSession
     from circuforge.desktop.portable_files import snapshot

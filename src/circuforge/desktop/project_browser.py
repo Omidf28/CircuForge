@@ -30,8 +30,12 @@ class ProjectBrowser(ttk.Frame):
         self.status = ttk.Label(self, wraplength=480)
         self.status.grid(row=4, column=1, sticky="w", padx=14, pady=8)
         ttk.Button(self, text="Refresh", command=self.reload).grid(row=4, column=0, sticky="ew")
-        self.compare_button = ttk.Button(self, text="Compare versions…", command=self.compare)
-        self.compare_button.grid(row=5, column=1, sticky="w", padx=14)
+        compare_bar = ttk.Frame(self)
+        compare_bar.grid(row=5, column=1, sticky="w", padx=14)
+        self.compare_button = ttk.Button(compare_bar, text="Compare versions…", command=self.compare)
+        self.compare_button.pack(side="left")
+        self.pcb_button = ttk.Button(compare_bar, text="Compare PCB…", command=lambda: self.compare(True))
+        self.pcb_button.pack(side="left", padx=4)
         self.open_button = ttk.Button(self, text="Open version", command=self.open)
         self.open_button.grid(row=5, column=1, sticky="e")
         ttk.Button(self, text="Open .cforge…", command=self.import_file).grid(row=5, column=0, sticky="ew")
@@ -64,6 +68,7 @@ class ProjectBrowser(ttk.Frame):
         self.status.configure(text=message)
         self.open_button.state(["disabled"])
         self.compare_button.state(["disabled"])
+        self.pcb_button.state(["disabled"])
 
     def reload(self):
         self.clear("Edit a schematic or press Ctrl+S to start a project.")
@@ -105,25 +110,31 @@ class ProjectBrowser(ttk.Frame):
         index = self.history.curselection()[0]
         row = self.versions[index]
         try:
-            self.sheet = self.store.load(row.number)
+            snapshot = self.store.load_board(row.number)
+            self.sheet, self.board = snapshot.sheet, snapshot.board
         except (sqlite3.Error, OSError, ValueError, TypeError):
             self.clear("Unreadable revision. Select another version.")
             return
         self.revision = row
         self.heading.configure(text=row.name[:36])
         self.status.configure(text=f"{len(self.sheet.parts)} parts   ·   {len(self.sheet.wires)} wires"
+                              + (f"   ·   {len(self.board.route.traces)} tracks · {len(self.board.route.vias)} vias"
+                                 if self.board.route else "")
                               + ("   ·   Edits will start a copy." if index else ""))
         label = "Restore a copy" if index else "Recover draft" if row.kind == "Autosave" else "Open project"
         self.open_button.configure(text=label, state="normal")
         self.compare_button.configure(state="normal" if len(self.versions) > 1 else "disabled")
+        self.pcb_button.configure(state="normal" if len(self.versions) > 1 else "disabled")
         self.render()
 
-    def compare(self):
+    def compare(self, pcb=False):
         from circuforge.desktop.revision_compare import RevisionCompare
+        from circuforge.desktop.pcb_compare import PCBCompare
 
         if self.revision is not None and len(self.versions) > 1:
             index = self.versions.index(self.revision)
-            return RevisionCompare(tk.Toplevel(self.winfo_toplevel()), self, index or 1)
+            view = PCBCompare if pcb else RevisionCompare
+            return view(tk.Toplevel(self.winfo_toplevel()), self, index or 1)
 
     def render(self, _event=None):
         if self.sheet is None:
@@ -147,5 +158,5 @@ class ProjectBrowser(ttk.Frame):
 
     def open(self, _event=None):
         if self.sheet is not None:
-            self.app.open_schematic(revision=self.revision, drawing=self.sheet)
+            self.app.open_schematic(revision=self.revision, drawing=self.sheet, board=self.board)
             self.winfo_toplevel().destroy()

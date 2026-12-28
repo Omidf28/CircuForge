@@ -19,6 +19,7 @@ on:
       - scripts/kicad_reference_project.py
       - examples/passive-registry-v1.json
       - examples/rc-lowpass.kicad_pcb
+      - examples/compare-pcb.cforge
       - tests/**/test_kicad_reference.py
       - tests/**/test_kicad_board.py
       - tests/**/test_schematic.py

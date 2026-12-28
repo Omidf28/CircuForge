@@ -22,6 +22,7 @@ from circuforge.domain.schematic import (
 )
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
+from circuforge.domain.pcb_revisions import BoardState
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -455,7 +456,8 @@ class SchematicEditor(ttk.Frame):
         if not self.session:
             return
         try:
-            self.session.record(self.sheet, kind, name)
+            route = self.copper_route if self.routed_sheet == self.sheet else None
+            self.session.record(self.sheet, kind, name, BoardState(options=self.routing_options, route=route))
         except (sqlite3.Error, OSError, ValueError):
             self.save_error = True
             self.notice.set("Project save failed. Check the name and free space, or use Save as… for a JSON copy.")
@@ -787,7 +789,7 @@ class SchematicEditor(ttk.Frame):
             if path:
                 if pcb:
                     export_schematic_board(self.sheet, Path(path), routed=self.routed_sheet == self.sheet,
-                                           options=self.routing_options)
+                                           options=self.routing_options, route=self.copper_route)
                 else:
                     self.sheet.save(Path(path))
                     self.saved = self.sheet

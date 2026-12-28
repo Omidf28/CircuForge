@@ -70,9 +70,11 @@ def export(editor):
 
 
 def restore(editor, project, name):
-    editor.replace(project.sheet, "" if project.history else name[:80])
+    from circuforge.domain.pcb_revisions import BoardState
+
+    editor.replace(project.sheet)
     if project.history:
-        editor.session.import_versions(project.history)
+        editor.session.import_versions(project.history, BoardState(options=project.options, route=project.copper))
     editor.thermal_settings = project.thermal
     editor.routing_options = project.options
     editor.copper_route = project.copper
@@ -83,6 +85,8 @@ def restore(editor, project, name):
     editor.generator.select(project.active)
     editor.measurements = dict(project.results)
     editor.refresh()
+    if not project.history:
+        editor.record("Opened", name[:80])
     editor.notice.set(f"Opened {name}   ·   Edit → Saved results ({len(project.results)})")
 
 

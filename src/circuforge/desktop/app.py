@@ -1653,7 +1653,7 @@ class DesktopApp:
             return False
         return True
 
-    def open_schematic(self, example=None, mode="Draw", *, revision=None, drawing=None):
+    def open_schematic(self, example=None, mode="Draw", *, revision=None, drawing=None, board=None):
         from circuforge.desktop.project_store import ProjectSession
         from circuforge.desktop.schematic_editor import build_schematic_editor
 
@@ -1664,7 +1664,12 @@ class DesktopApp:
         self._board_editors.append(editor)
         if drawing is not None:
             editor.replace(drawing)
-        editor.session = ProjectSession(self.projects, editor.sheet, revision=revision)
+        editor.session = ProjectSession(self.projects, editor.sheet, revision=revision, board=board)
+        if board:
+            editor.routing_options = board.options
+            editor.copper_route = board.route
+            editor.routed_sheet = editor.sheet if board.route else None
+            editor.refresh()
         editor.view.menu.insert_command(0, label="Projects & recovery…", command=self.open_projects)
         editor.view.menu.insert_command(1, label="Save project version…", accelerator="Ctrl+S",
                                         command=editor.checkpoint)

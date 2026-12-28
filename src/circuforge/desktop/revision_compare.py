@@ -90,7 +90,7 @@ class RevisionCompare(ttk.Frame):
             canvas.bind("<Configure>", self.render)
             canvas.bind("<Button-1>", lambda event, side=col: self.locate(event, side))
             self.canvases.append(canvas)
-        bar = ttk.Frame(self)
+        bar = self.bar = ttk.Frame(self)
         bar.grid(row=2, column=0, columnspan=2, sticky="ew", pady=7)
         palette = self.app.theme.colors
         for label, color in (("+ Add", palette.accent), ("− Remove", palette.warning), ("~ Change", palette.blue)):
@@ -123,6 +123,11 @@ class RevisionCompare(ttk.Frame):
         self.app.theme.apply(self)
         self.load()
 
+    def load_pair(self, start, other):
+        self.base = self.store.load(start)
+        self.source = self.store.load(other)
+        self.changes = compare(self.base, self.source)
+
     def load(self, _event=None):
         self.selection.clear()
         self.table.delete(*self.table.get_children())
@@ -135,13 +140,12 @@ class RevisionCompare(ttk.Frame):
         self.preview_button.state(["disabled"])
         self.start, other = (self.versions[p.current()] for p in self.pickers)
         try:
-            self.base = self.store.load(self.start.number)
-            self.source = self.store.load(other.number)
-        except (sqlite3.Error, OSError, ValueError, TypeError):
-            self.status.configure(text="Version unavailable. Refresh Projects or choose another version.")
+            self.load_pair(self.start.number, other.number)
+        except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
+            self.base = self.source = None
+            self.status.configure(text="Version unavailable. " + str(exc).splitlines()[0][:110])
             self.render()
             return
-        self.changes = compare(self.base, self.source)
         for i, change in enumerate(self.changes):
             self.table.insert("", "end", iid=str(i), values=(
                 "[ ]", change.action, change.item, change.field, change.current, change.source))
@@ -166,6 +170,16 @@ class RevisionCompare(ttk.Frame):
             self.selection = set(range(len(self.changes))) if enabled else set()
             self.update_selection()
 
+    def proposal(self, chosen):
+        draft = restore(self.base, self.source, chosen)
+        try:
+            draft.nets()
+        except ValueError as exc:
+            return draft, f"Unfinished drawing. {exc}"
+        if draft.supports_pcb and (issues := draft.placement_errors()):
+            return draft, f"Check PCB placement. {issues[0]}"
+        return draft, "A new schematic copy will keep the starting drawing in its history."
+
     def update_selection(self):
         for i in range(len(self.changes)):
             self.table.set(str(i), "Use", "[x]" if i in self.selection else "[ ]")
@@ -174,15 +188,8 @@ class RevisionCompare(ttk.Frame):
         message = "Identical drawings." if not self.changes else f"{count}   ·   Click Use or press Space."
         if self.selection:
             try:
-                self.draft = restore(self.base, self.source, (self.changes[i] for i in self.selection))
-                message = f"{count}   ·   A new schematic copy will keep the starting drawing in its history."
-                try:
-                    self.draft.nets()
-                except ValueError as exc:
-                    message = f"{count}   ·   Unfinished drawing. {exc}"
-                else:
-                    if self.draft.supports_pcb and (issues := self.draft.placement_errors()):
-                        message = f"{count}   ·   Check PCB placement. {issues[0]}"
+                self.draft, detail = self.proposal([self.changes[i] for i in sorted(self.selection)])
+                message = f"{count}   ·   {detail}"
             except ValueError as exc:
                 message = f"{count}   ·   {exc}"
         valid = self.draft is not None
@@ -238,15 +245,20 @@ class RevisionCompare(ttk.Frame):
                         self.table.see(str(i))
                         return
 
+    def copy_data(self):
+        return self.base, None, self.draft, None
+
     def apply(self):
         if self.draft is None:
             return
-        session = ProjectSession(self.store, self.base, self.start.name[:48] + f" (from #{self.start.number})")
+        base, original, drawing, board = self.copy_data()
+        session = ProjectSession(self.store, base, self.start.name[:48] + f" (from #{self.start.number})",
+                                 board=original)
         try:
-            revision = session.record(self.draft, "Checkpoint")
+            revision = session.record(drawing, "Checkpoint", None, board)
         except (ValueError, sqlite3.Error, OSError):
             self.status.configure(text="Could not save the copy. Check disk space and permissions, then retry.")
             return
-        self.app.open_schematic(revision=revision, drawing=self.draft)
+        self.app.open_schematic(revision=revision, drawing=drawing, board=board)
         self.browser.reload()
         self.winfo_toplevel().destroy()

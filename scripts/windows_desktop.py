@@ -12,6 +12,8 @@ def transfer_test(source: Path, destination: Path) -> dict:
     """Exercise the frozen reader, SQLite history and writer in a clean profile."""
     from circuforge.desktop.project_store import ProjectSession, ProjectStore
     from circuforge.domain.revisions import compare, restore
+    from circuforge.domain.pcb_revisions import BoardState, BoardVersion, compare_boards, restore_board
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic
     from circuforge.portable import load_project, save_project
     from circuforge.simulation.thermal import thermal_report
 
@@ -28,12 +30,21 @@ def transfer_test(source: Path, destination: Path) -> dict:
         if partial != project.sheet or not any(c.field == "Value" for c in changes):
             raise RuntimeError("Selective restore changed an unrelated field")
         save_project(project, destination)
+        board = BoardVersion(project.sheet, BoardState(options=project.options, route=project.copper))
+        options = RoutingOptions(True, False, 500)
+        other = BoardVersion(project.sheet, BoardState(options=options, route=route_schematic(project.sheet, options)))
+        via = next(c for c in compare_boards(board, other) if c.field == "Via")
+        edited = restore_board(board, other, [via])
+        copy = ProjectSession(session.store, board.sheet, board=board.board)
+        copy.record(edited.sheet, "Checkpoint", board=edited.board)
+        if session.store.load_board(copy.last) != edited or compare_boards(board, edited) != (via,):
+            raise RuntimeError("Incomplete PCB restore")
     heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),
             "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
             "stack": project.thermal.stack, "segments": len(project.copper.traces),
-            "restored_wires": len(partial.wires)}
+            "restored_wires": len(partial.wires), "remaining_vias": len(edited.board.route.vias)}
 
 
 def smoke_test(archive: Path) -> dict:
