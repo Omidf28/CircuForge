@@ -2,7 +2,7 @@
 
 ## Transfer a circuit
 
-The portable-history build includes retained revisions and applied thermal
+Version 0.5.28 includes retained revisions and applied thermal
 settings. Use matching builds for [extended snapshots](PORTABLE.md).
 
 Choose **Edit → Save portable project…** to take the current circuit,

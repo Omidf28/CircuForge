@@ -13,9 +13,9 @@ reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
 [Save a portable circuit](docs/PORTABLE.md) with **Ctrl+Shift+S**.
-The portable-history source build adds drawing revisions and custom thermal
-settings. Use the same build on the receiving computer.
-Try the [routed ladder with three measurements](examples/portable-ladder.cforge).
+Version 0.5.28 includes drawing revisions and custom thermal settings.
+Use the same version on the receiving computer.
+Try the [routed ladder with three revisions and three measurements](examples/portable-history.cforge).
 Open [Projects & recovery](docs/DESKTOP.md#project-library-in-0526)
 on Home to preview recent circuits and recover drafts. Applied schematic
 edits save locally. Press **Ctrl+S** to keep a named checkpoint.
