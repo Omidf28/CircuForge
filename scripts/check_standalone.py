@@ -20,7 +20,8 @@ def package_transfer(folder: Path, setup: Path, report: dict) -> Path:
     if (setup.name != f"CircuForge-{version}-x64-preview-Setup.exe"
             or checked_digest(setup) != report["sha256"]):
         raise ValueError("Installer differs from verification receipt")
-    samples = [root / "examples" / name for name in ("portable-ladder.cforge", "portable-history.cforge")]
+    samples = {root / "examples" / name: count for name, count in (
+        ("portable-ladder.cforge", 0), ("portable-history.cforge", 3), ("compare-pcb.cforge", 4))}
     members = [setup, setup.with_suffix(".exe.sha256"), root / "docs/QUICKSTART_FA.html", *samples]
     name = f"CircuForge-{version}-transfer.zip"
     folder.mkdir(parents=True, exist_ok=True)
@@ -42,11 +43,11 @@ def package_transfer(folder: Path, setup: Path, report: dict) -> Path:
                     if (digest != hashlib.file_digest(original, "sha256").hexdigest()
                             or (item == setup and digest != report["sha256"])):
                         raise ValueError(f"Transfer ZIP content mismatch for {item.name}")
-            for index, item in enumerate(samples):
+            for item, revisions in samples.items():
                 copy = Path(directory) / item.name
                 copy.write_bytes(archive.read(item.name))
                 project = load_project(copy)
-                if (len(project.history) != (0, 3)[index] or not project.copper
+                if (len(project.history) != revisions or not project.copper
                         or set(project.results) != {"AC", "Transient", "Meter"}):
                     raise ValueError(f"Incomplete sample {item.name}")
         with stage.open("rb") as stream:

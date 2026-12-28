@@ -22,6 +22,7 @@ on:
       - examples/passive-ladder.json
       - examples/portable-ladder.cforge
       - examples/portable-history.cforge
+      - examples/compare-pcb.cforge
       - docs/QUICKSTART_FA.html
       - tests/unit/test_portable.py
       - tests/unit/test_revisions.py

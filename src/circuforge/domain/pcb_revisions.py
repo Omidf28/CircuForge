@@ -1,4 +1,5 @@
 """Historical PCB geometry. Never synthesize missing copper for an old revision."""
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from math import isfinite
 
@@ -21,13 +22,31 @@ class BoardState(Model):
         return self
 
 
+def _check_overlap(traces):
+    """A stitch can split one run into two. Do not retain both representations."""
+    spans = defaultdict(list)
+    for trace in traces:
+        (x, y), (u, v) = sorted((trace.start, trace.end))
+        if x == u:
+            line, interval = ("vertical", x), (y, v)
+        else:
+            slope = 0 if y == v else (1 if v > y else -1)
+            line, interval = (slope, y - slope*x), (x, u)
+        spans[trace.net, trace.layer, line].append(interval)
+    for (net, layer, _), intervals in spans.items():
+        intervals.sort()
+        if any(a[1] > b[0] for a, b in zip(intervals, intervals[1:])):
+            raise ValueError(f"Overlapping {net} tracks on {layer}. Select the related removals too.")
+
+
 def validate_copper(sheet, options, route, *, refill=False):
     """Check archived or combined geometry against the actual board, not an autoroute."""
     pads = schematic_pads(sheet)
     nets = {p.net for p in pads.values()}
+    if route.stitches and not options.stitch:
+        raise ValueError("Select the stitching option together with its GND vias.")
     if (route.error or not 1 <= len(route.traces) <= 512 or len(route.vias) > 96
-            or not 0 <= route.stitches <= min(8, len(route.vias))
-            or (route.stitches and not options.stitch)):
+            or not 0 <= route.stitches <= min(8, len(route.vias))):
         raise ValueError("Invalid route size or stitching settings.")
     if len({t.key for t in route.traces}) != len(route.traces):
         raise ValueError("Duplicate track identifier.")
@@ -45,6 +64,7 @@ def validate_copper(sheet, options, route, *, refill=False):
             raise ValueError("Unknown net or off-grid copper.")
     if route.original_mm is not None and not isfinite(route.original_mm):
         raise ValueError("Invalid length.")
+    _check_overlap(route.traces)
     # Validate coordinates before generating a fill. A stitch still has to land
     # on complete front copper and a connected rear plane.
     plane = add_plane(route, pads, stitch=False)[2] if options.ground_plane else ()

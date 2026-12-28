@@ -47,7 +47,8 @@ def test_transfer_zip_is_bound_to_checked_installer_and_never_replaced(tmp_path)
     output = package(folder, setup, report)
     with ZipFile(output) as archive:
         assert archive.testzip() is None
-        assert len(archive.namelist()) == 5 and archive.read(setup.name) == setup.read_bytes()
+        assert len(archive.namelist()) == 6 and archive.read(setup.name) == setup.read_bytes()
+        assert "compare-pcb.cforge" in archive.namelist()
     checksum = hashlib.sha256(output.read_bytes()).hexdigest()
     assert output.with_suffix(".zip.sha256").read_text() == f"{checksum}  {output.name}\n"
     with pytest.raises(FileExistsError):

@@ -1,5 +1,6 @@
 """Select routed geometry, never a replacement autoroute."""
 from dataclasses import replace
+from itertools import combinations
 from pathlib import Path
 import sqlite3
 
@@ -90,6 +91,16 @@ def test_select_ground_tracks_without_changing_options(boards):
         restore_board(source, base, changes)
 
 
+def test_cannot_keep_unsplit_track_over_ground_stitch(boards):
+    _, base, source, _ = boards
+    addition = next(c for c in compare_boards(base, source) if c.action == "Add" and c.net == "GND")
+    with pytest.raises(ValueError, match="Overlapping GND"):
+        restore_board(base, source, [addition])
+    with pytest.raises(ValueError, match="Overlapping GND"):
+        restore_board(source, base, [c for c in compare_boards(source, base) if c.action == "Add"
+                                     and c.field == "F.Cu"])
+
+
 def test_route_identity_is_geometric_and_invalid_data_is_blocked(boards):
     _, base, _, _ = boards
     r = base.board.route
@@ -102,6 +113,29 @@ def test_route_identity_is_geometric_and_invalid_data_is_blocked(boards):
                   replace(r, traces=(replace(t, start=(2.111, 3.)), *others))):
         with pytest.raises(ValueError):
             validate_copper(base.sheet, base.board.options, route)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_all_stitch_selections_preserve_exact_deltas(reverse):
+    project = load_project(Path(__file__).parents[2] / "examples/compare-pcb.cforge")
+    versions = [BoardVersion(v.drawing, v.board) for v in project.history[-2:]]
+    start, source = versions[::-1] if reverse else versions
+    changes = compare_boards(start, source)
+    assert len(changes) == 9
+    accepted = 0
+    for count in range(len(changes)+1):
+        for chosen in combinations(changes, count):
+            try:
+                result = restore_board(start, source, chosen)
+            except ValueError as exc:
+                assert str(exc).startswith(("Overlapping GND", "Select the stitching", "Ground stitch", "GND"))
+                continue
+            assert set(compare_boards(start, result)) == set(chosen)
+            assert set(compare_boards(result, source)) == set(changes) - set(chosen)
+            accepted += 1
+    # Without stitching each of two runs may be split or unsplit. With
+    # stitching each split run can also have a via attached.
+    assert accepted == 2**2 + 3**2
 
 
 def test_old_database_keeps_placements_without_inventing_copper(tmp_path):
