@@ -126,6 +126,47 @@ def test_project_preview_named_parallel_and_invalid_revision(desktop):
     assert app._board_editors[-1].sheet == sheet
 
 
+def test_compare_pcb_network_inspection_and_navigation(desktop):
+    from pathlib import Path
+
+    app, _, _ = desktop
+    assert app.open_portable(Path(__file__).parents[2] / "examples/compare-pcb.cforge", pytest.fail)
+    view = app.open_projects().compare(True)
+    view.pickers[1].current(2)
+    view.load()
+    assert tuple(view.review["values"]) == ("All nets", "N1", "VOUT")
+    assert "+30.24 mm" in view.impact.cget("text")
+    view.select_all(True)
+    draft = view.draft
+    view.layer.set("F.Cu")
+    view.review.current(2)
+    view.review.event_generate("<<ComboboxSelected>>")
+    app.root.update()
+    assert view.layer.get() == "Both"
+    assert "1/15 edits" in view.impact.cget("text")
+    assert "+16.99 mm" in view.impact.cget("text")
+    for canvas, count, length in zip(view.canvases, (7, 6), ("60.80", "77.79")):
+        assert f"VOUT · {count} tracks · {length} mm" in canvas.itemcget("summary", "text")
+        assert not canvas.find_withtag("plane")
+        for tag, expected in (("track", count), ("via", 1)):
+            assert sum(canvas.itemcget(obj, "state") != "hidden"
+                       for obj in canvas.find_withtag(tag)) == expected
+    first = view.table.selection()
+    view.previous.invoke()
+    assert "15/15 edits" in view.impact.cget("text")
+    assert view.changes[int(view.table.selection()[0])].net == "VOUT"
+    view.next_change.invoke()
+    assert view.table.selection() == first
+    view.layer.set("B.Cu")
+    view.render()
+    assert "+16.99 mm" in view.impact.cget("text")
+    assert view.selection == set(range(25)) and view.draft is draft
+    view.pickers[1].current(0)
+    view.load()
+    assert view.net.get() == "All nets"
+    assert all(w.instate(["disabled"]) for w in (view.next_change, view.previous, view.review))
+
+
 def test_compare_pcb_completion_preview_cancel_undo_save(desktop):
     from pathlib import Path
     from circuforge.domain.schematic_router import length_mm
@@ -172,6 +213,16 @@ def test_compare_pcb_completion_preview_cancel_undo_save(desktop):
     suggest()
     assert original.versions() == history
     draft = view.draft
+    view.net.set("GND")
+    view.jump(0)
+    assert "1/4 edits" in view.impact.cget("text")
+    assert "Preview" in view.impact.cget("text") and "+1 via" in view.impact.cget("text")
+    assert view.save.cget("text") == "Save all 5 edits as copy"
+    assert len(view.selection) == 5 and view.draft is draft
+    view.preview_button.invoke()
+    assert "+2 vias" in view.impact.cget("text")
+    view.preview_button.invoke()
+    assert "+1 via" in view.impact.cget("text")
     view.save.invoke()
     copy = app._board_editors[-1]
     assert copy.session.project != original.project and original.versions() == history
