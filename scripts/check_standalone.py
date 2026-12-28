@@ -8,7 +8,57 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+
+
+def package_transfer(folder: Path, setup: Path, report: dict) -> Path:
+    """Publish a checked installer, transfer guide and both file generations together."""
+    from circuforge.portable import load_project
+
+    root = Path(__file__).resolve().parents[1]
+    version = report["version"]
+    if (setup.name != f"CircuForge-{version}-x64-preview-Setup.exe"
+            or checked_digest(setup) != report["sha256"]):
+        raise ValueError("Installer differs from verification receipt")
+    samples = [root / "examples" / name for name in ("portable-ladder.cforge", "portable-history.cforge")]
+    members = [setup, setup.with_suffix(".exe.sha256"), root / "docs/QUICKSTART_FA.html", *samples]
+    name = f"CircuForge-{version}-transfer.zip"
+    folder.mkdir(parents=True, exist_ok=True)
+    output = folder / name
+    sidecar = output.with_suffix(".zip.sha256")
+    if output.exists() or sidecar.exists():
+        raise FileExistsError("Choose a new transfer directory")
+    with tempfile.TemporaryDirectory(dir=folder) as directory:
+        stage = Path(directory) / name
+        with ZipFile(stage, "x") as archive:
+            for item in members:
+                archive.write(item, item.name, compress_type=ZIP_STORED if item == setup else ZIP_DEFLATED)
+        with ZipFile(stage) as archive:
+            if archive.namelist() != [item.name for item in members]:
+                raise ValueError("Transfer ZIP member mismatch")
+            for item in members:
+                with archive.open(item.name) as archived, item.open("rb") as original:
+                    digest = hashlib.file_digest(archived, "sha256").hexdigest()
+                    if (digest != hashlib.file_digest(original, "sha256").hexdigest()
+                            or (item == setup and digest != report["sha256"])):
+                        raise ValueError(f"Transfer ZIP content mismatch for {item.name}")
+            for index, item in enumerate(samples):
+                copy = Path(directory) / item.name
+                copy.write_bytes(archive.read(item.name))
+                project = load_project(copy)
+                if (len(project.history) != (0, 3)[index] or not project.copper
+                        or set(project.results) != {"AC", "Transient", "Meter"}):
+                    raise ValueError(f"Incomplete sample {item.name}")
+        with stage.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        # The temporary directory and final file share a volume. Never replace a previous build.
+        if os.name == "nt":
+            stage.rename(output)
+        else:
+            os.link(stage, output)
+        with sidecar.open("x", encoding="ascii") as stream:
+            stream.write(f"{checksum}  {name}\n")
+    return output
 
 
 def validate_methods(methods, source):
@@ -37,6 +87,14 @@ def validate_archive(path, reported, expected):
         if (len(archive.namelist()) != len(expected) or set(archive.namelist()) != expected.keys()
                 or any(archive.read(name) != data for name, data in expected.items())):
             raise ValueError("Fabrication output differs from source")
+
+
+def validate_transfer(source, restored, report):
+    if report != {"versions": 3, "results": ["AC", "Meter", "Transient"],
+                  "ambient_c": 41.5, "r2_rating_w": .012, "stack": "All copper", "segments": 24}:
+        raise ValueError("Incomplete installed project transfer")
+    if restored.read_bytes().replace(b"\r\n", b"\n") != source.replace(b"\r\n", b"\n"):
+        raise ValueError("Installed project round trip changed the file")
 
 
 def checked_digest(setup: Path):
@@ -98,6 +156,8 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                            creationflags=subprocess.CREATE_NO_WINDOW, check=True, timeout=180)
 
         saved = install / "user layout.json"
+        portable = install / "user project.cforge"
+        snapshot = (src.parent / "examples/portable-history.cforge").read_bytes()
         fixture = src.parent / "examples/rc-ground-plane.json"
         original = fixture.read_bytes()
         layout = load_layout(fixture)
@@ -109,8 +169,16 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                 check_resources(install / "CircuForge.exe", version)
                 check_resources(install / "Uninstall-CircuForge.exe", version)
             receipt = d / f"{phase}.json"
+            if phase == phases[0]:
+                with portable.open("xb") as stream:
+                    stream.write(snapshot)
+            if portable.read_bytes() != snapshot:
+                raise ValueError("Installer changed a portable project")
+            arguments = f'--self-test "{receipt}"'
+            if not baseline:
+                arguments += f' "{portable}"'
             try:
-                execute(install / "CircuForge.exe", f'--self-test "{receipt}"')
+                execute(install / "CircuForge.exe", arguments)
             except subprocess.CalledProcessError as exc:
                 if receipt.is_file():
                     raise RuntimeError(receipt.read_text("utf-8")) from exc
@@ -123,6 +191,7 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
                 raise ValueError(f"Invalid {phase} smoke report: {result}")
             results[phase] = result["cutoff_hz"]
             if not baseline:
+                validate_transfer(snapshot, receipt.with_suffix(".cforge"), result["portable"])
                 for drive, reference in (("Sine", (4.307, 0)), ("Pulse", (.0704, 5))):
                     values = result["transient"][drive]
                     if len(values) != 2 or not all(math.isclose(v, ref, abs_tol=.002)
@@ -224,9 +293,11 @@ def verify(setup: Path, version: str, *, previous: Path | None = None, previous_
         uninstaller = d / "remove.exe"
         shutil.copyfile(install / "Uninstall-CircuForge.exe", uninstaller)
         execute(uninstaller, f"/S _?={install}")
-        if list(install.iterdir()) != [saved] or saved.read_bytes() != original:
+        if (set(install.iterdir()) != {saved, portable} or saved.read_bytes() != original
+                or portable.read_bytes() != snapshot):
             raise ValueError("Unexpected content after uninstall")
     return {"sha256": digest, "version": version, "cutoff_hz": results, "uninstall": "passed",
+            "portable": result["portable"],
             "transient": result["transient"],
             "readings": result["readings"],
             "spectra": result["spectra"],
@@ -244,6 +315,7 @@ if __name__ == "__main__":
     parser.add_argument("--version", required=True)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--previous-version")
+    parser.add_argument("--transfer-dir", type=Path)
     args = parser.parse_args()
     if bool(args.previous) != bool(args.previous_version):
         parser.error("Use --previous and --previous-version together")
@@ -257,5 +329,8 @@ if __name__ == "__main__":
                                                         "transient", "readings", "spectra", "scope_check", "meter")):
             raise ValueError("Upgraded results differ from fresh installation")
         report["upgrade"] = {"from": args.previous_version, "cutoff_hz": upgrade["cutoff_hz"],
-                             "uninstall": upgrade["uninstall"], "layout": "preserved"}
+                             "uninstall": upgrade["uninstall"], "layout": "preserved",
+                             "project": "preserved"}
+    if args.transfer_dir:
+        package_transfer(args.transfer_dir, current, report)
     print(json.dumps(report))

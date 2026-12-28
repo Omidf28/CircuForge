@@ -12,12 +12,46 @@ builder = runpy.run_path(str(SCRIPTS / "build_standalone.py"))
 checker = runpy.run_path(str(SCRIPTS / "check_standalone.py"))
 
 
+def test_installed_project_check_requires_both_history_and_exact_content(tmp_path):
+    desktop = runpy.run_path(str(SCRIPTS / "windows_desktop.py"))
+    fixture = SCRIPTS.parent / "examples/portable-history.cforge"
+    target = tmp_path / "transferred project.cforge"
+    report = desktop["transfer_test"](fixture, target)
+    validate = checker["validate_transfer"]
+    source = fixture.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    validate(source, target, report)
+    with pytest.raises(ValueError, match="Incomplete"):
+        validate(source, target, dict(report, versions=2))
+    with pytest.raises(ValueError, match="changed"):
+        validate(source[:-5], target, report)
+
+
 def test_spice_archive_checked_before_extraction(tmp_path):
     archive = tmp_path / "ngspice.7z"
     archive.write_bytes(b"unexpected")
     with pytest.raises(ValueError, match="verified"):
         builder["extract_spice"](archive, tmp_path / "runtime")
     assert not (tmp_path / "runtime").exists()
+
+
+def test_transfer_zip_is_bound_to_checked_installer_and_never_replaced(tmp_path):
+    setup = tmp_path / "CircuForge-1.2.3-x64-preview-Setup.exe"
+    setup.write_bytes(b"test setup")
+    digest = hashlib.sha256(setup.read_bytes()).hexdigest()
+    setup.with_suffix(".exe.sha256").write_text(f"{digest}  {setup.name}\n", "ascii")
+    report = {"version": "1.2.3", "sha256": digest}
+    package = checker["package_transfer"]
+    folder = tmp_path / "new"
+    with pytest.raises(ValueError, match="receipt"):
+        package(folder, setup, dict(report, sha256="0"*64))
+    output = package(folder, setup, report)
+    with ZipFile(output) as archive:
+        assert archive.testzip() is None
+        assert len(archive.namelist()) == 5 and archive.read(setup.name) == setup.read_bytes()
+    checksum = hashlib.sha256(output.read_bytes()).hexdigest()
+    assert output.with_suffix(".zip.sha256").read_text() == f"{checksum}  {output.name}\n"
+    with pytest.raises(FileExistsError):
+        package(folder, setup, report)
 
 
 def test_uninstall_only_removes_packaged_files_before_their_parents(tmp_path):

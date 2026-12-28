@@ -8,6 +8,25 @@ import tempfile
 import traceback
 
 
+def transfer_test(source: Path, destination: Path) -> dict:
+    """Exercise the frozen reader, SQLite history and writer in a clean profile."""
+    from circuforge.desktop.project_store import ProjectSession, ProjectStore
+    from circuforge.portable import load_project, save_project
+    from circuforge.simulation.thermal import thermal_report
+
+    project = load_project(source)
+    with tempfile.TemporaryDirectory() as directory:
+        session = ProjectSession(ProjectStore(Path(directory)), project.sheet)
+        session.import_versions(project.history)
+        project.history = session.versions()
+        save_project(project, destination)
+    heat = thermal_report(project.results["Meter"], ambient_c=project.thermal.ambient_c,
+                          overrides=project.thermal.overrides)
+    return {"versions": len(project.history), "results": sorted(project.results),
+            "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
+            "stack": project.thermal.stack, "segments": len(project.copper.traces)}
+
+
 def smoke_test(archive: Path) -> dict:
     import tkinter as tk
     from circuforge import __version__
@@ -213,10 +232,14 @@ def main():
     # continues to take precedence over the environment and the bundled copy.
     simulator = Path(__file__).parent / "Spice64" / "bin" / "ngspice_con.exe"
     os.environ.setdefault("CIRCUFORGE_NGSPICE", str(simulator))
-    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
-        with Path(sys.argv[2]).open("x", encoding="utf-8") as report:
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--self-test":
+        path = Path(sys.argv[2])
+        with path.open("x", encoding="utf-8") as report:
             try:
-                json.dump(smoke_test(Path(sys.argv[2]).with_suffix(".zip")), report)
+                result = smoke_test(path.with_suffix(".zip"))
+                if len(sys.argv) == 4:
+                    result["portable"] = transfer_test(Path(sys.argv[3]), path.with_suffix(".cforge"))
+                json.dump(result, report)
             except Exception:
                 json.dump({"error": traceback.format_exc()}, report)
                 return 1

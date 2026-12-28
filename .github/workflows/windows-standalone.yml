@@ -22,6 +22,7 @@ on:
       - examples/passive-ladder.json
       - examples/portable-ladder.cforge
       - examples/portable-history.cforge
+      - docs/QUICKSTART_FA.html
       - tests/unit/test_portable.py
       - pyproject.toml
       - src/circuforge/**
@@ -101,7 +102,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'PCB heat transfer checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }
-          ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 | Tee-Object -FilePath build/receipt.json
+          ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 --transfer-dir build | Tee-Object -FilePath build/receipt.json
           if ($LASTEXITCODE) { throw 'Installer checks failed' }
           Get-Content build/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - name: Save verification evidence only
@@ -111,4 +112,5 @@ jobs:
           if-no-files-found: error
           path: |
             build/*.exe.sha256
+            build/*.zip.sha256
             build/receipt.json
