@@ -315,6 +315,24 @@ def test_compare_pcb_via_preview_and_reopen(desktop, tmp_path):
     current = app._board_editors[-1]
     assert current.copper_route == restored.copper_route
     assert current.routing_options == restored.routing_options
+    # This two-via hybrid cannot be recovered by running the autorouter.
+    hybrid = current.snapshot()
+    assert not current.undo and not current.redo
+    current.preview(0)
+    current.board.ref.set("R2")
+    current.board.refresh()
+    current.board.rotate()
+    moved = current.snapshot()
+    assert moved.sheet != hybrid.sheet and not moved.board.route
+    current.board.back.invoke()
+    current.history_buttons["undo"].invoke()
+    assert current.snapshot() == hybrid
+    assert app.projects.load_board(current.session.last) == hybrid
+    copy = tmp_path / "undo-hybrid.cforge"
+    save_project(snapshot(current), copy)
+    assert load_project(copy).copper == hybrid.board.route
+    current.history_buttons["redo"].invoke()
+    assert current.snapshot() == moved
 
 
 def test_compare_pcb_records_real_route_and_clear(desktop):
@@ -337,6 +355,12 @@ def test_compare_pcb_records_real_route_and_clear(desktop):
     view = app.open_projects().compare(True)
     view.select_all(True)
     assert view.draft.board.route == app.projects.load_board(routed).board.route
+    route = view.draft.board.route
+    for key, expected in (("undo", route), ("undo", None), ("redo", route), ("redo", None)):
+        board.history_buttons[key].invoke()
+        assert editor.copper_route == expected
+        assert app.projects.load_board(editor.session.last).board.route == expected
+    assert board.history_buttons["redo"].instate(["disabled"])
 
 
 def test_compare_restore_into_independent_checkpoint(desktop, monkeypatch):
@@ -1120,7 +1144,11 @@ def test_thermal_placement_preview_apply_undo_and_stale_guard(desktop):
     assert editor.routed_sheet == editor.sheet and meter.capture.sheet == original
     assert "39.67" in board.status.get()
     editor.history(editor.undo, editor.redo)
-    assert editor.sheet == original and editor.copper_route is None
+    assert editor.sheet == original and editor.copper_route == meter.route
+    assert editor.copper_route.stitches and board.active_route() == meter.route
+    editor.history(editor.redo, editor.undo)
+    assert editor.copper_route == preview.result.cycle.route
+    editor.history(editor.undo, editor.redo)
     preview.commit()
     assert editor.sheet == original and "No edits" in preview.message.get()
     preview.winfo_toplevel().destroy()

@@ -198,9 +198,12 @@ class SheetBoard(ttk.Frame):
         if editor.on_run is not None:
             self.test = icon_button(bar, "test", text="Test circuit", command=lambda: editor.show_mode("Test"))
             self.test.pack(side="left", padx=4)
+        self.history_buttons = {}
         for name, src, dst in (("Undo", editor.undo, editor.redo), ("Redo", editor.redo, editor.undo)):
-            icon_button(bar, name.lower(), text=name, width=-4,
-                        command=lambda s=src, d=dst: editor.history(s, d)).pack(side="left", padx=2)
+            button = icon_button(bar, name.lower(), text=name, width=-4,
+                                 command=lambda s=src, d=dst: editor.history(s, d))
+            button.pack(side="left", padx=2)
+            self.history_buttons[name.lower()] = button
         self.fold = icon_button(bar, "tools", text="Hide tools   F8", command=self.toggle_tools)
         self.fold.pack(side="right")
         ttk.Button(bar, text="Export KiCad PCB…", command=editor.export).pack(side="right", padx=5)
@@ -252,6 +255,7 @@ class SheetBoard(ttk.Frame):
                     self.canvas.itemconfigure(item, width=width*self.zoom)
 
     def routing_controls(self):
+        self.syncing = False
         bar = self.routing_bar = ttk.Frame(self, padding=(0, 0, 0, 6))
         bar.grid(row=1, column=0, columnspan=2, sticky="ew")
         options = self.editor.routing_options
@@ -262,12 +266,23 @@ class SheetBoard(ttk.Frame):
         self.stitch_toggle = ttk.Checkbutton(bar, text="Stitch GND", variable=self.stitch)
         self.stitch_toggle.pack(side="left", padx=12)
         ttk.Label(bar, text="Port current preset (mA)").pack(side="left")
-        ttk.Entry(bar, textvariable=self.current_ma, width=6).pack(side="left", padx=5)
+        self.current_group = None
+        current = ttk.Entry(bar, textvariable=self.current_ma, width=6)
+        current.pack(side="left", padx=5)
+        current.bind("<FocusIn>", lambda _: self.start_current_edit())
+        current.bind("<Return>", lambda _: self.start_current_edit())
+        current.bind("<FocusOut>", lambda _: self.end_current_edit())
         self.width_hint = ttk.Label(bar, foreground="#087868")
         self.width_hint.pack(side="left")
         self.update_preset()
         self.option_traces = [(var, var.trace_add("write", self.options_changed))
                               for var in (self.ground_plane, self.stitch, self.current_ma)]
+
+    def start_current_edit(self):
+        self.current_group = object()
+
+    def end_current_edit(self):
+        self.current_group = None
 
     def update_preset(self):
         plane = self.ground_plane.get()
@@ -281,10 +296,21 @@ class SheetBoard(ttk.Frame):
             self.width_hint.configure(text="Enter 0–1000 mA")
             self.options_valid = False
         else:
-            self.editor.routing_options = options
             self.width_hint.configure(text=f"VIN / VOUT / GND   {options.port_width_mm:.2f} mm")
             self.options_valid = True
         self.paint_hint()
+        return options if self.options_valid else None
+
+    def sync_options(self):
+        options = self.editor.routing_options
+        self.syncing = True
+        try:
+            self.ground_plane.set(options.ground_plane)
+            self.stitch.set(options.stitch)
+            self.current_ma.set(str(options.current_ma))
+            self.update_preset()
+        finally:
+            self.syncing = False
 
     def paint_hint(self):
         palette = self.editor.theme.colors if self.editor.theme else None
@@ -295,17 +321,20 @@ class SheetBoard(ttk.Frame):
             self.figure_canvas.figure.set_facecolor(palette.field)
             self.figure_canvas.draw_idle()
 
-    def options_changed(self, *_):
+    def options_changed(self, variable=None, *_):
+        if self.syncing:
+            return
         if not self.ground_plane.get() and self.stitch.get():
             self.stitch.set(False)
             return
         self.job_sheet = None
-        self.update_preset()
-        if self.editor.routed_sheet is not None:
-            self.clear_route()
-        else:
-            self.auto.configure(state="normal" if self.options_valid and not self.job else "disabled")
-            self.refresh_artwork()
+        options = self.update_preset()
+        if options is not None and options != self.editor.routing_options:
+            group = self.current_group if variable == str(self.current_ma) else None
+            self.editor.commit_board(None, options=options, group=group)
+        self.auto.configure(state="normal" if self.options_valid and not self.job and not self.active_route()
+                            else "disabled")
+        self.refresh_artwork()
         self.status.set("Routing settings changed   ·   Run Autoroute to update copper."
                         if self.options_valid else "Enter a whole current from 0 to 1000 mA.")
 
@@ -336,6 +365,7 @@ class SheetBoard(ttk.Frame):
         sheet, self.job_sheet = self.job_sheet, None
         self.auto.configure(state="normal" if self.options_valid else "disabled")
         if self.editor.sheet is not sheet:
+            self.auto.configure(state="disabled" if self.active_route() or not self.options_valid else "normal")
             return
         try:
             route = job.result()
@@ -344,17 +374,13 @@ class SheetBoard(ttk.Frame):
             if not self.editor.on_board:
                 self.editor.notice.set(str(exc))
             return
-        self.editor.routed_sheet = sheet
-        self.editor.copper_route = route
-        self.editor.refresh_route()
-        self.editor.record()
+        self.editor.commit_board(route)
 
     def clear_route(self):
-        self.editor.routed_sheet = None
-        self.editor.refresh()
-        self.editor.record()
+        self.editor.commit_board(None)
 
     def refresh(self):
+        self.editor.sync_history()
         sheet = self.editor.sheet
         fa = self.editor.persian.get()
         self.hint.configure(anchor="e" if fa else "w", justify="right" if fa else "left",

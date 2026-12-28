@@ -1,6 +1,5 @@
 """Screen-local placement editor for the reference RC board."""
 
-from collections import deque
 from decimal import Decimal
 from math import ceil, floor
 from pathlib import Path
@@ -8,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from circuforge.desktop.copper_editor import CopperEditor
+from circuforge.desktop.edit_history import EditHistory, bind_history
 from circuforge.desktop.outline_editor import OutlineEditor, grid_segments
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
@@ -58,8 +58,9 @@ class BoardEditor(ttk.Frame):
         self.grid_choice = tk.StringVar(self, value="Off")
         self.drag_offset: tuple[float, float] | None = None
         self._drag_start: BoardLayout | None = None
-        self._undo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
-        self._redo: deque[BoardLayout] = deque(maxlen=PLACEMENT_HISTORY_LIMIT)
+        self.timeline = EditHistory[BoardLayout](PLACEMENT_HISTORY_LIMIT)
+        self._undo, self._redo = self.timeline.past, self.timeline.future
+        bind_history(self.winfo_toplevel(), self.undo, self.redo)
         self.preview = None
         self.gerber = None
         self.rules = DEFAULT_RULES
@@ -257,8 +258,10 @@ class BoardEditor(ttk.Frame):
         self.winfo_toplevel().title(f"{BOARD_TITLE} · {self.layout.size} mm · {BOARD_LAYERS}L{suffix}")
 
     def _refresh_history_buttons(self):
-        self.undo_button.state(("!disabled" if self._undo else "disabled",))
-        self.redo_button.state(("!disabled" if self._redo else "disabled",))
+        pending = self.router.path
+        self.undo_button.state(("!disabled" if pending or self._undo else "disabled",))
+        redo = self.router.redo_steps if pending else self._redo
+        self.redo_button.state(("!disabled" if redo else "disabled",))
 
     def _transform(self) -> tuple[float, float, float]:
         width = max(self.canvas.winfo_width(), 60)
@@ -523,8 +526,7 @@ class BoardEditor(ttk.Frame):
             self._refresh_net()
 
     def _remember(self, previous: BoardLayout):
-        self._undo.append(previous)
-        self._redo.clear()
+        self.timeline.remember(previous)
 
     def _nudge(self, event):
         self._end_drag()
@@ -565,18 +567,22 @@ class BoardEditor(ttk.Frame):
             self.preview.set_layout(layout)
 
     def undo(self):
+        if self.router.path:
+            self.router.back()
+            return
         self._end_drag()
         if self._undo:
-            self._redo.append(self.layout)
             self.notice.set("")
-            self._set_layout(self._undo.pop())
+            self._set_layout(self.timeline.step(self.layout, redo=False))
 
     def redo(self):
+        if self.router.path:
+            self.router.forward()
+            return
         self._end_drag()
         if self._redo:
-            self._undo.append(self.layout)
             self.notice.set("")
-            self._set_layout(self._redo.pop())
+            self._set_layout(self.timeline.step(self.layout, redo=True))
 
     def _change_locks(self):
         self._end_drag()
@@ -801,6 +807,7 @@ class BoardEditor(ttk.Frame):
             return
         window = tk.Toplevel(self)
         window.title("CircuForge · RC board 3D preview")
+        bind_history(window, self.undo, self.redo)
         window.geometry("760x580")
         self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled,
                                     rules=self.rules, snap=self._snap, place=self._place_from_preview,
@@ -863,8 +870,7 @@ class BoardEditor(ttk.Frame):
             self.keepout_panel.pack_forget()
             self.drag_offset = None
             self._drag_start = None
-            self._undo.clear()
-            self._redo.clear()
+            self.timeline.reset()
             if self.routing_settings is not None and self.routing_settings.winfo_exists():
                 self.routing_settings.winfo_toplevel().destroy()
             document = loaded if isinstance(loaded, BoardDocument) else BoardDocument(loaded, self.rules)

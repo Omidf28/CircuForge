@@ -10,6 +10,7 @@ from circuforge.portable import ThermalSettings
 from pydantic import ValidationError
 
 from circuforge.desktop.drawing_tools import DrawingTools
+from circuforge.desktop.edit_history import EditHistory, bind_history
 from circuforge.domain.schematic_edits import delete_parts, transform
 from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.guide import PARTS, TIPS
@@ -22,7 +23,7 @@ from circuforge.domain.schematic import (
 )
 from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
-from circuforge.domain.pcb_revisions import BoardState
+from circuforge.domain.pcb_revisions import BoardState, BoardVersion
 from circuforge.synthesis.kicad_board import export_schematic_board
 
 
@@ -47,7 +48,9 @@ class SchematicEditor(ttk.Frame):
         self.run_drive = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
-        self.undo, self.redo = [], []
+        self.timeline = EditHistory[BoardVersion](100)
+        self.undo, self.redo = self.timeline.past, self.timeline.future
+        self.history_buttons = {}
         self.wire_drag = self.wire_preview = None
         self.selected = self.pending = self.tool = self.drag = None
         self.notice = tk.StringVar(self)
@@ -64,7 +67,12 @@ class SchematicEditor(ttk.Frame):
         ):
             if icon == "undo":
                 ttk.Separator(tools, orient="vertical").pack(side="left", fill="y", padx=5)
-            icon_button(tools, icon, text=label, command=action, width=-4).pack(side="left", padx=2)
+            button = icon_button(tools, icon, text=label, command=action, width=-4)
+            button.pack(side="left", padx=2)
+            if icon in ("undo", "redo"):
+                self.history_buttons[icon] = button
+        bind_history(window, lambda: self.history(self.undo, self.redo),
+                     lambda: self.history(self.redo, self.undo))
         examples = ttk.Menubutton(tools, text="Examples")
         self.examples = tk.Menu(examples, tearoff=False)
         for name, factory in EXAMPLES.items():
@@ -289,6 +297,7 @@ class SchematicEditor(ttk.Frame):
 
     def refresh_route(self):
         """A background route must not replace a pending value in the editor."""
+        self.sync_history()
         if self.routed_sheet and self.routed_sheet != self.sheet:
             # The drawing angle does not affect footprint poses or routing inputs.
             omit = {"styles": True, "parts": {"__all__": {"turns"}}}
@@ -456,8 +465,7 @@ class SchematicEditor(ttk.Frame):
         if not self.session:
             return
         try:
-            route = self.copper_route if self.routed_sheet == self.sheet else None
-            self.session.record(self.sheet, kind, name, BoardState(options=self.routing_options, route=route))
+            self.session.record(self.sheet, kind, name, self.snapshot().board)
         except (sqlite3.Error, OSError, ValueError):
             self.save_error = True
             self.notice.set("Project save failed. Check the name and free space, or use Save as… for a JSON copy.")
@@ -495,20 +503,55 @@ class SchematicEditor(ttk.Frame):
         if changed:
             if len(updated.parts) > len(self.sheet.parts):
                 select = frozenset(p.ref for p in updated.parts[len(self.sheet.parts):])
-            self.undo.append(self.sheet)
-            del self.undo[:-100]
-            self.redo.clear()
+            self.timeline.remember(self.snapshot())
             self.sheet = updated
         self.refresh(select)
         if changed:
             self.record()
 
-    def history(self, source, target):
-        if source:
-            target.append(self.sheet)
-            self.sheet = source.pop()
+    def snapshot(self):
+        route = self.copper_route if self.routed_sheet == self.sheet else None
+        return BoardVersion(self.sheet, BoardState(options=self.routing_options, route=route))
+
+    def sync_history(self):
+        for view in (self, self.board):
+            if view is not None:
+                for key, stack in (("undo", self.undo), ("redo", self.redo)):
+                    view.history_buttons[key].state(["!disabled" if stack else "disabled"])
+
+    def commit_board(self, route, *, sheet=None, options=None, group=None):
+        """Commit a route, preset or complete thermal placement as one edit."""
+        previous = self.snapshot()
+        updated = BoardVersion(sheet if sheet is not None else self.sheet,
+                               BoardState(options=options or self.routing_options, route=route))
+        if previous == updated:
+            return
+        self.timeline.remember(previous, group=group)
+        self._restore(updated, refresh_sheet=updated.sheet != self.sheet, sync_controls=False)
+
+    def _restore(self, version, *, refresh_sheet=True, sync_controls=True):
+        self.sheet = version.sheet
+        self.routing_options = version.board.options
+        self.copper_route = version.board.route
+        self.routed_sheet = self.sheet if self.copper_route is not None else None
+        if self.board is not None:
+            # A worker may still finish even after undo returns to the same sheet.
+            self.board.job_sheet = None
+            if sync_controls:
+                self.board.sync_options()
+        if refresh_sheet:
             self.refresh()
-            self.record()
+        else:
+            self.refresh_route()
+        self.record()
+
+    def history(self, source, target):
+        if not source:
+            return
+        if self.has_pending_value():
+            self.notice.set("Apply or cancel the edited value before Undo or Redo.")
+            return
+        self._restore(self.timeline.step(self.snapshot(), redo=target is self.undo))
 
     def apply_bias(self, _event):
         self.change(self.sheet.with_bias, self.bias.current() * 100)
@@ -748,8 +791,7 @@ class SchematicEditor(ttk.Frame):
             self.routed_sheet = None
             for kind in self.generator.settings:
                 self.generator.reset(kind)
-            self.redo.clear()
-            self.undo.clear()
+            self.timeline.reset()
             self.refresh()
             if name:
                 self.record("Opened")

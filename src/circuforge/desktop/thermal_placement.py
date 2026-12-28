@@ -19,6 +19,7 @@ class PlacementView(ttk.Frame):
         self.options = source.owner.routing_options
         self.cycle = source.cycle
         self.job = self.timer = self.result = None
+        self.applied = False
         self.cancel = Event()
         self.canvas = tk.Canvas(self, width=660, height=534, bg=INK, highlightthickness=0)
         self.canvas.grid(row=0, column=0)
@@ -70,7 +71,7 @@ class PlacementView(ttk.Frame):
 
     def current(self):
         editor = self.editor
-        return (editor.winfo_exists() and editor.sheet == self.cycle.sheet
+        return (not self.applied and editor.winfo_exists() and editor.sheet == self.cycle.sheet
                 and editor.routing_options == self.options and editor.copper_route == self.cycle.route
                 and editor.routed_sheet == editor.sheet)
 
@@ -136,14 +137,17 @@ class PlacementView(ttk.Frame):
         self.apply.configure(state="normal")
 
     def commit(self):
+        if self.editor.winfo_exists() and self.editor.has_pending_value():
+            self.message.set("Apply or cancel the pending part value before changing placement.")
+            return
         if not self.current():
             self.message.set("Board or copper changed. Run Meter again. No edits applied.")
             self.apply.configure(state="disabled")
             return
         new = self.result.cycle
         editor = self.editor
-        editor.routed_sheet, editor.copper_route = new.sheet, new.route
-        editor.change(lambda: new.sheet)
+        editor.commit_board(new.route, sheet=new.sheet)
+        self.applied = True
         self.toggle.configure(state="disabled")
         self.apply.configure(state="disabled")
         self.search.configure(state="disabled")

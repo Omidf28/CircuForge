@@ -513,6 +513,96 @@ def test_all_rotated_terminal_tags(editor):
     assert editor.sheet == sheet
 
 
+def test_unified_history_across_schematic_placement_and_copper(editor, monkeypatch):
+    from circuforge.desktop import schematic_board
+
+    board = hidden_board(editor)
+    assert board.history_buttons["undo"].instate(["disabled"])
+    states = [editor.snapshot()]
+    for var, value in ((board.ground_plane, True), (board.stitch, True), (board.current_ma, "500")):
+        var.set(value)
+        states.append(editor.snapshot())
+    board.auto.invoke()
+    wait_for_route(board)
+    route = editor.copper_route
+    assert route and route.vias and route.plane
+    monkeypatch.setattr(schematic_board, "route_schematic", lambda *_: pytest.fail("unexpected reroute"))
+    states.append(editor.snapshot())
+    board.ref.set("R2")
+    board.refresh()
+    board.rotate()
+    assert not editor.copper_route
+    states.append(editor.snapshot())
+    board.back.invoke()
+    editor.change(editor.sheet.edit, "R1", value="3k")
+    states.append(editor.snapshot())
+    editor.change(editor.sheet.remove, editor.sheet.wires[0])
+    states.append(editor.snapshot())
+    assert len(editor.undo) == len(states)-1
+    for expected in reversed(states[:-1]):
+        editor.history_buttons["undo"].invoke()
+        assert editor.snapshot() == expected
+        assert board.ground_plane.get() == expected.board.options.ground_plane
+        assert board.stitch.get() == expected.board.options.stitch
+        assert board.current_ma.get() == str(expected.board.options.current_ma)
+    editor.preview(0)
+    for expected in states[1:]:
+        board.history_buttons["redo"].invoke()
+        assert editor.snapshot() == expected
+        copper = expected.board.route
+        assert len(board.canvas.find_withtag("via")) == (len(copper.vias) if copper else 0)
+    assert not editor.redo
+
+
+def test_unified_history_current_typing_and_stale_route(editor):
+    board = hidden_board(editor)
+    original = editor.snapshot()
+    board.start_current_edit()
+    for text in ("", "5", "50", "500"):
+        board.current_ma.set(text)
+    board.end_current_edit()
+    assert len(editor.undo) == 1
+    board.auto.invoke()
+    board.history_buttons["undo"].invoke()
+    board.history_buttons["redo"].invoke()
+    wait_for_route(board)
+    assert board.current_ma.get() == "500" and not editor.copper_route
+    assert not board.auto.instate(["disabled"])
+    board.history_buttons["undo"].invoke()
+    assert editor.snapshot() == original and not editor.undo
+    assert editor.redo
+    editor.replace(two_stage())
+    assert not editor.redo and not editor.undo
+
+
+def test_unified_history_preset_and_branch(editor):
+    board = hidden_board(editor)
+    board.ground_plane.set(True)
+    board.stitch.set(True)
+    board.auto.invoke()
+    wait_for_route(board)
+    previous = editor.snapshot()
+    board.ground_plane.set(False)
+    assert not board.stitch.get() and not board.active_route()
+    board.history_buttons["undo"].invoke()
+    assert editor.snapshot() == previous
+    assert board.stitch.get() and board.active_route() is previous.board.route
+    board.current_ma.set("bad")
+    assert not board.options_valid and editor.snapshot() == previous
+    board.current_ma.set(str(previous.board.options.current_ma))
+    assert editor.redo
+    board.clear.invoke()
+    assert not editor.redo and not board.active_route()
+    board.back.invoke()
+    editor.select("R2")
+    editor.value.set("7k")
+    editor.history_buttons["undo"].invoke()
+    assert editor.value.get() == "7k" and not editor.copper_route
+    editor.cancel()
+    editor.history_buttons["undo"].invoke()
+    assert editor.snapshot() == previous
+
+
 def test_changed_sheet_rejects_pending_route_even_after_undo(editor):
     board = hidden_board(editor)
     board.auto.invoke()

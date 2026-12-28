@@ -24,6 +24,8 @@ class CopperEditor:
         self.net = None
         self.via_indices = []
         self.steps = []
+        # A draft redo is a saved bend (including any shove), or None for a via.
+        self.redo_steps = []
         self.smart = BooleanVar(editor)
         tools = ttk.Frame(self.bar)
         tools.pack(fill="x")
@@ -90,6 +92,8 @@ class CopperEditor:
     def cancel(self):
         self.path.clear()
         self.steps.clear()
+        self.redo_steps.clear()
+        self.editor._refresh_history_buttons()
         self.via_indices.clear()
         self.drag = self.base = self.net = None
         self.editor.canvas.delete("copper-draft")
@@ -250,6 +254,7 @@ class CopperEditor:
             self.base = copper if net_issue(e.layout, copper, self.net) else copper.without(self.net)
             self.original = self.base
             self.path = [(pad.x_mm, pad.y_mm)]
+            e._refresh_history_buttons()
             e.notice.set(f"{name} · {pad.net} · Click bends, then another {pad.net} pad. Esc cancels.")
             return
         self.drag = self._pick(copper, point)
@@ -373,6 +378,8 @@ class CopperEditor:
                                              locked_nets=self.base.locked_nets)
                 offset = len(self.base.tracks) + len(self.path) - 1
                 self.path.extend(t.end for t in proposal.tracks[offset:])
+                self.redo_steps.clear()
+                self.editor._refresh_history_buttons()
 
     def release(self, event):
         if not self.drag:
@@ -401,6 +408,8 @@ class CopperEditor:
             self._preview(None)
             self.editor.notice.set(warning)
         else:
+            self.redo_steps.clear()
+            self.editor._refresh_history_buttons()
             self.editor.notice.set(f"{self.layer} · Click another bend or a matching pad.")
 
     def back(self):
@@ -408,11 +417,32 @@ class CopperEditor:
             self.cancel()
             return
         if len(self.path)-1 in self.via_indices:
+            self.redo_steps.append(None)
             self.via_indices.pop()
         else:
-            length, self.base = self.steps.pop()
+            length, previous = self.steps.pop()
+            self.redo_steps.append((self.path[length:], self.base))
+            self.base = previous
             del self.path[length:]
         self._preview(None)
+        self.editor._refresh_history_buttons()
+
+    def forward(self):
+        if not self.path or not self.redo_steps:
+            return
+        step = self.redo_steps.pop()
+        if step is None:
+            self.via_indices.append(len(self.path)-1)
+        else:
+            self.steps.append((len(self.path), self.base))
+            points, self.base = step
+            self.path.extend(points)
+        if self._preview(None) is None:
+            # A changed clearance rule can make a previous draft invalid.
+            warning = self.editor.notice.get()
+            self.back()
+            self.editor.notice.set(warning)
+        self.editor._refresh_history_buttons()
 
     def remove(self, event):
         if self.path or self.drag:

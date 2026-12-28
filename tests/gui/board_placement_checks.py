@@ -588,6 +588,15 @@ def test_manual_copper_draw_rear_via_and_edit(board_scene, tmp_path, monkeypatch
     click(23, 18)
     editor.router.via()
     assert editor.router.via_point == (23, 18)
+    original = editor.layout
+    editor.undo_button.invoke()
+    assert not editor.router.via_point and editor.router.layer == "F.Cu"
+    editor.undo_button.invoke()
+    assert len(editor.router.path) == 1
+    editor.redo_button.invoke()
+    editor.redo_button.invoke()
+    assert editor.router.layer == "B.Cu" and editor.router.via_point == (23, 18)
+    assert editor.layout == original
     click(7, 14.08)
     view.update_idletasks()
     assert editor.layout.copper.via == ("GND", (23, 18))
@@ -604,6 +613,15 @@ def test_manual_copper_draw_rear_via_and_edit(board_scene, tmp_path, monkeypatch
     editor._end_drag(event(15, 20))
     rear = [t for t in editor.layout.copper.tracks if t.layer == "B.Cu"]
     assert len(rear) == 2 and rear[0].end == rear[1].start == (15, 20)
+    reshaped = editor.layout
+    editor.undo()
+    assert editor.layout.copper.via == ("GND", (23, 18))
+    assert len([t for t in editor.layout.copper.tracks if t.layer == "B.Cu"]) == 1
+    editor.undo()
+    assert editor.layout == original
+    editor.redo()
+    editor.redo()
+    assert editor.layout == reshaped
 
 
 def test_manual_copper_drag_bend_delete_and_cancel(board_scene, monkeypatch):
