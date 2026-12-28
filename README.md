@@ -12,8 +12,9 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.34**, press **F9** to open the [History panel](docs/DESKTOP.md#history-panel-in-0534).
-Click a named operation to return to that point in the current document.
+In **0.5.35**, **Ctrl+Shift+S** saves the [full retained history](docs/PORTABLE.md#undo-and-redo)
+in a `.cforge` file. Reopen it and press **F9** to pick up at the saved
+step. Click a named operation to move backward or forward.
 
 [Undo or redo edits](docs/DESKTOP.md#unified-undo-and-redo-in-0533)
 across the schematic and PCB. Undoing a placement change brings the

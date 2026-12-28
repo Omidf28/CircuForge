@@ -1,5 +1,84 @@
 # CircuForge — portable handoff
 
+## P8-C99 Portable Undo and Redo in 0.5.35
+
+Runtime 118a1ff. [How to save and reopen](../docs/PORTABLE.md#undo-and-redo).
+A custom project now carries the whole retained F9 timeline including
+steps ahead of the arrow. The optional length-delimited JSON block sits
+between the manifest and samples inside the existing digest. It has an
+8 MiB limit within the 64 MiB decoded file limit. The cursor must select
+the same schematic, routing settings and copper as the manifest. The
+reader validates every distinct routed snapshot against its own board.
+With zero edits the writer omits the block and length.
+
+The editor restores both deques in place without replaying commands or
+creating a local revision for every edit. Checkpoints, thermal settings
+and compatible captures keep their existing scope. Review removed parts
+and undone edits before sharing. The maximum is still 100 operations.
+The separate practice board, unfinished edits and local SQLite recovery
+do not supply portable Undo steps. Opening an older project starts a
+new timeline. Use the exported file to resume one.
+
+### Local verification
+
+Python 3.12, PYTHONPATH=src and ngspice 47. Ran the four P8-C94 pytest
+commands below, adding tests/unit/test_edit_history.py to the first,
+then the panel command below. All 689 selected unit/integration checks
+and 155 withdrawn GUI checks (125 + 18 + 4 + 8) passed. Four unrelated
+visible layout cases were deselected. No desktop screenshots or
+native input. The portable suite includes a 32-component drawing with
+101 states, new checksums over invalid undo and redo boards, cursor
+mismatches, oversize histories and legacy byte comparisons.
+
+```text
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py --tb=short
+python scripts/build_standalone.py --output rc39 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc39/CircuForge-0.5.35-x64-preview-Setup.exe --version 0.5.35 --previous rc38b/CircuForge-0.5.34-x64-preview-Setup.exe --previous-version 0.5.34 --transfer-dir Standalone-0.5.35-portable-undo-redo
+python planning/render_plan.py --output-dir rendered39
+```
+
+Separate restart check with ngspice unavailable and new temporary
+profiles in two Python processes. In compare-pcb.cforge, clear and
+restore the route, rename the first network Sense, rotate R2, change
+R1 to 3k and disconnect J1.1 from R1.1. Jump to row 3 and export.
+Only the new file was copied into the second working directory, with
+a Persian filename. The second editor recovered all six action names,
+three undo steps, three redo steps, 11 stored revisions, three sets of
+samples, 24 traces and three vias. A resave before editing matched the
+file byte for byte. Twelve single steps matched the expected snapshots
+and SQLite. Four direct jumps restored identical KiCad board bytes.
+An R1 edit to 5k branched successfully and left the original intact.
+
+A separate stress check saved 101 routed states with distinct network
+labels and cursor 52. The 592,865-byte file round-tripped. All 10,201
+ordered pairs of cursor positions returned the right destination and
+preserved the ordered snapshots and stack lengths.
+
+### Windows verification
+
+The unsigned local setup passed fresh install, reinstall, upgrade from
+0.5.34 and both isolated uninstalls. The existing project and layout
+survived. The frozen self-test also reopens two undo steps and one
+redo step, visiting the selectively restored two-via board. Independently
+checked source digest, installer and ZIP hashes, ZIP CRC, guide bytes
+and byte round trips for all three bundled examples under a Persian
+path without ngspice. The six-edit example is a separate local file.
+
+Local Setup SHA-256
+`c2987090cd88893fb9dcc5d1fb7ac9883ecb080f55aba1e421be1e2890fad6d3`.
+Local transfer ZIP SHA-256
+`c159cd0e17eaa4fe432c84c2706df5af814b0cea8646da11019ac3e143fe4bf5`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52393535020)
+passed on 118a1ff. Seven XML reports covered 344 tests with no failures,
+errors or skips, including 33 checks in the history and portable group.
+GitHub flagged two pinned actions targeting Node 20 that ran on Node 24.
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52393535012)
+passed on the same commit, including the upgrade from 0.5.0. The receipt
+matched the local run within 1e-11 relative or 1e-15 absolute tolerance
+apart from the upgrade origin and the independently built installer hash.
+Both runs reported two undo steps, one redo step and two remaining vias.
+
 ## P8-C98 Visual History in 0.5.34
 
 Runtime source 2562163. [Guide](../docs/DESKTOP.md#history-panel-in-0534).

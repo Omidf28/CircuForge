@@ -3734,6 +3734,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "2562163 passed 673 selected unit/integration tests and 153 GUI file checks. Native app-only tests exercised row clicks, both themes and minimum window sizes. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C99",
+          "owner": "Codex",
+          "title": "Resume Undo and Redo from a portable project",
+          "action": "Save every retained custom schematic and PCB state on both sides of the active History row. Validate the complete timeline before opening it in a new editor.",
+          "deliverable": "Optional CFORGE/1 edit history, restored cursor and stacks, backward reading and Windows 0.5.35 preview.",
+          "acceptance": "Check close and reopen, fresh process transfer, all 100 edits, exact PCB and via restore, branching, damaged files, legacy files and Windows upgrade.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C98"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "118a1ff passed 689 selected unit/integration and 155 GUI checks. Two processes with separate project stores restored three undo and three redo steps. All 10,201 cursor pairs on a full routed timeline passed. See planning/HANDOFF.md."
         }
       ]
     }

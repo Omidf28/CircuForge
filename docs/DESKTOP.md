@@ -1,5 +1,20 @@
 # Simple local desktop
 
+## Resume edits in 0.5.35
+
+Use **Ctrl+Shift+S** to save a new `.cforge` file from a custom
+schematic. The file includes the entire [History panel](#history-panel-in-0534)
+at that moment. The save dialog shows the number of Undo and Redo steps.
+Open the file through **Projects & recovery → Open .cforge…**.
+Press **F9** and check the arrow. The original keyboard shortcuts and row
+clicks work immediately, including the muted steps ahead of the arrow.
+
+For example, rotate R2 on the board and change R1 on the schematic.
+Undo once before saving. When you reopen the file, the board is rotated
+and the original R1 value is active. Redo reapplies the value. Undo twice
+to restore the earlier board and copper. See [portable files](PORTABLE.md#undo-and-redo)
+for limits and what to check before sharing.
+
 ## History panel in 0.5.34
 
 Press **F9** in the schematic or board editor, choose **Edit → History…**
@@ -27,8 +42,8 @@ and vias use the existing draft Undo and Redo controls.
 
 Step numbers are relative to the earliest state still in memory. The
 oldest row advances when the limit is reached. The panel follows the
-active document in its own editor window. For work saved before the
-current session use **Projects & recovery**. The custom editor panel
+active document in its own editor window. For local drawing checkpoints
+use **Projects & recovery**. The custom editor panel
 follows the light or dark theme. Switch with **F7** in the main editor.
 
 ## Unified Undo and Redo in 0.5.33
@@ -57,7 +72,7 @@ participate in the same history as schematic edits. A successful route
 is one step. Restoring a snapshot does not rerun the router or ngspice.
 Undo and redo also update project autosave. Results and instrument
 settings stay separate. **Save portable project…** preserves the current
-board and saved versions. Closing the window ends its live undo stack.
+board, saved versions and, since 0.5.35, the undo and redo stacks.
 
 The [reference RC practice board](BOARD_PLACEMENT.md) is a separate
 document with its own 50-step history. Its 2D and 3D windows use the
