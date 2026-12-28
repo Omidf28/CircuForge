@@ -28,6 +28,13 @@ Try [portable-history.cforge](../examples/portable-history.cforge).
 Compare the last checkpoint with the first to see R2 change from 1k to
 5k. The middle and last snapshots have identical drawings.
 
+For an example with component and wiring changes, download
+[compare-rc.cforge](../examples/compare-rc.cforge) separately. Compare
+**Compare RC branches** with **Parallel resistor**. Select only R1's
+value to take 2.2 kΩ while keeping the two capacitors in parallel at
+the output. Run AC in the copy. The measured crossing should move
+from about 373.58 Hz to 222.40 Hz with the ideal generator and no load.
+
 Parts match by reference. Wires match by unordered pin pairs. Rewiring
 an endpoint gives a removal and an addition. Automatic paths can change
 when a symbol moves without changing the pin pair. Version history covers

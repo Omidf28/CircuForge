@@ -1,5 +1,69 @@
 # CircuForge — portable handoff
 
+## P8-C93 Visual version comparison and selective restore in 0.5.29
+
+Source 05dc6a6. [Comparison guide](../docs/DESKTOP.md#compare-versions-in-0529).
+Pick any pair from the same project. Shared-scale drawings highlight parts
+and wires, including added and removed connections. Choose individual fields
+or connections, preview and save a separate project with a starting revision
+and a new checkpoint. Invalid selections leave both inputs unchanged.
+Selection is by part reference and unordered pin pair. A component that was
+deleted and recreated with the same reference appears as edits to that reference.
+History covers drawings and placement fields. Fresh result and routing work is
+required in the copy. No screenshot or native visual QA.
+
+The [separate comparison demo](../examples/compare-rc.cforge) contains
+two revisions and the latest AC capture. The ZIP retains the two original
+transfer fixtures. Across the 11 changes in each direction, 800 selections
+per direction applied exactly and 1,248 were rejected for missing endpoints.
+The matrix compares both the changes applied and the remaining differences.
+In a separate withdrawn desktop run, clicking Compare versions, restoring
+only R1 to 2.2k, previewing, saving and reopening a portable copy retained
+the starting revision and no stale measurements. The original bytes stayed
+unchanged. ngspice 47 measured the older parallel-resistor version at
+340.357135609 Hz and the latest parallel-capacitor version at 373.576435470 Hz.
+Restoring just R1 produced 222.396275353 Hz. The assumptions are an ideal
+input and unloaded output. A different integration case checked all complex
+AC samples against the two-stage response after restoring R1 and one wire
+while keeping C2 at 47 nF.
+
+The 32-part widget test detected unnecessary style reordering when restoring
+a single capacitor value. The merge now preserves untouched style order.
+Other checks cover changed labels and channels, reversed endpoints, pin
+dependencies, stale selections, cell collisions, shorts, unreadable rows,
+storage failure and an identical pair.
+
+Commands used PYTHONPATH=src and Python 3.12. Local paths abbreviated.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py tests/unit/test_revisions.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python -m pytest -q -p no:cacheprovider tests/unit/test_revision_demo.py --tb=short
+python scripts/build_standalone.py --output rc33 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc33/CircuForge-0.5.29-x64-preview-Setup.exe --version 0.5.29 --previous rc32/CircuForge-0.5.28-x64-preview-Setup.exe --previous-version 0.5.28 --transfer-dir Standalone-0.5.29-revision-compare
+python planning/render_plan.py --output-dir rendered33
+```
+
+Local results: 655 unit/integration checks plus two demo matrix tests,
+117 editor/board/scope checks, 18 other UI and four layout checks.
+Four visible layout tests were deselected. All new widget tests ran
+withdrawn. The local preview is unsigned. Installation, reinstall,
+upgrade from 0.5.28, two uninstalls and ZIP readback passed without
+updating the owner's regular installation. The installed engine recovered
+the seventh wire and kept the later resistor value. Both user files
+survived. Local Setup SHA-256
+`605db385014032cb9e3f7fd32e211c1a2e9b70f015f24d6786e5066fb6dc1944`
+and transfer ZIP SHA-256
+`55c0eda0185a6650bc6600c241107ce039fdd01ffa41730cb0dc45aeef20cac4`.
+
+[Windows CI](https://github.com/Omidf28/CircuForge/actions/runs/52258877663)
+and [KiCad checks](https://github.com/Omidf28/CircuForge/actions/runs/52258877651)
+passed. The Windows receipt matched local results at 1e-11 relative or
+1e-15 absolute tolerance except the independently built binary hash
+and the upgrade starting point (0.5.0 on CI).
+
 ## P8-C92 Windows transfer preview 0.5.28
 
 Build source 2b0a86a. The [Windows checker](../scripts/check_standalone.py)

@@ -14,7 +14,8 @@ an editable KiCad project or manufacturing files.
 
 In **0.5.29**, [compare schematic versions](docs/DESKTOP.md#compare-versions-in-0529)
 side by side. Restore selected values, placements or wires into an independent copy.
-Try **Projects & recovery → Compare versions…** after opening the history sample below.
+Try **Projects & recovery → Compare versions…** after opening the
+[two RC versions](examples/compare-rc.cforge) with 11 differences.
 
 [Save a portable circuit](docs/PORTABLE.md) with **Ctrl+Shift+S**.
 Version 0.5.28 includes drawing revisions and custom thermal settings.

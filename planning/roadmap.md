@@ -3134,6 +3134,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 2b0a86a passed 648 selected unit/integration tests and 136 withdrawn UI checks. Upgrade from 0.5.27 locally and 0.5.0 on Windows CI. See planning/HANDOFF.md.
 
+#### P8-C93 · Codex · Compare two drawings visually and restore selected changes
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Highlight changed parts and wires, select individual fields or connections, preview and save a separate project containing the original drawing and a restored checkpoint.
+
+**Deliverable:** Version comparison window, selective restore engine, two-revision RC demo and Windows 0.5.29 preview.
+
+**Acceptance:** Reject invalid combinations, preserve unselected edits and both inputs, verify saved copies, an ngspice sweep and packaged restoration.
+
+**Depends on:** P8-C92
+
+**Evidence:** 05dc6a6 passed the comparison and Windows checks. 657 selected unit/integration tests and 139 withdrawn UI checks. The RC demo covers 4096 selection combinations. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
