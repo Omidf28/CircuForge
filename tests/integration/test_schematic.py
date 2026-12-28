@@ -100,22 +100,33 @@ def test_native_routed_ladder(tmp_path, case):
         _check_drc(path)
 
 
-@pytest.mark.parametrize("case", ["compact", "rotated", "restored"])
+@pytest.mark.parametrize("case", ["compact", "rotated", "restored", "assist-0", "assist-1"])
 def test_native_stitched_ladder_before_and_after_refill(tmp_path, case):
     pcbnew = pytest.importorskip("pcbnew")
     options = RoutingOptions(ground_plane=True, stitch=True, current_ma=500)
     path = tmp_path / "stitched.kicad_pcb"
-    if case == "restored":
+    if case == "restored" or case.startswith("assist-"):
+        from circuforge.domain.pcb_completion import completion_trials
         from circuforge.domain.pcb_revisions import BoardVersion, compare_boards, restore_board
         from circuforge.portable import load_project
 
         project = load_project(Path(__file__).parents[2] / "examples/compare-pcb.cforge")
         old, plain, rotated = (BoardVersion(v.drawing, v.board) for v in project.history if v.board)
-        moved = restore_board(old, rotated, compare_boards(old, rotated))
-        via = next(c for c in compare_boards(moved, plain) if c.field == "Via")
-        mixed = restore_board(moved, plain, [via])
+        if case == "restored":
+            moved = restore_board(old, rotated, compare_boards(old, rotated))
+            via = next(c for c in compare_boards(moved, plain) if c.field == "Via")
+            mixed = restore_board(moved, plain, [via])
+            assert len(mixed.board.route.traces) == 24
+        else:
+            vias = [c for c in compare_boards(plain, rotated) if c.field == "Via"]
+            via = vias[int(case[-1])]
+            extra = next(a for a in completion_trials(plain, rotated, [via]) if a)
+            mixed = restore_board(plain, rotated, [via, *extra])
+            assert len(mixed.board.route.traces) == 23
+            assert via in compare_boards(plain, mixed)
         sheet, route = mixed.sheet, mixed.board.route
-        assert route.stitches == 1 and len(route.vias) == 2 and len(route.traces) == 24
+        assert mixed.board.options == options
+        assert route.stitches == 1 and len(route.vias) == 2
         export_schematic_board(sheet, path, routed=True, options=options, route=route)
     else:
         sheet = _ladder(case)
@@ -134,7 +145,7 @@ def test_native_stitched_ladder_before_and_after_refill(tmp_path, case):
 
     for stage in ("generated", "refilled"):
         board = pcbnew.LoadBoard(str(path))
-        if case == "restored":
+        if case == "restored" or case.startswith("assist-"):
             part, = (fp for fp in board.GetFootprints() if fp.GetReference() == "R2")
             assert mm(part.GetPosition()) == pytest.approx((42.125, 21.25))
             assert part.GetOrientationDegrees() % 360 == pytest.approx(270)
