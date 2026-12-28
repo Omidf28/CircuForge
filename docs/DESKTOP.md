@@ -1,5 +1,33 @@
 # Simple local desktop
 
+## Recover a draft in 0.5.36
+
+1. Reopen CircuForge and choose **Projects & recovery** on Home.
+2. Select your project marked **Draft** and click **Recover draft**.
+   If your latest save was a checkpoint, choose **Open project**.
+3. Press **F9**. The arrow marks the saved step. Click a row or use
+   **Ctrl+Z** and **Ctrl+Y** on the canvas. The board and the drawing
+   share the same timeline. Opening a revision leaves its timestamp
+   and version list unchanged.
+
+An applied edit, Undo, Redo or jump saves the drawing, placement, routing
+settings, copper and history together. If the program stops during a
+write, recovery opens the last completed save. Click **Apply** to commit
+a typed component value. Unapplied text and unfinished gestures cannot
+be recovered.
+
+The 50 most recent autosaves each keep the full History list available
+when they were written, up to 100 operations plus the current state.
+Checkpoints keep their own lists too. Open an older revision with
+**Restore a copy**. Editing it branches to a separate project.
+Older database entries without a timeline still open with empty Undo
+and Redo controls. If the timeline alone is damaged, the editor warns
+you and opens the validated drawing and board without those steps.
+
+This applies to custom schematics and their PCB views. Use a
+[portable file](PORTABLE.md) for saved measurements and heat settings
+or to move between computers.
+
 ## Resume edits in 0.5.35
 
 Use **Ctrl+Shift+S** to save a new `.cforge` file from a custom
@@ -258,15 +286,15 @@ ordered by latest write. Opening a schematic JSON adds a local copy.
   editors started from the same version.
 * Each project keeps its initial drawing, the latest 50 automatic
   versions and manual checkpoints. The title reports a failed save.
-  If this happens use **Save as…** before closing and check free space.
+  If this happens check free space and try **Ctrl+Shift+S** before closing.
   An unreadable version can be skipped by selecting an earlier one.
 
 The installed Windows app stores the local library at
 `%LOCALAPPDATA%\CircuForge\Projects\schematics.sqlite3`. Close the app
 before copying the database for backup. Saved drawings include applied
-part values, wires, labels and PCB poses. Pending fields, test settings,
-measurement files, camera angles and computed copper are outside this
-history. Reopen a drawing and rerun the relevant tools when needed.
+part values, wires, labels and PCB poses. A saved board also includes
+its available tracks, vias and ground fill. Pending fields, test settings,
+measurement files and camera angles stay outside the local history.
 
 ## Appearance in 0.5.21
 

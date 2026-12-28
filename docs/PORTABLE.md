@@ -3,7 +3,7 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running the same build. Use 0.5.35
+3. Copy that one file to a computer running the same build. Use 0.5.36
    on both machines to transfer Undo and Redo steps.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
@@ -49,11 +49,15 @@ file can see earlier values and deleted parts, and can redo edits you
 undid. A new edit replaces the steps ahead in the open document. Save a
 new file to keep that branch. Your previous export remains unchanged.
 
-Local checkpoints and autosaves in **Projects & recovery** are separate.
-Reopen the exported file itself to resume the exact undo stack. Files
-saved before 0.5.35 start with an empty stack even when they contain
-named checkpoints. The separate RC practice board uses its own layout
-format. It does not contribute steps to a custom schematic.
+Starting in 0.5.36, [local autosaves and checkpoints](DESKTOP.md#recover-a-draft-in-0536)
+keep their own Undo and Redo steps. A portable file carries one timeline
+for the active drawing along with the older drawing and board revisions.
+On import, the selected state and both stacks attach to the active local
+revision. The other imported revisions have no independent timelines.
+Open the file itself to access saved measurements and thermal settings.
+Files saved before 0.5.35 start with an empty stack even when they
+contain named checkpoints. The separate RC practice board uses its own
+layout format.
 
 ## Drawing history and heat settings
 

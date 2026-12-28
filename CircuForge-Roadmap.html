@@ -3749,6 +3749,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "118a1ff passed 689 selected unit/integration and 155 GUI checks. Two processes with separate project stores restored three undo and three redo steps. All 10,201 cursor pairs on a full routed timeline passed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C100",
+          "owner": "Codex",
+          "title": "Recover Undo and Redo with each autosaved revision",
+          "action": "Commit the drawing, board, cursor and bounded edit history together. Resume the selected revision without replaying edits, and preserve readable boards if their timelines are damaged.",
+          "deliverable": "Backward-compatible SQLite migration, crash recovery through Projects & recovery, automated exit tests and Windows 0.5.36 preview.",
+          "acceptance": "Interrupt an editor after commit and inside an uncommitted write. Verify integrity, both history stacks, exact PCB geometry, pruning, branching, legacy data and Windows upgrade.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C99"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "c82d8c3 passed 699 selected unit/integration and 158 GUI checks. Abrupt exits before and after commit preserved the last complete draft. Two more interruptions recovered all 100 operations in a 32-part project. See planning/HANDOFF.md."
         }
       ]
     }

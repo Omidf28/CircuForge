@@ -3232,6 +3232,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 118a1ff passed 689 selected unit/integration and 155 GUI checks. Two processes with separate project stores restored three undo and three redo steps. All 10,201 cursor pairs on a full routed timeline passed. See planning/HANDOFF.md.
 
+#### P8-C100 · Codex · Recover Undo and Redo with each autosaved revision
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Commit the drawing, board, cursor and bounded edit history together. Resume the selected revision without replaying edits, and preserve readable boards if their timelines are damaged.
+
+**Deliverable:** Backward-compatible SQLite migration, crash recovery through Projects & recovery, automated exit tests and Windows 0.5.36 preview.
+
+**Acceptance:** Interrupt an editor after commit and inside an uncommitted write. Verify integrity, both history stacks, exact PCB geometry, pruning, branching, legacy data and Windows upgrade.
+
+**Depends on:** P8-C99
+
+**Evidence:** c82d8c3 passed 699 selected unit/integration and 158 GUI checks. Abrupt exits before and after commit preserved the last complete draft. Two more interruptions recovered all 100 operations in a 32-part project. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

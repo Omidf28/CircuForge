@@ -1,5 +1,103 @@
 # CircuForge — portable handoff
 
+## P8-C100 Autosaved Undo and Redo in 0.5.36
+
+Runtime c82d8c3. [Recovery guide](../docs/DESKTOP.md#recover-a-draft-in-0536).
+Each new custom editor revision can carry its own complete History list.
+The SQLite row stores the active drawing and board with the compressed
+timeline in the same transaction. The initial drawing, up to 50 autosaves
+and manual checkpoints remain independent of the 100-operation limit.
+Pruning an older row cannot break a retained timeline. A jump writes only
+its destination. Opening a revision creates no new revision. Editing an
+older revision still forks on the first write.
+
+The additive nullable BLOB column supports previous libraries. The reader
+limits both compressed and decoded input and checks the cursor against the
+selected board and drawing. It validates copper for each distinct routed
+state, with a cache of up to 101 immutable snapshots for repeated writes.
+No timeline is inferred for an old revision. A damaged timeline leaves
+the validated board and drawing available with a warning. Only the active
+revision of a portable import receives the file's timeline. Local recovery
+does not restore uncommitted text, gestures, simulation samples, generator
+settings or thermal preferences. The RC practice board is separate.
+
+### Abrupt exit checks
+
+```text
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/autosave_checks.py --tb=short
+```
+
+Both tests passed in disposable Windows profiles. The editor opened the
+routed two-stage board, cleared and restored copper, named a network,
+rotated R2, changed R1 and disconnected a wire. It jumped to row three,
+redid and undid once. A child process exited via os._exit(73) after
+commit. A second test exited via os._exit(74) during a new branch after
+inserting the next row and before committing. The child passed only a
+revision ID and timeline digest to the test for comparison. Both recovery
+runs opened the last complete row through Recover draft, matched the
+digest, passed SQLite integrity_check, recovered three steps on each
+side and visited all seven states through twelve Undo and Redo actions.
+A subsequent branch discarded its own redo steps while the original
+revision and history stayed intact. These tests cover process exit.
+They do not simulate loss of power or damage to a physical disk.
+
+In a separate three-process run on named-parallel-32.json (32 parts,
+62 wires), the first editor committed 105 value changes, jumped to row 38
+and exited abruptly. The second recovered 38 Undo and 62 Redo operations,
+undid to the beginning, redid to the end and exited abruptly. The third
+recovered all 100 Undo steps, jumped to rows 0 and 38 and round-tripped
+the entire 101-state timeline through a portable export. The database
+passed integrity_check. The 50 retained autosave timeline blobs totalled
+580,883 bytes in that run.
+
+A separate temporary library used the previous board-aware schema. It
+kept the original board while importing the seven-state 0.5.35 sample.
+A competing SQLite write lock produced an autosave warning without losing
+the last committed revision. After release, the next successful edit
+captured both changes. A fresh editor recovered the new five-step branch
+and two Undo clicks brought back the previous board. No personal library
+was opened.
+
+### Local acceptance and Windows preview
+
+Python 3.12, PYTHONPATH=src and ngspice 47. Used the four P8-C94 pytest
+commands below, adding tests/unit/test_edit_history.py to the first.
+The fifth command below includes both crash tests. All 699 selected
+unit/integration checks and 158 withdrawn GUI checks (125 + 18 + 4 + 11)
+passed, with four unrelated visible layout checks deselected. No screen
+capture or global input was used.
+
+```text
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py tests/gui/autosave_checks.py --tb=short
+python scripts/build_standalone.py --output rc40 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc40/CircuForge-0.5.36-x64-preview-Setup.exe --version 0.5.36 --previous rc39/CircuForge-0.5.35-x64-preview-Setup.exe --previous-version 0.5.35 --transfer-dir Standalone-0.5.36-autosave-undo-redo
+python planning/render_plan.py --output-dir rendered40
+```
+
+The unsigned local preview passed fresh installation, reinstall, upgrade
+from 0.5.35 and both isolated uninstalls. The saved project and layout
+survived. The packaged app wrote and reopened four SQLite states including
+a selective two-via restore. I checked the source digest, installer and
+transfer hashes, ZIP CRC, Persian guide and three example file round trips
+under a Persian path without ngspice. The abrupt exits used the source
+editor. Installed checks wrote and reopened the database normally.
+
+Local Setup SHA-256
+`19fbf51ce56c5d89e6eef8611a0069cc2e59436e8e9836d6a5b2f05fd044382c`.
+Local transfer ZIP SHA-256
+`b3316d8ffc36c54683e57fdb082ac42aa74f4b40d52b3718311b1466a253f956`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52401724282)
+passed on c82d8c3. Seven XML reports recorded 362 checks, including
+51 in the history group and both abrupt exit cases, with zero failures,
+errors or skips. [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52401724190)
+passed on the same commit, including the separate crash tests and an
+upgrade from 0.5.0. The receipt matched the local run within 1e-11
+relative or 1e-15 absolute tolerance apart from the upgrade origin and
+the independently built installer hash. Both runs recovered four
+autosave states. GitHub noted that two actions targeting Node 20 ran
+on Node 24.
+
 ## P8-C99 Portable Undo and Redo in 0.5.35
 
 Runtime 118a1ff. [How to save and reopen](../docs/PORTABLE.md#undo-and-redo).
