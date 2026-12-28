@@ -1,5 +1,60 @@
 # CircuForge — portable handoff
 
+## P8-C96 Inspect networks in 0.5.32
+
+Source 75ff4ec. [Desktop guide](../docs/DESKTOP.md#inspect-a-pcb-net-in-0532).
+Inspect isolates a changed net on the two comparison canvases. Previous
+and Next move the row focus without editing the selection. The comparison
+shows differences from left to right across both layers. The whole table
+and all checked rows stay available. Switching to Preview measures only
+the validated result. Finding related changes resets the filter so all
+supporting rows can be reviewed. The old filter returns with Undo additions.
+
+### Evidence
+
+The four P8-C94 pytest commands below used Python 3.12, PYTHONPATH=src
+and ngspice 47. Observed 669 unit/integration tests and 144 withdrawn
+widget checks (122 + 18 + 4). Four visible checks remained deselected.
+A separate withdrawn test iterated the Cartesian product of the four
+checkpoints in compare-pcb.cforge. Across 16 ordered pairs, 36 changed
+net views and 272 row visits it checked visible tracks against the
+saved copper on Both, F.Cu and B.Cu, independently summed the lengths
+and checked wraparound, highlights and unchanged source history.
+The VOUT example went from 60.80 to 77.79 mm with one via on each side.
+In a separate GND preview test four GND rows plus the checked board
+option survived a filtered save. No mapped windows or pixel QA.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_pcb_revisions.py tests/gui/schematic_ac_checks.py -k "compare_pcb or completion" --tb=short
+python scripts/build_standalone.py --output rc36 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc36/CircuForge-0.5.32-x64-preview-Setup.exe --version 0.5.32 --previous rc35/CircuForge-0.5.31-x64-preview-Setup.exe --previous-version 0.5.31 --transfer-dir Standalone-0.5.32-pcb-net-review
+python planning/render_plan.py --output-dir rendered36
+```
+
+The focused test command passed nine tests. A withdrawn import of the
+sample checked restoration of the VOUT filter on undo, then saved with
+GND isolated. After reopening the portable copy, all 23 segments and
+both vias matched the exported KiCad geometry. The companion VOUT plot
+uses saved sample coordinates and is not a screenshot.
+
+The unsigned local installer passed fresh install, reinstall, upgrade
+from 0.5.31 and both uninstalls. Layout and project were preserved.
+Verified local source digest, ZIP integrity, guide bytes and both
+checksums. Three samples round-tripped in another Python process under
+a Persian path with the simulator unavailable.
+
+Local Setup SHA-256
+`2d6d7a3c98388d1a82638a0c2ce94fb01db5f11d3b8d116160c0af1424461bd1`.
+Local ZIP SHA-256
+`47021c39dca2169f1e2820e98b24ba833a1e00dfa97fde47929079ac264fb67d`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52310485255)
+passed with 91 tests and no skips, errors or failures in schematic-tests.xml.
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52310485132)
+passed with the 0.5.0 upgrade baseline. Receipts matched within 1e-11
+relative or 1e-15 absolute tolerance except for the upgrade baseline
+and independently built installer hash.
+
 ## P8-C95 Related PCB changes in 0.5.31
 
 [Desktop guide](../docs/DESKTOP.md#find-related-pcb-changes-in-0531).

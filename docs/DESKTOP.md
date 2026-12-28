@@ -1,5 +1,35 @@
 # Simple local desktop
 
+## Inspect a PCB net in 0.5.32
+
+Open [compare-pcb.cforge](../examples/compare-pcb.cforge), then go to
+**Projects & recovery → Compare PCB…**. Keep the newest checkpoint on
+the left and choose the third entry from the top on the right.
+
+1. Choose **VOUT** under **Inspect**. The two canvases isolate its copper
+   while keeping the parts visible. The table retains all rows. Only
+   networks with changed tracks or vias appear in the menu.
+2. Use **Previous** and **Next** to step through the 15 VOUT changes.
+   Navigation wraps, focuses a row and shows both layers so a changed
+   back track remains visible. Choose **Show layer** to isolate one side.
+3. Read **Versions** as right minus left. VOUT changes from 60.80 mm to
+   77.79 mm with one via on each board. **All nets** shows the entire
+   board and includes placement and option rows in navigation.
+4. Select **Use** on an edit or use **Select net** for the whole network.
+   **Preview result** switches the comparison to the validated copy.
+   Its **Preview** numbers describe the selected changes alone. When
+   a network has no selected changes it drops out of the preview menu.
+
+Inspection never checks or unchecks rows. **Save** includes all selected
+edits across all networks, even ones outside the current view. **Find
+related** switches to **All nets** so you can check its additions.
+**Undo additions** restores your previous net and layer filters.
+
+Track lengths include both layers, excluding via barrels and plane area.
+An unrouted checkpoint has zero saved length. The displayed difference
+uses unrounded lengths. A shorter run alone does not establish that the
+two boards have equivalent electrical performance.
+
 ## Find related PCB changes in 0.5.31
 
 Open the [PCB history sample](../examples/compare-pcb.cforge) from

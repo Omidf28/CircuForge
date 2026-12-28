@@ -3176,6 +3176,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** f202fe1 passed 669 selected unit/integration and 143 withdrawn UI tests. Both suggested boards passed native KiCad checks. All 998 invalid sample selections received a smallest valid completion. See planning/HANDOFF.md.
 
+#### P8-C96 · Codex · Inspect PCB history and preview impact by network
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Isolate changed networks on the comparison canvases, navigate rows and show track length and via count differences for versions and validated previews.
+
+**Deliverable:** Network inspection controls, sample instructions and Windows 0.5.32 preview.
+
+**Acceptance:** Check layer filtering, row navigation, signed measures, preview scope and saving all selected changes with a network filter active. Verify Windows upgrade.
+
+**Depends on:** P8-C95
+
+**Evidence:** 75ff4ec passed 669 selected unit/integration and 144 withdrawn UI tests. All 16 sample pairs checked across 36 network views and 272 rows. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
