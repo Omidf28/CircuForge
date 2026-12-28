@@ -31,6 +31,17 @@ class EditHistory(Generic[T]):
         target.append(current)
         return source.pop()
 
+    def states(self, current: T) -> tuple[T, ...]:
+        return (*self.past, current, *reversed(self.future))
+
+    def jump(self, current: T, index: int) -> T:
+        """Move the cursor without committing intermediate states to the editor."""
+        if not 0 <= index <= len(self.past) + len(self.future):
+            raise IndexError("History step is no longer available")
+        while len(self.past) != index:
+            current = self.step(current, redo=index > len(self.past))
+        return current
+
 
 def bind_history(window, undo, redo):
     """Keep local text editing and other editor windows independent."""

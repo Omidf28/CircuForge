@@ -9,6 +9,81 @@ from tests.gui.board_placement_checks import _route_mouse, board_scene
 from tests.gui.schematic_ac_checks import desktop, interpreter
 
 
+def test_history_panel_direct_jump_and_branch(desktop, monkeypatch):
+    app, _, _ = desktop
+    path = Path(__file__).parents[2] / "examples/compare-pcb.cforge"
+    assert app.open_portable(path, pytest.fail)
+    editor = app._board_editors[-1]
+    panel = editor.history_panel
+    panel.open()
+    first = editor.snapshot()
+    editor.preview(0)
+    board = editor.board
+    board.ref.set("R2")
+    board.refresh()
+    board.rotate()
+    board.back.invoke()
+    editor.change(editor.sheet.edit, "R1", value="3k")
+    editor.change(editor.sheet.remove, editor.sheet.wires[0])
+    latest = editor.snapshot()
+    tree = panel.tree
+    assert tree.get_children() == ("0", "1", "2", "3")
+    assert "Rotate footprint" in tree.set("1", "edit")
+    assert "Set R1" in tree.set("2", "edit")
+    assert "Disconnect" in tree.set("3", "edit")
+    count = len(editor.session.versions())
+    monkeypatch.setattr(tree, "identify_row", lambda y: "0")
+    from types import SimpleNamespace
+    assert panel.click(SimpleNamespace(y=15)) == "break"
+    assert editor.snapshot() == first and len(editor.redo) == 3
+    assert len(editor.session.versions()) == count + 1
+    assert tree.selection() == ("0",) and "future" in tree.item("3", "tags")
+    panel.choose("3")
+    assert editor.snapshot() == latest
+    editor.select("R1")
+    editor.value.set("4k")
+    panel.choose("0")
+    assert "Apply" in panel.hint.cget("text") and editor.snapshot() == latest
+    editor.cancel()
+    panel.choose("1")
+    editor.change(editor.sheet.edit, "R1", value="5k")
+    assert not editor.redo and tree.get_children() == ("0", "1", "2")
+    assert "5k" in tree.set("2", "edit")
+    panel.window.destroy()
+    editor.history_buttons["undo"].invoke()
+    panel.open()
+    assert panel.tree.selection() == ("1",)
+
+
+def test_reference_panel_preserves_draft(board_scene, monkeypatch):
+    editor, view, _ = board_scene
+    import tkinter as tk
+    original = tk.Toplevel
+    def hidden(parent):
+        window = original(parent)
+        window.withdraw()
+        return window
+    monkeypatch.setattr(tk, "Toplevel", hidden)
+    panel = editor.history_panel
+    panel.open()
+    first = editor.layout
+    _, click = _route_mouse(editor, monkeypatch)
+    click(26, 15.95)
+    click(23, 18)
+    editor.router.via()
+    click(7, 14.08)
+    routed = editor.layout
+    assert "vias" in panel.tree.set("1", "edit")
+    click(26, 15.95)
+    panel.choose("0")
+    assert editor.router.path and editor.layout == routed
+    editor.router.cancel()
+    panel.choose("0")
+    assert editor.layout == view.layout == first
+    panel.choose("1")
+    assert editor.layout == view.layout == routed
+
+
 def test_two_via_stroke_steps_and_branch(board_scene, monkeypatch):
     editor, view, _ = board_scene
     router = editor.router

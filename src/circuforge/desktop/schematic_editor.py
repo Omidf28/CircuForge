@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from circuforge.desktop.drawing_tools import DrawingTools
 from circuforge.desktop.edit_history import EditHistory, bind_history
+from circuforge.desktop.history_panel import HistoryPanel
 from circuforge.domain.schematic_edits import delete_parts, transform
 from circuforge.desktop.generator import GeneratorBar
 from circuforge.desktop.guide import PARTS, TIPS
@@ -51,6 +52,8 @@ class SchematicEditor(ttk.Frame):
         self.timeline = EditHistory[BoardVersion](100)
         self.undo, self.redo = self.timeline.past, self.timeline.future
         self.history_buttons = {}
+        self.history_panel = HistoryPanel(self, self.snapshot, self.jump_history)
+        window.bind("<F9>", self.history_panel.open)
         self.wire_drag = self.wire_preview = None
         self.selected = self.pending = self.tool = self.drag = None
         self.notice = tk.StringVar(self)
@@ -95,6 +98,8 @@ class SchematicEditor(ttk.Frame):
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", lambda _: self.cancel())
         self.view = DrawingTools(self)
+        self.view.menu.add_separator()
+        self.view.menu.add_command(label="History…", accelerator="F9", command=self.history_panel.open)
         window.bind("<Escape>", lambda _: self.cancel())
         self.tabs = ttk.Notebook(self)
         self.tabs.grid(row=1, column=1, sticky="nsew", padx=(10, 0))
@@ -514,6 +519,7 @@ class SchematicEditor(ttk.Frame):
         return BoardVersion(self.sheet, BoardState(options=self.routing_options, route=route))
 
     def sync_history(self):
+        self.history_panel.refresh()
         for view in (self, self.board):
             if view is not None:
                 for key, stack in (("undo", self.undo), ("redo", self.redo)):
@@ -544,6 +550,12 @@ class SchematicEditor(ttk.Frame):
         else:
             self.refresh_route()
         self.record()
+
+    def jump_history(self, index):
+        if self.has_pending_value():
+            return "Apply or cancel the edited component value first."
+        if index != len(self.undo):
+            self._restore(self.timeline.jump(self.snapshot(), index))
 
     def history(self, source, target):
         if not source:

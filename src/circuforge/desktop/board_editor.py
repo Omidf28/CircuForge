@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from circuforge.desktop.copper_editor import CopperEditor
 from circuforge.desktop.edit_history import EditHistory, bind_history
+from circuforge.desktop.history_panel import HistoryPanel
 from circuforge.desktop.outline_editor import OutlineEditor, grid_segments
 from circuforge.desktop.placement_comparison import show_placement_comparison
 from circuforge.desktop.routing_settings import RoutingSettings
@@ -61,6 +62,8 @@ class BoardEditor(ttk.Frame):
         self.timeline = EditHistory[BoardLayout](PLACEMENT_HISTORY_LIMIT)
         self._undo, self._redo = self.timeline.past, self.timeline.future
         bind_history(self.winfo_toplevel(), self.undo, self.redo)
+        self.history_panel = HistoryPanel(self, lambda: self.layout, self.jump_history)
+        self.winfo_toplevel().bind("<F9>", self.history_panel.open)
         self.preview = None
         self.gerber = None
         self.rules = DEFAULT_RULES
@@ -87,6 +90,7 @@ class BoardEditor(ttk.Frame):
         self.undo_button.pack(side="left", padx=(0, 6))
         self.redo_button = ttk.Button(edit_actions, text="Redo", width=6, command=self.redo)
         self.redo_button.pack(side="left")
+        ttk.Button(edit_actions, text="History", width=-6, command=self.history_panel.open).pack(side="left", padx=3)
         ttk.Label(edit_actions, text="Grid (mm)").pack(side="left", padx=(14, 4))
         self.grid_selector = ttk.Combobox(
             edit_actions, textvariable=self.grid_choice, values=tuple(GRID_STEPS), width=5, state="readonly",
@@ -258,6 +262,8 @@ class BoardEditor(ttk.Frame):
         self.winfo_toplevel().title(f"{BOARD_TITLE} · {self.layout.size} mm · {BOARD_LAYERS}L{suffix}")
 
     def _refresh_history_buttons(self):
+        if self._drag_start is None:
+            self.history_panel.refresh()
         pending = self.router.path
         self.undo_button.state(("!disabled" if pending or self._undo else "disabled",))
         redo = self.router.redo_steps if pending else self._redo
@@ -566,6 +572,13 @@ class BoardEditor(ttk.Frame):
         if self.preview is not None and self.preview.winfo_exists():
             self.preview.set_layout(layout)
 
+    def jump_history(self, index):
+        if self.router.path or self.router.drag or self.outline.drag or self._drag_start is not None:
+            return "Finish or cancel the current drawing or drag first."
+        if index != len(self._undo):
+            self.notice.set("")
+            self._set_layout(self.timeline.jump(self.layout, index))
+
     def undo(self):
         if self.router.path:
             self.router.back()
@@ -808,6 +821,7 @@ class BoardEditor(ttk.Frame):
         window = tk.Toplevel(self)
         window.title("CircuForge · RC board 3D preview")
         bind_history(window, self.undo, self.redo)
+        window.bind("<F9>", self.history_panel.open)
         window.geometry("760x580")
         self.preview = BoardPreview(window, self.layout, net=self.active_net, copper=self.copper_enabled,
                                     rules=self.rules, snap=self._snap, place=self._place_from_preview,

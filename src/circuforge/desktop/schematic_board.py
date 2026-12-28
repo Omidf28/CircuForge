@@ -204,6 +204,7 @@ class SheetBoard(ttk.Frame):
                                  command=lambda s=src, d=dst: editor.history(s, d))
             button.pack(side="left", padx=2)
             self.history_buttons[name.lower()] = button
+        ttk.Button(bar, text="History", width=-6, command=editor.history_panel.open).pack(side="left", padx=2)
         self.fold = icon_button(bar, "tools", text="Hide tools   F8", command=self.toggle_tools)
         self.fold.pack(side="right")
         ttk.Button(bar, text="Export KiCad PCB…", command=editor.export).pack(side="right", padx=5)

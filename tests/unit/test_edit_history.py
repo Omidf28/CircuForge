@@ -4,6 +4,18 @@ from types import SimpleNamespace
 from circuforge.desktop.edit_history import EditHistory, bind_history
 
 
+def test_jump_across_trimmed_history():
+    changes = EditHistory[int](3)
+    for n in range(6):
+        changes.remember(n)
+    assert changes.states(6) == (3, 4, 5, 6)
+    assert changes.jump(6, 0) == 3
+    assert changes.jump(3, 2) == 5
+    assert changes.states(5) == (3, 4, 5, 6)
+    changes.remember(5)
+    assert changes.states(8) == (3, 4, 5, 8)
+
+
 def test_limit_branch_and_empty_stack():
     changes = EditHistory[int](3)
     for value in range(6):
