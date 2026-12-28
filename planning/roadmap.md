@@ -3204,6 +3204,20 @@ Status: done · Estimate: 4 active hours
 
 **Evidence:** b039f7d runtime passed 672 selected unit/integration and 149 withdrawn UI tests. Restored KiCad bytes and seven Gerber films matched. See planning/HANDOFF.md.
 
+#### P8-C98 · Codex · Navigate a visual operation history in one click
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Show named edits, the current state and available redo steps in a floating panel. Restore a selected snapshot directly without replaying intermediate autosaves.
+
+**Deliverable:** History panel for custom schematics and boards and the reference editor, keyboard navigation and Windows 0.5.34 preview.
+
+**Acceptance:** Check branching, trimmed history, exact restore, pending edits, manual strokes, 32-part wiring, compact toolbar and Windows upgrade.
+
+**Depends on:** P8-C97
+
+**Evidence:** 2562163 passed 673 selected unit/integration tests and 153 GUI file checks. Native app-only tests exercised row clicks, both themes and minimum window sizes. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

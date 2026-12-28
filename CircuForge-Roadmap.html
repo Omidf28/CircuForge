@@ -3719,6 +3719,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "b039f7d runtime passed 672 selected unit/integration and 149 withdrawn UI tests. Restored KiCad bytes and seven Gerber films matched. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C98",
+          "owner": "Codex",
+          "title": "Navigate a visual operation history in one click",
+          "action": "Show named edits, the current state and available redo steps in a floating panel. Restore a selected snapshot directly without replaying intermediate autosaves.",
+          "deliverable": "History panel for custom schematics and boards and the reference editor, keyboard navigation and Windows 0.5.34 preview.",
+          "acceptance": "Check branching, trimmed history, exact restore, pending edits, manual strokes, 32-part wiring, compact toolbar and Windows upgrade.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C97"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "2562163 passed 673 selected unit/integration tests and 153 GUI file checks. Native app-only tests exercised row clicks, both themes and minimum window sizes. See planning/HANDOFF.md."
         }
       ]
     }

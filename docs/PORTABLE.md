@@ -3,8 +3,9 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running the same build. Use 0.5.33
-   on both machines for files with history or heat settings.
+3. Copy that one file to a computer running the same build. Use 0.5.34
+   on both machines for files with saved project versions or heat settings.
+   The live F9 History list stays in the editor session.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
 4. Choose **Board** to inspect the layout and copper. Use **Edit → Saved

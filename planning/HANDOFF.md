@@ -1,5 +1,92 @@
 # CircuForge — portable handoff
 
+## P8-C98 Visual History in 0.5.34
+
+Runtime source 2562163. [Guide](../docs/DESKTOP.md#history-panel-in-0534).
+F9 opens the current editor's floating timeline. Operation names and
+icons are derived from adjacent committed states. A compound edit has
+one summary. The arrow identifies the cursor and muted rows remain
+reachable until the next edit. Direct jumps move the same bounded stacks
+as Undo and Redo and restore only the destination. Live steps stay local
+to the editor session. Unfinished manual strokes remain in draft history.
+
+### Local checks
+
+Python 3.12, PYTHONPATH=src, ngspice 47. Repeated the four P8-C94 pytest
+commands with tests/unit/test_edit_history.py added to the first. Ran
+the additional panel suite separately. Results were 673 selected
+unit/integration tests and 153 GUI file checks (125 + 18 + 4 + 6).
+Four unrelated visible layout checks stayed deselected. Early sandbox
+runs intermittently failed during Tk initialization while reading Tcl
+resources. The grouped checks ran outside the sandbox with test windows
+withdrawn. The CI panel suite uses its own Xvfb display.
+
+```text
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py --tb=short
+python scripts/build_standalone.py --output rc38b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc38b/CircuForge-0.5.34-x64-preview-Setup.exe --version 0.5.34 --previous rc37/CircuForge-0.5.33-x64-preview-Setup.exe --previous-version 0.5.33 --transfer-dir Standalone-0.5.34-history-panel-verified
+python planning/render_plan.py --output-dir rendered38b
+```
+
+The automated row-click handler test uses a stub hit in a withdrawn
+widget. A three-step jump added one autosave. Pending component values
+and an active manual stroke blocked jumps. The reference board and 3D
+model matched before and after jumping over a via edit. After 105 edits,
+nine jump targets matched the recorded snapshots and SQLite. A separate
+32-part sample check restored 62 wires, a lane change and a named network,
+reapplied a disconnection and verified reset on opening a new document.
+
+### Native Windows check
+
+With explicit screen permission, temporary mapped app windows were
+checked separately from the withdrawn suite. The source editor loaded
+compare-pcb.cforge in a temporary profile. Tk button press and release
+events at real Treeview cell coordinates navigated rows 2, 4, 1, 3 and
+0, recovering 24 tracks and three vias. A second jump undid Clear copper.
+The reference editor moved J1 from 7 to 7.1 mm, rotated it and jumped
+between states 0 and 2. The custom board navigation required 906 of
+1006 available pixels at 1020 × 620. Every reference toolbar control
+was mapped and in bounds at 630 × 460. The toolbar required 545 of 606
+pixels after the repair, down from 600 on Windows. App-only captures
+of light and dark panels and both boards remain local. No global input
+or desktop screenshots were used.
+
+### CI and Windows transfer
+
+[The initial CI run](https://github.com/Omidf28/CircuForge/actions/runs/52329048429)
+on 456527e failed two Linux layout checks. The toolbar required 649
+pixels with 606 available. Button widths and spacing were reduced,
+keeping the minimum window size and test limits. Only the rebuilt
+0.5.34 preview in the verified folder includes these changes.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52390476435)
+passed on 2562163 with 73 grouped desktop checks, ten history checks
+and 91 schematic checks. The local run passed but emitted a queued Tk
+ThemeChanged message at teardown. Test-only commit 3905494 drains that
+event before the fixture closes its interpreter, removes a duplicate
+withdraw hook and checks the selected history row through both themes.
+The ten history tests passed cleanly in a separate rerun.
+
+The verified local unsigned installer passed fresh install, reinstall,
+upgrade from 0.5.33 and both isolated uninstalls. The saved project and
+layout survived. Independent checks matched the runtime source digest,
+Setup and ZIP SHA-256, ZIP CRC and Persian guide. With ngspice unavailable
+the three samples round-tripped from a Persian path in a separate process.
+
+Local Setup SHA-256
+`93f24e3fa778077cacd6f7419ec0142bc75427cdf9250e77c3d8472686fdaae4`.
+Local transfer ZIP SHA-256
+`3bfc14acfc04dee49237612b647b3f1d29e4381605d1c669785a1185b668b494`.
+
+[Final history checks](https://github.com/Omidf28/CircuForge/actions/runs/52391364180)
+passed on 3905494. Seven XML reports contained 321 checks, including
+ten history checks, with zero failures, errors or skips. GitHub flagged
+the deprecated Node 20 runtime on two pinned actions that ran on Node 24.
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52390476460)
+passed on 2562163, upgrading from 0.5.0. The CI and local receipts
+matched within 1e-11 relative or 1e-15 absolute tolerance except for
+the upgrade origin and independently built Setup SHA-256.
+
 ## P8-C97 Unified edit history in 0.5.33
 
 Runtime source b039f7d. [Desktop guide](../docs/DESKTOP.md#unified-undo-and-redo-in-0533).

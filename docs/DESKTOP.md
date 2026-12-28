@@ -1,5 +1,36 @@
 # Simple local desktop
 
+## History panel in 0.5.34
+
+Press **F9** in the schematic or board editor, choose **Edit → History…**
+in the schematic, or click **History** on the board. The reference board's
+3D preview shares its editor's panel. Leave the panel open as you work.
+Press **Escape** in the panel to close it.
+
+1. Open [compare-pcb.cforge](../examples/compare-pcb.cforge).
+   Rotate R2 on the board, return to the schematic and edit R1's value.
+2. In **History**, click the rotation row. The rotation remains applied
+   and R1 returns to its previous value. The arrow marks the current step.
+   The muted rows below remain available. Click the R1 edit to move forward.
+3. Click the earliest row to recover the original placement and copper.
+   A direct jump writes only the destination to project autosave.
+   A new edit from here replaces all steps ahead.
+
+The panel names committed operations from changes between snapshots.
+A value edit shows the previous and new values. Rotation rows show the
+resulting angle. Use the arrow keys and **Enter** to select a destination
+from the keyboard. **Ctrl+Z**, **Ctrl+Y** and **Ctrl+Shift+Z** also work
+inside the panel. A grouped change such as a placement with new
+copper occupies one row. Finish
+or cancel a manual trace before jumping. Individual unfinished bends
+and vias use the existing draft Undo and Redo controls.
+
+Step numbers are relative to the earliest state still in memory. The
+oldest row advances when the limit is reached. The panel follows the
+active document in its own editor window. For work saved before the
+current session use **Projects & recovery**. The custom editor panel
+follows the light or dark theme. Switch with **F7** in the main editor.
+
 ## Unified Undo and Redo in 0.5.33
 
 Use **Undo** or **Ctrl+Z** to go back one change. Use **Redo**,
