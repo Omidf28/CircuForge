@@ -1,5 +1,6 @@
 """Cross-view regressions using the existing withdrawn editor fixtures."""
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -76,14 +77,19 @@ def test_history_panel_direct_jump_and_branch(desktop, monkeypatch):
     assert tree.get_children() == ("0", "1", "2", "3")
     assert "Rotate footprint" in tree.set("1", "edit")
     assert "Set R1" in tree.set("2", "edit")
+    assert "1k → 3k" in tree.set("2", "edit")
     assert "Disconnect" in tree.set("3", "edit")
     count = len(editor.session.versions())
     monkeypatch.setattr(tree, "identify_row", lambda y: "0")
-    from types import SimpleNamespace
     assert panel.click(SimpleNamespace(y=15)) == "break"
     assert editor.snapshot() == first and len(editor.redo) == 3
     assert len(editor.session.versions()) == count + 1
     assert tree.selection() == ("0",) and "future" in tree.item("3", "tags")
+    for _ in range(2):
+        app.toggle_theme()
+        app.root.update_idletasks()
+        assert panel.title.cget("background") == app.theme.colors.panel
+        assert tree.selection() == ("0",) and editor.snapshot() == first
     panel.choose("3")
     assert editor.snapshot() == latest
     editor.select("R1")
@@ -103,15 +109,11 @@ def test_history_panel_direct_jump_and_branch(desktop, monkeypatch):
 
 def test_reference_panel_preserves_draft(board_scene, monkeypatch):
     editor, view, _ = board_scene
-    import tkinter as tk
-    original = tk.Toplevel
-    def hidden(parent):
-        window = original(parent)
-        window.withdraw()
-        return window
-    monkeypatch.setattr(tk, "Toplevel", hidden)
     panel = editor.history_panel
     panel.open()
+    # Let ttk finish ThemeChanged on this interpreter before the fixture closes it.
+    panel.window.update_idletasks()
+    assert not panel.window.winfo_ismapped()
     first = editor.layout
     _, click = _route_mouse(editor, monkeypatch)
     click(26, 15.95)
