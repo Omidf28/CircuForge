@@ -3704,6 +3704,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "75ff4ec passed 669 selected unit/integration and 144 withdrawn UI tests. All 16 sample pairs checked across 36 network views and 272 rows. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C97",
+          "owner": "Codex",
+          "title": "Undo and redo schematic, placement, copper and via changes in order",
+          "action": "Share a bounded edit timeline across schematic and board views. Restore exact copper with placement and routing settings. Support committed and in-progress manual routes on the reference board.",
+          "deliverable": "Editor buttons and shortcuts, draft bend and via stepping, exact snapshot restore and Windows 0.5.33 preview.",
+          "acceptance": "Test branching, history limits, stale workers, thermal placement, mixed copper, via strokes, autosave, 3D, Gerber, KiCad and Windows upgrade.",
+          "effort": 4,
+          "dependsOn": [
+            "P8-C96"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "b039f7d runtime passed 672 selected unit/integration and 149 withdrawn UI tests. Restored KiCad bytes and seven Gerber films matched. See planning/HANDOFF.md."
         }
       ]
     }

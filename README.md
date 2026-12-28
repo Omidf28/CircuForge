@@ -12,7 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.32**, [inspect PCB changes by net](docs/DESKTOP.md#inspect-a-pcb-net-in-0532).
+In **0.5.33**, [undo or redo edits](docs/DESKTOP.md#unified-undo-and-redo-in-0533)
+across the schematic and PCB. Undoing a placement change brings the
+previous tracks, vias, fill and routing settings back together.
+
+[Inspect PCB changes by net](docs/DESKTOP.md#inspect-a-pcb-net-in-0532).
 Open the [PCB history sample](examples/compare-pcb.cforge) and choose
 **Projects & recovery → Compare PCB…**. Use **Inspect** to follow one
 network and compare track lengths and vias. Preview changes to placement,

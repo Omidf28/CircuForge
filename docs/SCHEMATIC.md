@@ -166,8 +166,9 @@ opens the same schematic as `examples/meter-overload.json`.
 4. With the proposal visible, choose **Apply proposal + copper**. This
    updates the drawing in one undo step. Run **Meter** again to view the
    new heat map. Existing recordings retain the original geometry.
-   **Undo** restores the old positions and clears the route. Run **Autoroute**
-   to regenerate copper after undo or after reopening a saved drawing.
+   **Undo** restores the old positions and the exact previous route.
+   **Redo** brings the proposal and its copper back together. Use a
+   portable project to keep copper when you reopen the file.
 
 The search tries strips near the connector and then moves individual
 parts around the best candidate, prioritizing higher losses. It checks
@@ -771,8 +772,10 @@ both capacitors rotated by 90°. Compare the
    to zoom, or choose Top, Bottom or Isometric. The models illustrate
    0805 packages and a three-pin header. They are approximate mechanical
    models. Adjust coordinates in the side panel to update the assembly.
-4. **Save drawing…** saves both views in one JSON file. Undo and Redo
-   share the schematic history. An explicitly positioned part keeps its
+4. **Save drawing…** saves symbols and board placement in JSON. To keep
+   copper as well, use **Save portable project…**. Both views share the
+   [same undo history](DESKTOP.md#unified-undo-and-redo-in-0533).
+   An explicitly positioned part keeps its
    position when its symbol moves. **Follow schematic** restores grid
    placement and zero rotation for the selected part.
 

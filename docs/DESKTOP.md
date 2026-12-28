@@ -1,5 +1,39 @@
 # Simple local desktop
 
+## Unified Undo and Redo in 0.5.33
+
+Use **Undo** or **Ctrl+Z** to go back one change. Use **Redo**,
+**Ctrl+Y** or **Ctrl+Shift+Z** to go forward. Click the canvas first
+if you were typing. The shortcuts leave text entry and combo boxes alone.
+Apply or cancel any pending part value before stepping through changes.
+
+### Try it with a routed project
+
+1. Open [compare-pcb.cforge](../examples/compare-pcb.cforge) in
+   **Projects & recovery**. Choose **Board**. The latest checkpoint
+   has 24 tracks and three vias including two ground stitches.
+2. Select R2 and rotate it. Its new pose invalidates the old route.
+   Return to **Schematic** and change a component value with **Apply**.
+3. Undo once to undo the value change. Undo again to restore the
+   previous placement and all copper. Check the result in **Board**.
+   Redo in the board editor repeats these changes in the original order.
+4. Undo both edits and choose **Clear copper**. That new edit discards the
+   two redo steps. Undo the clear to restore exactly the saved tracks.
+
+Each custom editor keeps up to 100 changes across both views. Routing,
+clearing, changing routing presets and applying a thermal placement
+participate in the same history as schematic edits. A successful route
+is one step. Restoring a snapshot does not rerun the router or ngspice.
+Undo and redo also update project autosave. Results and instrument
+settings stay separate. **Save portable project…** preserves the current
+board and saved versions. Closing the window ends its live undo stack.
+
+The [reference RC practice board](BOARD_PLACEMENT.md) is a separate
+document with its own 50-step history. Its 2D and 3D windows use the
+same shortcuts. While drawing a manual trace, undo and redo step through
+bends and vias. Finish on a pad to commit the whole trace as one change,
+or press Escape on the canvas to discard the draft.
+
 ## Inspect a PCB net in 0.5.32
 
 Open [compare-pcb.cforge](../examples/compare-pcb.cforge), then go to

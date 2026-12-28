@@ -22,8 +22,11 @@ to move the selected footprint. Each key press shifts it by the grid
 interval, or by 0.1 mm with the grid off. Movement starts from the
 current coordinates and each move can be undone.
 
-Use **Undo** and **Redo** to step through up to 50 recent moves and
-rotations. A drag counts as one move when the mouse button is released.
+Use **Undo** and **Redo** to step through up to 50 layout changes,
+including placement and committed copper edits. The shortcuts are
+**Ctrl+Z** and **Ctrl+Y** or **Ctrl+Shift+Z** in both 2D and 3D.
+During manual routing these act on individual bends and vias until
+the stroke is committed. A drag counts as one move on release.
 After undoing a change, a new edit discards the redo steps. Opening a saved
 layout starts a new history. Saving keeps the current history in the editor,
 and the JSON contains the current placement.

@@ -1,5 +1,65 @@
 # CircuForge — portable handoff
 
+## P8-C97 Unified edit history in 0.5.33
+
+Runtime source b039f7d. [Desktop guide](../docs/DESKTOP.md#unified-undo-and-redo-in-0533).
+A custom document keeps 100 live snapshots across its schematic and
+board views. Restoring one recovers its drawing, footprint poses, routing
+options and exact copper, invalidates stale worker results and records the
+restored state in project autosave. A thermal proposal and its new route
+are one operation. Undo also recovers a mixed via layout from a selective
+restore. The reference practice board is a separate document with 50
+committed steps and individual bend and via steps during a manual stroke.
+Saved checkpoints remain separate from the in-memory undo stacks.
+No provider calls or new routing algorithm.
+
+### Verification
+
+Python 3.12, PYTHONPATH=src and ngspice 47. Repeated the four P8-C94
+pytest commands with tests/unit/test_edit_history.py added to the first.
+Also ran the separate cross-view file shown below. The initial keyboard
+test simulated two redo shortcuts but expected just one callback. Fixed
+that test expectation and reran. Final results were 672 unit/integration
+and 149 withdrawn UI checks (125 + 18 + 4 + 2). Four visible layout
+checks were deselected. No screen capture or pixel QA.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py -k "unified_history or thermal_placement_preview or compare_pcb_records or manual_copper_draw or pending_route or plane_stitches or pending_part_edit" --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py --tb=short
+python scripts/build_standalone.py --output rc37 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc37/CircuForge-0.5.33-x64-preview-Setup.exe --version 0.5.33 --previous rc36/CircuForge-0.5.32-x64-preview-Setup.exe --previous-version 0.5.32 --transfer-dir Standalone-0.5.33-unified-edit-history
+python planning/render_plan.py --output-dir rendered37
+```
+
+The withdrawn compare-pcb example restored the assembly copper labels,
+all seven Gerber films and byte-identical KiCad output with 24 traces
+and three vias. Opening a second copy left histories independent.
+The two-via manual draft passed 40 undo/redo operations, committed as a
+single change, then branched and cancelled cleanly. An additional local
+stress check made 105 component edits and compared each of 100 undo and
+100 redo states with its original snapshot. The latest SQLite state
+matched. This limit is independent of the project's 50 rolling autosaves.
+
+### Windows preview
+
+Fresh install, reinstall, upgrade from 0.5.32 and both uninstalls passed
+in isolated paths. The saved layout and project survived. The local
+unsigned preview passed source digest, guide, CRC and checksum checks.
+Three examples round-tripped from the six-member ZIP in a separate
+Python process under a Persian path with the simulator unavailable.
+
+Local Setup SHA-256
+`c6148958e395179f3c7d46ed483294909c3fe2ca11c64b1580e9f572686a3bc4`.
+Local ZIP SHA-256
+`3dbfd5abdf90317aea4d9cf3eb192187e86ed9e9178d51898a3d0383fe055123`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52313222296)
+passed. The schematic XML contains 91 tests with zero failures, errors
+or skips. [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52313222248)
+passed with its 0.5.0 upgrade. The downloaded receipt matched the local
+one within 1e-11 relative or 1e-15 absolute tolerance except for the
+independent Setup digest and upgrade origin.
+
 ## P8-C96 Inspect networks in 0.5.32
 
 Source 75ff4ec. [Desktop guide](../docs/DESKTOP.md#inspect-a-pcb-net-in-0532).

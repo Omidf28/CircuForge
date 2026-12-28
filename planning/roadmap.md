@@ -3190,6 +3190,20 @@ Status: done · Estimate: 2 active hours
 
 **Evidence:** 75ff4ec passed 669 selected unit/integration and 144 withdrawn UI tests. All 16 sample pairs checked across 36 network views and 272 rows. See planning/HANDOFF.md.
 
+#### P8-C97 · Codex · Undo and redo schematic, placement, copper and via changes in order
+
+Status: done · Estimate: 4 active hours
+
+**Action:** Share a bounded edit timeline across schematic and board views. Restore exact copper with placement and routing settings. Support committed and in-progress manual routes on the reference board.
+
+**Deliverable:** Editor buttons and shortcuts, draft bend and via stepping, exact snapshot restore and Windows 0.5.33 preview.
+
+**Acceptance:** Test branching, history limits, stale workers, thermal placement, mixed copper, via strokes, autosave, 3D, Gerber, KiCad and Windows upgrade.
+
+**Depends on:** P8-C96
+
+**Evidence:** b039f7d runtime passed 672 selected unit/integration and 149 withdrawn UI tests. Restored KiCad bytes and seven Gerber films matched. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
