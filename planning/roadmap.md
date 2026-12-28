@@ -3148,6 +3148,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 05dc6a6 passed the comparison and Windows checks. 657 selected unit/integration tests and 139 withdrawn UI checks. The RC demo covers 4096 selection combinations. See planning/HANDOFF.md.
 
+#### P8-C94 · Codex · Compare PCB versions and restore selected placements, tracks and vias
+
+Status: done · Estimate: 6 active hours
+
+**Action:** Retain routed PCB snapshots, highlight differences by layer, validate selected geometry and preserve the exact copper in independent copies and exports.
+
+**Deliverable:** Compare PCB, four-state sample, native KiCad geometry checks and Windows 0.5.30 preview.
+
+**Acceptance:** Verify placement, connectivity, overlap rejection, plane and via checks before and after native refill, transfer and installation.
+
+**Depends on:** P8-C93
+
+**Evidence:** 3fe8523 passed 665 selected unit/integration and 141 withdrawn UI tests. All 1024 stitch selections checked. Native KiCad restored board passed before and after refill. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

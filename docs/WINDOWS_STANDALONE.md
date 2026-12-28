@@ -1,6 +1,6 @@
 # Windows x64 standalone preview
 
-This local preview packages the 0.5.29 desktop with Python, Tk, Matplotlib
+This local preview packages the 0.5.30 desktop with Python, Tk, Matplotlib
 and the ngspice 47 console runtime. It is separate from the published
 0.5.0 wheel ZIP. No Python installation, pip command or KiCad installation
 is needed to use the editor and the reference RC simulation.
@@ -34,7 +34,7 @@ The isolated CI baseline uses a separate clean dependency set.
 ```powershell
 python -m pip install pyinstaller==6.22.3 py7zr==1.1.4 matplotlib==3.10.9 numpy==1.26.4 scipy==1.17.1 pydantic==2.13.4 certifi==2026.11.20
 python scripts/build_standalone.py --output C:\build\cf-preview --makensis C:\NSIS\Bin\makensis.exe --spice C:\build\ngspice-47_64.7z
-python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.29-x64-preview-Setup.exe --version 0.5.29 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0 --transfer-dir C:\build\handoff
+python scripts/check_standalone.py C:\build\cf-preview\CircuForge-0.5.30-x64-preview-Setup.exe --version 0.5.30 --previous C:\build\previous\CircuForge-0.5.0-x64-preview-Setup.exe --previous-version 0.5.0 --transfer-dir C:\build\handoff
 python -m pytest -q tests/unit/test_standalone.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py
 ```
 
@@ -53,7 +53,7 @@ The checker runs trusted installers only. Its silent mode skips Start menu
 and registry writes. It restricts PATH to System32, removes Python and
 simulator environment overrides, opens withdrawn desktop and board widgets,
 and measures the 1 kΩ / 100 nF low-pass response with bundled ngspice.
-The 0.5.29 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
+The 0.5.30 check runs the four [component examples](SCHEMATIC.md#component-library-in-058)
 with bundled ngspice, verifies the full complex response and checks
 each 1 kHz gain and sample count on fresh install, reinstall and upgrade.
 The self-test also renders the two transient examples offscreen and
@@ -120,6 +120,8 @@ on fresh install, reinstall and upgrade. Each run restores the three drawing
 revisions to an isolated SQLite store, reads them back and writes a new project.
 The frozen comparison engine must recover a missing connection from the
 oldest revision without reverting a later resistor edit.
+It also removes one of two ground stitches, records the result as an
+independent PCB copy, reopens it and requires exactly two remaining vias.
 The checker compares all data after normalizing Windows line endings. It also
 checks the meter's custom thermal limits, copper and measurement types.
 Removal must leave only the saved board and unmodified user project.
@@ -130,9 +132,9 @@ The [standalone workflow](../.github/workflows/windows-standalone.yml)
 runs on relevant pushes on Windows x64. It checks the NSIS archive before
 extraction and rejects any ngspice download whose SHA-256 differs from
 the approved archive. With `--transfer-dir`, the checker packages the verified
-installer and its checksum, the Persian quickstart and both generations of
-the sample project. It checks every member against its source, reopens both
-circuits and writes a SHA-256 sidecar for the ZIP. Choose a new output
+installer and its checksum, the Persian quickstart and three samples
+including compare-pcb.cforge. It checks each member against its source,
+reopens all three files and writes a SHA-256 sidecar for the ZIP. Choose a new output
 directory for repeat runs. CI saves a receipt and both checksums only.
 The installer and ZIP stay on the ephemeral runner. The earlier Windows wheel
 and KiCad checks remain separate.

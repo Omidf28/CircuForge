@@ -3,7 +3,7 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running the same build. Use 0.5.29
+3. Copy that one file to a computer running the same build. Use 0.5.30
    on both machines for files with history or heat settings.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
@@ -41,9 +41,12 @@ the open revision, including names, original UTC timestamps, checkpoints and
 up to 50 retained autosaves. Review earlier drawings and names before sharing.
 Opening the file creates a separate local project. Reopen Projects & recovery
 to inspect its versions or [restore selected changes](DESKTOP.md#compare-versions-in-0529).
-Each import gets fresh local IDs. History stores
-drawings only. The current snapshot carries copper, captures and heat settings.
-Keep the portable file for those data. Ctrl+S remains a local drawing checkpoint.
+Each import gets fresh local IDs. Version 0.5.30 adds the available PCB
+geometry, routing presets, tracks, plane and vias to each checkpoint.
+Try the [PCB comparison example](../examples/compare-pcb.cforge) included in the Windows transfer ZIP.
+Older drawings retain their original placement. A legacy file's current
+copper is associated only with the matching current revision on import.
+Keep the portable file for the current captures and thermal settings.
 
 In Meter, apply the ambient temperature and component limits before saving.
 Use Recalculate to commit the heating and cooling intervals, board material,
@@ -67,9 +70,12 @@ and the manifest is limited to 2 MiB. The digest checks accidental damage
 and does not authenticate the author. Imported measurements remain saved
 observations. No embedded commands, raw netlists or archive paths are run.
 
-The reader revalidates drawing rules, checks waveform grids and AC data,
-and compares the archived PCB with deterministic routing from the same
-poses and options. Inconsistent copper is rejected. Use the same version
+The reader revalidates drawing rules, waveform grids and AC data.
+Where an exact route is archived, opening the board checks widths,
+spacing, pin connectivity, via geometry and ground fill against its
+own placement. The current board must match its file manifest. Older
+files without a routed history use deterministic routing replay.
+Use the same version
 on both computers since changed routing algorithms may produce different
 geometry. Opening a complex routed project may take longer than opening
 an unrouted drawing.

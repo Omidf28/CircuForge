@@ -1,5 +1,71 @@
 # CircuForge — portable handoff
 
+## P8-C94 PCB comparison and selective restore in 0.5.30
+
+[Desktop guide](../docs/DESKTOP.md#compare-pcb-in-0530) and
+[transfer sample](../examples/compare-pcb.cforge). The custom schematic
+editor records available geometry, copper and via data at checkpoints,
+including route and clear operations. Legacy history has no synthetic
+tracks. The PCB comparison window offers common-scale drawings, layer
+filters, net selection, independent positions and angles and a placement
+only option. Committing saves a separate project with two snapshots.
+Ordinary mixed restores must pass placement, width, spacing, via and
+connectivity checks. Plane fill is derived from the final geometry.
+The fixed reference practice editor is outside this history.
+
+The sample has an original without copper and three routed checkpoints.
+The latest vs the first routed state has 25 changes. In the latest vs
+middle routed state, nine rows describe the two front ground splits,
+two stitching vias and the stitching option. Across 512 subsets in each
+direction, 13 per direction restored exactly. The other 499 per direction
+were blocked. An early run on 09c681e admitted overlapping tracks on
+one net. The final 3fe8523 fix rejects a long trace left over its own
+split runs. Use the verified build only. The original installer and
+reports predate the correction.
+
+A separate withdrawn desktop check imported the sample, tested rotation
+with and without copper, removed one GND stitch, previewed and saved a
+new project. Its two checkpoints reopened with three then two vias and
+24 tracks. Both source versions were preserved. The resulting desktop
+KiCad board and fabrication ZIP matched direct exports byte for byte.
+The preview PNG was plotted from actual saved geometry, with ground fill
+hidden. No screenshots, mapped windows or pixel QA.
+
+Tests used PYTHONPATH=src, Python 3.12 and ngspice 47. Paths abbreviated.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py tests/unit/test_revision_demo.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python scripts/build_standalone.py --output rc34b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc34b/CircuForge-0.5.30-x64-preview-Setup.exe --version 0.5.30 --previous rc33/CircuForge-0.5.29-x64-preview-Setup.exe --previous-version 0.5.29 --transfer-dir Standalone-0.5.30-pcb-revisions-verified
+python planning/render_plan.py --output-dir rendered34
+```
+
+Final 3fe8523 results: 665 selected unit/integration tests and 141
+withdrawn UI checks (119, 18 and four). Four visible layout tests were
+deselected. Fresh install, reinstall, upgrade from 0.5.29 and both
+uninstalls passed. The original layout and project survived. A separate
+process without a simulator reopened all three ZIP examples under a
+Persian path and compared the saved data. Six members, source digest,
+Setup and ZIP hashes verified. The unsigned preview was built locally.
+Local Setup SHA-256
+`c61f4366e02902800e17d2efe50266f50efeaff55b0c652fd7fcdaca21df3b1f`.
+Local ZIP SHA-256
+`0bb55a6070c04be3fe88fde60e3a24235fead2135d08f51c21a441bc0e553ab5`.
+
+[KiCad 9](https://github.com/Omidf28/CircuForge/actions/runs/52264392104)
+reported 89 tests in schematic-tests.xml with zero failures, errors or
+skips. The restored case checked R2 position and rotation, all track
+layers and endpoints and both via geometries before and after native
+zone refill. DRC found no errors, unconnected items or dangling vias.
+[Windows CI](https://github.com/Omidf28/CircuForge/actions/runs/52264392110)
+verified installation and upgrade from 0.5.0. The packaged application
+restored a wire and independently removed one stitch. CI results matched
+the local receipt within 1e-11 relative or 1e-15 absolute tolerance,
+apart from upgrade origin and independently built Setup hash.
+
 ## P8-C93 Visual version comparison and selective restore in 0.5.29
 
 Source 05dc6a6. [Comparison guide](../docs/DESKTOP.md#compare-versions-in-0529).

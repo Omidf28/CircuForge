@@ -1,5 +1,50 @@
 # Simple local desktop
 
+## Compare PCB in 0.5.30
+
+Open [compare-pcb.cforge](../examples/compare-pcb.cforge) using **Projects &
+recovery → Open .cforge…**. Reopen Projects, select the imported project
+and click **Compare PCB…**. The left drawing is the base. Choose the
+version to take changes from on the right. Both show the top view of
+the same two-layer custom board. Switching versions clears your selection.
+The example contains an unrouted original followed by three checkpoints.
+
+* **Remove one stitch.** Compare the latest version (24 segments, three
+  vias) against the preceding checkpoint (22 segments, one via). Select
+  the **Use** cell for either GND via. Preview the result. The right board
+  now has two vias. **Save PCB copy** keeps all 24 tracks. Open **Board**
+  in the new editor to inspect the result in 2D, 3D or Gerber.
+* **Restore a whole net.** Click a track or via to find its row. Choose
+  **Select net** to add all changed segments and vias of that net. Check
+  the routing options separately. **Show layer** filters the drawings,
+  leaving selections on both layers intact. Solid lines show F.Cu and
+  dashed differences show B.Cu. Add, Remove and Change are relative to
+  the left board. Moving a track or via gives removal and addition rows.
+* **Restore placement.** Choose the first routed checkpoint on the right
+  to see R2 in its original position. XY and angle are independent.
+  Select the related copper too, or use **Placement only** with only
+  position and angle rows selected to discard all copper in the new
+  copy. Then autoroute that copy. Neither source version is edited.
+
+The track list identifies each segment by network, layer and endpoint pair.
+Reversing endpoints does not count as an edit. Changing width requires
+matching the routing preset. Overlapping runs on a single net and layer
+are blocked, including a long track over the same track split by a stitch.
+Thermal placement optimization expects an autorouted baseline. Keep your
+manual combination as a checkpoint before clearing and rerouting a copy.
+
+Only compare supported custom passive boards with matching references.
+Routed versions require matching pin networks. Conflicts, unconnected
+tracks or invalid stitches block saving. A GND pour is recalculated
+from the resulting geometry. Review clearance and fabrication checks
+before using a design. The separate reference-board editor has its own
+layout files and is outside this project history.
+
+Routing and clearing copper record revisions. **Ctrl+S** on the drawing
+keeps a checkpoint. Use **Ctrl+Shift+S** to transfer history. Earlier
+versions without archived tracks show **No saved copper**. The comparison
+never reroutes an older drawing to fill gaps.
+
 ## Compare versions in 0.5.29
 
 Open **Projects & recovery**. Choose a project with at least two versions,
@@ -37,9 +82,9 @@ from about 373.58 Hz to 222.40 Hz with the ideal generator and no load.
 
 Parts match by reference. Wires match by unordered pin pairs. Rewiring
 an endpoint gives a removal and an addition. Automatic paths can change
-when a symbol moves without changing the pin pair. Version history covers
-drawings only. Re-run measurements, review thermal settings and regenerate
-copper in the copy before exporting a new portable file.
+when a symbol moves without changing the pin pair. Schematic comparison
+creates an unrouted copy. Use **Compare PCB…** to restore copper instead.
+Run measurements again and review thermal settings in either copy.
 
 ## Transfer a circuit
 
