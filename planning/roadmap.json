@@ -3793,6 +3793,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "d4a143b passed 110 focused checks with --capture=sys. A real timer created a snapshot after 3.03 s. All 12 sample projects matched after recovery. Fresh Windows install and upgrade from 0.5.37 passed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C103",
+          "owner": "Codex",
+          "title": "Configure the library backup destination, interval and retention",
+          "action": "Persist settings separately from SQLite. Keep previous destinations intact and isolate libraries within a chosen parent folder.",
+          "deliverable": "Backup preferences, validation, offline handling and cross-drive recovery checks.",
+          "acceptance": "Test changes after restart, unavailable paths, retention and recovery of database contents from a different drive.",
+          "effort": 2,
+          "dependsOn": [
+            "P8-C102"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "24c0d7e passed 20 focused checks. A real C to D backup rotated after 60.02 seconds. Restoring from D recovered the latest edit. A second fixture preserved history, copper and three measurement hashes. See planning/HANDOFF.md."
         }
       ]
     }

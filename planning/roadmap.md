@@ -3274,6 +3274,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** d4a143b passed 110 focused checks with --capture=sys. A real timer created a snapshot after 3.03 s. All 12 sample projects matched after recovery. Fresh Windows install and upgrade from 0.5.37 passed. See planning/HANDOFF.md.
 
+#### P8-C103 · Codex · Configure the library backup destination, interval and retention
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Persist settings separately from SQLite. Keep previous destinations intact and isolate libraries within a chosen parent folder.
+
+**Deliverable:** Backup preferences, validation, offline handling and cross-drive recovery checks.
+
+**Acceptance:** Test changes after restart, unavailable paths, retention and recovery of database contents from a different drive.
+
+**Depends on:** P8-C102
+
+**Evidence:** 24c0d7e passed 20 focused checks. A real C to D backup rotated after 60.02 seconds. Restoring from D recovered the latest edit. A second fixture preserved history, copper and three measurement hashes. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

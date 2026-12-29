@@ -1,5 +1,69 @@
 # CircuForge — portable handoff
 
+## P8-C103 Backup settings in 0.5.39
+
+Runtime 24c0d7e. [User guide](../docs/DESKTOP.md#backup-settings-in-0539).
+The backup panel accepts a local parent folder, 1–1440 minutes and 1–100
+copies. The original folder, 15 minutes and five copies remain the defaults.
+The selected folder gets a per-library subdirectory. A write probe precedes
+atomic settings replacement beside the database. Files in previous locations
+stay untouched. When a selected drive goes offline, pending changes wait
+for reconnection. The schedule runs while the application is open.
+
+### Recovery evidence
+
+The 20 focused checks include validation, write failures, restart,
+offline retry, returning to local storage and isolation of two libraries.
+Two extra Windows checks used temporary directories on C and D, withdrawn
+Tk windows and disposable data. No actual project settings were changed.
+
+1. Set the backup panel to a Persian path on D, one minute and one copy.
+   With the project library on C, the first snapshot appeared after 2.94 s.
+   After changing R1 to 7 kΩ, the second arrived 60.02 s later and replaced
+   the first. After database damage and reopening, the persisted preferences
+   located the D snapshot. Recovery restored the changed resistance and name
+   and preserved the damaged original.
+2. Open compare-pcb.cforge, remove and reinstate its copper, then back up
+   locally and to D. After damaging the C database and restarting, restore
+   from D and reopen through Projects. Timeline fingerprint, routed copper,
+   generator presets, thermal settings and SHA-256 digests of all three
+   measurement arrays matched. Returning to local storage showed the original
+   local snapshot and left the D snapshot intact.
+
+### Commands
+
+Used Python 3.12, PYTHONPATH=src and ngspice 47. The five regression
+commands under P8-C102 include the expanded backup test files.
+
+```text
+python -m pytest -q tests/unit/test_backups.py tests/gui/backup_checks.py --tb=short -p no:cacheprovider --capture=sys
+python scripts/build_standalone.py --output rc43 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc43/CircuForge-0.5.39-x64-preview-Setup.exe --version 0.5.39 --previous rc42/CircuForge-0.5.38-x64-preview-Setup.exe --previous-version 0.5.38 --transfer-dir Standalone-0.5.39-backup-preferences
+python planning/render_plan.py --output-dir rendered43
+```
+
+### Local acceptance
+
+724 unit/integration and 166 withdrawn GUI checks passed (125 + 18 +
+4 + 19). The focused checks are included. Four visible layout cases
+were deselected. No visual inspection of the new controls is claimed.
+The unsigned preview passed fresh installation, upgrade from 0.5.38,
+project and layout preservation and uninstall. Cross-drive tests used
+the source application. All six ZIP entries passed CRC, both sidecars
+matched and the Persian guide matched the checkout. The generated
+roadmap validated 220 tasks and matched all four checked-in outputs.
+
+Local Setup SHA-256
+`95321f3755792ce9230ed3ecb3624ba81d121c5f721490443e86d07a6d941f20`.
+Local transfer ZIP SHA-256
+`11a90783fcd1f43234d3994eace7e93afb24449b5541472fa35129f87ab9665b`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52486238815)
+and [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52486238220)
+passed on 24c0d7e. The CI upgrade started at 0.5.0. Both receipts agreed
+within 1e-11 relative or 1e-15 absolute tolerance excluding the installer
+hash and upgrade origin.
+
 ## P8-C102 Scheduled library backups in 0.5.38
 
 Runtime d4a143b. [Recovery guide](../docs/DESKTOP.md#library-backups-in-0538).

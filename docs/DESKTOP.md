@@ -1,5 +1,37 @@
 # Simple local desktop
 
+## Backup settings in 0.5.39
+
+1. Open **Projects & recovery → Library backups**. Select **Browse** and
+   choose an existing folder, for example `D:\CircuForge Backups`.
+   Each library gets its own `CircuForge-<id>` subfolder there.
+2. Set **Every** to 1–1440 minutes and **Keep** to 1–100 copies.
+   Select **Apply settings**. The panel shows the active folder. A failed
+   write leaves the previous configuration in use. Use **Back up now**
+   to check the destination immediately.
+3. To return to the original folder, use **Default** then **Apply settings**.
+   This preserves the chosen interval and count. To see older snapshots,
+   select their original parent folder and apply again.
+
+The default interval is 15 minutes and the default count is five. The
+app checks once per minute while open. Manual saves bypass the interval.
+Changing the destination leaves previous copies in place. After a
+successful backup the active folder keeps the newest requested number.
+Even a verified duplicate can trigger pruning after lowering the count.
+Files saved before a restore are separate from this limit.
+
+Preferences and the library identifier live in `backup-settings.json`
+beside `schematics.sqlite3`. Keep this file when moving the library.
+The settings survive a damaged database or a rollback. If the file is
+unreadable, automatic backups pause until settings are applied again.
+Recreating lost settings assigns a new identifier. Keep a separate copy
+of the settings to reconnect to a previous custom subfolder.
+
+If the chosen parent is unavailable, reconnect the drive or apply another
+location. The app retries pending changes while open. It does not switch
+to C automatically. Choose a private folder with enough free space.
+Drive letters can refer to partitions on the same physical device.
+
 ## Library backups in 0.5.38
 
 Open **Projects & recovery → Library backups** for local timestamps,
@@ -7,8 +39,8 @@ file sizes and the last backup status. **Back up now** bypasses the
 interval. Select **Refresh** to see newly completed automatic backups.
 The desktop checks after three seconds and then every minute while open.
 It takes the first snapshot of a nonempty library when eligible, then
-waits at least 15 minutes between automatic snapshots. Identical database
-copies do not rotate the five slots. No background service runs after exit.
+waits for the configured interval between automatic snapshots. Identical
+copies share one slot. No background service runs after exit.
 
 If the library becomes unreadable, close all circuit editors and other
 instances. Open the same panel from Home, select a time, choose
@@ -19,7 +51,7 @@ instead. If a backup fails verification, select an older one. For a busy
 library or pending SQLite recovery, close the app and restart it. Leave
 SQLite journal files intact.
 
-The installed app stores snapshots in
+By default the installed app stores snapshots in
 `%LOCALAPPDATA%\CircuForge\Projects\Backups`. Each snapshot is a full
 SQLite copy, verified with integrity and foreign key checks before
 publication. Recovery checks its SHA-256 and database structure in a
