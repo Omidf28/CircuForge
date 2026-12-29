@@ -12,7 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.37**, [recover your measurements](docs/DESKTOP.md#recover-measurements-in-0537)
+In **0.5.38**, open **Projects & recovery → Library backups** to
+[back up or restore all local projects](docs/DESKTOP.md#library-backups-in-0538).
+While open, the app keeps five local snapshots of the changed library.
+
+You can also [recover your measurements](docs/DESKTOP.md#recover-measurements-in-0537)
 after an unexpected exit. Choose **Projects & recovery → Recover draft**
 and open **Edit → Saved results** for AC, Transient or Meter data.
 Press **F9** to resume at the saved step, with up to 100 Undo and Redo operations.

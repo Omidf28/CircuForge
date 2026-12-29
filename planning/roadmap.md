@@ -3260,6 +3260,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 9a1cb3a passed 707 selected unit/integration and 163 GUI checks. Three measurements matched after abrupt exit with no simulator on recovery. 153 links shared three unique recordings. See planning/HANDOFF.md.
 
+#### P8-C102 · Codex · Schedule local library backups and restore after database damage
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Rotate verified SQLite snapshots while the desktop is open. Offer manual backup and confirmed recovery with preservation of the original.
+
+**Deliverable:** Library backups panel, scheduler, recovery checks and 0.5.38 Windows preview.
+
+**Acceptance:** Test interval, retention, concurrent writes, invalid snapshots and failed replacement. Restore a damaged library including history, copper and measurements.
+
+**Depends on:** P8-C101
+
+**Evidence:** d4a143b passed 110 focused checks with --capture=sys. A real timer created a snapshot after 3.03 s. All 12 sample projects matched after recovery. Fresh Windows install and upgrade from 0.5.37 passed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -1,5 +1,82 @@
 # CircuForge — portable handoff
 
+## P8-C102 Scheduled library backups in 0.5.38
+
+Runtime d4a143b. [Recovery guide](../docs/DESKTOP.md#library-backups-in-0538).
+The desktop checks three seconds after startup and every minute thereafter.
+Changed libraries qualify after 15 minutes. Five local snapshots rotate
+after publication. A background worker copies committed SQLite data via
+the backup API, runs integrity and foreign key checks, and publishes a
+timestamped file with a SHA-256 digest. The user can also request a copy.
+Restore requires confirmation. It checks a private copy, refuses active
+editors, journal files or observed changes and preserves the displaced
+file before replacing it. Close other instances first. The change checks
+do not provide an interprocess lock. Copies remain on the same disk and
+contain private project data. Before-restore files stay outside rotation.
+
+### Reproduction
+
+Python 3.12, ngspice 47, PYTHONPATH=src. Only temporary test libraries
+and withdrawn Tk windows were used. No screen or pixel verification.
+
+```text
+python -m pytest -q tests/unit/test_backups.py tests/gui/backup_checks.py --tb=short -p no:cacheprovider tests/unit/test_edit_history.py tests/unit/test_portable.py tests/unit/test_project_store.py tests/unit/test_measurement_store.py tests/gui/edit_history_checks.py tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py -W error::pytest.PytestUnraisableExceptionWarning tests/unit/test_standalone.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py --capture=sys
+python scripts/build_standalone.py --output rc42 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc42/CircuForge-0.5.38-x64-preview-Setup.exe --version 0.5.38 --previous rc41/CircuForge-0.5.37-x64-preview-Setup.exe --previous-version 0.5.37 --transfer-dir Standalone-0.5.38-library-backups
+python planning/render_plan.py --output-dir rendered42
+```
+
+110 focused checks passed. An earlier mixed run under default capture
+passed 109 and failed while starting Tk for the live measurement fixture.
+The reported tk.tcl file was present. The cause remains uncertain.
+Windows CI keeps unit tests separate so GUI tests use tests/gui/pytest.ini.
+The interval test advances a controlled clock across seven rotations.
+A separate real Tk event loop observed the first automatic snapshot at
+3.03 seconds. After replacing the test database with invalid bytes, all
+12 distinct two-stage RC projects matched their original names and
+drawings. The GUI test also recovered the timeline fingerprint, copper
+and three measurement modes from compare-pcb.cforge after header damage.
+Additional checks cover uncommitted writes, WAL, older fallback, failed
+publication, manual backup, cancellation and concurrent modification.
+
+The unsigned local standalone passed fresh install, upgrade from 0.5.37,
+project and layout preservation and uninstall. Backup UI checks ran
+against source. All six ZIP entries passed CRC and the Persian guide
+matched the repository. Both local sidecar digests matched.
+
+Setup SHA-256
+`8a945dabc3ea553f620d4898357b1dc98f0365d3c32ef5a35fbe7d2a5fce9966`.
+Transfer ZIP SHA-256
+`7c213b69b98e1c41631d693a1c08e6b3eb5bb94b07c0dd6d39819b1f4557fcec`.
+
+### Regression checks
+
+The first local grouped UI run and [initial CI check](https://github.com/Omidf28/CircuForge/actions/runs/52479272380)
+found an obsolete assertion expecting only the worker poll. Test commit
+416fcae checks the exact pair of poll and backup timer IDs plus one
+pending draw, then verifies no callbacks remain after closing. Runtime
+files are unchanged. Final local results were 715 unit/integration and
+165 withdrawn UI checks (125 + 18 + 4 + 18). Four visible layout cases
+were deselected. The focused set above overlaps these totals.
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_kicad_board.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_package_mesh.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_standalone.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_board_placement.py tests/unit/test_fabrication.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_meter.py tests/unit/test_board_heat.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_portable.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py tests/unit/test_revision_demo.py --tb=short -W "error:Attempt to set non-positive xlim" tests/unit/test_edit_history.py tests/unit/test_measurement_store.py tests/unit/test_backups.py
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/comparison_checks.py tests/gui/e24_checks.py tests/gui/feedback_checks.py tests/gui/loaded_rc_checks.py tests/gui/request_checks.py tests/gui/saved_design_checks.py tests/gui/tolerance_checks.py --tb=short -W "error:Attempt to set non-positive xlim"
+python -m pytest -q -p no:cacheprovider tests/gui/layout_checks.py -k "guided or embedded_board" --tb=short
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py --tb=short tests/gui/backup_checks.py
+```
+
+Direct roadmap output hit a file descriptor error. Rendering separately
+validated all 219 tasks across nine phases. All four generated files
+matched the workspace after applying the generated differences.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52479995500)
+passed on 416fcae. [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52479272313)
+passed on d4a143b with upgrade from 0.5.0. CI and local receipts agreed
+within 1e-11 relative or 1e-15 absolute tolerance excluding the installer
+hash and upgrade origin. GitHub warned about Node 20 actions running on 24.
+
 ## P8-C101 Recover instrument data in 0.5.37
 
 Runtime 9a1cb3a. [Recovery guide](../docs/DESKTOP.md#recover-measurements-in-0537).

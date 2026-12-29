@@ -1,5 +1,36 @@
 # Simple local desktop
 
+## Library backups in 0.5.38
+
+Open **Projects & recovery → Library backups** for local timestamps,
+file sizes and the last backup status. **Back up now** bypasses the
+interval. Select **Refresh** to see newly completed automatic backups.
+The desktop checks after three seconds and then every minute while open.
+It takes the first snapshot of a nonempty library when eligible, then
+waits at least 15 minutes between automatic snapshots. Identical database
+copies do not rotate the five slots. No background service runs after exit.
+
+If the library becomes unreadable, close all circuit editors and other
+instances. Open the same panel from Home, select a time, choose
+**Restore library** and confirm. The entire library returns to that
+time, including saved drafts, PCB data, edit histories and measurements.
+For a single edit or project use **Recover draft** or **Restore a copy**
+instead. If a backup fails verification, select an older one. For a busy
+library or pending SQLite recovery, close the app and restart it. Leave
+SQLite journal files intact.
+
+The installed app stores snapshots in
+`%LOCALAPPDATA%\CircuForge\Projects\Backups`. Each snapshot is a full
+SQLite copy, verified with integrity and foreign key checks before
+publication. Recovery checks its SHA-256 and database structure in a
+temporary file before replacement. This detects accidental damage.
+Keep the folder private. Checks do not authenticate the file or validate
+every saved drawing. The original database is preserved as a separate
+`before-restore-*.sqlite3` file outside rotation. Keep space for the
+temporary copy and the previous database. Local snapshots share the
+same disk and exclude external files and output folders. Keep separate
+[portable exports](PORTABLE.md) on another device for disk failure.
+
 ## Recover measurements in 0.5.37
 
 1. On a custom schematic, run **Simulate AC**, **Transient** or **Meter**.
