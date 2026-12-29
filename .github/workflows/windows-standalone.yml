@@ -20,6 +20,8 @@ on:
       - tests/gui/scope_checks.py
       - tests/gui/schematic_ac_checks.py
       - tests/gui/autosave_checks.py
+      - tests/gui/measurement_recovery_checks.py
+      - tests/unit/test_measurement_store.py
       - tests/unit/test_project_store.py
       - examples/passive-ladder.json
       - examples/portable-ladder.cforge
@@ -60,7 +62,7 @@ jobs:
           ./.venv/Scripts/python -m pip check
           ./.venv/Scripts/python -m pytest -q tests/unit/test_standalone.py tests/unit/test_fabrication.py tests/unit/test_cam_review.py
       - name: Open the laptop export on Windows before installing ngspice
-        run: ./.venv/Scripts/python -m pytest -v tests/unit/test_portable.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py tests/unit/test_project_store.py
+        run: ./.venv/Scripts/python -m pytest -v tests/unit/test_portable.py tests/unit/test_revisions.py tests/unit/test_pcb_revisions.py tests/unit/test_project_store.py tests/unit/test_measurement_store.py
       - name: Fetch pinned build inputs
         run: |
           $ErrorActionPreference = 'Stop'
@@ -107,7 +109,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'PCB heat transfer checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }
-          ./.venv/Scripts/python -m pytest -q tests/gui/autosave_checks.py
+          ./.venv/Scripts/python -m pytest -q tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py
           if ($LASTEXITCODE) { throw 'Crash recovery checks failed' }
           ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 --transfer-dir build | Tee-Object -FilePath build/receipt.json
           if ($LASTEXITCODE) { throw 'Installer checks failed' }

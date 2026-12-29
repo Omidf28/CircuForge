@@ -6,6 +6,9 @@ import sqlite3
 from uuid import uuid4
 import zlib
 
+from circuforge.desktop.measurement_store import (
+    CaptureWriter, Instruments, create_tables, load_instruments, prune_captures,
+)
 from circuforge.domain.schematic import Schematic
 from circuforge.domain.pcb_revisions import BoardState, BoardVersion
 from circuforge.portable import EditTimeline, MAX_TIMELINE
@@ -47,6 +50,7 @@ class ProjectStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path, timeout=.25)) as db, db:
             db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA foreign_keys=ON")
             db.execute("""CREATE TABLE IF NOT EXISTS versions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
                 name TEXT NOT NULL, kind TEXT NOT NULL,
@@ -58,6 +62,7 @@ class ProjectStore:
                 db.execute("ALTER TABLE versions ADD COLUMN board TEXT")
             if "timeline" not in columns:
                 db.execute("ALTER TABLE versions ADD COLUMN timeline BLOB")
+            create_tables(db)
             yield db
 
     def list_versions(self, project=None):
@@ -74,6 +79,11 @@ class ProjectStore:
 
     def load(self, number: int) -> Schematic:
         return self.load_board(number).sheet
+
+    def load_instruments(self, number: int, sheet: Schematic):
+        with self.connection() as db:
+            db.execute("BEGIN")
+            return load_instruments(db, number, sheet)
 
     def load_board(self, number: int) -> BoardVersion:
         with self.connection() as db:
@@ -119,6 +129,7 @@ class ProjectSession:
         self.last = revision.number if revision else None
         self.initial = initial
         self.initial_board = board
+        self._captures = CaptureWriter()
 
     def versions(self):
         from circuforge.portable import MAX_HEADER, Version
@@ -138,7 +149,8 @@ class ProjectSession:
                                        drawing=Schematic.model_validate_json(raw)))
         return tuple(history)
 
-    def import_versions(self, history, active=None, *, timeline: EditTimeline | None = None):
+    def import_versions(self, history, active=None, *, timeline: EditTimeline | None = None,
+                        instruments: Instruments | None = None):
         """Populate a fresh project atomically, preserving UTC order and labels."""
         if self.last is not None or not history:
             raise ValueError("Expected a new project and nonempty history")
@@ -163,11 +175,12 @@ class ProjectSession:
             # Only the active revision carries the imported editor's cursor.
             if packed is not None:
                 db.execute("UPDATE versions SET timeline=? WHERE id=?", (packed, number))
+            self._captures.save(db, number, self.initial, instruments)
         self.initial_board = current
         self.project, self.last, self.name = project, number, history[-1].name
 
     def record(self, sheet: Schematic, kind="Autosave", name=None, board=None,
-               timeline: EditTimeline | None = None) -> Revision:
+               timeline: EditTimeline | None = None, instruments: Instruments | None = None) -> Revision:
         title = (self.name if name is None else name).strip()
         if not 1 <= len(title) <= 80 or not title.isprintable():
             raise ValueError("Enter a project name of 1 to 80 printable characters")
@@ -190,11 +203,14 @@ class ProjectSession:
                     sheet != self.initial or _encode(board) != _encode(self.initial_board))):
                 insert(self.initial, "Original", self.initial_board)
             number = insert(sheet, kind, board, packed)
+            self._captures.save(db, number, sheet, instruments)
             created, = db.execute("SELECT datetime(created,'localtime') FROM versions WHERE id=?",
                                   (number,)).fetchone()
-            db.execute("""DELETE FROM versions WHERE id IN (
+            deleted = db.execute("""DELETE FROM versions WHERE id IN (
                 SELECT id FROM versions WHERE project=? AND kind='Autosave'
                 ORDER BY id DESC LIMIT -1 OFFSET 50)""", (project,))
+            if deleted.rowcount:
+                prune_captures(db)
         self.project, self.last, self.name, self.initial = project, number, title, sheet
         self.initial_board = board
         return Revision(number, project, title, kind, created)

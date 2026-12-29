@@ -9,6 +9,7 @@ from tkinter import filedialog
 import numpy as np
 
 from circuforge.domain.generator import WAVEFORMS
+from circuforge.desktop.measurement_store import Instruments, InstrumentSettings
 from circuforge.portable import Project, save_project
 from circuforge.evaluation.records import write_response_csv
 
@@ -81,18 +82,15 @@ def restore(editor, project, name):
     from circuforge.domain.pcb_revisions import BoardState
 
     editor.replace(project.sheet)
+    data = Instruments(InstrumentSettings(active=project.active, presets=project.settings,
+                                           thermal=project.thermal), project.results)
     if project.history:
         active = BoardState(options=project.options, route=project.copper)
-        editor.session.import_versions(project.history, active, timeline=project.timeline)
-    editor.thermal_settings = project.thermal
+        editor.session.import_versions(project.history, active, timeline=project.timeline, instruments=data)
     editor.routing_options = project.options
     editor.copper_route = project.copper
     editor.routed_sheet = project.sheet if project.copper else None
-    for setting in project.settings:
-        for key, variable in editor.generator.settings[setting.waveform].items():
-            variable.set(str(getattr(setting, key)))
-    editor.generator.select(project.active)
-    editor.measurements = dict(project.results)
+    editor.restore_instruments(data)
     if project.timeline is not None:
         editor.timeline.restore(project.timeline.states, project.timeline.cursor)
     editor.refresh()
@@ -130,7 +128,7 @@ def show(editor, app, mode):
             item.spectrum.save(folder / "spectrum.csv")
             show_scope(editor.window, item, folder, _open_path)
         else:
-            item.save(folder, "Saved .cforge measurement")
+            item.save(folder, "Saved project measurement")
             MeterView(tk.Toplevel(editor.window), item, folder, _open_path,
                       route=editor.copper_route, editor=editor, routing_options=editor.routing_options)
         editor.notice.set(f"Saved {mode} measurement   ·   No new simulation")

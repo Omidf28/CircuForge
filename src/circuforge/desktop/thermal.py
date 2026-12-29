@@ -172,6 +172,7 @@ class ThermalView(ttk.Frame):
             editor.thermal_settings = self.owner.profile.model_copy(
                 update={"ambient_c": ambient, "overrides": updated.copy()})
             self.owner.profile = editor.thermal_settings
+            editor.save_settings()
         self.owner.overrides = updated
         if self.history is not None and self.history.winfo_exists():
             self.history.winfo_toplevel().destroy()

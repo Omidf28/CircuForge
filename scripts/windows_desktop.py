@@ -11,12 +11,13 @@ import traceback
 def transfer_test(source: Path, destination: Path) -> dict:
     """Exercise the frozen reader, SQLite history and writer in a clean profile."""
     from circuforge.desktop.edit_history import EditHistory
+    from circuforge.desktop.measurement_store import Instruments, InstrumentSettings
     from circuforge.desktop.project_store import ProjectSession, ProjectStore
     from circuforge.domain.revisions import compare, restore
     from circuforge.domain.pcb_completion import completion_trials
     from circuforge.domain.pcb_revisions import BoardState, BoardVersion, compare_boards, restore_board
     from circuforge.domain.schematic_router import RoutingOptions, route_schematic
-    from circuforge.portable import EDIT_LIMIT, EditTimeline, load_project, save_project
+    from circuforge.portable import EDIT_LIMIT, EditTimeline, encode_samples, load_project, save_project
     from circuforge.simulation.thermal import thermal_report
 
     project = load_project(source)
@@ -54,12 +55,20 @@ def transfer_test(source: Path, destination: Path) -> dict:
         loaded = load_project(file)
         if loaded.timeline != project.timeline or loaded.history != project.history:
             raise RuntimeError("Portable edit history changed")
-        saved = session.record(board.sheet, board=board.board, timeline=loaded.timeline)
+        settings = InstrumentSettings(active=loaded.active, presets=loaded.settings, thermal=loaded.thermal)
+        saved = session.record(board.sheet, board=board.board, timeline=loaded.timeline,
+                               instruments=Instruments(settings, loaded.results))
         reopened = ProjectStore(Path(directory))
         current = reopened.load_board(saved.number)
         recovered = reopened.load_timeline(saved.number, current)
         if current != board or recovered != loaded.timeline:
             raise RuntimeError("Autosave lost the active board or edit history")
+        restored, damaged = reopened.load_instruments(saved.number, current.sheet)
+        if damaged or restored is None or restored.settings != settings or restored.results.keys() != loaded.results.keys():
+            raise RuntimeError("Autosave lost instrument settings or results")
+        for mode, item in restored.results.items():
+            if encode_samples(mode, item) != encode_samples(mode, loaded.results[mode]):
+                raise RuntimeError("Recovered instrument samples changed")
         edits = EditHistory(EDIT_LIMIT)
         edits.restore(recovered.states, recovered.cursor)
         undo, redo = len(edits.past), len(edits.future)
@@ -71,6 +80,7 @@ def transfer_test(source: Path, destination: Path) -> dict:
                           overrides=project.thermal.overrides)
     return {"versions": len(project.history), "results": sorted(project.results),
             "undo": undo, "redo": redo, "autosave_states": len(recovered.states),
+            "autosave_results": sorted(restored.results),
             "ambient_c": heat.ambient_c, "r2_rating_w": heat.parts["R2"].limits.rated_w,
             "stack": project.thermal.stack, "segments": len(project.copper.traces),
             "restored_wires": len(partial.wires), "remaining_vias": len(edited.board.route.vias)}

@@ -79,6 +79,14 @@ class ThermalSettings(Environment):
         refs = {part.ref for part in sheet.parts}
         return self.model_copy(update={"overrides": {k: v for k, v in self.overrides.items() if k in refs}})
 
+    def validate_for(self, sheet: Schematic) -> None:
+        refs = {part.ref for part in sheet.parts}
+        for ref, limits in self.overrides.items():
+            if ref not in refs or ref[0] not in "RDQCL":
+                raise ValueError("Invalid thermal component")
+            if limits.series_ohm is not None and ref[0] not in "CL":
+                raise ValueError("Invalid series loss")
+
 
 @lru_cache(maxsize=EDIT_LIMIT + 1)
 def _check_routed_state(state: BoardVersion) -> None:
@@ -130,12 +138,7 @@ class Header(Model):
 
     @model_validator(mode="after")
     def check_parts(self):
-        refs = {part.ref for part in self.sheet.parts}
-        for ref, limits in self.thermal.overrides.items():
-            if ref not in refs or ref[0] not in "RDQCL":
-                raise ValueError("Invalid thermal component")
-            if limits.series_ohm is not None and ref[0] not in "CL":
-                raise ValueError("Invalid series loss")
+        self.thermal.validate_for(self.sheet)
         return self
 
 
@@ -168,6 +171,25 @@ def _channels(sheet):
     return sorted(set(nets.values())), sorted(nets)
 
 
+def encode_samples(mode: str, item: Measurement) -> tuple[Samples, bytes]:
+    """Share the numeric layout between portable exports and local recovery."""
+    if mode == "AC" and isinstance(item, SheetMeasurement):
+        r = item.response
+        arrays = [r.frequency_hz, r.transfer.real, r.transfer.imag]
+        drive = None
+    elif mode == "Transient" and isinstance(item, Capture):
+        arrays = [item.time_s, item.vin, item.vout]
+        drive = item.generator
+    elif mode == "Meter" and isinstance(item, MeterCapture):
+        nets, pins = _channels(item.sheet)
+        arrays = [item.time_s, *(item.volts[n] for n in nets), *(item.amps[p] for p in pins)]
+        drive = item.generator
+    else:
+        raise ValueError("Invalid measurement type")
+    spec = Samples(count=len(arrays[0]), generator=drive)
+    return spec, np.stack(arrays).astype("<f8", copy=False).tobytes()
+
+
 def save_project(project: Project, path: Path):
     timeline = b""
     if project.timeline is not None:
@@ -177,21 +199,8 @@ def save_project(project: Project, path: Path):
     for mode, item in sorted(project.results.items()):
         if item.sheet != project.sheet:
             raise ValueError("Outdated measurement")
-        if mode == "AC" and isinstance(item, SheetMeasurement):
-            r = item.response
-            arrays = [r.frequency_hz, r.transfer.real, r.transfer.imag]
-            drive = None
-        elif mode == "Transient" and isinstance(item, Capture):
-            arrays = [item.time_s, item.vin, item.vout]
-            drive = item.generator
-        elif mode == "Meter" and isinstance(item, MeterCapture):
-            nets, pins = _channels(project.sheet)
-            arrays = [item.time_s, *(item.volts[n] for n in nets), *(item.amps[p] for p in pins)]
-            drive = item.generator
-        else:
-            raise ValueError("Invalid measurement type")
-        results[mode] = Samples(count=len(arrays[0]), generator=drive)
-        blocks.append(np.stack(arrays).astype("<f8", copy=False).tobytes())
+        results[mode], block = encode_samples(mode, item)
+        blocks.append(block)
     header = Header(sheet=project.sheet, options=project.options, active=project.active,
                     settings=project.settings, results=results, board=_board(project.sheet, project.copper),
                     history=project.history, thermal=project.thermal, timeline_bytes=len(timeline))
@@ -239,6 +248,18 @@ def _restore(sheet, mode, spec, data):
     return MeterCapture(sheet, drive, data[0], mapping, volts, amps, watts)
 
 
+def decode_samples(sheet: Schematic, mode: str, spec: Samples, payload: bytes,
+                   offset: int) -> tuple[Measurement, int]:
+    if mode not in ("AC", "Meter", "Transient"):
+        raise ValueError("Unknown measurement mode")
+    cols = 1 + sum(map(len, _channels(sheet))) if mode == "Meter" else 3
+    length = cols * spec.count
+    data = np.frombuffer(payload, dtype="<f8", count=length, offset=offset).reshape(cols, spec.count)
+    if not np.isfinite(data).all() or np.max(np.abs(data)) > 1e30:
+        raise ValueError("Invalid measurement values")
+    return _restore(sheet, mode, spec, data), offset + length*8
+
+
 def load_project(path: Path) -> Project:
     with path.open("rb") as f:
         if f.readline(16).replace(b"\r\n", b"\n") != MAGIC:
@@ -284,13 +305,7 @@ def load_project(path: Path) -> Project:
             raise ValueError("Copper does not match drawing and routing settings")
     results = {}
     for mode, spec in sorted(header.results.items()):
-        cols = 1 + sum(map(len, _channels(sheet))) if mode == "Meter" else 3
-        length = cols * spec.count
-        data = np.frombuffer(payload, dtype="<f8", count=length, offset=offset).reshape(cols, spec.count)
-        offset += length*8
-        if not np.isfinite(data).all() or np.max(np.abs(data)) > 1e30:
-            raise ValueError("Invalid measurement values")
-        results[mode] = _restore(sheet, mode, spec, data)
+        results[mode], offset = decode_samples(sheet, mode, spec, payload, offset)
     if offset != len(payload):
         raise ValueError("Unexpected bytes after project data")
     if "Meter" in results:

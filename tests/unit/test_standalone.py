@@ -19,6 +19,7 @@ def test_installed_project_check_requires_both_history_and_exact_content(tmp_pat
     report = desktop["transfer_test"](fixture, target)
     assert (report["undo"], report["redo"]) == (2, 1)
     assert report["autosave_states"] == 4
+    assert report["autosave_results"] == ["AC", "Meter", "Transient"]
     validate = checker["validate_transfer"]
     source = fixture.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     validate(source, target, report)

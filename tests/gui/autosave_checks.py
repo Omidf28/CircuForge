@@ -1,5 +1,6 @@
 """Crash only a disposable editor process. Reopen its SQLite file through the UI."""
 from contextlib import contextmanager
+import gc
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -25,6 +26,8 @@ def _fingerprint(editor):
 
 @contextmanager
 def _app(folder):
+    # Release callbacks from previous withdrawn windows on the Tk thread.
+    gc.collect()
     root = tk.Tk()
     root.withdraw()
     original = tk.Toplevel
@@ -41,6 +44,7 @@ def _app(folder):
         tk.Toplevel = original
         root.update_idletasks()
         root.destroy()
+        gc.collect()
 
 
 def _crash(folder, interrupt_write):
@@ -109,6 +113,10 @@ def test_crash_and_recover_draft(tmp_path, exit_code):
         editor = app._board_editors[-1]
         assert not editor.window.winfo_ismapped()
         assert _fingerprint(editor) == digest
+        assert set(editor.measurements) == {"AC", "Transient", "Meter"}
+        sample = load_project(SAMPLE)
+        assert editor.generator.presets() == sample.settings
+        assert editor.thermal_settings == sample.thermal
         assert app.projects.list_versions(editor.session.project) == revisions
         assert all(b.instate(["!disabled"]) for b in editor.history_buttons.values())
         panel = editor.history_panel

@@ -242,6 +242,7 @@ class HeatView(ttk.Frame):
                     changes["stack"] = self.stack.get()
             editor.thermal_settings = self.owner.profile.model_copy(update=changes)
             self.owner.profile = editor.thermal_settings
+            editor.save_settings()
         self.cycle = cycle
         if self.placement is not None and isinstance(cycle, CopperCycle) and cycle.stack == "All copper":
             self.placement.configure(state="normal")

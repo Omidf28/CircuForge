@@ -5,6 +5,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from circuforge.desktop.project_store import ProjectSession
+from circuforge.desktop.measurement_store import Instruments, InstrumentSettings
 from circuforge.portable import EDIT_LIMIT, EditTimeline, ThermalSettings
 
 from pydantic import ValidationError
@@ -47,6 +48,7 @@ class SchematicEditor(ttk.Frame):
         self.routing_options = RoutingOptions()
         self.on_run = on_run
         self.run_drive = None
+        self.run_session = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
         self.timeline = EditHistory[BoardVersion](EDIT_LIMIT)
@@ -150,7 +152,8 @@ class SchematicEditor(ttk.Frame):
         self.simulate_button.pack(fill="x")
         ttk.Separator(test).pack(fill="x", pady=7)
         ttk.Label(test, text="TIME & MEASUREMENTS", foreground=GREEN).pack(anchor="w")
-        self.generator = GeneratorBar(test, self.run_transient)
+        self.generator = GeneratorBar(test, self.run_transient, self.save_settings)
+        self._saved_settings = self.instrument_settings()
         self.generator.pack(fill="x")
         self.drive, self.transient = self.generator.drive, self.generator.run
         self.meter = ttk.Button(test, text="Meter   /   Power & heat", style="Task.TButton",
@@ -467,17 +470,54 @@ class SchematicEditor(ttk.Frame):
                 self.apply.state(["!disabled"])
         self.detail.configure(text=text)
 
+    def instrument_settings(self):
+        return InstrumentSettings(active=self.generator.drive.get(), presets=self.generator.presets(),
+                                  thermal=self.thermal_settings.for_sheet(self.sheet))
+
+    def save_settings(self):
+        if self.session and self.instrument_settings() != self._saved_settings:
+            self.record()
+
+    def restore_instruments(self, instruments: Instruments):
+        settings = instruments.settings
+        self.generator.restore(settings.active, settings.presets)
+        self.thermal_settings = settings.thermal
+        self.measurements = dict(instruments.results)
+        self._saved_settings = settings
+
+    def recover_instruments(self, number):
+        try:
+            saved, damaged = self.session.store.load_instruments(number, self.sheet)
+        except (sqlite3.Error, OSError, ValueError, TypeError):
+            self.notice.set("Instrument data unavailable. Check settings before running again.")
+            return
+        if saved is None:
+            return
+        self.restore_instruments(saved)
+        if damaged:
+            message = "Could not restore " + ", ".join(damaged) + "."
+            if "settings" in damaged:
+                message += " Check default generator and thermal settings."
+            self.notice.set(message)
+        elif saved.results:
+            from circuforge.desktop.portable_files import matching_results
+            if available := matching_results(self):
+                label = f"Edit → Saved results ({len(available)})"
+                self.notice.set("   ·   ".join(filter(None, (self.notice.get(), label))))
+
     def record(self, kind="Autosave", name=None):
         if not self.session:
             return
         try:
             current = self.snapshot()
-            self.session.record(current.sheet, kind, name, current.board, self.edit_timeline(current))
+            instruments = Instruments(self.instrument_settings(), self.measurements)
+            self.session.record(current.sheet, kind, name, current.board, self.edit_timeline(current), instruments)
         except (sqlite3.Error, OSError, ValueError):
             self.save_error = True
             self.notice.set("Project save failed. Check the name and free space. Try Ctrl+Shift+S for a .cforge copy.")
         else:
             self.save_error = False
+            self._saved_settings = instruments.settings
         self.title()
 
     def checkpoint(self, _event=None):
@@ -696,6 +736,7 @@ class SchematicEditor(ttk.Frame):
             self.notice.set("Apply the edited value before running the sweep.")
             return
         self.run_drive = drive
+        self.run_session = self.session
         self.run_meter = meter
         self.run_options = self.routing_options
         self.run_route = self.copper_route if meter and self.routed_sheet == self.sheet else None
@@ -723,7 +764,7 @@ class SchematicEditor(ttk.Frame):
         if event.error:
             self.notice.set(mode + " failed — " + " ".join(event.error.split())[:108])
             return
-        if self.sheet != event.measurement.sheet:
+        if self.sheet != event.measurement.sheet or self.run_session is not self.session:
             self.notice.set("Schematic changed during simulation. Run again to see the current response.")
             return
         self.measurements[mode] = event.measurement
@@ -731,6 +772,7 @@ class SchematicEditor(ttk.Frame):
         from circuforge.desktop.scope import show_scope
         label = mode + " captured" if self.run_drive else "AC verified"
         self.notice.set(f"{label}    ·    Results saved in {event.output.name}")
+        self.record()
         try:
             if self.run_meter:
                 from circuforge.desktop.meter import MeterView
@@ -796,6 +838,7 @@ class SchematicEditor(ttk.Frame):
         self.view.render()
 
     def confirm_leave(self):
+        self.generator.flush()
         if self.session and self.has_pending_value():
             if not messagebox.askyesno("Unapplied value", "Discard the uncommitted component value?",
                                         parent=self.window):
@@ -819,10 +862,9 @@ class SchematicEditor(ttk.Frame):
                 self.save_error = False
             if any(p.col >= COLS or p.row >= ROWS for p in sheet.parts):
                 self.view.factor = .5
-            self.generator.select("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
+            self.generator.restore("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
+            self._saved_settings = self.instrument_settings()
             self.routed_sheet = None
-            for kind in self.generator.settings:
-                self.generator.reset(kind)
             self.timeline.reset()
             self.refresh()
             if name:
