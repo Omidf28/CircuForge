@@ -12,6 +12,22 @@ def extents(surface):
     return points.min(axis=0), points.max(axis=0)
 
 
+def test_radial_turns_clear_core_and_sort_in_short_bands():
+    from circuforge.domain.schematic_examples import rl_lowpass
+
+    part = next(p.footprint for p in rl_lowpass().parts if p.ref == "L1")
+    surfaces = {s.name: s for s in package_surfaces(part)}
+    turns = surfaces["copper winding"]
+    low, high = extents(turns)
+    assert 1.8 < low[2] < high[2] < 6.9
+    winding = np.array([p[:2] for face in turns.faces for p in face])
+    radii = np.linalg.norm(winding - [part.x_mm, part.y_mm], axis=1)
+    walls = [np.array(f) for f in surfaces["ferrite"].faces if any(low[2] < z < high[2] for _, _, z in f)]
+    assert walls and max(np.ptp(f[:, 2]) for f in walls) < .62
+    core = np.vstack(walls)[:, :2] - [part.x_mm, part.y_mm]
+    assert np.linalg.norm(core, axis=1).max() < radii.min() < radii.max() < 4
+
+
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.parametrize("ref", ["J1", "C1", "R1"])
 def test_packages_follow_rotated_pads(ref, angle):

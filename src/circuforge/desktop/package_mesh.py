@@ -93,8 +93,11 @@ def _winding():
 
 def _mould(key):
     if key == "L1":
-        yield _round("ferrite", "#434859", ((3.8, .6), (4, .8), (4, 1.75), (2.99, 1.8),
-                                           (2.99, 6.9), (4, 6.95), (4, 8), (3.8, 8.2)))
+        # Keep axial facets shorter than one turn. Matplotlib sorts faces by
+        # mean depth, so a single tall wall can occlude the near-side wire.
+        core = tuple((2.97, 1.8 + i*.425) for i in range(13))
+        yield _round("ferrite", "#434859", ((3.8, .6), (4, .8), (4, 1.75),
+                                           *core, (4, 6.95), (4, 8), (3.8, 8.2)))
         yield _winding()
     elif key == "LED1":
         yield _round("rim", "#4a5264", ((2.9, .9), (2.9, 1.9)), flat=2.42)
