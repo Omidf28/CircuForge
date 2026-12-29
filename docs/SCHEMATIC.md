@@ -700,7 +700,8 @@ For the amplifier, half power relative to the passband occurs near
 
 Drawings with D, L, M, P, Q or U use `circuforge-models-v2`.
 PCB, 3D, routing and fabrication support up to 20 parts drawn from
-J1/R/C/D/Q/M/P1. See [package dimensions and pin order](DESKTOP.md#semiconductor-boards-in-0543).
+J1/R/C/L/D/Q/M/P1. See [radial inductors](DESKTOP.md#radial-inductors-in-0544)
+and [semiconductor pin order](DESKTOP.md#semiconductor-boards-in-0543).
 J1/R/C drawings within board capacity retain `circuforge-passive-v1`.
 
 ## Measure gain and phase
@@ -929,10 +930,11 @@ removes its wires. Undo restores them together.
 For supported boards the original 5 × 4 area maps to a 70 × 56 mm board at 14 mm pitch.
 Moving a symbol beyond that area retains its PCB position. A new extended
 symbol starts in an unused board cell. Check clearance in the placement
-view before exporting, especially around manually moved parts. Each passive
-uses an 0805 footprint. J1 is a vertical three-pin 2.54 mm header. Values
-are positive decimals in ohms or farads. Use k or M for resistors and
-p, n, u or m for capacitors. Values are transferred as KiCad labels.
+view before exporting, especially around manually moved parts. R and C
+use 0805 footprints. L uses a radial through-hole package. J1 is a vertical
+three-pin 2.54 mm header. Values are positive decimals in ohms, farads or
+henries. Use k or M for resistors and p, n, u or m for capacitors and
+inductors. Values are transferred as KiCad labels.
 
 The editor checks for disconnected pins, shorted passives or ports,
 and isolated groups. The ideal simulation does not check part ratings,

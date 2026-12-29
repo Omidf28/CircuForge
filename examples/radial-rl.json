@@ -1,0 +1,20 @@
+{
+  "schema_version": "circuforge-models-v2",
+  "parts": [
+    {"ref": "J1", "value": "Signal ports", "col": 0, "row": 1},
+    {
+      "ref": "L1", "value": "10m", "col": 2, "row": 0,
+      "pcb": {"x_mm": 31.25, "y_mm": 20.0, "rotation_deg": 90}
+    },
+    {
+      "ref": "R1", "value": "1k", "col": 3, "row": 2,
+      "pcb": {"x_mm": 23.0, "y_mm": 31.0, "rotation_deg": 90}
+    }
+  ],
+  "wires": [
+    ["J1.1", "L1.1"],
+    ["L1.2", "J1.2"],
+    ["J1.2", "R1.1"],
+    ["R1.2", "J1.3"]
+  ]
+}

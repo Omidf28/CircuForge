@@ -1,5 +1,30 @@
 # Simple local desktop
 
+## Radial inductors in 0.5.44
+
+Open **Examples → RL low-pass** or load [the placed drawing](../examples/radial-rl.json).
+Run **Simulate AC**. With an ideal source, no external load, 10 mH in series
+and 1 kΩ to ground, the expected cutoff is R/(2πL), about 15.915 kHz.
+For a time-domain check, choose **Pulse** and run **Meter**. Probe L1.1.
+The winding current rises toward 5 mA with a 10 µs time constant.
+
+Open **PCB / 3D**. Select L1, adjust its position and rotate it.
+Run **Autoroute · 45°** and open **3D assembly**. The square pad is pin 1.
+In the example this is VIN. The opposite pad connects to VOUT. The two
+pins are nonpolar. Save a portable project to retain the copper and
+measurements. The JSON drawing stores the placement only.
+
+| Teaching package | Dimensions |
+|---|---|
+| Body | 8 mm diameter, top 8.2 mm above the board |
+| Pads | 5.08 mm pitch, 1.7 mm copper, 1 mm plated holes |
+| Courtyard | 9 × 9 mm |
+
+The illustrated turns stay the same when the inductance changes.
+The ideal simulation omits winding resistance, saturation and parasitics.
+Check the chosen part's datasheet before fabrication. The mesh is local
+to CircuForge. KiCad receives the editable footprint, nets and copper.
+
 ## Semiconductor boards in 0.5.43
 
 1. Choose **Examples → Alternating LEDs**. Run **Test → Transient**.
@@ -28,7 +53,7 @@
 All use 1 mm plated holes and 1.7 mm pads. KiCad boards embed pad geometry,
 nets and courtyards. The illustrative meshes are drawn inside CircuForge.
 The simulation's source-to-body tie is internal to the three-terminal MOSFET.
-The 20-part board limit still applies. L and U have no package yet.
+The 20-part board limit still applies. U has no package yet.
 Check actual pinout, pad size, lead spacing, case clearance and electrical
 ratings against the part datasheet before fabrication. Local DFM and KiCad
 checks cannot establish a vendor match or optical brightness.

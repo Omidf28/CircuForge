@@ -12,7 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.43**, [place and route diodes, LEDs, BJTs and MOSFETs](docs/DESKTOP.md#semiconductor-boards-in-0543).
+In **0.5.44**, open the [placed RL filter](examples/radial-rl.json)
+and choose **Autoroute · 45°**. Inspect the radial inductor in
+**3D assembly** and [compare its simulated cutoff with theory](docs/DESKTOP.md#radial-inductors-in-0544).
+
+You can also [place and route diodes, LEDs, BJTs and MOSFETs](docs/DESKTOP.md#semiconductor-boards-in-0543).
 Run **Transient**, open **PCB / 3D** and select **3D assembly** to see the
 LEDs follow the scope. Saved current traces also play offline.
 
@@ -131,7 +135,7 @@ For AC analysis, open **Schematic… → Examples** to try
 a diode clamp, RL low-pass filter, NPN emitter follower or op amp with
 a gain of ten. Select **Simulate AC** to measure gain and phase with
 ngspice. The [component library](docs/SCHEMATIC.md#component-library-in-058)
-includes adjustable DC bias for the diode and NPN. Inductors and op amps still require simulation-only drawings.
+includes adjustable DC bias for the diode and NPN. The op amp still requires a simulation-only drawing.
 
 For drawings with supported footprints, choose
 **Board → Autoroute · 45°** to compare copper length and via count

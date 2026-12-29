@@ -3344,6 +3344,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** cdf9bc6 passed native KiCad checks on six routed boards before and after save. Twelve routed projects preserved 24 results. All six LED colors switched from measured currents. See planning/HANDOFF.md.
 
+#### P8-C108 · Codex · Carry the RL filter from simulation to a routed radial inductor board
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Map L pins to a nonpolar through-hole package and render the winding, core and soldered leads.
+
+**Deliverable:** Placed RL example, editable KiCad footprint and copper, 3D assembly and manufacturing exports.
+
+**Acceptance:** Check four rotations, ngspice cutoff, placement and rerouting, legacy imports, portable AC recovery and native KiCad save and DRC.
+
+**Depends on:** P8-C107
+
+**Evidence:** 37a9176 and 0323e6e. The compact RL sample measured 15915.2605 Hz and routed in 75.270 mm with zero vias. KiCad checked the rotated RL fixture before and after save. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

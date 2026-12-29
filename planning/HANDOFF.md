@@ -1,5 +1,70 @@
 # CircuForge — portable handoff
 
+## P8-C108 Radial inductor boards in 0.5.44
+
+Runtime 37a9176 and 0323e6e. [How to use the board](../docs/DESKTOP.md#radial-inductors-in-0544)
+and [placed RL example](../examples/radial-rl.json). The 8 mm radial teaching
+footprint uses 5.08 mm lead spacing. Terminal 1 is square. The AC, transient
+and meter models remain ideal. The illustrated turns have no electrical
+calibration. The op amp still has no physical power pins or board package.
+
+### Automatic checks
+
+The final grouped local run passed 918 tests in 256.05 s, including
+withdrawn Tk widgets. No visible desktop inspection was used. The first Agg
+render exposed a depth sorting defect near the bottom winding. Shortening
+the core facets fixed the occlusion. The new geometry test checks that
+the wire clears the core and that axial walls are shorter than a turn.
+The editor test moves and rotates L1, autoroutes, draws both sides, reloads
+the AC result and copper and verifies that rotating again clears routing.
+Legacy simulation-only L projects with no board payload remain readable.
+
+```powershell
+python -m pytest -q --tb=short -p no:cacheprovider --capture=sys -W error::pytest.PytestUnraisableExceptionWarning tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/unit/test_board_heat.py tests/unit/test_portable.py tests/unit/test_fabrication.py tests/unit/test_package_mesh.py tests/integration/test_meter.py tests/unit/test_schematic_plane.py tests/unit/test_pcb_revisions.py tests/unit/test_board_placement.py tests/unit/test_kicad_board.py tests/unit/test_cam_review.py tests/unit/test_standalone.py tests/unit/test_kicad_project.py tests/unit/test_package_measure.py tests/unit/test_manual_routing.py tests/unit/test_smart_routing.py tests/unit/test_chain_routing.py tests/unit/test_board_outline.py tests/unit/test_board_keepouts.py tests/unit/test_auto_placement.py tests/unit/test_board_size.py tests/unit/test_ground_plane.py tests/unit/test_kicad_placement_check.py tests/unit/test_kicad_placement_import.py tests/unit/test_kicad_reference.py tests/unit/test_windows_handoff.py tests/integration/test_ngspice.py tests/integration/test_search_failure.py tests/unit/test_transient.py tests/integration/test_transient.py tests/unit/test_meter.py tests/integration/test_board_heat.py tests/unit/test_project_store.py tests/unit/test_revisions.py tests/unit/test_revision_demo.py tests/unit/test_edit_history.py tests/unit/test_measurement_store.py tests/unit/test_backups.py tests/gui/schematic_checks.py tests/gui/schematic_ac_checks.py tests/gui/board_placement_checks.py tests/gui/scope_checks.py
+.venv/bin/python -m pytest -q -ra --junitxml evidence/schematic-tests.xml tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_fabrication.py tests/integration/test_schematic.py
+python scripts/build_standalone.py --output rc48b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc48b/CircuForge-0.5.44-x64-preview-Setup.exe --version 0.5.44 --previous rc47/CircuForge-0.5.43-x64-preview-Setup.exe --previous-version 0.5.43 --transfer-dir Standalone-0.5.44-RL
+python planning/render_plan.py --output-dir rendered48
+```
+
+The [Windows job](https://github.com/Omidf28/CircuForge/actions/runs/52599893927)
+passed for 0323e6e. Its receipt matched the local one within 1e-11 relative
+and 1e-15 absolute tolerance, excluding the installer hash and the upgrade
+baseline (CI used 0.5.0).
+The [KiCad 9 job](https://github.com/Omidf28/CircuForge/actions/runs/52599893933)
+passed on Linux. It checks the stock
+RL drawing with L1 rotated 270° before and after a native save. The compact
+JSON uses a separate placement with L1 and R1 at 90°.
+
+### Compact board evidence
+
+ngspice 47 at 10 mH and 1 kΩ with an ideal input and unloaded output
+measured 15915.260513 Hz against 15915.494309 Hz from R/(2πL).
+Relative error was 0.001469%. The 0–5 V pulse produced 5 mA peak
+current. Interpolating between 20% and 80% of the rising current and
+dividing the time interval by ln(4) gave 10.021 µs against 10 µs.
+The sum of the two sensed L1 terminal currents was zero at every sample.
+
+The default route used eight traces, 75.269553 mm and no vias. All
+ten local DFM checks passed. Separate 100 mA preset runs with rear
+ground fill passed copper checks at all four quarter turns, each with
+one stitching via. The local RL.cforge round-tripped all three captures
+and copper. Reloading the JSON reproduced the same route, KiCad PCB
+bytes and all 11 fabrication members in RL-lab.zip.
+
+The first local build used the earlier mesh. Its source hash differed
+from the revised checkout and the installer checker correctly rejected
+it. The clean rc48b rebuild matched the current source and passed
+isolated installation, upgrade from 0.5.43, project and layout retention,
+and uninstallation. All six transfer members passed CRC. Both local
+SHA-256 sidecars and the Persian guide matched. No live installation changed.
+
+| Local artifact | SHA-256 |
+|---|---|
+| Setup | `32191d190c5bd474f74d7c2089089f5d0c8c5a6769cc975be96b64ae57cdd042` |
+| Transfer ZIP | `5e2354c8c020ac08c65ed733213b0b60e89b795df23935169020319c627498fd` |
+| RL-lab.zip | `12d60e45358fe314c3c7ec15a6a26cf018beca85cb86b63bf56168a64670620f` |
+
 ## P8-C107 Semiconductor boards in 0.5.43
 
 Runtime cdf9bc6. [Placement, playback and pin order](../docs/DESKTOP.md#semiconductor-boards-in-0543).
