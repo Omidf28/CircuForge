@@ -1,5 +1,28 @@
 # Simple local desktop
 
+## Backup status in 0.5.40
+
+Open **Projects & recovery → Library backups**. The panel updates every
+three seconds while open. It shows the latest snapshot in local time,
+the number of copies and configured limit, their combined file size
+and free space on the active volume. The total excludes separately
+preserved before-restore files. Changing the copy limit can leave more
+files than the limit until the next verified backup.
+
+**Next check** is when the desktop plans to inspect the library for
+changes. **Earliest copy if changed** is the end of the current waiting
+interval. A check before that time can leave the files unchanged.
+Opening the panel reads file metadata. It does not run an integrity
+check or create a snapshot. **Back up now** still bypasses the interval.
+
+If the destination goes offline the list clears and restoration is
+disabled. Reconnect the drive to resume. A refresh preserves typed
+settings and follows a selected file when new snapshots appear. If the
+selected file rotates out, select another file before restoring.
+The scheduler now checks that the last saved file still exists before
+skipping an unchanged library. If it is gone, the usual interval and
+duplicate checks apply to the remaining files.
+
 ## Backup settings in 0.5.39
 
 1. Open **Projects & recovery → Library backups**. Select **Browse** and
@@ -36,7 +59,7 @@ Drive letters can refer to partitions on the same physical device.
 
 Open **Projects & recovery → Library backups** for local timestamps,
 file sizes and the last backup status. **Back up now** bypasses the
-interval. Select **Refresh** to see newly completed automatic backups.
+interval. Select **Refresh** to see changes immediately.
 The desktop checks after three seconds and then every minute while open.
 It takes the first snapshot of a nonempty library when eligible, then
 waits for the configured interval between automatic snapshots. Identical

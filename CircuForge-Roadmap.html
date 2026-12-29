@@ -3809,6 +3809,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "24c0d7e passed 20 focused checks. A real C to D backup rotated after 60.02 seconds. Restoring from D recovered the latest edit. A second fixture preserved history, copper and three measurement hashes. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C104",
+          "owner": "Codex",
+          "title": "Show live backup status, storage usage and scheduled checks",
+          "action": "Refresh the open panel, track selection by file, report storage outages and notice a missing saved snapshot.",
+          "deliverable": "Backup overview, automatic refresh, offline state and scheduler tests.",
+          "acceptance": "Check timing and byte counts, remove the last snapshot and simulate destination loss and recovery while editing settings.",
+          "effort": 2,
+          "dependsOn": [
+            "P8-C103"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "d6a5815 passed 24 focused checks. A withdrawn panel using a temporary D folder updated at 3.05, 6.08 and 9.12 seconds for capture, loss and recovery. See planning/HANDOFF.md."
         }
       ]
     }

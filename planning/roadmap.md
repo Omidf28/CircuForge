@@ -3288,6 +3288,20 @@ Status: done · Estimate: 2 active hours
 
 **Evidence:** 24c0d7e passed 20 focused checks. A real C to D backup rotated after 60.02 seconds. Restoring from D recovered the latest edit. A second fixture preserved history, copper and three measurement hashes. See planning/HANDOFF.md.
 
+#### P8-C104 · Codex · Show live backup status, storage usage and scheduled checks
+
+Status: done · Estimate: 2 active hours
+
+**Action:** Refresh the open panel, track selection by file, report storage outages and notice a missing saved snapshot.
+
+**Deliverable:** Backup overview, automatic refresh, offline state and scheduler tests.
+
+**Acceptance:** Check timing and byte counts, remove the last snapshot and simulate destination loss and recovery while editing settings.
+
+**Depends on:** P8-C103
+
+**Evidence:** d6a5815 passed 24 focused checks. A withdrawn panel using a temporary D folder updated at 3.05, 6.08 and 9.12 seconds for capture, loss and recovery. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

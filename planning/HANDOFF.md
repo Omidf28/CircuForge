@@ -1,5 +1,54 @@
 # CircuForge — portable handoff
 
+## P8-C104 Live backup status in 0.5.40
+
+Runtime d6a5815. [User guide](../docs/DESKTOP.md#backup-status-in-0540).
+The panel shows snapshot time, file count and configured limit, total
+snapshot bytes, destination free space, next scheduler check and the
+earliest eligible copy time when applicable. The three-second refresh
+keeps unsubmitted preferences and identifies a selection by path.
+Closing the panel cancels its timer. When the last saved file disappears
+the scheduler rechecks eligibility even without a new project edit.
+
+24 focused checks passed after fixing disk usage for a library whose
+directory does not exist yet. A separate real Tk event loop used a
+withdrawn panel and a temporary C library with a temporary D destination,
+15 minutes and 10 copies. It showed the first capture at 3.05 seconds,
+one file, 0.04 MiB and 99.7 GiB free. Renaming only the temporary
+destination simulated disconnection. Restore was disabled at 6.08 s
+and available again at 9.12 s after restoring the directory name.
+The unsaved 33-minute input and applied 15-minute interval survived.
+No physical device was disconnected. No pixel review was performed.
+
+Python 3.12 with PYTHONPATH=src and ngspice 47. The five P8-C102
+regression commands include the expanded tests.
+
+```text
+python -m pytest -q tests/unit/test_backups.py tests/gui/backup_checks.py --tb=short -p no:cacheprovider --capture=sys
+python scripts/build_standalone.py --output rc44 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc44/CircuForge-0.5.40-x64-preview-Setup.exe --version 0.5.40 --previous rc43/CircuForge-0.5.39-x64-preview-Setup.exe --previous-version 0.5.39 --transfer-dir Standalone-0.5.40-backup-status
+python planning/render_plan.py --output-dir rendered44
+```
+
+727 unit/integration and 167 withdrawn UI checks passed (125 + 18 +
+4 + 20), including the 24 focused checks. Four visible layout tests
+were deselected. The unsigned local preview passed isolated fresh
+installation, upgrade from 0.5.39, layout and project preservation
+and uninstall. The six ZIP entries passed CRC, the Persian guide
+matched the source and the local sidecars matched. The live test ran
+against source. The generated files matched 221 validated roadmap tasks.
+
+Setup SHA-256
+`6a2cc31364c33455e006299672b5e097a9e78b57a49b28aa9ce3d266ff90340d`.
+Transfer ZIP SHA-256
+`d0cd373a448460341891e66a8795c4baa607472bbf65aa7c40dc06cc080a260b`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52511561363)
+and [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52511561401)
+passed on d6a5815. The CI upgrade started at 0.5.0. The CI and local
+receipts agreed within 1e-11 relative or 1e-15 absolute tolerance
+excluding the installer hash and upgrade origin.
+
 ## P8-C103 Backup settings in 0.5.39
 
 Runtime 24c0d7e. [User guide](../docs/DESKTOP.md#backup-settings-in-0539).
