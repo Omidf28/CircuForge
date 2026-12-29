@@ -293,6 +293,12 @@ def load_project(path: Path) -> Project:
     offset = 4 + size
     timeline = None
     route = None
+    # Pre-0.5.43 model sheets could retain passive poses. Check the file
+    # before automatic slot assignment adds poses for off-grid devices.
+    legacy = False
+    if not header.board and sheet.supports_pcb and sheet.schema_version == "circuforge-models-v2":
+        original = json.loads(payload[4:4+size])["sheet"]["parts"]
+        legacy = all(p.get("pcb") is None for p in original if p["ref"][0] in "DQMP")
     if header.timeline_bytes:
         end = offset + header.timeline_bytes
         if end > len(payload):
@@ -302,9 +308,9 @@ def load_project(path: Path) -> Project:
         active = timeline.current
         route = active.board.route
         if (active.sheet != sheet or active.board.options != header.options
-                or _board(sheet, route) != header.board):
+                or (_board(sheet, route) != header.board and not (legacy and route is None))):
             raise ValueError("Edit history does not match the current project")
-    elif header.board != _board(sheet, None):
+    elif not legacy and header.board != _board(sheet, None):
         if not sheet.supports_pcb or not sheet.parts:
             raise ValueError("Invalid PCB")
         last = header.history[-1] if header.history else None

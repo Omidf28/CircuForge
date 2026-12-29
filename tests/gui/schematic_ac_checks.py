@@ -607,9 +607,11 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
     texts = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:" + ref)
              if canvas.type(i) == "text"}
     assert labels <= texts
-    assert editor.board_button.instate(["disabled"]) and editor.export_button.instate(["disabled"])
-    editor.preview()
-    assert "Simulation only" in editor.notice.get()
+    for button in (editor.board_button, editor.export_button):
+        assert button.instate(["disabled"]) == (ref in ("L1", "U1"))
+    if ref in ("L1", "U1"):
+        editor.preview()
+        assert "Simulation only" in editor.notice.get()
     editor.simulate_button.invoke()
     wait_for_run(app)
     assert "AC verified" in editor.notice.get()
@@ -730,6 +732,41 @@ def test_semiconductor_model_controls(desktop, example, ref, model):
     assert editor.sheet != original and editor.sheet.wires == original.wires
     editor.history(editor.undo, editor.redo)
     assert editor.sheet == original
+
+
+def test_led_board_tracks_scope_then_replays_without_scope(desktop):
+    app, editor, windows = desktop
+    app.executable.set(executable_path())
+    editor.examples.invoke("Alternating LEDs")
+    editor.preview(1)
+    board = editor.board
+    assert board.player is None
+    editor.show_mode("Test")
+    editor.transient.invoke()
+    wait_for_run(app)
+    scope = editor.led_player
+    editor.preview(1)
+    app.root.update_idletasks()
+    assert board.player is scope
+    for seconds, ref in ((.00025, "D1"), (.00075, "D2"), (.001, None)):
+        scope.seek(seconds)
+        board.figure_canvas.draw()
+        for name in ("D1", "D2"):
+            assert board.packages[name][0].lit == (name == ref)
+    windows[-1].destroy()
+    app.root.update_idletasks()
+    replay = board.player
+    assert replay is not scope and replay.pending is None and replay.seconds == scope.seconds
+    replay.seek(.00075)
+    assert board.packages["D2"][0].lit
+    board.refresh()
+    assert board.player is replay and board.packages["D2"][0].lit
+    replay.toggle_play()
+    editor.show_mode("Draw")
+    assert replay.pending is None and board.player is None
+    editor.sheet = editor.sheet.edit("D1", value="White LED")
+    editor.preview(1)
+    assert board.player is None and not board.packages["D1"][0].lit
 
 
 def test_led_scope_live_seek_pause_close_and_recover(desktop):
@@ -1323,8 +1360,11 @@ def test_editor_search_and_mode_changes_preserve_drawings(desktop):
     assert editor.generator.snapshot().frequency_hz == 3500
     editor.examples.invoke("Half-wave rectifier")
     editor.show_mode("PCB")
+    assert not editor.board_button.instate(["disabled"])
+    editor.examples.invoke("RL low-pass")
+    editor.show_mode("PCB")
     assert editor.board_button.instate(["disabled"])
-    assert "footprints" in editor.tip.cget("text")
+    assert "inductors" in editor.tip.cget("text")
     assert editor.query.get() == ""
     assert editor.winfo_reqwidth() <= 1020
 
@@ -1548,8 +1588,8 @@ def test_properties_and_pending_library_edits(desktop):
                 if (x, y) not in {p.cell for p in editor.sheet.parts})
     editor.place_part("Q", cell)
     assert "C / B / E" in editor.detail.cget("text")
-    assert "Sim only" in editor.detail.cget("text")
-    assert editor.board_button.instate(["disabled"])
+    assert "PCB" in editor.detail.cget("text")
+    assert not editor.board_button.instate(["disabled"])
 
 
 def test_session_theme_preserves_edit_and_copper(desktop):

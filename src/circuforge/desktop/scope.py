@@ -82,6 +82,8 @@ def show_scope(parent, data: Capture, output, open_path, *, editor=None):
         from circuforge.desktop.led_playback import LedPlayback
         playback = LedPlayback(window, data, times, unit, ax, canvas.draw_idle, editor)
         playback.pack(fill="x")
+        if editor is not None and editor.on_board and editor.board.tabs.index("current") == 1:
+            editor.board.refresh()
     ttk.Label(window, text=f"{phase_label(data)}    ·    {times[-1]:.6g} {unit} capture",
               padding=(12, 5)).pack(anchor="w")
     canvas.get_tk_widget().pack(fill="both", expand=True)

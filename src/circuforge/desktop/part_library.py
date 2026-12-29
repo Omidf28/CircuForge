@@ -4,7 +4,7 @@ from tkinter import ttk
 from circuforge.desktop.guide import PARTS
 from circuforge.domain.diodes import DIODES
 from circuforge.desktop.studio_theme import icon_button
-from circuforge.domain.schematic import DEFAULTS, PORTS, TERMINALS, TRANSISTORS
+from circuforge.domain.schematic import DEFAULTS, PCB_KINDS, PORTS, TERMINALS, TRANSISTORS
 
 GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQMU",
           "Ports & power": "JP"}
@@ -39,7 +39,7 @@ def pin_summary(sheet, part):
     labels = tuple(PORTS.values()) if kind == "J" else TERMINALS.get(kind, ("1", "2"))
     connected = {pin for wire in sheet.wires for pin in wire}
     count = sum(pin in connected for pin in part.pins)
-    scope = "PCB" if kind in "JRC" else "Sim only"
+    scope = "PCB" if kind in PCB_KINDS else "Sim only"
     return f"{' / '.join(labels)}   ·   {count}/{len(labels)} wired   ·   {scope}"
 
 

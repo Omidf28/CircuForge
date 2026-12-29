@@ -7,7 +7,7 @@ from tkinter import BooleanVar, StringVar, ttk
 
 import numpy as np
 from matplotlib.backend_bases import MouseButton
-from matplotlib.colors import LightSource
+from matplotlib.colors import LightSource, to_rgb
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Text3D
 
@@ -97,7 +97,34 @@ class _BackCopper(Poly3DCollection):
         return float("inf") if self.axes.elev % 360 < 180 else float("-inf")
 
 
-def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None):
+class LedPackage(Poly3DCollection):
+    """Reuse projected geometry and change only the resin face colors."""
+
+    def __init__(self, surfaces, color, label):
+        faces = [f for s in surfaces for f in s.faces]
+        rgb = np.array([to_rgb(s.color) for s in surfaces for _ in s.faces])
+        lens = np.array([s.name == "lens" for s in surfaces for _ in s.faces])
+        # Smooth radial highlight on the dome, independent of the lead colors.
+        normals = np.array([np.mean(f, axis=0) for f in faces])[lens]
+        normals[:, :2] -= normals[:, :2].mean(axis=0)
+        shine = np.exp(-((normals[:, 0]+1)**2 + (normals[:, 1]+1)**2)/1.6)[:, None]
+        tint = np.array(to_rgb(color))
+        rgb[lens] = .08 + .25*tint + .23*shine
+        self.dark = rgb.copy()
+        rgb[lens] = tint + (1-tint)*shine
+        self.bright = rgb
+        self.lit = False
+        super().__init__(faces, facecolors=self.dark, linewidths=0, label=label, antialiased=False)
+
+    def illuminate(self, on):
+        if self.lit == on:
+            return False
+        self.lit = bool(on)
+        self.set_facecolor(self.bright if on else self.dark)
+        return True
+
+
+def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None, led_color=None):
     front = None
     for rear in (False, True):
         surfaces = package_surfaces(part, rear=rear)
@@ -111,8 +138,11 @@ def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = Non
         light = LightSource(azdeg=70, altdeg=-45 if rear else 45)
         # Already a 3D artist. The camera owns the limits. Matplotlib 3.11
         # otherwise includes unused padding from mixed-size faces in autoscaling.
-        artist = collection(faces, facecolors=colors, shade=True, lightsource=light,
-                            linewidths=0, label=label, antialiased=False)
+        if led_color and not rear and not warning:
+            artist = LedPackage(surfaces, led_color, label)
+        else:
+            artist = collection(faces, facecolors=colors, shade=True, lightsource=light,
+                                linewidths=0, label=label, antialiased=False)
         axes.add_collection(artist, autolim=False)
         if not rear:
             front = artist

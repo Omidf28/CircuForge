@@ -60,6 +60,22 @@ FOOTPRINTS = MappingProxyType({
 })
 
 
+def _inline(names: str, pitch: float = 2.54) -> tuple[Pad, ...]:
+    return tuple(Pad(name, (i - (len(names)-1)/2)*pitch, 0, 1.7, 1.7, 1)
+                 for i, name in enumerate(names))
+
+
+# Library-owned pin numbering follows the simulator terminals in order.
+PACKAGES = MappingProxyType({
+    **FOOTPRINTS,
+    "D1": Footprint("CircuForge:Axial_AK_P7.62", (-5, -1.6, 5, 1.6), _inline("AK", 7.62)),
+    "LED1": Footprint("CircuForge:LED_5mm_AK", (-3.2, -3.2, 3.2, 3.2), _inline("AK")),
+    "Q1": Footprint("CircuForge:TO92_CBE_P2.54", (-3.8, -2.4, 3.8, 2.4), _inline("CBE")),
+    "M1": Footprint("CircuForge:Power_DGS_P2.54", (-5.6, -3, 5.6, 3), _inline("DGS")),
+    "P1": Footprint("CircuForge:Supply_1x01", (-1.8, -1.8, 1.8, 1.8), _inline("+")),
+})
+
+
 class Placement(Model):
     ref: Ref
     x_mm: Coordinate
@@ -72,6 +88,10 @@ class Placement(Model):
         if isinstance(data, dict) and "rotation_deg" in data and type(data["rotation_deg"]) is not int:
             raise ValueError("Rotation must be an integer number of degrees")
         return data
+
+
+class PackagePlacement(Placement):
+    ref: Literal["R1", "C1", "J1", "D1", "LED1", "Q1", "M1", "P1"]
 
 
 Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=100, multiple_of=.001)]
@@ -479,14 +499,14 @@ def _point(part: Placement, x: float, y: float) -> tuple[float, float]:
 
 
 def courtyard(part: Placement) -> Bounds:
-    x1, y1, x2, y2 = FOOTPRINTS[part.ref].courtyard
+    x1, y1, x2, y2 = PACKAGES[part.ref].courtyard
     a, b = _point(part, x1, y1), _point(part, x2, y2)
     return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
 
 
 def placed_pads(part: Placement) -> tuple[Pad, ...]:
     pads = []
-    for pad in FOOTPRINTS[part.ref].pads:
+    for pad in PACKAGES[part.ref].pads:
         width, height = pad.width_mm, pad.height_mm
         if part.rotation_deg in (90, 270):
             width, height = height, width

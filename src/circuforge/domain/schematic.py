@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, field_validator, model_validator
 
 from circuforge.artifacts import write_new_text
-from circuforge.domain.board_placement import BoardSize, Placement, Rotation, courtyard
+from circuforge.domain.board_placement import BoardSize, PackagePlacement, Placement, Rotation, courtyard
 from circuforge.domain.specs import Model
 from circuforge.domain.diodes import DIODES
 
@@ -14,6 +14,7 @@ COLS, ROWS, PITCH_MM = 5, 4, 14
 DRAW_COLS, DRAW_ROWS, MAX_PARTS = 10, 8, 32
 BOARD_CAPACITY = COLS * ROWS
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
+PCB_KINDS = "JRCDQMP"
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
             "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V"}
@@ -50,7 +51,7 @@ class Symbol(Model):
     @model_validator(mode="after")
     def check_value(self) -> Self:
         kind = self.ref[0]
-        if kind in "LDQMUP" and self.pcb is not None:
+        if kind not in PCB_KINDS and self.pcb is not None:
             raise ValueError("Simulation models have no PCB footprint")
         if kind == "D":
             if self.value not in DIODES:
@@ -88,7 +89,7 @@ class Symbol(Model):
 
     def moved(self, cell: Cell) -> Self:
         pose = self.pcb
-        if (not pose and self.ref[0] in "JRC" and self.col < COLS and self.row < ROWS
+        if (not pose and self.ref[0] in PCB_KINDS and self.col < COLS and self.row < ROWS
                 and (cell[0] >= COLS or cell[1] >= ROWS)):
             x, y = self.position_mm
             pose = Pose(x_mm=x, y_mm=y)
@@ -98,11 +99,15 @@ class Symbol(Model):
     @property
     def footprint(self) -> Placement:
         """Geometry template only. Electrical identity comes from ref and pins."""
-        if self.ref[0] not in "JRC":
+        if self.ref[0] not in PCB_KINDS:
             raise ValueError(f"{self.ref} is simulation only")
         x, y = self.position_mm
-        return Placement(ref=self.ref[0] + "1", x_mm=x, y_mm=y,
-                         rotation_deg=self.pcb.rotation_deg if self.pcb else 0)
+        key = self.ref[0] + "1"
+        if key == "D1" and DIODES[self.value].color:
+            key = "LED1"
+        cls = Placement if key in ("J1", "R1", "C1") else PackagePlacement
+        return cls(ref=key, x_mm=x, y_mm=y,
+                   rotation_deg=self.pcb.rotation_deg if self.pcb else 0)
 
 
 class WireStyle(Model):
@@ -151,7 +156,7 @@ class Schematic(Model):
 
     @property
     def supports_pcb(self) -> bool:
-        return len(self.parts) <= BOARD_CAPACITY and all(p.ref[0] in "JRC" for p in self.parts)
+        return len(self.parts) <= BOARD_CAPACITY and all(p.ref[0] in PCB_KINDS for p in self.parts)
 
     @property
     def bias_v(self) -> float:
@@ -200,7 +205,8 @@ class Schematic(Model):
         elif self.bias_mv is not None:
             raise ValueError("DC bias requires a diode or transistor")
         # Store the minimal format, retaining compatibility for all R/C drawings.
-        version = "circuforge-passive-v1" if self.supports_pcb else "circuforge-models-v2"
+        passive = self.supports_pcb and all(p.ref[0] in "JRC" for p in self.parts)
+        version = "circuforge-passive-v1" if passive else "circuforge-models-v2"
         object.__setattr__(self, "schema_version", version)
         return self
 
@@ -231,7 +237,7 @@ class Schematic(Model):
         if len(self.parts) > BOARD_CAPACITY:
             return ("Simulation only. This board supports up to 20 parts.",)
         if not self.supports_pcb:
-            return ("Simulation only. PCB export requires R, C and J1 footprints.",)
+            return ("Simulation only. PCB supports up to 20 parts and excludes inductors and op-amps.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
         issues = []
         for i, (ref, box) in enumerate(boxes):

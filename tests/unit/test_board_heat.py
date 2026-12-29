@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from circuforge.domain.schematic import Pose, Schematic
-from circuforge.domain.schematic_examples import npn_switch
+from circuforge.domain.schematic_examples import rl_lowpass
 from circuforge.simulation.board_heat import BoardCycle, BoardMaterial, CELLS, centre_mm, contacts
 from circuforge.simulation.heat_cycle import HeatCycle, Timing
 from circuforge.simulation.thermal import Estimate, Limits, ThermalReport, estimate
@@ -89,7 +89,7 @@ def test_unpowered_neighbour_can_cross_its_limit_during_cooling():
 
 def test_invalid_geometry_and_outside_time_rejected():
     with pytest.raises(ValueError, match="Simulation only"):
-        model(sheet=npn_switch())
+        model(sheet=rl_lowpass())
     with pytest.raises(ValueError, match="overlaps"):
         model(sheet=SHEET.model_copy(update={"parts": tuple(
             p.model_copy(update={"pcb": Pose(x_mm=21., y_mm=7.)}) if p.ref == "R2" else p

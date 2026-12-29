@@ -1,4 +1,4 @@
-"""Live PCB placement and package views for a passive drawing."""
+"""Live PCB placement and package views for a custom drawing."""
 import gc
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +9,7 @@ from circuforge.desktop.studio_theme import icon_button
 from pydantic import ValidationError
 
 from circuforge.domain.board_placement import courtyard, placed_pads
-from circuforge.domain.schematic import BOARD, Pose
+from circuforge.domain.schematic import BOARD, TERMINALS, Pose
 from circuforge.domain.schematic_router import RoutingOptions, length_mm, route_schematic
 
 SCALE, MARGIN = 9, 15
@@ -50,7 +50,8 @@ def draw_board(canvas, sheet, nets, selected=None, route=None):
             px, py = screen(pad.x_mm, pad.y_mm)
             pads[pin] = (px, py)
             dx, dy = pad.width_mm*SCALE/2, pad.height_mm*SCALE/2
-            canvas.create_rectangle(px-dx, py-dy, px+dx, py+dy, tags=tag, outline="",
+            pad_shape = canvas.create_oval if pad.drill_mm and not pin.endswith(".1") else canvas.create_rectangle
+            pad_shape(px-dx, py-dy, px+dx, py+dy, tags=tag, outline="",
                                     fill="#ffe097" if pin.endswith(".1") else "#d39650")
             if pad.drill_mm:
                 radius = pad.drill_mm*SCALE/2
@@ -74,6 +75,8 @@ def draw_board(canvas, sheet, nets, selected=None, route=None):
 def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
     from circuforge.desktop.board_preview import _draw_package, _FrontLabel, _prism, _ring
     from circuforge.desktop.package_mesh import BOARD_THICKNESS_MM, PIN_TOP
+
+    from circuforge.domain.diodes import DIODES
 
     view = axes.elev, axes.azim, axes.roll
     axes.clear()
@@ -99,7 +102,8 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
     packages = {}
     for part in sheet.parts:
         footprint = part.footprint
-        package = _draw_package(axes, footprint, False, ref=part.ref)
+        color = DIODES[part.value].color if footprint.ref == "LED1" else None
+        package = _draw_package(axes, footprint, False, ref=part.ref, led_color=color)
         for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
             x, y = pad.x_mm, pad.y_mm
             if pad.drill_mm:
@@ -109,7 +113,9 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
                 dx, dy = pad.width_mm/2, pad.height_mm/2
                 _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
         x0, y0, x1, y1 = courtyard(footprint)
-        label = _FrontLabel((x0+x1)/2, (y0+y1)/2, PIN_TOP+.5 if part.ref == "J1" else label_height,
+        top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5}
+        height = max(label_height, top.get(footprint.ref, 0)+.5)
+        label = _FrontLabel((x0+x1)/2, (y0+y1)/2, height,
                                     part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
                                     fontsize=9, zorder=1000, color=INK,
                                     bbox=dict(boxstyle="round,pad=0.2", ec="none",
@@ -130,6 +136,8 @@ class SheetBoard(ttk.Frame):
         self.tools_open = True
         self.zoom = 1.
         self.drag = self.figure_canvas = None
+        self.player = None
+        self.packages = {}
         self.job = None
         self.job_sheet = None
         self.route_timer = None
@@ -406,7 +414,9 @@ class SheetBoard(ttk.Frame):
         except ValueError as exc:
             nets = {}
             self.status.set(str(exc))
-        pins = "   ".join(nets.get(pin, "—") for pin in part.pins)
+        names = TERMINALS.get(part.ref[0])
+        pins = "   ".join((f"{names[i]}=" if names else "") + nets.get(pin, "—")
+                          for i, pin in enumerate(part.pins))
         self.info.configure(text=f"{part.value}\n{pins}")
         route = self.active_route()
         self.clear.configure(state="normal" if route else "disabled")
@@ -422,6 +432,8 @@ class SheetBoard(ttk.Frame):
         self.paint(sheet, route)
         if self.tabs.index("current") == 1:
             self.render()
+        else:
+            self.stop_lights()
         self.refresh_artwork()
 
     def fabrication_request(self):
@@ -461,14 +473,74 @@ class SheetBoard(ttk.Frame):
             for title, angle in (("Top", (90, -90)), ("Bottom", (-90, 90)), ("Isometric", (35.264, -45))):
                 ttk.Button(bar, text=title, command=lambda a=angle: self.view(a)).pack(side="left")
             ttk.Label(bar, text="   Drag to orbit · right-drag to zoom").pack(side="left")
+            self.light_bar = ttk.Frame(self.solid)
+            self.light_bar.pack(fill="x")
             self.figure_canvas = EmbeddedFigureCanvas(fig, master=self.solid)
             self.figure_canvas.get_tk_widget().pack(fill="both", expand=True)
             if self.theme:
                 self.theme.apply(bar)
                 self.paint_hint()
         sheet = self.editor.sheet
-        draw_assembly(self.axes, sheet, self.ref.get(), self.active_route())
+        self.packages = draw_assembly(self.axes, sheet, self.ref.get(), self.active_route())
+        self.start_lights()
         self.figure_canvas.draw_idle()
+
+    def stop_lights(self):
+        if self.player is not None:
+            self.player.listener = None
+            self.player = None
+        if self.figure_canvas is not None:
+            for widget in self.light_bar.winfo_children():
+                widget.destroy()
+
+    def illuminate(self, states):
+        if states is None:
+            # Closing the scope leaves the same capture available on the board.
+            seconds = self.player.seconds
+            self.player = None
+            self.after_idle(self.resume_lights, seconds)
+            return
+        changed = False
+        for ref, on in states.items():
+            changed |= self.packages[ref][0].illuminate(on)
+        if changed:
+            self.figure_canvas.draw_idle()
+
+    def resume_lights(self, seconds):
+        if self.editor.on_board and self.tabs.index("current") == 1 and self.player is None:
+            self.start_lights()
+            if self.player and self.player.master is self.light_bar:
+                self.player.seek(seconds)
+
+    def start_lights(self):
+        from circuforge.domain.diodes import led_refs
+        from circuforge.desktop.portable_files import matching_results
+        from circuforge.desktop.scope import _time_axis
+        from circuforge.desktop.led_playback import LedPlayback
+
+        refs = led_refs(self.editor.sheet)
+        data = matching_results(self.editor).get("Transient") if refs else None
+        scope = getattr(self.editor, "led_player", None)
+        if scope and (not data or scope.data.led_amps is not data.led_amps):
+            scope = None
+        if (self.player and data and self.player.data.led_amps is data.led_amps
+                and (scope is self.player or (not scope and self.player.master is self.light_bar))):
+            self.illuminate(self.player.states)
+            return
+        self.stop_lights()
+        if not refs:
+            return
+        if not data or set(data.led_amps or {}) != set(refs):
+            ttk.Label(self.light_bar, text="LEDs idle   ·   Run Test → Transient to capture currents.").pack()
+            return
+        if scope:
+            ttk.Label(self.light_bar, text="LEDs synced to scope   ·   Pause or seek on the waveform.").pack()
+            self.player = scope
+        else:
+            self.player = LedPlayback(self.light_bar, data, *_time_axis(data), None, lambda: None)
+            self.player.pack(fill="x")
+        self.player.listener = self.illuminate
+        self.illuminate(self.player.states)
 
     def view(self, angle):
         self.axes.view_init(*angle)
@@ -540,6 +612,7 @@ class SheetBoard(ttk.Frame):
         self.editor.change(lambda: updated, select=self.ref.get())
 
     def destroy(self):
+        self.stop_lights()
         for var, name in self.option_traces:
             var.trace_remove("write", name)
         if self.route_timer is not None:

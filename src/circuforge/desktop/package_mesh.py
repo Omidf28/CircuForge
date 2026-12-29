@@ -1,4 +1,4 @@
-"""Illustrative component surfaces in board millimetres for the RC preview."""
+"""Illustrative component surfaces in board millimetres for the PCB preview."""
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -6,7 +6,7 @@ from math import cos, pi, sin
 
 import numpy as np
 
-from circuforge.domain.board_placement import Placement, placed_pads
+from circuforge.domain.board_placement import Placement, _point, placed_pads
 
 BOARD_THICKNESS_MM = 1.6
 PIN_BOTTOM = -BOARD_THICKNESS_MM - 1.6
@@ -57,12 +57,68 @@ def _solder(centre, index):
     return Surface(f"solder {index}", "#bcc9ce", tuple(faces))
 
 
+def _round(name, color, profile, *, flat=None, axial=False):
+    """Loft radius/height rings. The LED flat faces the cathode."""
+    def vertex(radius, z, angle):
+        x, y = radius*cos(angle), radius*sin(angle)
+        if axial:
+            return z, y, 1.45-x
+        return (min(flat, x) if flat is not None else x), y, z
+
+    rings = [tuple(vertex(r, z, i*pi/12) for i in range(24)) for r, z in profile]
+    faces = [rings[0][::-1], rings[-1]]
+    for lo, hi in zip(rings, rings[1:]):
+        faces.extend((lo[i-1], lo[i], hi[i], hi[i-1]) for i in range(24))
+    return Surface(name, color, tuple(faces))
+
+
+def _mould(key):
+    if key == "LED1":
+        yield _round("rim", "#4a5264", ((2.9, .9), (2.9, 1.9)), flat=2.42)
+        dome = tuple((2.5*cos(i*pi/12), 6+2.5*sin(i*pi/12)) for i in range(6))
+        yield _round("lens", "#263a48", ((2.5, 1.9), *dome, (.18, 8.49)))
+    elif key == "D1":
+        yield _body("axial wire", "#bcc9ce", (0, 0), (7.65, .48), 1.21, 1.69, .06, .04)
+        yield _round("glass", "#ba5627", ((.88, -2.3), (1, -2.1), (1, 2.1), (.88, 2.3)), axial=True)
+        yield _round("cathode band", "#202735", ((1.04, 1.25), (1.04, 1.87)), axial=True)
+    elif key == "Q1":
+        yield _round("mould", "#384355", ((2.82, 2), (2.95, 2.2), (2.95, 6.6), (2.8, 6.8)))
+    else:
+        yield _body("power body", "#303a49", (0, 0), (10, 4), 2, 7.9, .32, .24)
+        yield _body("tab", "#b8c2cb", (0, -1.94), (9.7, .62), 2.2, 10, .1, .1)
+    if key in ("Q1", "M1"):
+        top = 6.8 if key == "Q1" else 7.9
+        yield _body("pin one", "#ece6cd", (-2, 0), (.55, .55), top, top+.08, .17, .02)
+
+
+def _device(part, rear):
+    for i, pad in enumerate(placed_pads(part), 1):
+        centre = pad.x_mm, pad.y_mm
+        if rear:
+            yield _solder(centre, i)
+            yield _body(f"tail {i}", "#b3bec8", centre, (.5, .5), PIN_BOTTOM, -BOARD_THICKNESS_MM, .04, .1)
+        else:
+            height = {"D1": 1.56, "LED1": 1.1}.get(part.ref, 2.3)
+            yield _body(f"lead {i}", "#cdd7df", centre, (.5, .5), .02, height, .05, .04)
+    if rear:
+        return
+    for surface in _mould(part.ref):
+        def transform(x, y, z):
+            if part.ref == "Q1":
+                y = min(y*.68, 1.2)
+            return (*_point(part, x, y), z)
+        yield Surface(surface.name, surface.color,
+                      tuple(tuple(transform(*p) for p in face) for face in surface.faces))
+
+
 @lru_cache(maxsize=64)
 def package_surfaces(part: Placement, *, rear: bool = False) -> tuple[Surface, ...]:
     """Return separate front and rear geometry so the substrate hides the far side."""
     pads = placed_pads(part)
     surfaces = []
-    if part.ref == "J1":
+    if part.ref not in ("R1", "C1", "J1", "P1"):
+        return tuple(_device(part, rear))
+    if part.ref in ("J1", "P1"):
         for index, pad in enumerate(pads, 1):
             centre = (pad.x_mm, pad.y_mm)
             if rear:

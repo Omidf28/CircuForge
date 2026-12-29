@@ -7,7 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 from circuforge.artifacts import require_new_path, write_new_bytes
-from circuforge.domain.board_placement import FOOTPRINTS, BoardLayout, Placement, courtyard, geometry_issues, placed_pads
+from circuforge.domain.board_placement import PACKAGES, BoardLayout, Placement, courtyard, geometry_issues, placed_pads
 from circuforge.domain.ground_plane import fill
 from circuforge.domain.dfm import review, review_schematic
 from circuforge.domain.schematic import BOARD, Schematic
@@ -79,7 +79,7 @@ class _Part:
 
     @property
     def footprint(self):
-        return FOOTPRINTS[self.placement.ref]
+        return PACKAGES[self.placement.ref]
 
 
 def _reference_parts(layout):
@@ -119,6 +119,10 @@ def _positions(parts):
 def _legend(parts, size, exclusions):
     """Place small vector references outside courtyards, skipping crowded sites."""
     glyphs = {
+        "D": ((0, 0), (.35, 0), (.6, .25), (.6, .75), (.35, 1), (0, 1), (0, 0)),
+        "P": ((0, 1), (0, 0), (.45, 0), (.6, .15), (.6, .35), (.45, .5), (0, .5)),
+        "Q": ((.6, 1), (.32, .65), (.5, .88), (0, .88), (0, 0), (.6, 0), (.6, .88), (.5, .88)),
+        "M": ((0, 1), (0, 0), (.3, .55), (.6, 0), (.6, 1)),
         "J": ((0, 0), (.6, 0), (.6, .8), (.4, 1), (.2, 1), (0, .8)),
         "C": ((.6, 0), (.15, 0), (0, .15), (0, .85), (.15, 1), (.6, 1)),
         "R": ((0, 1), (0, 0), (.45, 0), (.6, .15), (.6, .35), (.45, .5), (0, .5), (.6, 1)),

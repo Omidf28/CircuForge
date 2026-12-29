@@ -20,7 +20,9 @@ class LedPlayback(ttk.Frame):
         self.editor = editor
         self.session = editor.session if editor is not None else None
         self.redraw = redraw
-        self.marker = ax.axvline(0, color="#f09bdf", lw=1.2)
+        self.listener = None
+        self.states = {}
+        self.marker = None if ax is None else ax.axvline(0, color="#f09bdf", lw=1.2)
         self.pending = None
         self.seconds = 0.
         self.lamps = {}
@@ -61,17 +63,21 @@ class LedPlayback(ttk.Frame):
         self.seconds = max(0., min(float(seconds), self.data.time_s[-1]))
         self.position.set(self.seconds)
         x = self.seconds * self.times[-1] / self.data.time_s[-1]
-        self.marker.set_xdata([x, x])
+        if self.marker is not None:
+            self.marker.set_xdata([x, x])
         self.clock.configure(text=f"{x:.5g} {self.unit}")
         linked = self.linked()
         for ref, (lamp, label) in self.lamps.items():
             amps = np.interp(self.seconds, self.data.time_s, self.data.led_amps[ref])
             on = amps >= ON_AMPS
+            self.states[ref] = bool(on)
             fill = self.colors[ref] if on else "#263a48"
             lamp.itemconfigure("dot", fill=fill)
             label.configure(text=f"{ref} {'ON' if on else 'OFF'}  {amps*1000:.3g} mA")
             if linked:
                 self.editor.canvas.itemconfigure("led:" + ref, fill=fill)
+        if self.listener:
+            self.listener(self.states)
         self.redraw()
 
     def pause(self):
@@ -114,3 +120,6 @@ class LedPlayback(ttk.Frame):
                 self.editor.canvas.itemconfigure("led:" + ref, fill="#263a48")
         if self.editor is not None and self.editor.led_player is self:
             self.editor.led_player = None
+        if self.listener:
+            self.listener(None)
+            self.listener = None

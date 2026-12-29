@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_outline import edges
 from circuforge.domain.board_placement import (
-    FOOTPRINTS, BoardLayout, BoardSize, Bounds, Keepout, MountingHole, Placement, Ref, geometry_issues,
+    FOOTPRINTS, PACKAGES, BoardLayout, BoardSize, Bounds, Keepout, MountingHole, Placement, Ref, geometry_issues,
 )
 from circuforge.domain.board_routing import DEFAULT_RULES, RoutingRules
 from circuforge.domain.rc_router import Route, route_layout
@@ -49,14 +49,14 @@ def _footprint(part: Placement, net_prefix: str, symbol_id: UUID | None) -> str:
 
 def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[int, str], ...],
                       symbol_id: UUID | None) -> str:
-    footprint = FOOTPRINTS[part.ref]
+    footprint = PACKAGES[part.ref]
     x1, y1, x2, y2 = footprint.courtyard
     # The placement model uses clockwise angles. KiCad uses counterclockwise
     # angles for footprints and absolute angles for pad orientation.
     angle = -part.rotation_deg
     text_angle = angle % 180
-    header = part.ref == "J1"
-    attribute = "through_hole" if header else "smd"
+    through = bool(footprint.pads[0].drill_mm)
+    attribute = "through_hole" if through else "smd"
     lines = [
         f'  (footprint "{footprint.library_id}"',
         f'    (layer "F.Cu") (uuid "{_uuid(ref)}")',
@@ -75,7 +75,7 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
     if symbol_id is not None:
         lines.append(f'    (path "/{symbol_id}")')
     for number, pad in enumerate(footprint.pads, 1):
-        if header:
+        if through:
             shape = "rect" if number == 1 else "oval"
             style = f'thru_hole {shape}'
             layers = f'(drill {_mm(pad.drill_mm)}) (layers "*.Cu" "*.Mask")'

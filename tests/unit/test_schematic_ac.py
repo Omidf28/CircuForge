@@ -37,7 +37,7 @@ def test_mixed_diodes_are_deduplicated_and_stay_on_their_own_pins():
     assert [line for line in lines if line.startswith("D")] == [
         "D1 out 0 CFSI", "D2 out 0 CFSCH", "D3 out 0 CFRED", "D4 out 0 CFRED"]
     assert Schematic.model_validate_json(sheet.model_dump_json()) == sheet
-    assert not sheet.supports_pcb
+    assert sheet.supports_pcb
 
 
 def test_semiconductor_models_and_body_connection():
@@ -51,7 +51,7 @@ def test_semiconductor_models_and_body_connection():
         line, = [s for s in transient_netlist(sheet, "Pulse").splitlines() if s.startswith("M1 ")]
         _, drain, gate, source, body, model, *_ = line.split()
         assert (drain, gate, source, model) == ("out", "in", body, "CF" + name)
-        assert not sheet.supports_pcb
+        assert sheet.supports_pcb
         with pytest.raises(ValueError, match="Transient"):
             schematic_netlist(sheet)
 
@@ -113,12 +113,65 @@ def test_model_sheets_roundtrip_without_guessing_packages(tmp_path, factory):
     assert sheet.schema_version == "circuforge-models-v2"
     sheet.save(tmp_path / "drawing.json")
     assert Schematic.load(tmp_path / "drawing.json") == sheet
+    if factory in (diode_clamp, emitter_follower):
+        assert sheet.supports_pcb
+        return
     assert not sheet.supports_pcb
     dest = tmp_path / "board.kicad_pcb"
     with pytest.raises(ValueError, match="Simulation only"):
         export_schematic_board(sheet, dest)
     assert not dest.exists()
     assert two_stage().schema_version == "circuforge-passive-v1"
+
+
+@pytest.mark.parametrize("name,ref,terminals,pitch", [
+    ("Zener clamp", "D1", "AK", 7.62),
+    ("Alternating LEDs", "D2", "AK", 2.54),
+    ("NPN switch", "Q1", "CBE", 2.54),
+    ("PNP switch", "Q1", "CBE", 2.54),
+    ("NMOS switch", "M1", "DGS", 2.54),
+    ("PMOS switch", "M1", "DGS", 2.54),
+])
+def test_device_board(tmp_path, name, ref, terminals, pitch):
+    from circuforge.domain.board_placement import PACKAGES, courtyard
+    from circuforge.domain.schematic import Pose, TERMINALS
+    from circuforge.domain.schematic_examples import EXAMPLES
+    from circuforge.domain.schematic_router import route_schematic, schematic_pads
+    from circuforge.desktop.package_mesh import package_surfaces
+    from circuforge.synthesis.fabrication import schematic_files
+
+    sheet = EXAMPLES[name]()
+    original = next(p for p in sheet.parts if p.ref == ref)
+    x, y = original.position_mm
+    assert "".join(TERMINALS[ref[0]]) == terminals
+    with pytest.raises(ValueError, match="outside"):
+        sheet.place(ref, Pose(x_mm=1., y_mm=1.))
+    for turn, (dx, dy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+        sheet = sheet.place(ref, Pose(x_mm=x, y_mm=y, rotation_deg=turn*90))
+        pads = schematic_pads(sheet)
+        part = next(p for p in sheet.parts if p.ref == ref)
+        model = PACKAGES[part.footprint.ref]
+        assert "".join(p.net for p in model.pads) == terminals
+        for i, pin in enumerate(part.pins):
+            offset = (i-(len(terminals)-1)/2)*pitch
+            pad = pads[pin]
+            assert (pad.x_mm, pad.y_mm) == pytest.approx((x+dx*offset, y+dy*offset))
+            assert pad.net == sheet.nets()[pin] and pad.drill_mm == 1
+        for item in sheet.parts:
+            left, top, right, bottom = courtyard(item.footprint)
+            for rear in (False, True):
+                for surface in package_surfaces(item.footprint, rear=rear):
+                    for face in surface.faces:
+                        assert all(left <= u <= right and top <= v <= bottom for u, v, z in face)
+    route = route_schematic(sheet)
+    dest = tmp_path / "routed.kicad_pcb"
+    export_schematic_board(sheet, dest, routed=True, route=route)
+    pcb = dest.read_text()
+    assert model.library_id in pcb and "(segment " in pcb
+    assert pcb.count("thru_hole") == sum(bool(p.drill_mm) for p in pads.values())
+    files = schematic_files(sheet, route=route)
+    assert model.library_id.encode() in files["BOM.csv"]
+    assert b"PASS" in files["DFM.csv"]
 
 
 def test_model_pin_order_and_feedback_guards():

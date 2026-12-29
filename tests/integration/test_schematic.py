@@ -45,6 +45,39 @@ def test_editable_schematic_board(tmp_path):
             pcbnew.SaveBoard(str(path), board)
 
 
+@pytest.mark.parametrize("name,ref", [
+    ("Zener clamp", "D1"), ("Alternating LEDs", "D2"),
+    ("PNP switch", "Q1"), ("NPN switch", "Q1"),
+    ("NMOS switch", "M1"), ("PMOS switch", "M1"),
+])
+def test_native_device_routing(tmp_path, name, ref):
+    pcbnew = pytest.importorskip("pcbnew")
+    from circuforge.domain.schematic_examples import EXAMPLES
+    from circuforge.domain.schematic_router import schematic_pads
+
+    sheet = EXAMPLES[name]()
+    x, y = next(p.position_mm for p in sheet.parts if p.ref == ref)
+    sheet = sheet.place(ref, Pose(x_mm=x, y_mm=y, rotation_deg=270))
+    expected = schematic_pads(sheet)
+    path = tmp_path / "devices.kicad_pcb"
+    export_schematic_board(sheet, path, routed=True)
+    for attempt in range(2):
+        board = pcbnew.LoadBoard(str(path))
+        pads = {f"{part.GetReference()}.{p.GetNumber()}": p
+                for part in board.GetFootprints() for p in part.Pads()}
+        assert pads.keys() == expected.keys()
+        for pin, pad in pads.items():
+            spec = expected[pin]
+            assert pad.GetNetname() == spec.net
+            pos = pad.GetPosition()
+            assert (pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)) == pytest.approx((spec.x_mm, spec.y_mm))
+            assert pcbnew.ToMM(pad.GetDrillSize().x) == pytest.approx(spec.drill_mm)
+        _check_drc(path)
+        if not attempt:
+            path = tmp_path / "saved.kicad_pcb"
+            pcbnew.SaveBoard(str(path), board)
+
+
 def _ladder(case):
     sheet = two_stage()
     if case == "compact":

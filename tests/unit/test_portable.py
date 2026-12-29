@@ -99,6 +99,32 @@ def test_empty_and_simulation_only_project(tmp_path):
         assert load_project(file) == source
 
 
+@pytest.mark.parametrize("placed", [False, True])
+def test_legacy_semiconductor_file_without_board(tmp_path, placed):
+    from circuforge.domain.schematic_examples import alternating_leds
+    from circuforge.domain.schematic import Pose
+
+    sheet = alternating_leds()
+    if placed:
+        sheet = sheet.place("D1", Pose(x_mm=54., y_mm=42.))
+    project = Project(sheet, RoutingOptions(), None, "Sine", tuple(map(Generator.preset, WAVEFORMS)), {})
+    file = tmp_path / "led.cforge"
+    save_project(project, file)
+    body = base64.b64decode(file.read_bytes()[len(MAGIC):])[32:]
+    size = int.from_bytes(body[:4], "big")
+    header = json.loads(body[4:4+size])
+    assert header["board"]
+    header["board"] = ""
+    encoded = json.dumps(header).encode()
+    body = len(encoded).to_bytes(4, "big") + encoded + body[4+size:]
+    file.write_bytes(MAGIC + base64.encodebytes(sha256(body).digest()+body))
+    if placed:
+        with pytest.raises(ValueError, match="Copper"):
+            load_project(file)
+    else:
+        assert load_project(file) == project
+
+
 def test_file_integrity_and_invalid_copper(tmp_path):
     file = tmp_path / "bad.cforge"
     raw = SAMPLE.read_bytes().replace(b"\r\n", b"\n")

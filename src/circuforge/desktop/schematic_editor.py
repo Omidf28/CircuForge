@@ -240,6 +240,7 @@ class SchematicEditor(ttk.Frame):
         if self.on_board:
             ref = self.board.ref.get()
             self.board.drag = None
+            self.board.stop_lights()
             self.board.grid_remove()
             self.on_board = False
             if any(p.ref == ref for p in self.sheet.parts):
