@@ -12,7 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.40**, open **Projects & recovery → Library backups** to
+In **0.5.41**, open **Half-wave rectifier** and select **D1** to
+[compare Silicon, Schottky and Red LED](docs/DESKTOP.md#diode-models-in-0541).
+Switch models without rewiring, then use Transient or Meter to measure the change.
+
+Open **Projects & recovery → Library backups** to
 [see the latest snapshot, next check and free space](docs/DESKTOP.md#backup-status-in-0540) or
 [choose a destination, interval and number of backups](docs/DESKTOP.md#backup-settings-in-0539).
 Use **Browse** to select a folder on a second drive and **Apply settings**

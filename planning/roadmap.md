@@ -3302,6 +3302,20 @@ Status: done · Estimate: 2 active hours
 
 **Evidence:** d6a5815 passed 24 focused checks. A withdrawn panel using a temporary D folder updated at 3.05, 6.08 and 9.12 seconds for capture, loss and recovery. See planning/HANDOFF.md.
 
+#### P8-C105 · Codex · Compare selectable Silicon, Schottky and Red LED models
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Allow only built-in diode models, preserve polarity and use the chosen junction in the AC reference, ngspice, scope and meter.
+
+**Deliverable:** Search aliases, model selector, distinct symbols and validated half-wave examples.
+
+**Acceptance:** Verify AC and rectification against independent load lines, check pin currents, reject injected model text and reopen portable measurements.
+
+**Depends on:** P8-C104
+
+**Evidence:** 201a9ab passed 21 focused tests. Half-wave output peaks at 1 kHz were 4.694 V Schottky, 4.307 V Silicon and 3.154 V Red LED. All three portable files reopened with matching samples. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

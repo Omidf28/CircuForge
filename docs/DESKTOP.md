@@ -1,5 +1,36 @@
 # Simple local desktop
 
+## Diode models in 0.5.41
+
+1. Open **Half-wave rectifier** or search for **Schottky**, **LED** or
+   **شاتکی** in the parts library. All searches lead to the shared D symbol.
+   Placing a new D starts with Silicon. Pin 1 is the anode and pin 2 is
+   the cathode for all three choices.
+2. Select **D1**, choose **Diode model → Schottky** or **Red LED** and
+   press **Apply**. Schottky has a hooked cathode bar. The LED has two
+   outward arrows. The model name appears under the symbol.
+3. Run **Transient** and **Meter** with a 1 kHz, 5 V peak sine and no offset.
+   Probe J1.2 relative to ground and current entering D1.1. Compare peaks
+   on the same 1 kΩ load. Changing the model hides incompatible recordings.
+   Undo restores the earlier recordings if no new measurements replaced them.
+
+| Model | Saturation current (A) | Ideality | Output peak (V) | Anode peak (mA) |
+|---|---:|---:|---:|---:|
+| Schottky | 1e-7 | 1.1 | 4.694 | 4.694 |
+| Silicon | 1e-14 | 1 | 4.307 | 4.307 |
+| Red LED | 1e-18 | 2 | 3.154 | 3.154 |
+
+These ngspice results use the built-in half-wave circuit at 27 °C. The
+lower assumed forward drop of the Schottky model leaves more voltage
+across this load. **Simulate AC** instead measures incremental gain at
+the selected DC operating point. At 1 V the LED model carries little
+forward current. Use Transient for large-signal rectification.
+
+These illustrative exponential junctions have no vendor calibration,
+breakdown rating, junction capacitance, light output, temperature feedback
+or PCB footprint. Use only for simulation. Existing Silicon drawings keep
+their original model. Open projects using the new models in 0.5.41 or later.
+
 ## Backup status in 0.5.40
 
 Open **Projects & recovery → Library backups**. The panel updates every

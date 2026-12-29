@@ -1,5 +1,64 @@
 # CircuForge — portable handoff
 
+## P8-C105 Diode models in 0.5.41
+
+Runtime 201a9ab. [Guide and load assumptions](../docs/DESKTOP.md#diode-models-in-0541).
+The simulation-only D symbol accepts three fixed junctions. The netlist
+emits a single definition for each used type. The independent nodal
+reference now keeps each diode's saturation current and ideality through
+source masking. The NPN and default Silicon parameters are unchanged.
+
+### Measurements
+
+Python 3.12, PYTHONPATH=src and ngspice 47. For each model the integration
+test solves the scalar 1 kΩ load line by bisection, checks small-signal
+gain at 1 V DC on the clamp, then compares transient peak and current
+on a half-wave circuit. It also checks anode/cathode current balance and
+load current over the meter trace. The 1 kHz sine has 5 V peak and zero
+offset. The observed clamp gains and rectifier peaks were:
+
+| Model | Clamp V/V | Peak V | Peak mA |
+|---|---:|---:|---:|
+| Schottky | 0.03671969 | 4.693928 | 4.693928 |
+| Silicon | 0.06524555 | 4.307082 | 4.307082 |
+| Red LED | 0.9999952 | 3.153865 | 3.153865 |
+
+The separate local Diode-lab.zip contains a plot and three half-wave
+projects with their own AC, Transient and Meter captures. All nine
+encoded arrays matched after export and import. With ngspice unavailable
+in a fresh withdrawn editor, changing the selected model excluded stale
+captures and Undo restored all three modes for each file.
+
+21 focused tests passed. The five regression commands under P8-C102
+include the new cases. The lab files and installed binaries stay local.
+
+```text
+python -m pytest -q --capture=sys -p no:cacheprovider tests/unit/test_schematic_ac.py tests/integration/test_schematic_ac.py tests/gui/schematic_ac_checks.py -k "diode or models_never or component_examples" --tb=short
+python scripts/build_standalone.py --output rc45 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc45/CircuForge-0.5.41-x64-preview-Setup.exe --version 0.5.41 --previous rc44/CircuForge-0.5.40-x64-preview-Setup.exe --previous-version 0.5.40 --transfer-dir Standalone-0.5.41-diode-models
+python planning/render_plan.py --output-dir rendered45
+```
+
+734 unit/integration and 168 withdrawn GUI checks passed, including the
+focused tests. Four visible layout cases were deselected. No visual UI
+inspection was performed. The generated roadmap matched all four files
+and validated 222 tasks. The unsigned local preview passed fresh install,
+upgrade from 0.5.40 and uninstall. A second check using the same command
+with rc43, previous version 0.5.39 and no transfer directory also passed.
+Both preserved layout and project bytes. The six ZIP entries passed CRC
+and the Persian guide matched. The diode comparisons ran against source.
+
+Local Setup SHA-256
+`03e9bf7aa76dbb1a149840598a9e9bf087811a6d22b1b52af6e5b99625d48da4`.
+Local transfer ZIP SHA-256
+`89a7fdf1e5ceaf421c856556c5c31fa7f6692d5fd02eed5513cd734d84a76016`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52531887375)
+and [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52531887562)
+passed on 201a9ab. The CI upgrade started at 0.5.0. The CI and local
+receipts agreed within 1e-11 relative or 1e-15 absolute tolerance
+excluding the installer hash and upgrade origin.
+
 ## P8-C104 Live backup status in 0.5.40
 
 Runtime d6a5815. [User guide](../docs/DESKTOP.md#backup-status-in-0540).
