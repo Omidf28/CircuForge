@@ -3316,6 +3316,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 201a9ab passed 21 focused tests. Half-wave output peaks at 1 kHz were 4.694 V Schottky, 4.307 V Silicon and 3.154 V Red LED. All three portable files reopened with matching samples. See planning/HANDOFF.md.
 
+#### P8-C106 · Codex · Add Zeners, colored LEDs, PNP and MOSFETs with measured LED playback
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Add fixed semiconductor models, probe each LED anode during the transient sweep and synchronize schematic indicators to the scope.
+
+**Deliverable:** Model selectors, five example circuits, replay controls, current CSV and offline replay.
+
+**Acceptance:** Check both breakdown voltages, six LED traces, three switch examples, portable recovery and play, pause, seek and cleanup against real ngspice results.
+
+**Depends on:** P8-C105
+
+**Evidence:** 07f0097 measured 3.299999 and 5.099999 V at the Zener test peaks. Alternating red and blue anodes peaked at 3.154 and 2.103 mA. All 12 local example files reopened with matching measurements. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

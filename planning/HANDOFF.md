@@ -1,5 +1,83 @@
 # CircuForge — portable handoff
 
+## P8-C106 Semiconductor library and LED playback in 0.5.42
+
+Runtime 07f0097. [User guide and limits](../docs/DESKTOP.md#semiconductors-and-led-playback-in-0542).
+New models include two Zeners, five additional LED colors, PNP and
+both N and P channel Level 1 MOSFETs. The simulator ties bulk to source
+inside the current sensors. MOSFETs use Transient and Meter only.
+The D and Q pins preserve their original order. Model names are selected
+from typed lists. No model text or external model files are accepted.
+
+### Measurements
+
+ngspice 47, ideal sources, 27 °C. The Zener examples use 1 kΩ and
+4.3 or 6.1 V peak sine drives. Reverse clamp peaks were 3.299999
+and 5.099999 V. The 0–5 V pulse switch tests produced these VOUT ranges.
+
+| Example | Minimum V | Maximum V |
+|---|---:|---:|
+| PNP | 0.00000000502 | 4.929601 |
+| NMOS | 0.00713943 | 5.000000 |
+| PMOS | 0.00000000501 | 4.992861 |
+
+In the two-LED example, independent meter traces matched the anode
+channels recorded by transient analysis. Peak currents were 3.15387
+and 2.10282 mA for red and blue. Tk checks covered automatic playback,
+pause and seek at 0.25, 0.75 and 1 ms, synchronized canvas fills,
+timer cancellation and playback of recovered samples without ngspice.
+The animation is a time-scaled replay after batch completion. The
+0.1 mA threshold is illustrative. No optical calibration is claimed.
+
+The local Semiconductor-lab.zip holds twelve .cforge projects with
+Transient and Meter data. Each reopened through a withdrawn editor
+with no simulator available. All 24 encoded captures matched. All
+seven LED projects replayed. The accompanying 50-frame GIF plots one
+measured cycle at two seconds per cycle. It is a separate data plot.
+
+### Verification
+
+Two portable tests initially failed because the new metadata changed
+older exports. Empty LED channel lists are now omitted and the original
+byte comparisons pass. A subsequent editor indentation error was fixed.
+The build guard rejected the rc46 attempt because source changed.
+Only the separate rc46b build is used below. Python 3.12 with PYTHONPATH=src.
+The five regression commands in P8-C102 include the added tests.
+
+```text
+python -m pytest -q -p no:cacheprovider --capture=sys --tb=short tests/integration/test_transient.py tests/unit/test_schematic_ac.py tests/unit/test_portable.py -k "led or semiconductor or zener or transfer or models_never"
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_ac_checks.py -k "led_scope or semiconductor or library or component_examples or diode" --tb=short
+python scripts/build_standalone.py --output rc46b --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc46b/CircuForge-0.5.42-x64-preview-Setup.exe --version 0.5.42 --previous rc45/CircuForge-0.5.41-x64-preview-Setup.exe --previous-version 0.5.41 --transfer-dir Standalone-0.5.42-led-studio
+python planning/render_plan.py --output-dir rendered46
+```
+
+756 unit/integration and 173 withdrawn GUI tests passed (131 + 18 +
+4 + 20). Four visible layout cases were deselected. These checks cover
+widget state and timing. No visual inspection of the app was performed.
+The three earlier 0.5.41 diode projects round-tripped unchanged after
+whitespace normalization and reopened with no fabricated LED data.
+The 1,201-point AC checks also passed on a PNP substitution and a
+forward-biased Zener. The reverse knee was tested in time-domain runs.
+
+The unsigned Windows preview passed fresh installation, upgrade from
+0.5.41 and uninstall. A separate check_standalone.verify call with
+0.5.39 as the previous installer passed too. The six transfer ZIP
+entries passed CRC and the Persian guide matched. The frozen archive
+contained the LED, probe and scope modules. Device traces and replay
+were exercised against source, with the user's live installation unchanged.
+
+Local Setup SHA-256
+`22070503494afce68b5c45e4eda385b59a7f54e2306e81d668a66bf0c328afda`.
+Local transfer ZIP SHA-256
+`9ad9bbe785a057070583a51a2041bc42bc7c56c7bc1247e22e0afad42b4bf81b`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52536722864)
+and [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52536722923)
+passed on 07f0097. The CI upgrade started at 0.5.0. The CI and local
+receipts agreed within 1e-11 relative or 1e-15 absolute tolerance
+excluding the installer hash and upgrade origin.
+
 ## P8-C105 Diode models in 0.5.41
 
 Runtime 201a9ab. [Guide and load assumptions](../docs/DESKTOP.md#diode-models-in-0541).

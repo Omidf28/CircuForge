@@ -1,5 +1,62 @@
 # Simple local desktop
 
+## Semiconductors and LED playback in 0.5.42
+
+Open the schematic editor. Choose **Examples → Alternating LEDs** and
+run **Test → Transient**. A 1 kHz, 5 V peak sine drives a 1 kΩ resistor
+and two opposing LEDs. Once ngspice completes the time sweep, the scope
+starts looping the recorded currents at two seconds per input cycle.
+The cursor follows simulation time. Pause and drag the slider, or
+click the waveform to inspect a particular time. Press **Play** to
+continue. The matching schematic and the scope indicate each LED's
+state. Closing the scope stops the animation.
+
+With the default drive, D1 (red) conducts at 0.25 ms and D2 (blue)
+conducts at 0.75 ms. Both indicators turn off at the zero crossings.
+Each anode has a separate ideal zero-volt current probe. The ON
+threshold is 0.1 mA of forward current. Color and ON/OFF represent a
+display convention, with no prediction of luminous intensity. The
+indicators use interpolated, measured samples. For very brief pulses,
+pause and inspect the trace since playback can skip narrow events.
+
+The CSV includes one anode current column per LED, in amperes.
+New transient recordings keep these channels in the local library
+and portable files. Reopen **Edit → Saved results → Transient** to
+replay offline. Older recordings without currents still open. Rerun
+Transient once for LED playback. Use 0.5.42 or later for new files.
+
+### Choose a model
+
+Place a component, select it, choose a model and press **Apply**.
+The new parts are simulation-only, without PCB footprints. These
+fixed teaching models approximate electrical behavior at 27 °C.
+
+| Library symbol | Models | Pin order |
+|---|---|---|
+| D | Silicon, Schottky, Zener 3.3V or 5.1V, Red, Orange, Yellow, Green, Blue or White LED | Anode, cathode |
+| Q · BJT | NPN, PNP | Collector, base, emitter |
+| M · MOSFET | NMOS, PMOS | Drain, gate, source. Bulk tied to source |
+
+**Zener clamp** connects the cathode to VOUT through the load line.
+Set the sine amplitude to 4.3 V for the 3.3 V part or 6.1 V for the
+5.1 V part, with zero offset. The 1 kΩ resistor sets about 1 mA at
+the specified reverse voltage. At negative peaks the diode conducts
+forward. Use Transient or Meter for breakdown. The 0–1 V AC bias
+control is for small-signal response.
+
+**PNP switch**, **NMOS switch** and **PMOS switch** start with a
+0–5 V pulse. The PNP and PMOS source current from the positive rail
+when VIN is low. The NMOS pulls VOUT toward ground when VIN is high.
+Try Meter on terminal 1 to inspect the current direction. MOSFETs
+support Transient and Meter. AC analysis of MOSFETs is unavailable.
+
+The BJT pair uses complementary polarity with BF 100, BR 1 and IS
+1e-14 A. The simple Level 1 MOS models use thresholds ±1.5 V,
+KP 20 mA/V², W/L 10 and channel-length modulation 0.01/V. LED models
+use ideality 2 and illustrative saturation currents. Switching speed,
+safe operating limits and thermal behavior of specific commercial
+parts require different device models.
+
 ## Diode models in 0.5.41
 
 1. Open **Half-wave rectifier** or search for **Schottky**, **LED** or
