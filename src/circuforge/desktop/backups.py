@@ -1,0 +1,158 @@
+"""Rotating, verified SQLite snapshots of the local project library."""
+from contextlib import closing
+from datetime import datetime
+from hashlib import file_digest
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+from tempfile import TemporaryDirectory
+from threading import Lock, Thread
+import time
+from uuid import uuid4
+
+
+INTERVAL = 15 * 60
+KEEP = 5
+_NAME = re.compile(r"library-(\d{19})-([a-f0-9]{64})\.sqlite3")
+
+
+def _digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def _reader(path):
+    return closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=.25))
+
+
+def _verify(path):
+    with _reader(path) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        if db.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+            raise ValueError("Library integrity check failed.")
+        if db.execute("PRAGMA foreign_key_check").fetchone():
+            raise ValueError("Incomplete project library.")
+        if not db.execute("SELECT id,project,name,kind,created,drawing FROM versions LIMIT 1").fetchone():
+            raise ValueError("Empty project library.")
+
+
+def _stamp(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
+
+class LibraryBackups:
+    def __init__(self, path: Path):
+        self.path = path
+        self.folder = path.parent / "Backups"
+        self.lock = Lock()
+        self.notice = ""
+        self.worker = None
+        self.saved = None
+
+    def snapshots(self):
+        return sorted((p for p in self.folder.glob("library-*.sqlite3")
+                       if _NAME.fullmatch(p.name) and not p.is_symlink() and p.is_file()),
+                      reverse=True)
+
+    @staticmethod
+    def label(path):
+        stamp = int(_NAME.fullmatch(path.name)[1])
+        return datetime.fromtimestamp(stamp / 1e9).strftime("%Y-%m-%d  %H:%M:%S")
+
+    def _stamp(self):
+        return _stamp(self.path), _stamp(Path(str(self.path) + "-wal"))
+
+    def schedule(self, *, force=False):
+        """Called by Tk. No widget or SQLite connection crosses threads."""
+        if self.worker and self.worker.is_alive():
+            return
+        if not force:
+            stamp = self._stamp()
+            if not stamp[0] or (self.saved == stamp and self.folder.is_dir()):
+                return
+        self.worker = Thread(target=self._run, args=(force,), name="library-backup", daemon=True)
+        self.worker.start()
+
+    def _run(self, force):
+        try:
+            if not self.backup(force=force) and force:
+                self.notice = "Save a project before creating a backup."
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            self.notice = f"Backup failed. {exc}"
+
+    def backup(self, *, force=False):
+        with self.lock:
+            stamp = self._stamp()
+            if stamp[0] is None:
+                return
+            existing = self.snapshots()
+            now = time.time_ns()
+            if existing and not force:
+                age = now - int(_NAME.fullmatch(existing[0].name)[1])
+                if 0 <= age < INTERVAL * 10**9:
+                    return
+            deadline = time.monotonic() + 60
+
+            def progress(status, remaining, total):
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Project library busy. Retry later.")
+
+            with _reader(self.path) as source:
+                source.execute("PRAGMA trusted_schema=OFF")
+                if not source.execute("SELECT 1 FROM versions LIMIT 1").fetchone():
+                    return
+                self.folder.mkdir(exist_ok=True)
+                with TemporaryDirectory(dir=self.folder) as temp:
+                    copy = Path(temp) / "snapshot.sqlite3"
+                    with closing(sqlite3.connect(copy)) as target:
+                        source.backup(target, pages=128, progress=progress)
+                        target.execute("PRAGMA journal_mode=DELETE")
+                    _verify(copy)
+                    digest = _digest(copy)
+                    latest = existing[0] if existing else None
+                    if not latest or _NAME.fullmatch(latest.name)[2] != digest or _digest(latest) != digest:
+                        latest = self.folder / f"library-{now:019d}-{digest}.sqlite3"
+                        copy.replace(latest)
+            for old in self.snapshots()[KEEP:]:
+                old.unlink(missing_ok=True)
+            self.saved = stamp
+            self.notice = "Last verified backup   " + self.label(latest)
+            return latest
+
+    def _check_idle(self, original):
+        if original != self._stamp() or any(
+            Path(str(self.path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")
+        ):
+            raise ValueError("Library in use or pending recovery. Close all instances and retry.")
+
+    def restore(self, snapshot):
+        """Validate a private copy before replacing anything. Keep the original."""
+        if not self.lock.acquire(blocking=False):
+            raise ValueError("Backup in progress. Retry shortly.")
+        try:
+            if snapshot not in self.snapshots():
+                raise ValueError("Backup unavailable. Refresh and try again.")
+            original = self._stamp()
+            self._check_idle(original)
+            with TemporaryDirectory(dir=self.path.parent) as temp:
+                ready = Path(temp) / "ready.sqlite3"
+                shutil.copyfile(snapshot, ready)
+                if _digest(ready) != _NAME.fullmatch(snapshot.name)[2]:
+                    raise ValueError("Backup checksum failed. Choose another backup.")
+                _verify(ready)
+                previous = None
+                if original[0] is not None:
+                    previous = self.folder / f"before-restore-{uuid4().hex}.sqlite3"
+                    shutil.copyfile(self.path, previous)
+                self._check_idle(original)
+                ready.replace(self.path)
+            self.saved = self._stamp()
+            self.notice = "Restored backup   " + self.label(snapshot)
+            return previous
+        finally:
+            self.lock.release()

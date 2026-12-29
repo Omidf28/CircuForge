@@ -1,7 +1,7 @@
 """Browse recent projects and inspect a validated revision before reopening it."""
 import sqlite3
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from circuforge.desktop.schematic_canvas import draw_schematic
 
@@ -40,8 +40,15 @@ class ProjectBrowser(ttk.Frame):
         self.open_button.grid(row=5, column=1, sticky="e")
         ttk.Button(self, text="Open .cforge…", command=self.import_file).grid(row=5, column=0, sticky="ew")
         self.history.bind("<Double-Button-1>", self.open)
+        self.backup_button = ttk.Button(self, text="Library backups…", command=self.show_backups)
+        self.backup_button.grid(row=6, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(self, text="Automatic while open   ·   Every 15 min after changes   ·   Last 5 copies").grid(
+            row=6, column=1, sticky="w", padx=14)
         app.theme.apply(self)
         self.reload()
+
+    def show_backups(self):
+        return BackupPanel(tk.Toplevel(self), self)
 
     def import_file(self):
         from pathlib import Path
@@ -77,7 +84,7 @@ class ProjectBrowser(ttk.Frame):
         try:
             self.projects = self.store.list_versions()
         except (sqlite3.Error, OSError):
-            self.clear("Project library unavailable. Check disk space and folder permissions.")
+            self.clear("Library unavailable. Check disk space and permissions or open Library backups.")
             return
         for row in self.projects:
             prefix = "Draft   " if row.kind == "Autosave" else ""
@@ -160,3 +167,86 @@ class ProjectBrowser(ttk.Frame):
         if self.sheet is not None:
             self.app.open_schematic(revision=self.revision, drawing=self.sheet, board=self.board)
             self.winfo_toplevel().destroy()
+
+
+class BackupPanel(ttk.Frame):
+    def __init__(self, window, browser):
+        super().__init__(window, padding=16)
+        self.browser = browser
+        self.service = browser.app.backups
+        self.pending = None
+        self.bind("<Destroy>", self.cancel_wait)
+        window.title("CircuForge   /   Library backups")
+        self.pack(fill="both", expand=True)
+        ttk.Label(self, text="All local projects   ·   Newest first   ·   Local time").pack(anchor="w")
+        self.listing = tk.Listbox(self, height=5, width=64, exportselection=False)
+        self.listing.pack(fill="both", expand=True, pady=8)
+        self.status = ttk.Label(self, wraplength=440)
+        self.status.pack(fill="x", pady=8)
+        ttk.Button(self, text="Back up now", command=self.save).pack(side="left")
+        ttk.Button(self, text="Refresh", command=self.refresh).pack(side="left", padx=8)
+        self.restore_button = ttk.Button(self, text="Restore library…", command=self.restore)
+        self.restore_button.pack(side="right")
+        browser.app.theme.apply(self)
+        self.refresh()
+
+    def refresh(self):
+        self.listing.delete(0, "end")
+        self.restore_button.state(["disabled"])
+        try:
+            self.files = self.service.snapshots()
+            for path in self.files:
+                self.listing.insert("end", f"{self.service.label(path)}     {path.stat().st_size:,} bytes")
+            if self.files:
+                self.listing.selection_set(0)
+                self.restore_button.state(["!disabled"])
+            self.status.configure(text=self.service.notice or str(self.service.folder))
+        except OSError as exc:
+            self.status.configure(text=str(exc))
+
+    def save(self):
+        if self.pending:
+            return
+        self.service.schedule(force=True)
+        self.wait_for_copy()
+
+    def cancel_wait(self, event):
+        if event.widget is self and self.pending:
+            self.after_cancel(self.pending)
+            self.pending = None
+
+    def wait_for_copy(self):
+        self.pending = None
+        if self.service.worker.is_alive():
+            self.status.configure(text="Checking library…")
+            self.pending = self.after(150, self.wait_for_copy)
+        else:
+            self.refresh()
+
+    def restore(self):
+        if not self.listing.curselection():
+            return
+        app = self.browser.app
+        if any(editor.winfo_exists() for editor in app._board_editors):
+            self.status.configure(text="Close circuit editors before restoring.")
+            return
+        selected = self.files[self.listing.curselection()[0]]
+        if not messagebox.askyesno(
+            "Restore all projects?", f"Replace the entire local library with {self.service.label(selected)}?\n"
+            "Close other CircuForge instances first. Later edits will only remain in a separate "
+            "before-restore copy in Backups.", parent=self.winfo_toplevel(), default="no",
+        ):
+            return
+        try:
+            previous = self.service.restore(selected)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            self.status.configure(text=f"Restore failed. {exc}")
+            return
+        for window in app.root.winfo_children():
+            if window.winfo_toplevel() == window:
+                for child in window.winfo_children():
+                    if isinstance(child, ProjectBrowser):
+                        child.reload()
+        self.refresh()
+        if previous:
+            self.status.configure(text=f"{self.service.notice}. Previous library kept at {previous}")

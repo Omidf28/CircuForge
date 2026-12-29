@@ -167,6 +167,8 @@ class DesktopApp:
                  projects_root: Path | None = None):
         from circuforge.desktop.project_store import ProjectStore
         self.projects = ProjectStore(projects_root or output_root / ".projects")
+        from circuforge.desktop.backups import LibraryBackups
+        self.backups = LibraryBackups(self.projects.path)
         from matplotlib.figure import Figure
 
         from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
@@ -398,6 +400,7 @@ class DesktopApp:
             variable.trace_add("write", self._changed)
         self._poll_id = self.root.after(80, self._poll)
         self.root.bind("<Destroy>", self._cancel_poll, add="+")
+        self._backup_id = self.root.after(3000, self._backup_tick)
         self.apply_theme()
 
     def _build_response_option_panel(self, foot, row, labels, hint):
@@ -1519,7 +1522,17 @@ class DesktopApp:
             self._enable(True)
         self._poll_id = self.root.after(80, self._poll)
 
+    def _backup_tick(self):
+        try:
+            self.backups.schedule()
+        except OSError as exc:
+            self.backups.notice = f"Backup unavailable. {exc}"
+        self._backup_id = self.root.after(60000, self._backup_tick)
+
     def _cancel_poll(self, event):
+        if event.widget is self.root and self._backup_id is not None:
+            self.root.after_cancel(self._backup_id)
+            self._backup_id = None
         if event.widget is self.root and self._poll_id is not None:
             self.root.after_cancel(self._poll_id)
             self._poll_id = None
