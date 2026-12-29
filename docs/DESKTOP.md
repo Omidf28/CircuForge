@@ -1,5 +1,38 @@
 # Simple local desktop
 
+## Semiconductor boards in 0.5.43
+
+1. Choose **Examples → Alternating LEDs**. Run **Test → Transient**.
+2. Open **PCB / 3D**. Drag a part or edit its position and use **Rotate 90°**.
+   The square pad is pin 1. Selecting a device shows its terminal names and nets.
+   Changes to placement clear the copper. Run **Autoroute** after the last move.
+3. Open **3D assembly**. With the scope open, pause or seek there.
+   At 0.25 ms D1 is red, at 0.75 ms D2 is blue. Both are dark at 1 ms.
+   Closing the scope while viewing the assembly leaves the board paused
+   at the same instant. Press **Play** to continue on the board.
+4. Save a portable project with the capture to replay offline in 0.5.43 or later.
+   If you changed a component value or rewired the circuit, run Transient again.
+   Playback uses the last matching capture, including its generator settings.
+   It uses the same 0.1 mA forward-current threshold as the schematic.
+
+### Through-hole teaching footprints
+
+| Part | Pins in numerical order | Pitch | Assembly cue |
+|---|---|---|---|
+| Silicon, Schottky, both Zeners | A, K | 7.62 mm | Band at K |
+| Six LED colors | A, K | 2.54 mm | 5 mm dome, flat rim at K |
+| NPN, PNP | C, B, E | 2.54 mm | Rounded case with pin 1 dot |
+| NMOS, PMOS | D, G, S | 2.54 mm | Vertical tab and pin 1 dot |
+| P1 | +5 V | Single post | External feed with return at J1.3 |
+
+All use 1 mm plated holes and 1.7 mm pads. KiCad boards embed pad geometry,
+nets and courtyards. The illustrative meshes are drawn inside CircuForge.
+The simulation's source-to-body tie is internal to the three-terminal MOSFET.
+The 20-part board limit still applies. L and U have no package yet.
+Check actual pinout, pad size, lead spacing, case clearance and electrical
+ratings against the part datasheet before fabrication. Local DFM and KiCad
+checks cannot establish a vendor match or optical brightness.
+
 ## Semiconductors and LED playback in 0.5.42
 
 Open the schematic editor. Choose **Examples → Alternating LEDs** and
@@ -28,7 +61,7 @@ Transient once for LED playback. Use 0.5.42 or later for new files.
 ### Choose a model
 
 Place a component, select it, choose a model and press **Apply**.
-The new parts are simulation-only, without PCB footprints. These
+PCB support starts in 0.5.43. These
 fixed teaching models approximate electrical behavior at 27 °C.
 
 | Library symbol | Models | Pin order |
@@ -85,7 +118,7 @@ forward current. Use Transient for large-signal rectification.
 
 These illustrative exponential junctions have no vendor calibration,
 breakdown rating, junction capacitance, light output, temperature feedback
-or PCB footprint. Use only for simulation. Existing Silicon drawings keep
+or part-specific package data. Existing Silicon drawings keep
 their original model. Open projects using the new models in 0.5.41 or later.
 
 ## Backup status in 0.5.40

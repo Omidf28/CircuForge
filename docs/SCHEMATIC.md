@@ -636,9 +636,9 @@ source resistance and VOUT has no external load.
 The default pulse starts at 100 µs and has 5 µs rise and fall times, a 495 µs
 high plateau and a 1 ms period. Select **Sine** or **Pulse** manually
 after reopening a drawing. The drive belongs to the run. The **+5 V rail**
-is a fixed, ground-referenced supply for transient simulation only.
+models a fixed, ground-referenced supply in transient analysis.
 Connect it through the pull-up resistor. A direct wire to a J1 port
-or an op amp output is rejected. PCB and fabrication require J1/R/C.
+or an op amp output is rejected. On the board, P1 is a single supply pin.
 
 ### Use the scope
 
@@ -698,10 +698,10 @@ a verified report. The RL example crosses −3.0103 dB at 15,915.26 Hz.
 For the amplifier, half power relative to the passband occurs near
 100 kHz. The plot's threshold relative to VIN has a different meaning.
 
-Drawings with D, L, Q or U use `circuforge-models-v2`. They support
-saving, reopening and simulation. PCB, 3D, routing and fabrication
-require a J1/R/C drawing with known footprints. These drawings retain
-the original `circuforge-passive-v1` format.
+Drawings with D, L, M, P, Q or U use `circuforge-models-v2`.
+PCB, 3D, routing and fabrication support up to 20 parts drawn from
+J1/R/C/D/Q/M/P1. See [package dimensions and pin order](DESKTOP.md#semiconductor-boards-in-0543).
+J1/R/C drawings within board capacity retain `circuforge-passive-v1`.
 
 ## Measure gain and phase
 
@@ -926,7 +926,7 @@ removes its wires. Undo restores them together.
 
 ## Limits of this preview
 
-For J1/R/C boards the original 5 × 4 area maps to a 70 × 56 mm board at 14 mm pitch.
+For supported boards the original 5 × 4 area maps to a 70 × 56 mm board at 14 mm pitch.
 Moving a symbol beyond that area retains its PCB position. A new extended
 symbol starts in an unused board cell. Check clearance in the placement
 view before exporting, especially around manually moved parts. Each passive

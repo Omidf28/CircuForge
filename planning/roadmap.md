@@ -3330,6 +3330,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 07f0097 measured 3.299999 and 5.099999 V at the Zener test peaks. Alternating red and blue anodes peaked at 3.154 and 2.103 mA. All 12 local example files reopened with matching measurements. See planning/HANDOFF.md.
 
+#### P8-C107 · Codex · Place and route semiconductor packages and replay LED currents on the 3D board
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Map diode, LED, transistor and supply terminals to through-hole pads, draw rotated packages and synchronize the assembly with captured anode currents.
+
+**Deliverable:** Editable device boards, KiCad export, Gerber and drill data, 3D scope playback and offline replay.
+
+**Acceptance:** Check all quarter turns, pad nets, clearances, native KiCad save and DRC, scope seek, offline replay and portable round trips.
+
+**Depends on:** P8-C106
+
+**Evidence:** cdf9bc6 passed native KiCad checks on six routed boards before and after save. Twelve routed projects preserved 24 results. All six LED colors switched from measured currents. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

@@ -12,7 +12,11 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.42**, choose **Examples → Alternating LEDs → Test → Transient**.
+In **0.5.43**, [place and route diodes, LEDs, BJTs and MOSFETs](docs/DESKTOP.md#semiconductor-boards-in-0543).
+Run **Transient**, open **PCB / 3D** and select **3D assembly** to see the
+LEDs follow the scope. Saved current traces also play offline.
+
+Choose **Examples → Alternating LEDs → Test → Transient**.
 Watch red and blue indicators switch with the measured anode currents.
 [Try six LED colors, two Zener clamps and PNP, NMOS and PMOS switches](docs/DESKTOP.md#semiconductors-and-led-playback-in-0542).
 
@@ -127,10 +131,9 @@ For AC analysis, open **Schematic… → Examples** to try
 a diode clamp, RL low-pass filter, NPN emitter follower or op amp with
 a gain of ten. Select **Simulate AC** to measure gain and phase with
 ngspice. The [component library](docs/SCHEMATIC.md#component-library-in-058)
-includes adjustable DC bias for the diode and NPN. The new models support
-schematic simulation only.
+includes adjustable DC bias for the diode and NPN. Inductors and op amps still require simulation-only drawings.
 
-For resistor and capacitor drawings, choose
+For drawings with supported footprints, choose
 **Board → Autoroute · 45°** to compare copper length and via count
 against orthogonal routing. The compact two-stage example now uses
 82.18 mm of copper and no vias at the default settings.

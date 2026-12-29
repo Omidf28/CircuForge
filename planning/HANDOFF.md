@@ -1,5 +1,79 @@
 # CircuForge — portable handoff
 
+## P8-C107 Semiconductor boards in 0.5.43
+
+Runtime cdf9bc6. [Placement, playback and pin order](../docs/DESKTOP.md#semiconductor-boards-in-0543).
+The custom editor now supports through-hole D, LED, Q, M and P1 packages.
+The reference RC footprint table stays separate. KiCad exports include
+the embedded footprint and connectivity. Meshes are local to the preview.
+These pin orders and dimensions require a datasheet check before manufacture.
+
+### Automated checks
+
+```text
+python -m pytest -q -p no:cacheprovider tests/unit/test_schematic_ac.py tests/gui/schematic_ac_checks.py -k "device_board or led_board or component_examples" --capture=sys --tb=short
+python -m pytest -q -p no:cacheprovider tests/unit/test_portable.py tests/gui/schematic_ac_checks.py --capture=sys -k "legacy_semiconductor or led_board" --tb=short
+python -m pytest -q -p no:cacheprovider tests/gui/schematic_ac_checks.py -k "editor_search_and_mode or led_board" --tb=short
+python -m pytest -q -ra --junitxml evidence/schematic-tests.xml tests/unit/test_schematic.py tests/unit/test_schematic_plane.py tests/unit/test_fabrication.py tests/integration/test_schematic.py
+python scripts/build_standalone.py --output rc47 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc47/CircuForge-0.5.43-x64-preview-Setup.exe --version 0.5.43 --previous rc46b/CircuForge-0.5.42-x64-preview-Setup.exe --previous-version 0.5.42 --transfer-dir Standalone-0.5.43-semiconductor-board
+python planning/render_plan.py --output-dir rendered47
+```
+
+The first three focused runs passed 11, 3 and 2 checks respectively.
+The initial grouped GUI run caught an obsolete assertion requiring the
+half-wave board button to be disabled. Its replacement checks both the
+enabled diode board and the unsupported RL board.
+The final local runs passed 764 unit and integration tests plus 174
+withdrawn GUI checks (132 + 18 + 4 + 20). Four visible layout cases
+were deselected. Rendered images used the Agg backend. No native
+window or screen capture was used for visual QA.
+
+[Windows standalone checks](https://github.com/Omidf28/CircuForge/actions/runs/52542316056)
+passed, including the 0.5.0 upgrade. The downloaded receipt agreed with
+the local run within relative 1e-11 and absolute 1e-15, excluding the
+different baseline version and installer hash. CI and local packages
+have separate checksums. The local values appear below.
+
+[Native KiCad 9 job](https://github.com/Omidf28/CircuForge/actions/runs/52542316128)
+checked the Zener, alternating LEDs, NPN, PNP, NMOS and PMOS at 270°.
+Before and after native save, each pin matched its position, drill and
+net. No DRC errors, open connections or dangling vias were found.
+This check allows other warnings, including local library differences.
+
+The twelve 0.5.42 lab files loaded with empty legacy board data. After
+routing, each exported a KiCad PCB and passed local fabrication checks.
+The new local PCB-lab.zip contains twelve boards and twelve projects.
+All reopened with identical copper and 24 matching encoded instrument
+results. SHA-256 `0d49efd928a0edba2d85a01bbedc29a73a422641171ac55be69a699423a53f3f`.
+The withdrawn editor replayed six colors offline. At current extrema,
+the rendered face colors matched the selected tint when on and dimmed
+when off. The live ngspice 47 scope drove red at 0.25 ms, blue at 0.75 ms
+and both off at 1 ms. Closing the scope kept the board paused at its cursor.
+Changing a model invalidated the old replay.
+
+An additional withdrawn test moved each listed part by (+1.25, −1.5) mm,
+rotated 90°, checked copper invalidation, invoked Autoroute, waited for the
+worker and checked the reopened portable sheet, copper and timeline.
+
+| Project | Ref | New copper mm | Vias |
+|---|---|---:|---:|
+| Alternating LEDs | D1 | 156.147 | 0 |
+| PNP switch | Q1 | 211.943 | 0 |
+| PMOS switch | M1 | 157.958 | 0 |
+| Zener 3.3 V | D1 | 142.755 | 0 |
+
+Isolated local installation, upgrade from 0.5.42 and removal passed.
+Layout and project survived the upgrade. Both cutoff readings were
+1591.4877459159616 Hz. All six transfer members passed CRC checks,
+the packaged Persian guide matched the source and both SHA-256 files matched.
+The user's live installation was left untouched.
+
+| Local artifact | SHA-256 |
+|---|---|
+| Setup | `eb42b54bcf7b9f79a4f26e6eee3ee9700237ee014839f9661843985134cc2da4` |
+| Transfer ZIP | `db47fc11ae267c3bfc6234c1ea6b4a7bb21fb49ed641b3a6c8465e64e65821d4` |
+
 ## P8-C106 Semiconductor library and LED playback in 0.5.42
 
 Runtime 07f0097. [User guide and limits](../docs/DESKTOP.md#semiconductors-and-led-playback-in-0542).
