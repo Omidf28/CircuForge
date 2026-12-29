@@ -53,3 +53,37 @@ def test_manual_copy_and_close_while_waiting(tmp_path):
         assert not panel.pending
         assert len(app.backups.snapshots()) == 1
         assert "verified" in app.backups.notice
+
+
+def test_choose_persistent_backup_settings(tmp_path, monkeypatch):
+    from tkinter import filedialog
+
+    folder = tmp_path / "library"
+    with _app(folder) as app:
+        panel = app.open_projects().show_backups()
+        assert (panel.minutes.get(), panel.copies.get()) == ("15", "5")
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **kw: str(tmp_path))
+        panel.browse()
+        panel.save()
+        assert "Apply settings" in panel.status.cget("text")
+        panel.minutes.set("1.5")
+        panel.apply_button.invoke()
+        assert "whole numbers" in panel.status.cget("text")
+        panel.minutes.set("30")
+        panel.copies.set("0")
+        panel.apply_button.invoke()
+        assert "unchanged" in panel.status.cget("text")
+        panel.copies.set("3")
+        panel.apply_button.invoke()
+        assert app.backups.folder.parent == tmp_path
+        assert str(app.backups.folder) in panel.location.cget("text")
+    with _app(folder) as app:
+        panel = app.open_projects().show_backups()
+        assert (panel.minutes.get(), panel.copies.get()) == ("30", "3")
+        assert panel.destination.get() == str(tmp_path)
+        monkeypatch.setattr(filedialog, "askdirectory", lambda **kw: "")
+        panel.browse()
+        assert panel.destination.get() == str(tmp_path)
+        panel.destination.set("")
+        panel.apply_settings()
+        assert app.backups.folder == folder / "Backups"

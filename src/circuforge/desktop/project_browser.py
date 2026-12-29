@@ -42,7 +42,7 @@ class ProjectBrowser(ttk.Frame):
         self.history.bind("<Double-Button-1>", self.open)
         self.backup_button = ttk.Button(self, text="Library backups…", command=self.show_backups)
         self.backup_button.grid(row=6, column=0, sticky="ew", pady=(6, 0))
-        ttk.Label(self, text="Automatic while open   ·   Every 15 min after changes   ·   Last 5 copies").grid(
+        ttk.Label(self, text="Automatic while open   ·   Set folder, interval and copies in Library backups").grid(
             row=6, column=1, sticky="w", padx=14)
         app.theme.apply(self)
         self.reload()
@@ -178,6 +178,7 @@ class BackupPanel(ttk.Frame):
         self.bind("<Destroy>", self.cancel_wait)
         window.title("CircuForge   /   Library backups")
         self.pack(fill="both", expand=True)
+        self.settings_form()
         ttk.Label(self, text="All local projects   ·   Newest first   ·   Local time").pack(anchor="w")
         self.listing = tk.Listbox(self, height=5, width=64, exportselection=False)
         self.listing.pack(fill="both", expand=True, pady=8)
@@ -190,7 +191,56 @@ class BackupPanel(ttk.Frame):
         browser.app.theme.apply(self)
         self.refresh()
 
+    def settings_form(self):
+        form = ttk.LabelFrame(self, text="Automatic backups while CircuForge is open", padding=10)
+        form.pack(fill="x", pady=(0, 12))
+        form.columnconfigure(0, weight=1)
+        settings = self.service.settings
+        self.destination = tk.StringVar(self, settings.destination)
+        self.minutes = tk.StringVar(self, str(settings.minutes))
+        self.copies = tk.StringVar(self, str(settings.copies))
+        ttk.Label(form, text="Parent folder   ·   Leave blank for the local project folder").grid(
+            row=0, column=0, columnspan=3, sticky="w")
+        ttk.Entry(form, textvariable=self.destination, width=40).grid(row=1, column=0, sticky="ew", pady=6)
+        ttk.Button(form, text="Browse…", command=self.browse).grid(row=1, column=1, padx=4)
+        ttk.Button(form, text="Default", command=lambda: self.destination.set("")).grid(row=1, column=2)
+        options = ttk.Frame(form)
+        options.grid(row=2, column=0, columnspan=3, sticky="ew")
+        ttk.Label(options, text="Every").pack(side="left")
+        ttk.Spinbox(options, textvariable=self.minutes, from_=1, to=1440, width=5).pack(side="left", padx=5)
+        ttk.Label(options, text="minutes     Keep").pack(side="left")
+        ttk.Spinbox(options, textvariable=self.copies, from_=1, to=100, width=4).pack(side="left", padx=5)
+        ttk.Label(options, text="copies").pack(side="left")
+        self.apply_button = ttk.Button(options, text="Apply settings", command=self.apply_settings)
+        self.apply_button.pack(side="right")
+        ttk.Label(form, text="Older copies in the active folder rotate after the next verified backup.",
+                  wraplength=460).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        self.location = ttk.Label(form, wraplength=460)
+        self.location.grid(row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+
+    def browse(self):
+        choice = filedialog.askdirectory(parent=self.winfo_toplevel(), mustexist=True,
+                                         title="Choose a backup parent folder")
+        if choice:
+            self.destination.set(choice)
+
+    def apply_settings(self):
+        values = [field.get().strip() for field in (self.minutes, self.copies)]
+        if not all(value.isdecimal() and len(value) <= 4 for value in values):
+            self.status.configure(text="Use whole numbers for minutes and copies.")
+            return
+        try:
+            self.service.configure(self.destination.get().strip(), *map(int, values))
+        except (OSError, ValueError) as exc:
+            self.status.configure(text=f"Settings unchanged. {exc}")
+            return
+        self.destination.set(self.service.settings.destination)
+        self.minutes.set(str(self.service.settings.minutes))
+        self.copies.set(str(self.service.settings.copies))
+        self.refresh()
+
     def refresh(self):
+        self.location.configure(text=f"Active folder   {self.service.folder}")
         self.listing.delete(0, "end")
         self.restore_button.state(["disabled"])
         try:
@@ -200,12 +250,18 @@ class BackupPanel(ttk.Frame):
             if self.files:
                 self.listing.selection_set(0)
                 self.restore_button.state(["!disabled"])
-            self.status.configure(text=self.service.notice or str(self.service.folder))
+            self.status.configure(text=self.service.notice or ("Select a backup." if self.files else "No backups yet."))
         except OSError as exc:
             self.status.configure(text=str(exc))
 
     def save(self):
         if self.pending:
+            return
+        settings = self.service.settings
+        if (self.destination.get(), self.minutes.get(), self.copies.get()) != (
+            settings.destination, str(settings.minutes), str(settings.copies)
+        ):
+            self.status.configure(text="Apply settings before backing up.")
             return
         self.service.schedule(force=True)
         self.wait_for_copy()
@@ -217,7 +273,7 @@ class BackupPanel(ttk.Frame):
 
     def wait_for_copy(self):
         self.pending = None
-        if self.service.worker.is_alive():
+        if self.service.worker and self.service.worker.is_alive():
             self.status.configure(text="Checking library…")
             self.pending = self.after(150, self.wait_for_copy)
         else:
@@ -234,7 +290,7 @@ class BackupPanel(ttk.Frame):
         if not messagebox.askyesno(
             "Restore all projects?", f"Replace the entire local library with {self.service.label(selected)}?\n"
             "Close other CircuForge instances first. Later edits will only remain in a separate "
-            "before-restore copy in Backups.", parent=self.winfo_toplevel(), default="no",
+            "before-restore copy in the active backup folder.", parent=self.winfo_toplevel(), default="no",
         ):
             return
         try:

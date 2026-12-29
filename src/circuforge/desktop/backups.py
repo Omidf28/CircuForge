@@ -1,6 +1,7 @@
 """Rotating, verified SQLite snapshots of the local project library."""
 from contextlib import closing
 from datetime import datetime
+from dataclasses import replace
 from hashlib import file_digest
 from pathlib import Path
 import re
@@ -12,8 +13,8 @@ import time
 from uuid import uuid4
 
 
-INTERVAL = 15 * 60
-KEEP = 5
+from circuforge.desktop.backup_settings import BackupSettings
+
 _NAME = re.compile(r"library-(\d{19})-([a-f0-9]{64})\.sqlite3")
 
 
@@ -48,13 +49,38 @@ def _stamp(path):
 class LibraryBackups:
     def __init__(self, path: Path):
         self.path = path
-        self.folder = path.parent / "Backups"
+        self.preferences = path.parent / "backup-settings.json"
         self.lock = Lock()
         self.notice = ""
+        self.invalid_settings = False
+        try:
+            self.settings = BackupSettings.read(self.preferences)
+        except (OSError, TypeError, ValueError, RecursionError):
+            self.settings = BackupSettings(uuid4().hex)
+            self.invalid_settings = True
+            self.notice = "Unreadable backup settings. Automatic backups paused. Review and apply settings."
         self.worker = None
         self.saved = None
 
+    @property
+    def folder(self):
+        return self.settings.folder(self.path.parent)
+
+    def configure(self, destination, minutes, copies):
+        updated = replace(self.settings, destination=destination, minutes=minutes, copies=copies)
+        if not self.lock.acquire(blocking=False):
+            raise ValueError("Backup in progress. Retry shortly.")
+        try:
+            updated.write(self.preferences)
+            self.settings = updated
+            self.invalid_settings = False
+            self.saved = None
+            self.notice = "Settings saved. Use Back up now for an immediate copy."
+        finally:
+            self.lock.release()
+
     def snapshots(self):
+        self.settings.check_available()
         return sorted((p for p in self.folder.glob("library-*.sqlite3")
                        if _NAME.fullmatch(p.name) and not p.is_symlink() and p.is_file()),
                       reverse=True)
@@ -70,6 +96,8 @@ class LibraryBackups:
     def schedule(self, *, force=False):
         """Called by Tk. No widget or SQLite connection crosses threads."""
         if self.worker and self.worker.is_alive():
+            return
+        if self.invalid_settings:
             return
         if not force:
             stamp = self._stamp()
@@ -87,6 +115,8 @@ class LibraryBackups:
 
     def backup(self, *, force=False):
         with self.lock:
+            if self.invalid_settings:
+                raise ValueError("Review and apply backup settings.")
             stamp = self._stamp()
             if stamp[0] is None:
                 return
@@ -94,7 +124,7 @@ class LibraryBackups:
             now = time.time_ns()
             if existing and not force:
                 age = now - int(_NAME.fullmatch(existing[0].name)[1])
-                if 0 <= age < INTERVAL * 10**9:
+                if 0 <= age < self.settings.minutes * 60 * 10**9:
                     return
             deadline = time.monotonic() + 60
 
@@ -118,7 +148,7 @@ class LibraryBackups:
                     if not latest or _NAME.fullmatch(latest.name)[2] != digest or _digest(latest) != digest:
                         latest = self.folder / f"library-{now:019d}-{digest}.sqlite3"
                         copy.replace(latest)
-            for old in self.snapshots()[KEEP:]:
+            for old in self.snapshots()[self.settings.copies:]:
                 old.unlink(missing_ok=True)
             self.saved = stamp
             self.notice = "Last verified backup   " + self.label(latest)

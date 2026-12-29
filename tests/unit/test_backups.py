@@ -145,3 +145,93 @@ def test_digest_alone_does_not_authorize_invalid_database(library):
     with pytest.raises(sqlite3.DatabaseError):
         service.restore(path)
     assert session.store.load(1) == two_stage()
+
+
+def test_custom_interval_rotation_and_return_to_default(library, tmp_path, monkeypatch):
+    session, service = library
+    parent = tmp_path / "داده های من"
+    parent.mkdir()
+    clock = 1780000000000000000
+    monkeypatch.setattr(backups.time, "time_ns", lambda: clock)
+    local = service.backup()
+    service.configure(str(parent), 2, 2)
+    service = backups.LibraryBackups(service.path)
+    assert service.folder.parent == parent
+    assert (service.settings.minutes, service.settings.copies) == (2, 2)
+    first = service.backup()
+    for i in range(2):
+        session.record(two_stage(), name=f"Custom {i}")
+        clock += 119 * 10**9
+        assert service.backup() is None
+        clock += 10**9
+        latest = service.backup()
+    assert not first.exists()
+    external = service.snapshots()
+    assert len(external) == 2 and latest == external[0]
+    service.configure("", 1440, 100)
+    assert service.snapshots() == [local]
+    assert all(path.exists() for path in external)
+    service.configure(str(parent), 1, 1)
+    assert service.snapshots() == external
+    service.backup(force=True)
+    assert service.snapshots() == [latest]
+    service.path.write_bytes(b"damaged")
+    recovered = backups.LibraryBackups(service.path)
+    recovered.restore(latest)
+    assert session.store.list_versions()[0].name == "Custom 1"
+
+
+@pytest.mark.parametrize("minutes,copies", [(0, 3), (1441, 4), (10, 0), (1, 101), (True, 1), (2, 2.5)])
+def test_invalid_settings_leave_preferences_intact(library, minutes, copies):
+    _, service = library
+    service.configure("", 30, 10)
+    prior = service.settings
+    with pytest.raises(ValueError):
+        service.configure("", minutes, copies)
+    assert backups.LibraryBackups(service.path).settings == prior == service.settings
+
+
+def test_offline_drive_and_separate_libraries(library, tmp_path):
+    session, service = library
+    parent = tmp_path / "external"
+    parent.mkdir()
+    second = backups.LibraryBackups(tmp_path / "other" / service.path.name)
+    for manager in (service, second):
+        manager.configure(str(parent), 10, 5)
+    assert service.folder != second.folder
+    saved = service.backup()
+    offline = parent.rename(tmp_path / "offline")
+    service = backups.LibraryBackups(service.path)
+    session.record(two_stage(), name="While offline")
+    service._run(True)
+    assert "unavailable" in service.notice
+    assert not parent.exists() and not (service.path.parent / "Backups").exists()
+    offline.rename(parent)
+    assert service.backup(force=True) != saved
+    assert saved.exists()
+
+
+def test_failed_configuration_and_corrupt_settings(library, tmp_path, monkeypatch):
+    _, service = library
+    service.configure("", 25, 8)
+    old = service.settings
+    with service.lock, pytest.raises(ValueError, match="in progress"):
+        service.configure("", 1, 1)
+    with pytest.raises(ValueError):
+        service.configure("relative", 1, 1)
+    with pytest.raises(OSError):
+        service.configure(str(tmp_path / "missing"), 1, 1)
+
+    def deny(*args):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "replace", deny)
+    with pytest.raises(PermissionError):
+        service.configure("", 7, 7)
+    assert service.settings == old == backups.LibraryBackups(service.path).settings
+    service.preferences.write_text("{", encoding="utf8")
+    paused = backups.LibraryBackups(service.path)
+    paused.schedule()
+    assert paused.worker is None and "paused" in paused.notice
+    service.preferences.write_text('{"library":"' + old.library + '"}', encoding="utf8")
+    assert backups.LibraryBackups(service.path).invalid_settings
