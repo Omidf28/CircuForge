@@ -235,3 +235,48 @@ def test_failed_configuration_and_corrupt_settings(library, tmp_path, monkeypatc
     assert paused.worker is None and "paused" in paused.notice
     service.preferences.write_text('{"library":"' + old.library + '"}', encoding="utf8")
     assert backups.LibraryBackups(service.path).invalid_settings
+
+
+def test_overview_follows_the_same_interval_as_scheduler(library, monkeypatch):
+    session, service = library
+    now = 1780000000000000000
+    monkeypatch.setattr(backups.time, "time_ns", lambda: now)
+    service.configure("", 15, 10)
+    assert not service.overview().entries
+    snap = service.backup()
+    info = service.overview()
+    assert info.state == "No new changes" and info.eligible_at is None
+    assert info.entries == ((snap, snap.stat().st_size),)
+    assert info.total_bytes == snap.stat().st_size and info.free_bytes > 0
+    session.record(two_stage(), name="changed")
+    now += 899 * 10**9
+    assert service.overview().eligible_at == now / 1e9 + 1
+    assert service.backup() is None
+    now += 10**9
+    assert service.overview().eligible_at is None
+    assert service.backup() != snap
+    assert len(service.overview().entries) == 2
+
+
+def test_removed_snapshot_is_recreated_without_new_edits(library):
+    _, service = library
+    service.backup().unlink()
+    assert service.overview().state != "No new changes"
+    service.schedule()
+    service.worker.join(10)
+    assert not service.worker.is_alive()
+    assert len(service.snapshots()) == 1
+    assert service.overview().state == "No new changes"
+
+
+def test_overview_before_first_save_and_after_restart(tmp_path):
+    store = ProjectStore(tmp_path / "empty")
+    service = backups.LibraryBackups(store.path)
+    assert not store.path.exists()
+    assert service.overview().state == "Waiting for a project"
+    assert not store.path.exists()
+    ProjectSession(store, two_stage()).record(two_stage())
+    snap = service.backup()
+    restarted = backups.LibraryBackups(store.path)
+    assert restarted.overview().entries[0][0] == snap
+    assert restarted.overview().eligible_at is not None

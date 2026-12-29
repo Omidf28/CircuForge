@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 try:
     import tkinter as tk
     from tkinter import filedialog, ttk
@@ -400,7 +401,7 @@ class DesktopApp:
             variable.trace_add("write", self._changed)
         self._poll_id = self.root.after(80, self._poll)
         self.root.bind("<Destroy>", self._cancel_poll, add="+")
-        self._backup_id = self.root.after(3000, self._backup_tick)
+        self._schedule_backup_check(3)
         self.apply_theme()
 
     def _build_response_option_panel(self, foot, row, labels, hint):
@@ -1522,12 +1523,16 @@ class DesktopApp:
             self._enable(True)
         self._poll_id = self.root.after(80, self._poll)
 
+    def _schedule_backup_check(self, seconds):
+        self.next_backup_check = time.monotonic() + seconds
+        self._backup_id = self.root.after(seconds * 1000, self._backup_tick)
+
     def _backup_tick(self):
         try:
             self.backups.schedule()
         except OSError as exc:
             self.backups.notice = f"Backup unavailable. {exc}"
-        self._backup_id = self.root.after(60000, self._backup_tick)
+        self._schedule_backup_check(60)
 
     def _cancel_poll(self, event):
         if event.widget is self.root and self._backup_id is not None:

@@ -1,7 +1,7 @@
 """Rotating, verified SQLite snapshots of the local project library."""
 from contextlib import closing
 from datetime import datetime
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from hashlib import file_digest
 from pathlib import Path
 import re
@@ -46,6 +46,18 @@ def _stamp(path):
     return stat.st_mtime_ns, stat.st_size, stat.st_ino
 
 
+@dataclass(frozen=True)
+class BackupOverview:
+    entries: tuple[tuple[Path, int], ...]
+    free_bytes: int
+    state: str
+    eligible_at: float | None
+
+    @property
+    def total_bytes(self):
+        return sum(size for _, size in self.entries)
+
+
 class LibraryBackups:
     def __init__(self, path: Path):
         self.path = path
@@ -61,6 +73,7 @@ class LibraryBackups:
             self.notice = "Unreadable backup settings. Automatic backups paused. Review and apply settings."
         self.worker = None
         self.saved = None
+        self.saved_path = None
 
     @property
     def folder(self):
@@ -75,6 +88,7 @@ class LibraryBackups:
             self.settings = updated
             self.invalid_settings = False
             self.saved = None
+            self.saved_path = None
             self.notice = "Settings saved. Use Back up now for an immediate copy."
         finally:
             self.lock.release()
@@ -93,6 +107,42 @@ class LibraryBackups:
     def _stamp(self):
         return _stamp(self.path), _stamp(Path(str(self.path) + "-wal"))
 
+    def _unchanged(self, stamp):
+        return self.saved == stamp and self.saved_path is not None and self.saved_path.is_file()
+
+    def _waiting_until(self, latest, now):
+        start = int(_NAME.fullmatch(latest.name)[1])
+        end = start + self.settings.minutes * 60 * 10**9
+        return end if start <= now < end else None
+
+    def overview(self):
+        """Inspect file metadata only. Opening the panel must never create a backup."""
+        entries = tuple((p, p.stat().st_size) for p in self.snapshots())
+        disk = self.folder.absolute()
+        if not self.settings.destination:
+            while disk != disk.parent and not disk.exists():
+                disk = disk.parent
+        elif not disk.is_dir():
+            disk = disk.parent
+        free = shutil.disk_usage(disk).free
+        stamp = self._stamp()
+        due = None
+        if self.invalid_settings:
+            state = "Paused · review settings"
+        elif self.worker and self.worker.is_alive():
+            state = "Checking library…"
+        elif not stamp[0]:
+            state = "Waiting for a project"
+        elif self._unchanged(stamp):
+            state = "No new changes"
+        else:
+            state = "Ready to check for changes"
+            if entries:
+                eligible = self._waiting_until(entries[0][0], time.time_ns())
+                if eligible is not None:
+                    due = eligible / 1e9
+        return BackupOverview(entries, free, state, due)
+
     def schedule(self, *, force=False):
         """Called by Tk. No widget or SQLite connection crosses threads."""
         if self.worker and self.worker.is_alive():
@@ -101,15 +151,18 @@ class LibraryBackups:
             return
         if not force:
             stamp = self._stamp()
-            if not stamp[0] or (self.saved == stamp and self.folder.is_dir()):
+            if not stamp[0] or self._unchanged(stamp):
                 return
         self.worker = Thread(target=self._run, args=(force,), name="library-backup", daemon=True)
         self.worker.start()
 
     def _run(self, force):
         try:
-            if not self.backup(force=force) and force:
-                self.notice = "Save a project before creating a backup."
+            if not self.backup(force=force):
+                if force:
+                    self.notice = "Save a project before creating a backup."
+                elif self.notice.startswith("Backup failed."):
+                    self.notice = ""
         except (sqlite3.Error, OSError, ValueError) as exc:
             self.notice = f"Backup failed. {exc}"
 
@@ -123,8 +176,7 @@ class LibraryBackups:
             existing = self.snapshots()
             now = time.time_ns()
             if existing and not force:
-                age = now - int(_NAME.fullmatch(existing[0].name)[1])
-                if 0 <= age < self.settings.minutes * 60 * 10**9:
+                if self._waiting_until(existing[0], now) is not None:
                     return
             deadline = time.monotonic() + 60
 
@@ -151,6 +203,7 @@ class LibraryBackups:
             for old in self.snapshots()[self.settings.copies:]:
                 old.unlink(missing_ok=True)
             self.saved = stamp
+            self.saved_path = latest
             self.notice = "Last verified backup   " + self.label(latest)
             return latest
 
@@ -182,6 +235,7 @@ class LibraryBackups:
                 self._check_idle(original)
                 ready.replace(self.path)
             self.saved = self._stamp()
+            self.saved_path = snapshot
             self.notice = "Restored backup   " + self.label(snapshot)
             return previous
         finally:

@@ -1,5 +1,7 @@
 """Browse recent projects and inspect a validated revision before reopening it."""
+from datetime import datetime
 import sqlite3
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -175,11 +177,18 @@ class BackupPanel(ttk.Frame):
         self.browser = browser
         self.service = browser.app.backups
         self.pending = None
+        self.monitor = None
+        self.entries = ()
+        self.files = []
+        self.last_notice = None
         self.bind("<Destroy>", self.cancel_wait)
         window.title("CircuForge   /   Library backups")
         self.pack(fill="both", expand=True)
         self.settings_form()
-        ttk.Label(self, text="All local projects   ·   Newest first   ·   Local time").pack(anchor="w")
+        self.summary = ttk.Label(self, wraplength=470, justify="left")
+        self.summary.pack(fill="x")
+        self.timing = ttk.Label(self, wraplength=470)
+        self.timing.pack(fill="x", pady=(2, 0))
         self.listing = tk.Listbox(self, height=5, width=64, exportselection=False)
         self.listing.pack(fill="both", expand=True, pady=8)
         self.status = ttk.Label(self, wraplength=440)
@@ -190,6 +199,7 @@ class BackupPanel(ttk.Frame):
         self.restore_button.pack(side="right")
         browser.app.theme.apply(self)
         self.refresh()
+        self.monitor = self.after(3000, self.monitor_changes)
 
     def settings_form(self):
         form = ttk.LabelFrame(self, text="Automatic backups while CircuForge is open", padding=10)
@@ -239,20 +249,57 @@ class BackupPanel(ttk.Frame):
         self.copies.set(str(self.service.settings.copies))
         self.refresh()
 
-    def refresh(self):
+    def monitor_changes(self):
+        self.monitor = None
+        self.refresh(automatic=True)
+        self.monitor = self.after(3000, self.monitor_changes)
+
+    def refresh(self, *, automatic=False):
         self.location.configure(text=f"Active folder   {self.service.folder}")
+        try:
+            info = self.service.overview()
+        except OSError as exc:
+            self.update_listing(())
+            self.summary.configure(text="Backup storage unavailable")
+            self.timing.configure(text=str(exc))
+            self.last_notice = None
+            self.status.configure(text="Reconnect the drive or apply a different folder.")
+            return
+        self.update_listing(info.entries)
+        latest = self.service.label(self.files[0]) if self.files else "No backups yet"
+        self.summary.configure(text=(
+            f"Latest snapshot   {latest}\n{len(self.files)} of {self.service.settings.copies} copies"
+            f"   ·   {info.total_bytes / 2**20:.2f} MiB in snapshots"
+            f"   ·   {info.free_bytes / 2**30:.1f} GiB free"))
+        timing = info.state
+        if not self.service.invalid_settings:
+            remaining = max(0, self.browser.app.next_backup_check - time.monotonic())
+            check = datetime.fromtimestamp(time.time() + remaining)
+            timing += f"   ·   Next check {check:%H:%M:%S}"
+            if info.eligible_at:
+                timing += f"\nEarliest copy if changed   {datetime.fromtimestamp(info.eligible_at):%Y-%m-%d %H:%M:%S}"
+        self.timing.configure(text=timing)
+        if not automatic or self.last_notice != self.service.notice:
+            self.last_notice = self.service.notice
+            self.status.configure(text=self.last_notice or "Newest first   ·   Local time")
+
+    def update_listing(self, entries):
+        if entries == self.entries:
+            return
+        selection = self.listing.curselection()
+        previous = self.files[selection[0]] if selection else None
+        self.entries = entries
+        self.files = [path for path, _ in entries]
         self.listing.delete(0, "end")
         self.restore_button.state(["disabled"])
-        try:
-            self.files = self.service.snapshots()
-            for path in self.files:
-                self.listing.insert("end", f"{self.service.label(path)}     {path.stat().st_size:,} bytes")
-            if self.files:
-                self.listing.selection_set(0)
-                self.restore_button.state(["!disabled"])
-            self.status.configure(text=self.service.notice or ("Select a backup." if self.files else "No backups yet."))
-        except OSError as exc:
-            self.status.configure(text=str(exc))
+        for path, size in entries:
+            self.listing.insert("end", f"{self.service.label(path)}     {size:,} bytes")
+        if self.files and (previous is None or previous in self.files):
+            index = self.files.index(previous) if previous else 0
+            self.listing.selection_set(index)
+            self.listing.see(index)
+        if self.files:
+            self.restore_button.state(["!disabled"])
 
     def save(self):
         if self.pending:
@@ -267,6 +314,9 @@ class BackupPanel(ttk.Frame):
         self.wait_for_copy()
 
     def cancel_wait(self, event):
+        if event.widget is self and self.monitor:
+            self.after_cancel(self.monitor)
+            self.monitor = None
         if event.widget is self and self.pending:
             self.after_cancel(self.pending)
             self.pending = None
@@ -281,6 +331,7 @@ class BackupPanel(ttk.Frame):
 
     def restore(self):
         if not self.listing.curselection():
+            self.status.configure(text="Select a backup to restore.")
             return
         app = self.browser.app
         if any(editor.winfo_exists() for editor in app._board_editors):

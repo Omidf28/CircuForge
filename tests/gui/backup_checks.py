@@ -87,3 +87,46 @@ def test_choose_persistent_backup_settings(tmp_path, monkeypatch):
         panel.destination.set("")
         panel.apply_settings()
         assert app.backups.folder == folder / "Backups"
+
+
+def test_status_tracks_storage_and_preserves_selection(tmp_path):
+    from circuforge.desktop.project_store import ProjectSession
+    from circuforge.domain.schematic import two_stage
+
+    drive = tmp_path / "external"
+    drive.mkdir()
+    with _app(tmp_path / "local") as app:
+        service = app.backups
+        service.configure(str(drive), 15, 10)
+        panel = app.open_projects().show_backups()
+        assert "Next check" in panel.timing.cget("text")
+        assert "No backups yet" in panel.summary.cget("text")
+        session = ProjectSession(app.projects, two_stage())
+        session.record(two_stage())
+        first = service.backup()
+        panel.refresh(automatic=True)
+        assert "1 of 10" in panel.summary.cget("text")
+        assert "No new changes" in panel.timing.cget("text")
+        session.record(two_stage(), name="change")
+        panel.minutes.set("25")
+        panel.refresh(automatic=True)
+        assert "Earliest copy" in panel.timing.cget("text")
+        second = service.backup(force=True)
+        panel.refresh(automatic=True)
+        assert panel.files == [second, first]
+        assert panel.listing.curselection() == (1,)
+        assert panel.minutes.get() == "25"
+        first.unlink()
+        panel.refresh(automatic=True)
+        assert not panel.listing.curselection()
+        offline = drive.rename(tmp_path / "offline")
+        panel.refresh(automatic=True)
+        assert "unavailable" in panel.summary.cget("text")
+        assert panel.restore_button.instate(["disabled"])
+        offline.rename(drive)
+        panel.refresh(automatic=True)
+        assert panel.files == [second]
+        assert panel.restore_button.instate(["!disabled"])
+        monitor = panel.monitor
+        panel.winfo_toplevel().destroy()
+        assert monitor and monitor not in app.root.tk.call("after", "info")
