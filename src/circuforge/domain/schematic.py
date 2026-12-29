@@ -14,7 +14,7 @@ COLS, ROWS, PITCH_MM = 5, 4, 14
 DRAW_COLS, DRAW_ROWS, MAX_PARTS = 10, 8, 32
 BOARD_CAPACITY = COLS * ROWS
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
-PCB_KINDS = "JRCDQMP"
+PCB_KINDS = "JRCLDQMP"
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
             "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V"}
@@ -237,7 +237,7 @@ class Schematic(Model):
         if len(self.parts) > BOARD_CAPACITY:
             return ("Simulation only. This board supports up to 20 parts.",)
         if not self.supports_pcb:
-            return ("Simulation only. PCB supports up to 20 parts and excludes inductors and op-amps.",)
+            return ("Simulation only. PCB supports up to 20 parts and excludes op-amps.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
         issues = []
         for i, (ref, box) in enumerate(boxes):

@@ -46,7 +46,7 @@ def test_editable_schematic_board(tmp_path):
 
 
 @pytest.mark.parametrize("name,ref", [
-    ("Zener clamp", "D1"), ("Alternating LEDs", "D2"),
+    ("RL low-pass", "L1"), ("Zener clamp", "D1"), ("Alternating LEDs", "D2"),
     ("PNP switch", "Q1"), ("NPN switch", "Q1"),
     ("NMOS switch", "M1"), ("PMOS switch", "M1"),
 ])

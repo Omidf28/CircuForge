@@ -113,7 +113,7 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
                 dx, dy = pad.width_mm/2, pad.height_mm/2
                 _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
         x0, y0, x1, y1 = courtyard(footprint)
-        top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5}
+        top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5, "L1": 8.2}
         height = max(label_height, top.get(footprint.ref, 0)+.5)
         label = _FrontLabel((x0+x1)/2, (y0+y1)/2, height,
                                     part.ref, zdir=None, ha="center", va="bottom", clip_on=True,

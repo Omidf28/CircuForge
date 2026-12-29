@@ -113,7 +113,7 @@ def test_model_sheets_roundtrip_without_guessing_packages(tmp_path, factory):
     assert sheet.schema_version == "circuforge-models-v2"
     sheet.save(tmp_path / "drawing.json")
     assert Schematic.load(tmp_path / "drawing.json") == sheet
-    if factory in (diode_clamp, emitter_follower):
+    if factory in (diode_clamp, emitter_follower, rl_lowpass):
         assert sheet.supports_pcb
         return
     assert not sheet.supports_pcb
@@ -125,6 +125,7 @@ def test_model_sheets_roundtrip_without_guessing_packages(tmp_path, factory):
 
 
 @pytest.mark.parametrize("name,ref,terminals,pitch", [
+    ("RL low-pass", "L1", "12", 5.08),
     ("Zener clamp", "D1", "AK", 7.62),
     ("Alternating LEDs", "D2", "AK", 2.54),
     ("NPN switch", "Q1", "CBE", 2.54),
@@ -143,7 +144,7 @@ def test_device_board(tmp_path, name, ref, terminals, pitch):
     sheet = EXAMPLES[name]()
     original = next(p for p in sheet.parts if p.ref == ref)
     x, y = original.position_mm
-    assert "".join(TERMINALS[ref[0]]) == terminals
+    assert "".join(TERMINALS.get(ref[0], ("1", "2"))) == terminals
     with pytest.raises(ValueError, match="outside"):
         sheet.place(ref, Pose(x_mm=1., y_mm=1.))
     for turn, (dx, dy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):

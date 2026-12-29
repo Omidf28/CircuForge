@@ -342,6 +342,51 @@ def test_compare_pcb_via_preview_and_reopen(desktop, tmp_path):
     assert current.snapshot() == moved
 
 
+def test_inductor_assembly_and_ac_transfer(desktop, tmp_path):
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.desktop.package_mesh import package_surfaces
+    from circuforge.portable import load_project, save_project
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.examples.invoke("RL low-pass")
+    editor.simulate_button.invoke()
+    wait_for_run(app)
+    windows[-1].destroy()
+    editor.preview(0)
+    board = editor.board
+    board.ref.set("L1")
+    board.refresh()
+    board.x.set("31.25")
+    board.y.set("20")
+    board.rotate()
+    assert board.part.position_mm == (31.25, 20)
+    assert board.part.footprint.rotation_deg == 90
+    board.auto.invoke()
+    deadline = time.monotonic() + 30
+    while board.job is not None and time.monotonic() < deadline:
+        app.root.update()
+        time.sleep(.01)
+    assert board.active_route(), board.status.get()
+    editor.preview(1)
+    app.root.update()
+    assert "L1" in board.packages
+    assert {"copper winding", "ferrite"} <= {s.name for s in package_surfaces(board.part.footprint)}
+    for angle in ((32, -55), (-90, 90)):
+        board.view(angle)
+        board.figure_canvas.draw()
+    dest = tmp_path / "RL.cforge"
+    save_project(snapshot(editor), dest)
+    restored = load_project(dest)
+    assert restored.copper == board.active_route() and restored.sheet == editor.sheet
+    assert restored.results["AC"].crossings == pytest.approx((15915.4943,), rel=3e-5)
+    board.rotate()
+    assert board.active_route() is None
+
+
 def test_compare_pcb_records_real_route_and_clear(desktop):
     from circuforge.domain.schematic import two_stage
 
@@ -608,8 +653,8 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
              if canvas.type(i) == "text"}
     assert labels <= texts
     for button in (editor.board_button, editor.export_button):
-        assert button.instate(["disabled"]) == (ref in ("L1", "U1"))
-    if ref in ("L1", "U1"):
+        assert button.instate(["disabled"]) == (ref == "U1")
+    if ref == "U1":
         editor.preview()
         assert "Simulation only" in editor.notice.get()
     editor.simulate_button.invoke()
@@ -1361,10 +1406,10 @@ def test_editor_search_and_mode_changes_preserve_drawings(desktop):
     editor.examples.invoke("Half-wave rectifier")
     editor.show_mode("PCB")
     assert not editor.board_button.instate(["disabled"])
-    editor.examples.invoke("RL low-pass")
+    editor.examples.invoke("Op amp ×10")
     editor.show_mode("PCB")
     assert editor.board_button.instate(["disabled"])
-    assert "inductors" in editor.tip.cget("text")
+    assert "op-amps" in editor.tip.cget("text")
     assert editor.query.get() == ""
     assert editor.winfo_reqwidth() <= 1020
 

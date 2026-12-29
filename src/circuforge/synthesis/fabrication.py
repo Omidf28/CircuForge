@@ -119,6 +119,7 @@ def _positions(parts):
 def _legend(parts, size, exclusions):
     """Place small vector references outside courtyards, skipping crowded sites."""
     glyphs = {
+        "L": ((0, 0), (0, 1), (.6, 1)),
         "D": ((0, 0), (.35, 0), (.6, .25), (.6, .75), (.35, 1), (0, 1), (0, 0)),
         "P": ((0, 1), (0, 0), (.45, 0), (.6, .15), (.6, .35), (.45, .5), (0, .5)),
         "Q": ((.6, 1), (.32, .65), (.5, .88), (0, .88), (0, 0), (.6, 0), (.6, .88), (.5, .88)),

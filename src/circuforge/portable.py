@@ -293,12 +293,12 @@ def load_project(path: Path) -> Project:
     offset = 4 + size
     timeline = None
     route = None
-    # Pre-0.5.43 model sheets could retain passive poses. Check the file
+    # Older simulation-only sheets could retain passive poses. Check the file
     # before automatic slot assignment adds poses for off-grid devices.
     legacy = False
     if not header.board and sheet.supports_pcb and sheet.schema_version == "circuforge-models-v2":
         original = json.loads(payload[4:4+size])["sheet"]["parts"]
-        legacy = all(p.get("pcb") is None for p in original if p["ref"][0] in "DQMP")
+        legacy = all(p.get("pcb") is None for p in original if p["ref"][0] in "LDQMP")
     if header.timeline_bytes:
         end = offset + header.timeline_bytes
         if end > len(payload):

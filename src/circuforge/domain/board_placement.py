@@ -68,6 +68,7 @@ def _inline(names: str, pitch: float = 2.54) -> tuple[Pad, ...]:
 # Library-owned pin numbering follows the simulator terminals in order.
 PACKAGES = MappingProxyType({
     **FOOTPRINTS,
+    "L1": Footprint("CircuForge:Radial_8mm_P5.08", (-4.5, -4.5, 4.5, 4.5), _inline("12", 5.08)),
     "D1": Footprint("CircuForge:Axial_AK_P7.62", (-5, -1.6, 5, 1.6), _inline("AK", 7.62)),
     "LED1": Footprint("CircuForge:LED_5mm_AK", (-3.2, -3.2, 3.2, 3.2), _inline("AK")),
     "Q1": Footprint("CircuForge:TO92_CBE_P2.54", (-3.8, -2.4, 3.8, 2.4), _inline("CBE")),
@@ -91,7 +92,7 @@ class Placement(Model):
 
 
 class PackagePlacement(Placement):
-    ref: Literal["R1", "C1", "J1", "D1", "LED1", "Q1", "M1", "P1"]
+    ref: Literal["R1", "C1", "J1", "L1", "D1", "LED1", "Q1", "M1", "P1"]
 
 
 Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=100, multiple_of=.001)]

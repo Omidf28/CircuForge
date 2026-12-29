@@ -72,8 +72,31 @@ def _round(name, color, profile, *, flat=None, axial=False):
     return Surface(name, color, tuple(faces))
 
 
+def _winding():
+    """Illustrative enamelled wire rising around the radial ferrite core."""
+    turns, steps, sides = 7, 24, 6
+    rings = []
+    for i in range(turns * steps + 1):
+        angle = 2*pi*i/steps
+        z = 2.15 + .62*i/steps
+        ring = []
+        for j in range(sides):
+            phase = 2*pi*j/sides
+            radius = 3.24 + .265*cos(phase)
+            ring.append((radius*cos(angle), radius*sin(angle), z+.265*sin(phase)))
+        rings.append(tuple(ring))
+    faces = [rings[0], rings[-1][::-1]]
+    for a, b in zip(rings, rings[1:]):
+        faces.extend((a[j-1], b[j-1], b[j], a[j]) for j in range(sides))
+    return Surface("copper winding", "#db7839", tuple(faces))
+
+
 def _mould(key):
-    if key == "LED1":
+    if key == "L1":
+        yield _round("ferrite", "#434859", ((3.8, .6), (4, .8), (4, 1.75), (2.99, 1.8),
+                                           (2.99, 6.9), (4, 6.95), (4, 8), (3.8, 8.2)))
+        yield _winding()
+    elif key == "LED1":
         yield _round("rim", "#4a5264", ((2.9, .9), (2.9, 1.9)), flat=2.42)
         dome = tuple((2.5*cos(i*pi/12), 6+2.5*sin(i*pi/12)) for i in range(6))
         yield _round("lens", "#263a48", ((2.5, 1.9), *dome, (.18, 8.49)))
@@ -98,7 +121,7 @@ def _device(part, rear):
             yield _solder(centre, i)
             yield _body(f"tail {i}", "#b3bec8", centre, (.5, .5), PIN_BOTTOM, -BOARD_THICKNESS_MM, .04, .1)
         else:
-            height = {"D1": 1.56, "LED1": 1.1}.get(part.ref, 2.3)
+            height = {"D1": 1.56, "LED1": 1.1, "L1": .8}.get(part.ref, 2.3)
             yield _body(f"lead {i}", "#cdd7df", centre, (.5, .5), .02, height, .05, .04)
     if rear:
         return

@@ -100,13 +100,14 @@ def test_empty_and_simulation_only_project(tmp_path):
 
 
 @pytest.mark.parametrize("placed", [False, True])
-def test_legacy_semiconductor_file_without_board(tmp_path, placed):
-    from circuforge.domain.schematic_examples import alternating_leds
+@pytest.mark.parametrize("name,ref", [("Alternating LEDs", "D1"), ("RL low-pass", "L1")])
+def test_legacy_model_file_without_board(tmp_path, placed, name, ref):
+    from circuforge.domain.schematic_examples import EXAMPLES
     from circuforge.domain.schematic import Pose
 
-    sheet = alternating_leds()
+    sheet = EXAMPLES[name]()
     if placed:
-        sheet = sheet.place("D1", Pose(x_mm=54., y_mm=42.))
+        sheet = sheet.place(ref, Pose(x_mm=54., y_mm=42.))
     project = Project(sheet, RoutingOptions(), None, "Sine", tuple(map(Generator.preset, WAVEFORMS)), {})
     file = tmp_path / "led.cforge"
     save_project(project, file)
