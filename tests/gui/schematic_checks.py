@@ -500,7 +500,7 @@ def test_group_selection_rotation_and_paste(editor):
 
 def test_all_rotated_terminal_tags(editor):
     sheet = Schematic()
-    for i, kind in enumerate("JRCLDQUP"):
+    for i, kind in enumerate("JRCLDQUPM"):
         sheet = sheet.add(kind, (i % 5, i // 5))
     editor.replace(sheet)
     editor.view.select_all()

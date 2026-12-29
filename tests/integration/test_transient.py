@@ -8,6 +8,93 @@ from circuforge.simulation.ngspice import SimulationError, executable_path
 from circuforge.simulation.transient import measure_transient
 
 
+@pytest.fixture
+def device_spice():
+    try:
+        return executable_path()
+    except SimulationError:
+        pytest.skip("Requires ngspice")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("volts", [3.3, 5.1])
+def test_zener_knee_and_forward_clamp(tmp_path, device_spice, volts):
+    from circuforge.domain.schematic_examples import zener_clamp
+    from circuforge.domain.generator import Generator
+    from circuforge.simulation.meter import measure_meter
+
+    sheet = zener_clamp().edit("D1", value=f"Zener {volts}V")
+    drive = Generator(amplitude_v=volts + 1)
+    trace = measure_transient(sheet, tmp_path / "scope", device_spice, drive=drive)
+    meter = measure_meter(sheet, tmp_path / "meter", device_spice, drive=drive)
+    assert max(trace.vout) == pytest.approx(volts, abs=.002)
+    assert -.8 < min(trace.vout) < -.6
+    assert min(meter.current("D1.1")) == pytest.approx(-.001, abs=2e-6)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", ["PNP switch", "NMOS switch", "PMOS switch"])
+def test_semiconductor_switches(tmp_path, device_spice, name):
+    from circuforge.domain.schematic_examples import EXAMPLES
+    from circuforge.simulation.meter import measure_meter
+
+    sheet = EXAMPLES[name]()
+    trace = measure_transient(sheet, tmp_path / "scope", device_spice, drive="Pulse")
+    meter = measure_meter(sheet, tmp_path / "meter", device_spice, drive="Pulse")
+    assert min(trace.vout[trace.vin == 0]) > 4.9
+    assert max(trace.vout[trace.vin == 5]) < .02
+    if name.startswith("PNP"):
+        assert min(meter.current("Q1.1")) < -.0048
+        assert max(meter.current("Q1.3")) > .0048
+    else:
+        assert max(abs(meter.current("M1.2"))) < 1e-10
+        sign = 1 if name.startswith("N") else -1
+        assert max(sign * meter.current("M1.1")) > .0049
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("color", ["Red", "Green", "Blue", "Yellow", "Orange", "White"])
+def test_led_current_and_csv(tmp_path, device_spice, color):
+    sheet = half_wave().edit("D1", value=color + " LED")
+    trace = measure_transient(sheet, tmp_path / "led", device_spice, drive="Sine")
+    measured = trace.led_amps["D1"]
+    np.testing.assert_allclose(measured, trace.vout / 1000, atol=1e-11)
+    assert 1e-3 < max(measured) < 4e-3
+    assert max(measured[trace.vin < 0]) < 1e-9
+    table = np.genfromtxt(tmp_path / "led" / "waveform.csv", delimiter=",", names=True)
+    np.testing.assert_array_equal(table["D1_anode_a"], measured)
+
+
+@pytest.mark.integration
+def test_alternating_leds_match_independent_meter_and_reopen(tmp_path, device_spice):
+    from dataclasses import replace
+    from circuforge.domain.schematic_examples import alternating_leds
+    from circuforge.domain.generator import Generator, WAVEFORMS
+    from circuforge.simulation.meter import measure_meter
+    from circuforge.portable import (Project, RoutingOptions, save_project, load_project,
+                                    encode_samples, decode_samples)
+
+    sheet = alternating_leds()
+    trace = measure_transient(sheet, tmp_path / "wave", device_spice, drive="Sine")
+    meter = measure_meter(sheet, tmp_path / "meter", device_spice, drive="Sine")
+    assert set(trace.led_amps) == {"D1", "D2"}
+    for ref, amps in trace.led_amps.items():
+        expected = np.interp(trace.time_s, meter.time_s, meter.current(ref + ".1"))
+        np.testing.assert_allclose(amps, expected, atol=1e-7)
+    assert not np.any((trace.led_amps["D1"] > .0001) & (trace.led_amps["D2"] > .0001))
+    options = tuple(Generator.preset(k) for k in WAVEFORMS)
+    project = Project(sheet, RoutingOptions(), None, "Sine", options, {"Transient": trace})
+    path = tmp_path / "lights.cforge"
+    save_project(project, path)
+    spec, raw = encode_samples("Transient", trace)
+    assert encode_samples("Transient", load_project(path).results["Transient"]) == (spec, raw)
+    with pytest.raises(ValueError, match="LED"):
+        decode_samples(sheet, "Transient", spec.model_copy(update={"leds": ("D2", "D1")}), raw, 0)
+    old = replace(trace, led_amps={})
+    legacy, block = encode_samples("Transient", old)
+    assert not decode_samples(sheet, "Transient", legacy, block, 0)[0].led_amps
+
+
 @pytest.mark.integration
 def test_rc_startup_and_filtered_rectifier(tmp_path):
     try:

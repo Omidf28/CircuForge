@@ -40,6 +40,22 @@ def test_mixed_diodes_are_deduplicated_and_stay_on_their_own_pins():
     assert not sheet.supports_pcb
 
 
+def test_semiconductor_models_and_body_connection():
+    from circuforge.domain.schematic_examples import mos_switch, pnp_switch, zener_clamp
+    from circuforge.simulation.transient import transient_netlist
+
+    assert "BV=3.3 IBV=1m" in transient_netlist(zener_clamp(), "Sine")
+    assert "CFPNP PNP(" in transient_netlist(pnp_switch(), "Pulse")
+    for p_type, name in ((False, "NMOS"), (True, "PMOS")):
+        sheet = mos_switch(p_type)
+        line, = [s for s in transient_netlist(sheet, "Pulse").splitlines() if s.startswith("M1 ")]
+        _, drain, gate, source, body, model, *_ = line.split()
+        assert (drain, gate, source, model) == ("out", "in", body, "CF" + name)
+        assert not sheet.supports_pcb
+        with pytest.raises(ValueError, match="Transient"):
+            schematic_netlist(sheet)
+
+
 @pytest.mark.parametrize("field,value", [
     ("ref", "R1\n.include x"), ("value", "1k\n.control"), ("value", "0.00001"),
     ("value", "9999999999M"), ("value", "2meg"), ("value", "3e6")])
@@ -73,7 +89,8 @@ def test_reject_buffered_stage_approximation():
 
 @pytest.mark.parametrize("kind, bad", [
     ("D", "Silicon\n.end"), ("D", "Red LED\n.end"), ("D", "CFSCH"), ("D", "Schottky IS=1"),
-    ("Q", "NPN BF=2"), ("U", ".include file"),
+    ("Q", "NPN BF=2"), ("U", ".include file"), ("Q", "PNP\n.end"),
+    ("M", "PMOS\n.end"), ("M", "NMOS KP=1"), ("D", "Zener 5.1V BV=0"),
     ("L", "0"), ("L", "1mH"), ("L", "1e-3")])
 def test_models_never_accept_spice_text(kind, bad):
     sheet = Schematic().add(kind, (0, 0))

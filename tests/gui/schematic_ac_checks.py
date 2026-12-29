@@ -602,7 +602,7 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
         pytest.skip("ngspice is unavailable")
     editor.examples.invoke(name)
     editor.select(ref)
-    assert editor.entry.instate(["disabled"]) == (ref not in ("L1", "D1"))
+    assert editor.entry.instate(["disabled"]) == (ref not in ("L1", "D1", "Q1"))
     canvas = editor.canvas
     texts = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:" + ref)
              if canvas.type(i) == "text"}
@@ -657,7 +657,7 @@ def test_diode_search_model_history_and_portable_project(desktop, tmp_path):
     original = editor.sheet
     editor.select("D1")
     assert editor.entry.instate(["readonly", "!disabled"])
-    assert tuple(editor.entry.cget("values")) == ("Silicon", "Schottky", "Red LED")
+    assert tuple(editor.entry.cget("values"))[:3] == ("Silicon", "Schottky", "Red LED")
     editor.entry.current(2)
     editor.apply.invoke()
     led = original.edit("D1", value="Red LED")
@@ -706,6 +706,75 @@ def test_transient_scope(desktop, tmp_path, example, drive):
     assert "Oscilloscope" in windows[-1].title()
     assert not editor.transient.instate(["disabled"])
     assert len(list(tmp_path.glob("*/waveform.csv"))) == 1
+
+
+@pytest.mark.parametrize("example,ref,model", [
+    ("Zener clamp", "D1", "Zener 3.3V"), ("PNP switch", "Q1", "PNP"),
+    ("NMOS switch", "M1", "NMOS"), ("PMOS switch", "M1", "PMOS"),
+])
+def test_semiconductor_model_controls(desktop, example, ref, model):
+    _, editor, _ = desktop
+    editor.examples.invoke(example)
+    editor.select(ref)
+    assert editor.entry.instate(["readonly", "!disabled"])
+    assert editor.value.get() == model
+    assert model in editor.entry.cget("values")
+    assert editor.drive.get() == ("Sine" if ref == "D1" else "Pulse")
+    if ref == "M1":
+        c = editor.canvas
+        labels = {c.itemcget(i, "text") for i in c.find_withtag("part:M1") if c.type(i) == "text"}
+        assert {"D", "G", "S", model} <= labels
+    original = editor.sheet
+    editor.entry.current(0 if editor.entry.current() else 1)
+    editor.apply.invoke()
+    assert editor.sheet != original and editor.sheet.wires == original.wires
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet == original
+
+
+def test_led_scope_live_seek_pause_close_and_recover(desktop):
+    from circuforge.desktop import portable_files
+    from circuforge.desktop.led_playback import LedPlayback
+    from circuforge.portable import encode_samples
+
+    app, editor, windows = desktop
+    try:
+        app.executable.set(executable_path())
+    except SimulationError:
+        pytest.skip("ngspice is unavailable")
+    editor.examples.invoke("Alternating LEDs")
+    editor.transient.invoke()
+    wait_for_run(app)
+    window = windows[-1]
+    panel, = [child for child in window.winfo_children() if isinstance(child, LedPlayback)]
+    assert panel.pending and panel.toggle.cget("text") == "Pause"
+    app.root.update_idletasks()
+    # Drive the real Tk timer without a visible window.
+    app.root.after(180, app.root.quit)
+    app.root.mainloop()
+    assert panel.seconds > 0
+    for seconds, active in ((.00025, "D1"), (.00075, "D2"), (.001, None)):
+        panel.slider.set(seconds)
+        assert not panel.pending and panel.toggle.cget("text") == "Play"
+        for ref, (lamp, label) in panel.lamps.items():
+            assert (" ON " in label.cget("text")) == (ref == active)
+            assert lamp.itemcget("dot", "fill") == editor.canvas.itemcget("led:" + ref, "fill")
+            assert (lamp.itemcget("dot", "fill") == panel.colors[ref]) == (ref == active)
+    panel.toggle.invoke()
+    assert panel.pending
+    window.destroy()
+    assert panel.pending is None and editor.led_player is None
+    stored, damaged = app.projects.load_instruments(editor.session.last, editor.sheet)
+    assert not damaged
+    saved = stored.results["Transient"]
+    assert encode_samples("Transient", saved) == encode_samples("Transient", panel.data)
+    editor.measurements["Transient"] = saved
+    app.executable.set("not-available")
+    portable_files.show(editor, app, "Transient")
+    assert editor.led_player.pending and not app.controller.busy
+    editor.led_player.seek(.00075)
+    assert " ON " in editor.led_player.lamps["D2"][1].cget("text")
+    windows[-1].destroy()
 
 
 def test_custom_generator_and_snapshot(desktop, tmp_path):
@@ -1316,7 +1385,7 @@ def test_library_categories_search_and_icons(desktop):
     picker = editor.library
     width = editor.canvas.winfo_width()
     assert width >= 720
-    for index, expected in enumerate(("RCLDQUJP", "RCL", "DQU", "JP")):
+    for index, expected in enumerate(("RCLDQMUJP", "RCL", "DQMU", "JP")):
         picker.group.current(index)
         picker.group.event_generate("<<ComboboxSelected>>")
         app.root.update()
@@ -1326,12 +1395,13 @@ def test_library_categories_search_and_icons(desktop):
     assert picker.empty.winfo_manager()
     editor.clear_search()
     for query, key in (("coil", "L"), ("op-amp", "U"), ("آپ‌امپ", "U"), ("ترانزيستور", "Q"),
-                       ("100n", "C"), ("connector", "J"), ("power", "P")):
+                       ("100n", "C"), ("connector", "J"), ("power", "P"),
+                       ("زنر", "D"), ("blue LED", "D"), ("PNP", "Q"), ("ماسفت", "M"), ("PMOS", "M")):
         editor.query.set(query)
         assert [k for k, b in picker.buttons.items() if b.winfo_manager()] == [key]
     editor.clear_search()
     first = {str(b.cget("image")) for b in picker.buttons.values()}
-    assert len(first) == 8
+    assert len(first) == 9
     app.theme_button.invoke()
     assert first.isdisjoint(str(b.cget("image")) for b in picker.buttons.values())
 

@@ -56,7 +56,7 @@ def phase_label(data: Capture) -> str:
     return f"H1 phase (VOUT − VIN)  {delta:+.3f}°   ·   Both channels stable from cycle {start}"
 
 
-def show_scope(parent, data: Capture, output, open_path):
+def show_scope(parent, data: Capture, output, open_path, *, editor=None):
     window = tk.Toplevel(parent)
     g = data.generator
     title = f"CircuForge   /   Oscilloscope   /   {data.drive}"
@@ -77,6 +77,11 @@ def show_scope(parent, data: Capture, output, open_path):
     times, unit = _time_axis(data)
     controls = ScopeControls(window, data, times, unit, ax, hint, canvas.draw_idle)
     controls.pack(fill="x")
+    playback = None
+    if data.led_amps:
+        from circuforge.desktop.led_playback import LedPlayback
+        playback = LedPlayback(window, data, times, unit, ax, canvas.draw_idle, editor)
+        playback.pack(fill="x")
     ttk.Label(window, text=f"{phase_label(data)}    ·    {times[-1]:.6g} {unit} capture",
               padding=(12, 5)).pack(anchor="w")
     canvas.get_tk_widget().pack(fill="both", expand=True)
@@ -88,6 +93,8 @@ def show_scope(parent, data: Capture, output, open_path):
             return
         i = int(np.argmin(abs(times - event.xdata)))
         if event.name == "button_press_event":
+            if playback:
+                playback.seek(data.time_s[i])
             if len(marks) == 2:
                 marks.clear()
                 cursors[1].set_visible(False)
@@ -110,6 +117,8 @@ def show_scope(parent, data: Capture, output, open_path):
             hint.set("Click two different times on the trace to select a zoom interval.")
 
     def reset():
+        if playback:
+            playback.seek(0.)
         controls.reset()
         marks.clear()
         for line in cursors:

@@ -366,7 +366,7 @@ class SchematicEditor(ttk.Frame):
         self.value_title.configure(text=f"{part.ref}   {UNITS.get(kind, PARTS[kind][0])}"
                                    if part else "Select a part to edit")
         state = "normal" if kind in PRESETS else "disabled"
-        self.entry.configure(state="readonly" if kind == "D" else state)
+        self.entry.configure(state="readonly" if kind in ("D", "Q", "M") else state)
         self.apply.configure(state=state)
         self.value.set(part.value if part else "")
         self.listing.selection_clear(0, "end")
@@ -465,7 +465,8 @@ class SchematicEditor(ttk.Frame):
             try:
                 self.sheet.edit(part.ref, value=self.value.get().strip())
             except ValueError:
-                text = "Positive value, e.g. " + DEFAULTS[part.ref[0]]
+                text = ("Select a built-in model" if part.ref[0] in "DQM"
+                        else "Positive value, e.g. " + DEFAULTS[part.ref[0]])
                 self.apply.state(["disabled"])
             else:
                 self.apply.state(["!disabled"])
@@ -780,8 +781,10 @@ class SchematicEditor(ttk.Frame):
                 MeterView(tk.Toplevel(self.window), event.measurement, event.output, open_path,
                           route=self.run_route, editor=self, routing_options=self.run_options)
                 return
-            plot = show_scope if self.run_drive else show_measurement
-            plot(self.window, event.measurement, event.output, open_path)
+            if self.run_drive:
+                show_scope(self.window, event.measurement, event.output, open_path, editor=self)
+            else:
+                show_measurement(self.window, event.measurement, event.output, open_path)
         except (tk.TclError, OSError, ValueError, ImportError) as exc:
             self.notice.set(f"Saved in {event.output.name}. Plot failed — {str(exc)[:56]}")
 
@@ -863,7 +866,7 @@ class SchematicEditor(ttk.Frame):
                 self.save_error = False
             if any(p.col >= COLS or p.row >= ROWS for p in sheet.parts):
                 self.view.factor = .5
-            self.generator.restore("Pulse" if any(p.ref.startswith("Q") for p in sheet.parts) else "Sine")
+            self.generator.restore("Pulse" if any(p.ref.startswith(("Q", "M")) for p in sheet.parts) else "Sine")
             self._saved_settings = self.instrument_settings()
             self.routed_sheet = None
             self.timeline.reset()

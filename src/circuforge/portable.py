@@ -26,6 +26,7 @@ from circuforge.simulation.metrics import Response
 from circuforge.simulation.schematic import SheetMeasurement, check_response, crossings
 from circuforge.simulation.spectrum import analyze
 from circuforge.simulation.transient import Capture, _check_input
+from circuforge.domain.diodes import led_refs
 
 MAGIC = b"CFORGE/1\n"
 MAX_HEADER = 2 * 1024**2
@@ -38,6 +39,7 @@ Measurement = SheetMeasurement | Capture | MeterCapture
 class Samples(Model):
     count: int = Field(strict=True, ge=2, le=50000)
     generator: Generator | None = None
+    leds: tuple[str, ...] = Field(default=(), max_length=19)
 
 
 class Version(Model):
@@ -82,7 +84,7 @@ class ThermalSettings(Environment):
     def validate_for(self, sheet: Schematic) -> None:
         refs = {part.ref for part in sheet.parts}
         for ref, limits in self.overrides.items():
-            if ref not in refs or ref[0] not in "RDQCL":
+            if ref not in refs or ref[0] not in "RDQMCL":
                 raise ValueError("Invalid thermal component")
             if limits.series_ohm is not None and ref[0] not in "CL":
                 raise ValueError("Invalid series loss")
@@ -173,12 +175,18 @@ def _channels(sheet):
 
 def encode_samples(mode: str, item: Measurement) -> tuple[Samples, bytes]:
     """Share the numeric layout between portable exports and local recovery."""
+    leds = ()
     if mode == "AC" and isinstance(item, SheetMeasurement):
         r = item.response
         arrays = [r.frequency_hz, r.transfer.real, r.transfer.imag]
         drive = None
     elif mode == "Transient" and isinstance(item, Capture):
         arrays = [item.time_s, item.vin, item.vout]
+        if item.led_amps:
+            leds = led_refs(item.sheet)
+            if tuple(sorted(item.led_amps)) != leds:
+                raise ValueError("LED currents do not match the drawing")
+            arrays.extend(item.led_amps[ref] for ref in leds)
         drive = item.generator
     elif mode == "Meter" and isinstance(item, MeterCapture):
         nets, pins = _channels(item.sheet)
@@ -186,7 +194,7 @@ def encode_samples(mode: str, item: Measurement) -> tuple[Samples, bytes]:
         drive = item.generator
     else:
         raise ValueError("Invalid measurement type")
-    spec = Samples(count=len(arrays[0]), generator=drive)
+    spec = Samples(count=len(arrays[0]), generator=drive, leds=leds)
     return spec, np.stack(arrays).astype("<f8", copy=False).tobytes()
 
 
@@ -212,6 +220,8 @@ def save_project(project: Project, path: Path):
     if header.thermal == ThermalSettings():
         omit.add("thermal")
     exclude = dict.fromkeys(omit, True)
+    # Preserve the original CFORGE/1 bytes when there are no extra channels.
+    exclude["results"] = {key: {"leds"} for key, spec in results.items() if not spec.leds}
     if header.history:
         exclude["history"] = {i: {"board"} for i, v in enumerate(header.history) if v.board is None}
     encoded = header.model_dump_json(exclude=exclude).encode()
@@ -233,10 +243,10 @@ def _restore(sheet, mode, spec, data):
     if not drive or spec.count < drive.cycles*500+1:
         raise ValueError("Missing waveform data")
     if mode == "Transient":
-        t, vin, vout = data
+        t, vin, vout, *amps = data
         _check_input(t, vin, drive)
         spectrum = analyze(t, vin, vout, drive.frequency_hz, cycles=drive.cycles)
-        return Capture(sheet, drive.waveform, t, vin, vout, drive, spectrum)
+        return Capture(sheet, drive.waveform, t, vin, vout, drive, spectrum, dict(zip(spec.leds, amps)))
     nets, pins = _channels(sheet)
     volts = dict(zip(nets, data[1:]))
     amps = dict(zip(pins, data[1+len(nets):]))
@@ -252,7 +262,9 @@ def decode_samples(sheet: Schematic, mode: str, spec: Samples, payload: bytes,
                    offset: int) -> tuple[Measurement, int]:
     if mode not in ("AC", "Meter", "Transient"):
         raise ValueError("Unknown measurement mode")
-    cols = 1 + sum(map(len, _channels(sheet))) if mode == "Meter" else 3
+    if spec.leds and (mode != "Transient" or spec.leds != led_refs(sheet)):
+        raise ValueError("Invalid LED measurement channels")
+    cols = 1 + sum(map(len, _channels(sheet))) if mode == "Meter" else 3 + len(spec.leds)
     length = cols * spec.count
     data = np.frombuffer(payload, dtype="<f8", count=length, offset=offset).reshape(cols, spec.count)
     if not np.isfinite(data).all() or np.max(np.abs(data)) > 1e30:

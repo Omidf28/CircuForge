@@ -1,6 +1,7 @@
 """Shared pin, symbol and wire geometry for editing and read-only probes."""
 from circuforge.desktop.wire_layout import draw_wires
 from circuforge.desktop.studio_theme import LIGHT
+from circuforge.domain.diodes import DIODES
 from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS, PORTS, TERMINALS
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
@@ -83,7 +84,7 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
             pins["P1.1"] = x+51, y
             c.create_text(x, y-15, text="P1", fill=color, tags=tag)
             c.create_text(x, y+9, text="+5 V DC", fill=wire_color, tags=tag)
-        elif part.ref[0] in ("Q", "U"):
+        elif part.ref[0] in ("Q", "M", "U"):
             amp = part.ref.startswith("U")
             offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
             c.create_text(x, y-32, text=part.ref, fill=color, tags=tag)
@@ -94,12 +95,24 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
             if amp:
                 c.create_polygon(x-18, y-21, x-18, y+21, x+18, y,
                                  fill="", outline=color, width=2, tags=tag)
+            elif part.ref.startswith("M"):
+                c.create_line(x-21, y, x-9, y, fill=color, width=2, tags=tag)
+                c.create_line(x-9, y-13, x-9, y+13, fill=color, width=2, tags=tag)
+                for offset in (-11, 0, 11):
+                    c.create_line(x-3, y+offset-4, x-3, y+offset+4, fill=color, width=3, tags=tag)
+                for sign in (-1, 1):
+                    c.create_line(x-3, y+11*sign, x+15, y+11*sign, x+15, y+15*sign,
+                                  fill=color, width=2, tags=tag)
+                c.create_line(x-3, y, x+15, y, arrow="first" if part.value == "NMOS" else "last",
+                              fill=color, width=2, tags=tag)
+                c.create_line(x+15, y, x+15, y+11, fill=color, width=2, tags=tag)
             else:
                 c.create_line(x-8, y-15, x-8, y+15, width=3, fill=color, tags=tag)
                 c.create_line(x-21, y, x-8, y, width=2, fill=color, tags=tag)
                 for sign in (-1, 1):
                     c.create_line(x-8, y+sign*5, x+15, y+sign*15, width=2,
-                                  arrow="last" if sign == 1 else "none", fill=color, tags=tag)
+                                  arrow=("first" if part.value == "PNP" else "last") if sign == 1 else "none",
+                                  fill=color, tags=tag)
         else:
             pins[part.pins[0]], pins[part.pins[1]] = (x-51, y), (x+51, y)
             c.create_text(x, y-26, text=part.ref, fill=color, font=("Segoe UI", 11, "bold"), tags=tag)
@@ -111,10 +124,17 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                 c.create_line(x-51, y, x+51, y, fill=color, width=2, tags=tag)
                 c.create_polygon(x-12, y-13, x-12, y+13, x+10, y, fill=color, tags=tag)
                 c.create_line(x+10, y-13, x+10, y+13, fill=color, width=3, tags=tag)
-                if part.value == "Red LED":
+                diode = DIODES[part.value]
+                if diode.color:
+                    c.create_oval(x-46, y+16, x-32, y+30, outline=diode.color, fill="#263a48",
+                                  width=2, tags=(tag, "led:" + part.ref))
                     for dx in (0, 8):
                         c.create_line(x+4+dx, y-8, x+14+dx, y-18, fill=color, width=2,
                                       arrow="last", arrowshape=(5, 6, 2), tags=tag)
+                elif diode.breakdown_v:
+                    for sign in (-1, 1):
+                        c.create_line(x+10, y+sign*12, x+10+sign*7, y+sign*16,
+                                      fill=color, width=2, tags=tag)
                 elif part.value == "Schottky":
                     for sign in (-1, 1):
                         c.create_line(x+10, y+sign*12, x+10+sign*6, y+sign*12,

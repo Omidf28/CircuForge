@@ -4,19 +4,21 @@ from tkinter import ttk
 from circuforge.desktop.guide import PARTS
 from circuforge.domain.diodes import DIODES
 from circuforge.desktop.studio_theme import icon_button
-from circuforge.domain.schematic import DEFAULTS, PORTS, TERMINALS
+from circuforge.domain.schematic import DEFAULTS, PORTS, TERMINALS, TRANSISTORS
 
-GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQU",
+GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQMU",
           "Ports & power": "JP"}
 ALIASES = {"R": "ohm resistance", "C": "capacitance", "L": "coil inductance",
-           "D": "Schottky red LED شاتکی ال ای دی قرمز",
+           "D": "زنر زینر شاتکی ال ای دی قرمز نارنجی زرد سبز آبی سفید",
+           "M": "MOS FET n-channel p-channel ماس فت",
            "Q": "transistor", "U": "operational amplifier اپ امپ آپ امپ",
            "J": "connector vin vout gnd هدر", "P": "power supply منبع"}
-PRESETS = {"D": tuple(DIODES),
+PRESETS = {"D": tuple(DIODES), **TRANSISTORS,
            "R": ("100", "220", "470", "1k", "4.7k", "10k", "100k", "1M"),
            "C": ("10p", "1n", "10n", "100n", "1u", "10u", "100u"),
            "L": ("10u", "100u", "1m", "10m", "100m")}
-UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)", "D": "Diode model"}
+UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)",
+         "D": "Diode model", "Q": "BJT model", "M": "MOSFET model"}
 
 
 def normalize(text):
@@ -29,7 +31,7 @@ def matches(kind, query):
     if needle.upper() in PARTS:
         return kind == needle.upper()
     return any(needle in normalize(label) for label in
-               (*PARTS[kind], DEFAULTS[kind], ALIASES.get(kind, "")))
+               (*PARTS[kind], DEFAULTS[kind], ALIASES.get(kind, ""), *PRESETS.get(kind, ())))
 
 
 def pin_summary(sheet, part):

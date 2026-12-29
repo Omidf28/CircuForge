@@ -130,7 +130,7 @@ def load_instruments(db, number: int, sheet: Schematic):
         settings = InstrumentSettings.model_validate_json(row[0], strict=True)
         settings.thermal.validate_for(sheet)
     except (ValueError, TypeError):
-        active = "Pulse" if any(part.ref.startswith("Q") for part in sheet.parts) else "Sine"
+        active = "Pulse" if any(part.ref.startswith(("Q", "M")) for part in sheet.parts) else "Sine"
         settings = InstrumentSettings(active=active, presets=tuple(map(Generator.preset, WAVEFORMS)),
                                       thermal=ThermalSettings())
         damaged.append("settings")

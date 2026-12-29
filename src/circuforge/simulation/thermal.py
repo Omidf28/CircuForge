@@ -70,7 +70,7 @@ def thermal_report(capture: "MeterCapture", *, ambient_c: float = 25.,
     ambient_c = Environment(ambient_c=ambient_c).ambient_c
     overrides = overrides or {}
     parts = {part.ref: part for part in branches(capture.sheet, transient=True)}
-    supported = {ref for ref in parts if ref[0] in "RDQCL"}
+    supported = {ref for ref in parts if ref[0] in "RDQMCL"}
     if not supported.issuperset(overrides):
         raise ValueError("Choose a part with a loss model")
     rows = {}

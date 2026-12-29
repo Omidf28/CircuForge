@@ -43,6 +43,35 @@ def npn_switch() -> Schematic:
         ("P1.1", "R2.1"), ("R2.2", "Q1.1"), ("Q1.1", "J1.2")))
 
 
+def zener_clamp() -> Schematic:
+    sheet = diode_clamp().edit("D1", value="Zener 3.3V")
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "R1.1"), ("R1.2", "J1.2"), ("J1.2", "D1.2"), ("D1.1", "J1.3")))
+
+
+def alternating_leds() -> Schematic:
+    sheet = diode_clamp().edit("D1", value="Red LED").add("D", (1, 2))
+    sheet = sheet.edit("D2", value="Blue LED")
+    return sheet.connect("D2.1", "J1.3").connect("D2.2", "J1.2")
+
+
+def pnp_switch() -> Schematic:
+    sheet = npn_switch().edit("Q1", value="PNP")
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "R1.1"), ("R1.2", "Q1.2"), ("Q1.3", "P1.1"),
+        ("J1.3", "R2.1"), ("R2.2", "Q1.1"), ("Q1.1", "J1.2")))
+
+
+def mos_switch(p_channel=False) -> Schematic:
+    sheet = Schematic().add("J", (0, 1)).add("M", (2, 1)).add("P", (1, 0)).add("R", (3, 2))
+    source, load = ("P1.1", "J1.3") if p_channel else ("J1.3", "P1.1")
+    if p_channel:
+        sheet = sheet.edit("M1", value="PMOS")
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "M1.2"), ("M1.3", source), ("M1.1", "J1.2"),
+        ("M1.1", "R1.1"), ("R1.2", load)))
+
+
 def resistor_overload() -> Schematic:
     sheet = Schematic().add("J", (0, 1)).add("R", (1, 0)).add("R", (3, 0))
     sheet = sheet.edit("R1", value="10").edit("R2", value="10")
@@ -53,4 +82,6 @@ def resistor_overload() -> Schematic:
 EXAMPLES = {"Two-stage RC": two_stage, "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
             "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp,
             "Half-wave rectifier": half_wave, "NPN switch": npn_switch,
-            "Resistor overload": resistor_overload}
+            "Resistor overload": resistor_overload, "Zener clamp": zener_clamp,
+            "Alternating LEDs": alternating_leds, "PNP switch": pnp_switch,
+            "NMOS switch": mos_switch, "PMOS switch": lambda: mos_switch(True)}

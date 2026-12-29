@@ -75,6 +75,8 @@ def reference_transfer(elements: tuple[Branch, ...], frequency_hz: np.ndarray, b
         elif part.kind == "Q":
             # Ebers-Moll forward and reverse transport, beta_F=100, beta_R=1.
             c, base, emitter = a, b, other[0]
+            if part.p_type:
+                c, base, emitter = -c, -base, -emitter
             be, bc = base - emitter, base - c
             junctions.append(Junction(be, c - emitter + be / 100))
             junctions.append(Junction(bc, emitter - c + bc))

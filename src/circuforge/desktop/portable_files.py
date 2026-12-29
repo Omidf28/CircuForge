@@ -6,8 +6,6 @@ import sqlite3
 import tkinter as tk
 from tkinter import filedialog
 
-import numpy as np
-
 from circuforge.domain.generator import WAVEFORMS
 from circuforge.desktop.measurement_store import Instruments, InstrumentSettings
 from circuforge.portable import Project, save_project
@@ -123,10 +121,9 @@ def show(editor, app, mode):
                                                r.gain_db, r.phase_deg))
             show_measurement(editor.window, item, folder, _open_path)
         elif mode == "Transient":
-            np.savetxt(folder / "waveform.csv", np.column_stack((item.time_s, item.vin, item.vout)),
-                       delimiter=",", header="time_s,vin_v,vout_v", comments="")
+            item.save_waveform(folder / "waveform.csv")
             item.spectrum.save(folder / "spectrum.csv")
-            show_scope(editor.window, item, folder, _open_path)
+            show_scope(editor.window, item, folder, _open_path, editor=editor)
         else:
             item.save(folder, "Saved project measurement")
             MeterView(tk.Toplevel(editor.window), item, folder, _open_path,

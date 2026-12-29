@@ -16,8 +16,10 @@ BOARD_CAPACITY = COLS * ROWS
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
-            "D": "Silicon", "Q": "NPN", "U": "Op amp", "P": "+5 V"}
-TERMINALS = {"P": ("+5 V",), "D": ("A", "K"), "Q": ("C", "B", "E"), "U": ("+", "−", "OUT")}
+            "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V"}
+TRANSISTORS = {"Q": ("NPN", "PNP"), "M": ("NMOS", "PMOS")}
+TERMINALS = {"P": ("+5 V",), "D": ("A", "K"), "Q": ("C", "B", "E"),
+             "M": ("D", "G", "S"), "U": ("+", "−", "OUT")}
 Wire = tuple[str, str]
 Cell = tuple[int, int]
 
@@ -37,7 +39,7 @@ class Pose(Model):
 
 
 class Symbol(Model):
-    ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQU]([1-9]|1[0-9]))$")]
+    ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQMU]([1-9]|1[0-9]))$")]
     value: Annotated[str, Field(max_length=16)]
     col: Annotated[int, Field(strict=True, ge=0, lt=DRAW_COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=DRAW_ROWS)]
@@ -48,12 +50,15 @@ class Symbol(Model):
     @model_validator(mode="after")
     def check_value(self) -> Self:
         kind = self.ref[0]
-        if kind in "LDQUP" and self.pcb is not None:
+        if kind in "LDQMUP" and self.pcb is not None:
             raise ValueError("Simulation models have no PCB footprint")
         if kind == "D":
             if self.value not in DIODES:
                 raise ValueError("Choose a built-in diode model")
-        elif kind in "JQUP":
+        elif kind in TRANSISTORS:
+            if self.value not in TRANSISTORS[kind]:
+                raise ValueError("Choose a built-in transistor model")
+        elif kind in "JUP":
             if self.value != DEFAULTS[kind]:
                 raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:

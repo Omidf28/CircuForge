@@ -1,5 +1,5 @@
 """Bounded two-channel time-domain measurements for typed schematics."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 import json
 from pathlib import Path
 import tempfile
@@ -7,6 +7,7 @@ import tempfile
 import numpy as np
 
 from circuforge.domain.generator import Generator, validated_generator
+from circuforge.domain.diodes import led_refs
 from circuforge.domain.schematic import Schematic
 from circuforge.simulation.spectrum import Spectrum, analyze
 from circuforge.simulation.ngspice import SimulationError, _execute, preflight
@@ -61,6 +62,13 @@ class Capture:
     vout: np.ndarray
     generator: Generator | None = None
     spectrum: Spectrum | None = None
+    led_amps: dict[str, np.ndarray] = field(default_factory=dict)
+
+    def save_waveform(self, path: Path):
+        refs = sorted(self.led_amps)
+        columns = [self.time_s, self.vin, self.vout, *(self.led_amps[r] for r in refs)]
+        header = ",".join(["time_s", "vin_v", "vout_v", *(f"{r}_anode_a" for r in refs)])
+        np.savetxt(path, np.column_stack(columns), delimiter=",", header=header, comments="")
 
     @property
     def measurements(self) -> dict[str, dict[str, float]]:
@@ -72,6 +80,21 @@ def transient_netlist(sheet: Schematic, drive: Generator | str) -> str:
     g = validated_generator(drive)
     step = g.period / 500
     parts = branches(sheet, transient=True)
+    leds = led_refs(sheet)
+    if leds:
+        # One zero-volt ammeter per anode. Positive current enters pin 1.
+        lines = ["CircuForge LED transient", f"V1 in 0 {_source(g)}"]
+        measured = []
+        for part in parts:
+            if part.ref in leds:
+                anode = "led" + part.ref
+                lines.append(f"V{anode} {part.nodes[0]} {anode} 0")
+                part = replace(part, nodes=(anode, part.nodes[1]))
+            measured.append(part)
+        lines.extend(component_lines(tuple(measured)))
+        lines.extend([f".tran {step:.15g} {g.cycles*g.period:.15g} 0 {step:.15g}", ".save v(in) v(out)"])
+        lines.extend(f".save i(vled{ref.lower()})" for ref in leds)
+        return "\n".join([*lines, ".end", ""])
     lines = ["CircuForge transient", f"V1 in 0 {_source(g)}", *component_lines(parts),
              ".options numdgt=15 width=200", f".tran {step:.15g} {g.cycles*g.period:.15g} 0 {step:.15g}",
              ".print tran v(in) v(out)", ".end"]
@@ -138,23 +161,38 @@ def measure_transient(sheet: Schematic, output: Path, executable: str | None = N
     output.mkdir(parents=True, exist_ok=False)
     sheet.save(output / "schematic.json")
     (output / "circuit.cir").write_text(circuit, encoding="ascii")
+    leds = led_refs(sheet)
+    currents = {}
     with tempfile.TemporaryDirectory(prefix="cf-tran-") as work:
         (Path(work) / "circuit.cir").write_text(circuit, encoding="ascii")
-        stdout, stderr, _, _ = _execute(info.executable, ["-n", "-b", "circuit.cir"], work, 10.)
+        raw = Path(work) / "trace.raw" if leds else None
+        args = ["-n", "-b", *(["-r", raw.name] if raw else []), "circuit.cir"]
+        stdout, stderr, _, _ = _execute(info.executable, args, work, 10., extra_output=raw)
+        if raw:
+            from circuforge.simulation.probe_trace import read_trace
+            sensors = {r: f"i(vled{r.lower()})" for r in leds}
+            try:
+                data = read_trace(raw.read_bytes(), {"v(in)", "v(out)", *sensors.values()}, g)
+            except (OSError, ValueError) as exc:
+                raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
+            t, vin, vout = data["time"], data["v(in)"], data["v(out)"]
+            currents = {ref: data[key] for ref, key in sensors.items()}
     (output / "stdout.log").write_text(stdout, encoding="utf-8")
     (output / "stderr.log").write_text(stderr, encoding="utf-8")
-    try:
-        t, vin, vout = parse_trace(stdout, g)
-    except ValueError as exc:
-        raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
-    np.savetxt(output / "waveform.csv", np.column_stack((t, vin, vout)), delimiter=",",
-               header="time_s,vin_v,vout_v", comments="")
+    if not leds:
+        try:
+            t, vin, vout = parse_trace(stdout, g)
+        except ValueError as exc:
+            raise SimulationError("parse_error", str(exc), stdout=stdout, stderr=stderr) from exc
     spectrum = analyze(t, vin, vout, g.frequency_hz, cycles=g.cycles)
     spectrum.save(output / "spectrum.csv")
-    capture = Capture(sheet, g.waveform, t, vin, vout, g, spectrum)
+    capture = Capture(sheet, g.waveform, t, vin, vout, g, spectrum, currents)
+    capture.save_waveform(output / "waveform.csv")
     report = {"analysis": "transient", "ngspice": info.version, "source": _source(g),
               "spectrum": spectrum.summary(), "generator": g.model_dump(), "channels": capture.measurements,
               "samples": len(t), "stop_s": g.cycles*g.period, "vout_min": float(vout.min()),
               "vout_max": float(vout.max()), "input_checked": True}
+    if currents:
+        report["led_peak_forward_a"] = {ref: max(0., float(values.max())) for ref, values in currents.items()}
     (output / "measurement.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return capture
