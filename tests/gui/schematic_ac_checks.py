@@ -602,7 +602,7 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
         pytest.skip("ngspice is unavailable")
     editor.examples.invoke(name)
     editor.select(ref)
-    assert editor.entry.instate(["disabled"]) == (ref != "L1")
+    assert editor.entry.instate(["disabled"]) == (ref not in ("L1", "D1"))
     canvas = editor.canvas
     texts = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:" + ref)
              if canvas.type(i) == "text"}
@@ -643,6 +643,39 @@ def test_place_and_wire_models_then_undo(desktop):
     assert editor.sheet.parts[1].value == "4.7u"
     editor.history(editor.undo, editor.redo)
     assert editor.sheet.parts[1].value == "10m"
+
+
+def test_diode_search_model_history_and_portable_project(desktop, tmp_path):
+    from circuforge.desktop.part_library import matches
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.portable import load_project, save_project
+
+    app, editor, _ = desktop
+    for query in ("شاتکی", "LED", "Schottky", "ال‌ای‌دی"):
+        assert matches("D", query)
+    editor.examples.invoke("Half-wave rectifier")
+    original = editor.sheet
+    editor.select("D1")
+    assert editor.entry.instate(["readonly", "!disabled"])
+    assert tuple(editor.entry.cget("values")) == ("Silicon", "Schottky", "Red LED")
+    editor.entry.current(2)
+    editor.apply.invoke()
+    led = original.edit("D1", value="Red LED")
+    assert editor.sheet == led
+    assert app.projects.load(editor.session.last) == led
+    path = tmp_path / "led.cforge"
+    save_project(snapshot(editor), path)
+    assert load_project(path).sheet == led
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet == original
+    editor.history(editor.redo, editor.undo)
+    assert editor.sheet == led
+    editor.select("D1")
+    editor.entry.current(1)
+    editor.apply.invoke()
+    assert editor.sheet == original.edit("D1", value="Schottky")
+    editor.select("R1")
+    assert editor.entry.instate(["!readonly", "!disabled"])
 
 
 def test_dc_bias_selection_and_undo(desktop):

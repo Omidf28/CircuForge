@@ -24,6 +24,22 @@ def test_only_numeric_values_and_derived_nodes_in_template():
         ".options", ".ac", ".print", ".end"]
 
 
+def test_mixed_diodes_are_deduplicated_and_stay_on_their_own_pins():
+    sheet = diode_clamp()
+    for i, value in enumerate(("Schottky", "Red LED", "Red LED"), 2):
+        ref = f"D{i}"
+        sheet = sheet.add("D", (i, 3)).edit(ref, value=value)
+        sheet = sheet.connect(f"{ref}.1", "J1.2").connect(f"{ref}.2", "J1.3")
+    lines = schematic_netlist(sheet).splitlines()
+    assert [line for line in lines if line.startswith(".model")] == [
+        ".model CFSI D(IS=1e-14 N=1)", ".model CFSCH D(IS=1e-07 N=1.1)",
+        ".model CFRED D(IS=1e-18 N=2)"]
+    assert [line for line in lines if line.startswith("D")] == [
+        "D1 out 0 CFSI", "D2 out 0 CFSCH", "D3 out 0 CFRED", "D4 out 0 CFRED"]
+    assert Schematic.model_validate_json(sheet.model_dump_json()) == sheet
+    assert not sheet.supports_pcb
+
+
 @pytest.mark.parametrize("field,value", [
     ("ref", "R1\n.include x"), ("value", "1k\n.control"), ("value", "0.00001"),
     ("value", "9999999999M"), ("value", "2meg"), ("value", "3e6")])
@@ -56,7 +72,8 @@ def test_reject_buffered_stage_approximation():
 
 
 @pytest.mark.parametrize("kind, bad", [
-    ("D", "Silicon\n.end"), ("Q", "NPN BF=2"), ("U", ".include file"),
+    ("D", "Silicon\n.end"), ("D", "Red LED\n.end"), ("D", "CFSCH"), ("D", "Schottky IS=1"),
+    ("Q", "NPN BF=2"), ("U", ".include file"),
     ("L", "0"), ("L", "1mH"), ("L", "1e-3")])
 def test_models_never_accept_spice_text(kind, bad):
     sheet = Schematic().add(kind, (0, 0))

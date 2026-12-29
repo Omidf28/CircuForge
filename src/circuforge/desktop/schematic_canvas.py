@@ -111,6 +111,14 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                 c.create_line(x-51, y, x+51, y, fill=color, width=2, tags=tag)
                 c.create_polygon(x-12, y-13, x-12, y+13, x+10, y, fill=color, tags=tag)
                 c.create_line(x+10, y-13, x+10, y+13, fill=color, width=3, tags=tag)
+                if part.value == "Red LED":
+                    for dx in (0, 8):
+                        c.create_line(x+4+dx, y-8, x+14+dx, y-18, fill=color, width=2,
+                                      arrow="last", arrowshape=(5, 6, 2), tags=tag)
+                elif part.value == "Schottky":
+                    for sign in (-1, 1):
+                        c.create_line(x+10, y+sign*12, x+10+sign*6, y+sign*12,
+                                      x+10+sign*6, y+sign*8, fill=color, width=2, tags=tag)
                 for dx, label in zip((-34, 34), TERMINALS["D"]):
                     c.create_text(x+dx, y-12, text=label, fill=color, tags=tag)
             elif part.ref.startswith("L"):

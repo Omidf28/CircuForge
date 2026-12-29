@@ -365,8 +365,9 @@ class SchematicEditor(ttk.Frame):
         self.entry.configure(values=PRESETS.get(kind, ()))
         self.value_title.configure(text=f"{part.ref}   {UNITS.get(kind, PARTS[kind][0])}"
                                    if part else "Select a part to edit")
-        for control in (self.entry, self.apply):
-            control.configure(state="normal" if part and part.ref[0] in "RCL" else "disabled")
+        state = "normal" if kind in PRESETS else "disabled"
+        self.entry.configure(state="readonly" if kind == "D" else state)
+        self.apply.configure(state=state)
         self.value.set(part.value if part else "")
         self.listing.selection_clear(0, "end")
         if isinstance(item, tuple):
@@ -629,7 +630,7 @@ class SchematicEditor(ttk.Frame):
         self.change(self.sheet.with_bias, self.bias.current() * 100)
 
     def apply_value(self):
-        if isinstance(self.selected, str) and self.selected[0] in "RCL":
+        if isinstance(self.selected, str) and self.selected[0] in PRESETS:
             self.change(self.sheet.edit, self.selected, value=self.value.get().strip(), select=self.selected)
 
     def remove(self):

@@ -1,10 +1,11 @@
 """Independent modified nodal analysis of the editor's idealized models."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 
 import numpy as np
 
 from circuforge.simulation.ngspice import SimulationError
+from circuforge.domain.diodes import DIODES
 from circuforge.synthesis.schematic_ac import Branch
 
 
@@ -12,6 +13,8 @@ from circuforge.synthesis.schematic_ac import Branch
 class Junction:
     voltage: np.ndarray  # Terminal difference applied to the exponential.
     current: np.ndarray  # Distribution of the transport current across nodes.
+    saturation_a: float = 1e-14
+    ideality: float = 1.
 
 
 def _linearize(linear: np.ndarray, source: np.ndarray, junctions: list[Junction]) -> np.ndarray:
@@ -25,8 +28,9 @@ def _linearize(linear: np.ndarray, source: np.ndarray, junctions: list[Junction]
             v = junction.voltage @ state
             if v > 2:
                 raise SimulationError("verification_error", "Junction bias outside the reference model")
-            current = 1e-14 * math.expm1(v / thermal_v)
-            slope = (current + 1e-14) / thermal_v
+            scale = thermal_v * junction.ideality
+            current = junction.saturation_a * math.expm1(v / scale)
+            slope = (current + junction.saturation_a) / scale
             residual += junction.current * current
             jacobian += slope * np.outer(junction.current, junction.voltage)
         delta = np.linalg.solve(jacobian, residual)
@@ -66,7 +70,8 @@ def reference_transfer(elements: tuple[Branch, ...], frequency_hz: np.ndarray, b
             linear += np.outer(out, current) + np.outer(current, out - 1e5 * diff)
             dynamic += np.outer(current, out) / (2 * math.pi * 10)
         elif part.kind == "D":
-            junctions.append(Junction(diff, diff))
+            model = DIODES[part.diode]
+            junctions.append(Junction(diff, diff, model.saturation_a, model.ideality))
         elif part.kind == "Q":
             # Ebers-Moll forward and reverse transport, beta_F=100, beta_R=1.
             c, base, emitter = a, b, other[0]
@@ -82,7 +87,7 @@ def reference_transfer(elements: tuple[Branch, ...], frequency_hz: np.ndarray, b
     dynamic[vin] = 0
     # The ideal source sets VIN regardless of current drawn by junctions.
     mask = 1 - basis["in"]
-    junctions = [Junction(j.voltage, j.current * mask) for j in junctions]
+    junctions = [replace(j, current=j.current * mask) for j in junctions]
     try:
         if junctions:
             linear = _linearize(linear, basis["in"] * bias_v, junctions)

@@ -2,18 +2,21 @@
 from tkinter import ttk
 
 from circuforge.desktop.guide import PARTS
+from circuforge.domain.diodes import DIODES
 from circuforge.desktop.studio_theme import icon_button
 from circuforge.domain.schematic import DEFAULTS, PORTS, TERMINALS
 
 GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQU",
           "Ports & power": "JP"}
 ALIASES = {"R": "ohm resistance", "C": "capacitance", "L": "coil inductance",
+           "D": "Schottky red LED شاتکی ال ای دی قرمز",
            "Q": "transistor", "U": "operational amplifier اپ امپ آپ امپ",
            "J": "connector vin vout gnd هدر", "P": "power supply منبع"}
-PRESETS = {"R": ("100", "220", "470", "1k", "4.7k", "10k", "100k", "1M"),
+PRESETS = {"D": tuple(DIODES),
+           "R": ("100", "220", "470", "1k", "4.7k", "10k", "100k", "1M"),
            "C": ("10p", "1n", "10n", "100n", "1u", "10u", "100u"),
            "L": ("10u", "100u", "1m", "10m", "100m")}
-UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)"}
+UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)", "D": "Diode model"}
 
 
 def normalize(text):

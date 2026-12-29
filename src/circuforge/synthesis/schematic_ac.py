@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import math
 
 from circuforge.domain.schematic import Schematic
+from circuforge.domain.diodes import DIODES
 from circuforge.domain.specs import Sweep
 
 
@@ -15,6 +16,7 @@ class Branch:
     ref: str
     nodes: tuple[str, ...]
     value: float | None = None
+    diode: str = "Silicon"
 
     @property
     def kind(self) -> str:
@@ -33,7 +35,10 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
         nodes = tuple(names.get(nets[pin], nets[pin]) for pin in part.pins)
         if part.ref == "P1" and not transient:
             raise ValueError("Use Transient for the +5 V supply")
-        if part.ref[0] in "DQUP":
+        if part.ref[0] == "D":
+            elements.append(Branch(part.ref, nodes, diode=part.value))
+            continue
+        if part.ref[0] in "QUP":
             elements.append(Branch(part.ref, nodes))
             continue
         suffix = part.value[-1]
@@ -62,8 +67,10 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
 def component_lines(elements: tuple[Branch, ...]) -> list[str]:
     lines = []
     kinds = {part.kind for part in elements}
-    if "D" in kinds:
-        lines.append(".model CFSI D(IS=1e-14 N=1)")
+    used = {part.diode for part in elements if part.kind == "D"}
+    for name, model in DIODES.items():
+        if name in used:
+            lines.append(f".model {model.spice_id} D(IS={model.saturation_a:g} N={model.ideality:g})")
     if "Q" in kinds:
         lines.append(".model CFNPN NPN(IS=1e-14 BF=100 BR=1)")
     for part in elements:
@@ -79,7 +86,7 @@ def component_lines(elements: tuple[Branch, ...]) -> list[str]:
                           f"C{ref}p p{ref} 0 {1 / (20000 * math.pi):.17g}",
                           f"E{ref}out {out} 0 p{ref} 0 1"))
         elif part.kind in ("D", "Q"):
-            model = "CFSI" if part.kind == "D" else "CFNPN"
+            model = DIODES[part.diode].spice_id if part.kind == "D" else "CFNPN"
             lines.append(f"{ref} {nodes} {model}")
         else:
             lines.append(f"{ref} {nodes} {part.value:.17g}")

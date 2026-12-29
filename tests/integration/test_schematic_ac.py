@@ -8,7 +8,7 @@ import pytest
 
 from circuforge.domain.schematic import Schematic
 from circuforge.domain.schematic_examples import (
-    diode_clamp, emitter_follower, noninverting_amp, rl_lowpass,
+    diode_clamp, emitter_follower, half_wave, noninverting_amp, rl_lowpass,
 )
 from circuforge.simulation.ngspice import SimulationError, executable_path
 from circuforge.simulation.schematic import measure_sheet
@@ -20,6 +20,43 @@ def spice():
         return executable_path()
     except SimulationError:
         pytest.skip("Requires ngspice")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("model,saturation,ideality", [
+    ("Silicon", 1e-14, 1.), ("Schottky", 1e-7, 1.1), ("Red LED", 1e-18, 2.),
+])
+def test_diode_models_on_clamp_and_rectifier(tmp_path, spice, model, saturation, ideality):
+    from circuforge.simulation.meter import measure_meter
+    from circuforge.simulation.transient import measure_transient
+
+    # Independent scalar load line at 27 °C with a 1 kΩ resistor.
+    scale = ideality * 1.380649e-23 * 300.15 / 1.602176634e-19
+
+    def forward_drop(supply):
+        lo, hi = 0., supply
+        for _ in range(64):
+            v = (lo + hi) / 2
+            if saturation * math.expm1(v / scale) + 1e-12*v > (supply - v) / 1000:
+                hi = v
+            else:
+                lo = v
+        return (lo + hi) / 2
+
+    clamp = diode_clamp().edit("D1", value=model).with_bias(1000)
+    ac = measure_sheet(clamp, tmp_path / "clamp", spice)
+    conductance = saturation * math.exp(forward_drop(1.) / scale) / scale + 1e-12
+    np.testing.assert_allclose(ac.response.transfer, 1 / (1 + 1000*conductance), rtol=2e-5)
+
+    sheet = half_wave().edit("D1", value=model)
+    trace = measure_transient(sheet, tmp_path / "wave", spice, drive="Sine")
+    meter = measure_meter(sheet, tmp_path / "probe", spice, drive="Sine")
+    expected = 5 - forward_drop(5.)
+    assert max(trace.vout) == pytest.approx(expected, abs=1e-4)
+    current = meter.current("D1.1")
+    assert max(current) == pytest.approx(expected / 1000, abs=1e-7)
+    np.testing.assert_allclose(current, -meter.current("D1.2"), atol=1e-11)
+    np.testing.assert_allclose(current, meter.voltage("J1.2") / 1000, atol=1e-11)
 
 
 @pytest.mark.integration

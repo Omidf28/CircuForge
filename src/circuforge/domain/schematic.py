@@ -8,6 +8,7 @@ from pydantic import Field, field_validator, model_validator
 from circuforge.artifacts import write_new_text
 from circuforge.domain.board_placement import BoardSize, Placement, Rotation, courtyard
 from circuforge.domain.specs import Model
+from circuforge.domain.diodes import DIODES
 
 COLS, ROWS, PITCH_MM = 5, 4, 14
 DRAW_COLS, DRAW_ROWS, MAX_PARTS = 10, 8, 32
@@ -49,7 +50,10 @@ class Symbol(Model):
         kind = self.ref[0]
         if kind in "LDQUP" and self.pcb is not None:
             raise ValueError("Simulation models have no PCB footprint")
-        if kind in "JDQUP":
+        if kind == "D":
+            if self.value not in DIODES:
+                raise ValueError("Choose a built-in diode model")
+        elif kind in "JQUP":
             if self.value != DEFAULTS[kind]:
                 raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:
