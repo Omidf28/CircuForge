@@ -3246,6 +3246,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** c82d8c3 passed 699 selected unit/integration and 158 GUI checks. Abrupt exits before and after commit preserved the last complete draft. Two more interruptions recovered all 100 operations in a 32-part project. See planning/HANDOFF.md.
 
+#### P8-C101 · Codex · Recover measurements, waveform presets and heat settings with drafts
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Save instrument settings and the latest completed measurements in the same local transaction as the drawing. Share identical recordings and hide incompatible results.
+
+**Deliverable:** SQLite instrument recovery, independent checks per capture, waveform and heat autosave, crash tests and Windows 0.5.37 preview.
+
+**Acceptance:** Measure AC, Transient and Meter with ngspice. Reopen the database alone after abrupt exit. Compare samples and settings, exercise Undo, interrupted writes, pruning, corruption, portable export and Windows upgrade.
+
+**Depends on:** P8-C100
+
+**Evidence:** 9a1cb3a passed 707 selected unit/integration and 163 GUI checks. Three measurements matched after abrupt exit with no simulator on recovery. 153 links shared three unique recordings. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

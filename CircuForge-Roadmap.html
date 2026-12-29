@@ -3764,6 +3764,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "c82d8c3 passed 699 selected unit/integration and 158 GUI checks. Abrupt exits before and after commit preserved the last complete draft. Two more interruptions recovered all 100 operations in a 32-part project. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C101",
+          "owner": "Codex",
+          "title": "Recover measurements, waveform presets and heat settings with drafts",
+          "action": "Save instrument settings and the latest completed measurements in the same local transaction as the drawing. Share identical recordings and hide incompatible results.",
+          "deliverable": "SQLite instrument recovery, independent checks per capture, waveform and heat autosave, crash tests and Windows 0.5.37 preview.",
+          "acceptance": "Measure AC, Transient and Meter with ngspice. Reopen the database alone after abrupt exit. Compare samples and settings, exercise Undo, interrupted writes, pruning, corruption, portable export and Windows upgrade.",
+          "effort": 3,
+          "dependsOn": [
+            "P8-C100"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "9a1cb3a passed 707 selected unit/integration and 163 GUI checks. Three measurements matched after abrupt exit with no simulator on recovery. 153 links shared three unique recordings. See planning/HANDOFF.md."
         }
       ]
     }

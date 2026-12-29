@@ -3,7 +3,7 @@
 1. Apply any pending component values. Finish routing and measurements.
 2. Return to the drawing and choose **Edit → Save portable project…**
    or **Ctrl+Shift+S**. Pick a new filename ending in `.cforge`.
-3. Copy that one file to a computer running the same build. Use 0.5.36
+3. Copy that one file to a computer running the same build. Use 0.5.37
    on both machines to transfer Undo and Redo steps.
    Choose **Projects & recovery → Open .cforge…** on Home or use
    **Open…** in a schematic editor. The project opens in a new editor.
@@ -54,7 +54,11 @@ keep their own Undo and Redo steps. A portable file carries one timeline
 for the active drawing along with the older drawing and board revisions.
 On import, the selected state and both stacks attach to the active local
 revision. The other imported revisions have no independent timelines.
-Open the file itself to access saved measurements and thermal settings.
+Starting in 0.5.37, opening the file also attaches its saved measurements,
+presets and thermal settings to the active revision. See the
+[local recovery guide](DESKTOP.md#recover-measurements-in-0537).
+Only results compatible with the active drawing go into the export.
+Recordings from older revisions stay in the local library.
 Files saved before 0.5.35 start with an empty stack even when they
 contain named checkpoints. The separate RC practice board uses its own
 layout format.
@@ -77,7 +81,7 @@ window until you save a copy. Export that copy separately to transfer
 the chosen geometry and its starting checkpoint.
 Older drawings retain their original placement. A legacy file's current
 copper is associated only with the matching current revision on import.
-Keep the portable file for the current captures and thermal settings.
+Keep the portable file as an independent backup.
 
 In Meter, apply the ambient temperature and component limits before saving.
 Use Recalculate to commit the heating and cooling intervals, board material,

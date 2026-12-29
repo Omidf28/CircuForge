@@ -12,9 +12,10 @@ also includes a two-layer PCB editor for a **fixed 1 kΩ / 100 nF low-pass
 reference circuit**. You can route it, inspect the copper in 3D and export
 an editable KiCad project or manufacturing files.
 
-In **0.5.36**, [recover a draft](docs/DESKTOP.md#recover-a-draft-in-0536)
-from **Projects & recovery** after an unexpected exit. Press **F9** to
-resume at the saved step, with up to 100 Undo and Redo operations.
+In **0.5.37**, [recover your measurements](docs/DESKTOP.md#recover-measurements-in-0537)
+after an unexpected exit. Choose **Projects & recovery → Recover draft**
+and open **Edit → Saved results** for AC, Transient or Meter data.
+Press **F9** to resume at the saved step, with up to 100 Undo and Redo operations.
 Use **Ctrl+Shift+S** to [take the history to another computer](docs/PORTABLE.md#undo-and-redo).
 
 [Undo or redo edits](docs/DESKTOP.md#unified-undo-and-redo-in-0533)

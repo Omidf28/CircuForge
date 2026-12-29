@@ -1,5 +1,37 @@
 # Simple local desktop
 
+## Recover measurements in 0.5.37
+
+1. On a custom schematic, run **Simulate AC**, **Transient** or **Meter**.
+   Wait for the measurement to finish. A completed measurement triggers
+   a local save even when the drawing has not changed.
+2. After restarting, open **Projects & recovery**. Select the project and
+   choose **Recover draft** or **Open project** for a checkpoint.
+3. In the schematic, choose **Edit → Saved results**. Open a mode to
+   inspect the saved data without starting ngspice. The viewer writes
+   a fresh output folder from the recovered samples.
+
+The generator remembers the selected waveform and all four presets.
+Press **Enter**, leave the field or pause typing for 450 ms to save valid
+settings. An incomplete preset keeps its last valid values. In the meter,
+apply changes to temperature and power limits. Use **Recalculate** to
+keep changes to heating time, cooling time and board material. Each
+measurement retains the drive used to record it even if you change
+the generator later.
+
+An electrical change hides incompatible results. Try changing R1, then
+undoing that edit. The earlier results are available again if they are
+still the latest captures for their modes. To see a superseded capture,
+open a revision that retained it. Instrument changes do not add F9 rows.
+
+The local library shares identical sample data between revisions and
+checks each recording when reopening it. If a recording is damaged,
+the editor identifies the affected mode and opens the other results.
+Damaged settings trigger a warning and load defaults. Check the thermal
+limits before using a recovered meter in that case. Older local revisions
+without instrument data still open. Reimport a previously exported
+[portable project](PORTABLE.md) to recover any data stored in that file.
+
 ## Recover a draft in 0.5.36
 
 1. Reopen CircuForge and choose **Projects & recovery** on Home.
@@ -25,8 +57,8 @@ and Redo controls. If the timeline alone is damaged, the editor warns
 you and opens the validated drawing and board without those steps.
 
 This applies to custom schematics and their PCB views. Use a
-[portable file](PORTABLE.md) for saved measurements and heat settings
-or to move between computers.
+[portable file](PORTABLE.md) for a separate copy or a transfer
+between computers.
 
 ## Resume edits in 0.5.35
 
@@ -293,8 +325,9 @@ The installed Windows app stores the local library at
 `%LOCALAPPDATA%\CircuForge\Projects\schematics.sqlite3`. Close the app
 before copying the database for backup. Saved drawings include applied
 part values, wires, labels and PCB poses. A saved board also includes
-its available tracks, vias and ground fill. Pending fields, test settings,
-measurement files and camera angles stay outside the local history.
+its available tracks, vias and ground fill. From 0.5.37 onward, the library
+keeps the latest recording per mode and applied instrument settings.
+Raw output folders, uncommitted fields and camera angles stay separate.
 
 ## Appearance in 0.5.21
 

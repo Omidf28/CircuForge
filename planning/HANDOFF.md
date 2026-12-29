@@ -1,5 +1,104 @@
 # CircuForge — portable handoff
 
+## P8-C101 Recover instrument data in 0.5.37
+
+Runtime 9a1cb3a. [Recovery guide](../docs/DESKTOP.md#recover-measurements-in-0537).
+The custom schematic library now saves the latest completed AC, Transient
+and Meter measurements per editor, the selected waveform, all four
+generator presets and applied thermal settings. Each recording includes
+the schematic and generator used when measuring. A later electrical
+edit hides incompatible data in Saved results and excludes it from
+portable export. Undo can reveal that data again. A result arriving
+after document replacement cannot attach to the new session, even if
+both drawings are identical.
+
+A successful measurement, applied heat settings or a valid generator
+change triggers a save without adding a drawing history step. Generator
+entries commit on Enter, focus loss or a 450 ms pause. Partial values
+keep the last valid preset for that waveform. A crash before a pending
+change commits can lose that change. Existing local revisions keep
+their drawings and any history present. No instrument data is inferred
+for legacy entries. Importing a portable file attaches its settings
+and recordings only to its active local revision.
+
+### Storage and verification
+
+The current revision, timeline, settings and links to content-addressed
+sample blocks commit in one SQLite transaction. The samples use the same
+float64 layout, validation and derived metrics as portable files. No raw
+SPICE text, executable paths or output directories are needed. Pruning
+a draft removes its links, then deletes recordings without a remaining
+reference. A damaged recording produces a warning and leaves other modes
+accessible. Invalid settings trigger a warning and defaults.
+
+The live recovery test ran AC, Transient and Meter on the two-stage RC
+example with real ngspice. The Pulse drive used 1750 Hz and 33% duty.
+The test applied 43 °C ambient, a 57 mW R2 rating and a 117 s cooling
+interval, then the child process called os._exit(75). A fresh editor
+opened a copy of only schematics.sqlite3 under a Persian path with an
+unavailable simulator. All three sample digests matched. Reopening the
+three viewers did not submit another job or add a revision. The existing
+before-commit and after-commit process exit tests also check imported
+recordings and instrument settings.
+
+A separate storage exercise applied 112 successive network labels to
+the routed compare-pcb.cforge fixture. The 50 retained autosaves and
+active imported version referenced three distinct recordings through
+153 links. Those payloads occupied 343,521 bytes in a 983,040-byte
+database. Every retained recording matched the source samples. The
+101-state timeline, integrity_check and foreign_key_check passed.
+These sizes apply only to that fixture.
+
+### Local acceptance and Windows preview
+
+Used Python 3.12, PYTHONPATH=src and ngspice 47 with the four P8-C94
+pytest commands below. Added tests/unit/test_edit_history.py and
+tests/unit/test_measurement_store.py to the first and ran the GUI
+command below separately. Final results were 707 selected unit/integration
+checks and 163 withdrawn GUI checks (125 + 18 + 4 + 16), all passing.
+Four unrelated visible layout tests were deselected. No screenshots,
+mapped test windows or native input were used.
+
+An earlier mixed run of 41 tests failed twice during Tk initialization
+in the crash recovery fixture. Two reruns of that group passed, with
+the original output capture and with --capture=sys. The precise cause
+was not isolated. The fixture now collects old Tk callbacks on the main
+thread, following the existing withdrawn editor fixture. Both crash
+cases passed in the final grouped run.
+
+```text
+python -m pytest -q -W error::pytest.PytestUnraisableExceptionWarning -p no:cacheprovider tests/gui/edit_history_checks.py tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py --tb=short
+python scripts/build_standalone.py --output rc41 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc41/CircuForge-0.5.37-x64-preview-Setup.exe --version 0.5.37 --previous rc40/CircuForge-0.5.36-x64-preview-Setup.exe --previous-version 0.5.36 --transfer-dir Standalone-0.5.37-measurement-recovery
+python planning/render_plan.py --output-dir rendered41
+```
+
+The unsigned local preview passed isolated fresh installation, reinstall,
+upgrade from 0.5.36 and both uninstalls. Project and layout bytes survived.
+The installed runner reopened four timeline states and compared the three
+recordings byte for byte, with generator and thermal settings intact.
+The abrupt exit test ran against the source editor. Independent checks
+verified source digest, installer and transfer hashes, ZIP CRC and Persian
+guide. All three ZIP examples round-tripped through SQLite and back to
+portable files in a Persian path without ngspice. Base64 contents matched
+after normalizing whitespace.
+
+Local Setup SHA-256
+`a2937aabc2ce404a4e9f0f0b927c0a6fda4f4ae758b3ce659db7aa8821aa5dd2`.
+Local transfer ZIP SHA-256
+`74759ae79b6d77da856fd649ca42a84f514b9992830dfb18e74e09801f7ea93f`.
+
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52476889012)
+passed on 9a1cb3a with 370 checks across seven XML reports, including 59
+in the history and storage group. No failures, skips or errors were recorded.
+GitHub noted that two pinned actions targeting Node 20 ran on Node 24.
+
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/52476889050)
+passed on the same commit, including recovery in a fresh installation and
+upgrade from 0.5.0. The CI and local receipts matched within 1e-11
+relative or 1e-15 absolute tolerance apart from the installer hash and
+upgrade origin. Both reported four states and all three autosaved modes.
+
 ## P8-C100 Autosaved Undo and Redo in 0.5.36
 
 Runtime c82d8c3. [Recovery guide](../docs/DESKTOP.md#recover-a-draft-in-0536).
