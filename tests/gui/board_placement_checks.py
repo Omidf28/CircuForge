@@ -43,10 +43,11 @@ def test_closing_windows_cancels_pending_draws_and_poll(tmp_path, monkeypatch):
     try:
         app = DesktopApp(root, output_root=tmp_path)
         root.update_idletasks()
-        assert len(pending()) == 1  # The desktop worker poll.
+        timers = {app._poll_id, app._backup_id}
+        assert len(timers) == 2 and pending() == timers
         app.canvas.draw_idle()
         app_only = pending()
-        assert len(app_only) == 2
+        assert timers < app_only and len(app_only - timers) == 1
 
         app.open_reference_board()
         board, = (child for child in root.winfo_children() if isinstance(child, real_toplevel))
