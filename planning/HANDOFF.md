@@ -1,5 +1,47 @@
 # CircuForge — portable handoff
 
+## P8-C110 Live NE555 flasher in 0.5.46
+
+Runtime 0371ff7. [Controls and model limits](../docs/DESKTOP.md#ne555-led-flasher-in-0546).
+Each change requests a new bounded batch, with no continuous solver state.
+Only the released sample configuration and steady switch and wiper edits
+are saved during the momentary reset test. No PCB or hardware validation.
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python scripts/build_standalone.py --output rc50 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc50/CircuForge-0.5.46-x64-preview-Setup.exe --version 0.5.46 --previous rc49/CircuForge-0.5.45-x64-preview-Setup.exe --previous-version 0.5.45 --transfer-dir Standalone-0.5.46-NE555
+python planning/render_plan.py --output-dir rendered50
+```
+
+456 tests passed in 216.49 s after adding MΩ parsing to the independent
+resistor-power check. Tk tests used withdrawn widgets without pixel inspection.
+The live test drove W1, S1 and B1 through reset and release. Additional
+checks changed W1 repeatedly during a pending run, saved and reopened
+the final 90% setting (0.686 Hz) and closed the panel during another run.
+The 15-part sample restored both transient and meter samples byte-for-byte
+and opened in a clean profile.
+
+With ngspice 47, measure_transient on led_flasher() with W1 from 0%
+through 100% in 10% increments and a four-cycle 1 Hz sine drive gave
+these D1 rates in Hz via pulse_window at 100 µA.
+
+```text
+4.803030  2.881992  2.058557  1.601096  1.309986  1.108449
+0.960655  0.847636  0.758410  0.686181  0.626518
+```
+
+Maximum relative frequency error against the astable equation was
+0.123791%. D1 peaked at 3.138 mA at 40%. Both resets kept current below
+10 nA. Windows isolated setup, reinstall, upgrade from 0.5.45 and uninstall
+passed with project and layout preserved. Both SHA-256 sidecars matched
+and all six ZIP members passed CRC checks.
+
+```text
+EXE 6db0394178eab2b18b494cb435d5789ae54b585a92901a7ef7c7bbecc56ce93a
+ZIP bce1086abd85969d49e011c26baede46a9009905d2f5255b51755e3dfd056506
+```
+
 ## P8-C109 Powered op amps in 0.5.45
 
 Runtime 36f1b9f. [Pin mapping, usage and model limits](../docs/DESKTOP.md#powered-op-amps-in-0545).

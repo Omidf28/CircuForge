@@ -3372,6 +3372,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 36f1b9f passed 443 local tests. Both 5 V buffers reached 0.5 mA peak load current and retained copper and measurements offline. See planning/HANDOFF.md.
 
+#### P8-C110 · Codex · Adjust an NE555 LED flasher during transient playback
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Add a timer, wiper, switch and momentary button with debounced ngspice recapture.
+
+**Deliverable:** Simulation-only library parts, a 5 V flasher and a live trace with LED current and frequency.
+
+**Acceptance:** Check the pulse period against the astable equation, both reset controls, restart, meter conservation and project recovery.
+
+**Depends on:** P8-C109
+
+**Evidence:** 0371ff7 passed 456 local tests. The 11-position sweep measured 4.803 to 0.627 Hz with maximum relative error below 0.124%. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

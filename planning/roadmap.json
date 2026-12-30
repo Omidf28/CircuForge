@@ -3898,6 +3898,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "36f1b9f passed 443 local tests. Both 5 V buffers reached 0.5 mA peak load current and retained copper and measurements offline. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C110",
+          "owner": "Codex",
+          "title": "Adjust an NE555 LED flasher during transient playback",
+          "action": "Add a timer, wiper, switch and momentary button with debounced ngspice recapture.",
+          "deliverable": "Simulation-only library parts, a 5 V flasher and a live trace with LED current and frequency.",
+          "acceptance": "Check the pulse period against the astable equation, both reset controls, restart, meter conservation and project recovery.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C109"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "0371ff7 passed 456 local tests. The 11-position sweep measured 4.803 to 0.627 Hz with maximum relative error below 0.124%. See planning/HANDOFF.md."
         }
       ]
     }

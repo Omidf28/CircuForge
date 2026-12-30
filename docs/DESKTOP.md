@@ -1,5 +1,47 @@
 # Simple local desktop
 
+## NE555 LED flasher in 0.5.46
+
+Open **Examples → NE555 LED flasher** in the schematic editor, then
+**Test → Live controls**. Start at 40% and watch the red LED beside
+the voltage trace and on the schematic. The first pulse lasts longer
+while the timing capacitor charges from its initial state.
+
+| Control | Try this | Expected result |
+| --- | --- | --- |
+| W1 | Drag left to 0%, then right to 100% | Blink rate changes from about 4.8 Hz to 0.63 Hz |
+| S1 | Clear **Switch closed** | RESET goes low and the LED stays dark |
+| B1 | With S1 closed, hold the button or press Space while focused | The LED goes dark until release |
+
+The wiper and switch update the drawing. A held button temporarily overrides
+the drawing for that capture. Save the project with **B1 released** to
+reproduce the idle state. Reopen the panel after editing the drawing.
+
+The panel waits 180 ms after slider movement and uses the shared worker
+for a fresh four-second capture with a timer present. Capacitor charge
+and oscillator phase restart on each run. Playback follows elapsed time,
+looping complete pulses when available. The first LED's 0.1 mA crossings
+set the displayed rate. Three rising edges are needed to discard startup.
+For slow circuits with too few edges, use **Transient** and set a longer
+capture via the generator. Its default millisecond window is too short
+for this example. With no LED, the panel measures OUT at 2.5 V.
+
+### Electrical assumptions
+
+T1 uses GND, TRIG, OUT, RESET, CV, THR, DIS, VCC in pin order.
+Connect GND to J1.3 and VCC to P1 (+5 V). The educational model uses
+a 5 kΩ / 10 kΩ divider, thresholds CV/2 and CV, a hysteretic latch,
+a 0.7 V reset threshold and 5 Ω switches for OUT and DIS. It omits
+vendor timing, output saturation, current limiting and temperature effects.
+W is a linear 100 kΩ track with 1 Ω minimum end resistance. S and B
+use 1 Ω closed and 1 GΩ open. These parts support transient and meter
+simulation only. They have no PCB footprints or thermal calibration.
+
+R1 is 10 kΩ. R2 adds 10 kΩ in series with the wiper and C1 is 10 µF.
+Estimate the steady period as `ln(2) × (R1 + 2 × (R2 + Rw)) × C1`.
+The 100 MΩ R6 couples VIN weakly to RESET to retain the input port.
+The generator sets the capture window. The RC network sets the blink rate.
+
 ## Powered op amps in 0.5.45
 
 Choose **Examples → 5 V buffer**. The example connects the output to
