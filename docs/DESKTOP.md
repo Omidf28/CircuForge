@@ -1,5 +1,47 @@
 # Simple local desktop
 
+## Powered op amps in 0.5.45
+
+Choose **Examples → 5 V buffer**. The example connects the output to
+the inverting input and drives a 10 kΩ load. The non-inverting input
+receives VIN. Connect the supply return to J1.3 and supply +5 V at P1.
+
+1. Select U1 in **Draw**, choose **Op amp DIP-8** or **Op amp SOIC-8**
+   and press **Apply**. Changing the package clears the old copper.
+2. In **Test**, use **Transient** with a 1 kHz sine, 4 V peak and 2.5 V
+   offset to see clipping. This is a simulation stress case. Keep physical
+   inputs within the chosen device's specified limits.
+3. Use **Meter** to probe the supply current at U1.5. The probe IDs use
+   schematic terminal order. The physical pad numbers differ.
+4. Choose **PCB / 3D → Autoroute · 45°** and open **3D assembly**.
+   The dot identifies pad 1. Save a portable project to keep measurements
+   and copper. KiCad exports include pads, pin-one mark, nets and copper.
+   The 3D meshes are drawn within CircuForge.
+
+| Terminal | Probe | Physical pad |
+|---|---|---|
+| Non-inverting input | U1.1 | 3 |
+| Inverting input | U1.2 | 2 |
+| Output | U1.3 | 6 |
+| V− (GND) | U1.4 | 4 |
+| V+ (+5 V) | U1.5 | 7 |
+| Unconnected | — | 1, 5, 8 |
+
+The teaching DIP uses 2.54 mm pitch, 7.62 mm row spacing and 1 mm holes.
+The SOIC uses 1.27 mm pitch and 1.5 × 0.6 mm pads. Check pin functions,
+dimensions, operating limits and required external components against the
+actual part datasheet before fabrication.
+
+AC assumes linear operation, 100 dB open-loop DC gain and a 10 Hz pole.
+With P1 present, AC requires that it feed only amplifier V+ terminals.
+Transient and Meter clamp the output to the rails and account for sourced
+and sunk load current. This idealized model omits quiescent current,
+output resistance, current limiting and common-mode limits. It cannot
+predict device heating. The original **Op amp ×10** example retains its
+three-terminal model. To convert it, select a package, add P1 and wire
+both supply terminals. To remove a package, first reset any manual
+placement with **Follow schematic** and disconnect its supply wires.
+
 ## Radial inductors in 0.5.44
 
 Open **Examples → RL low-pass** or load [the placed drawing](../examples/radial-rl.json).
@@ -53,7 +95,7 @@ to CircuForge. KiCad receives the editable footprint, nets and copper.
 All use 1 mm plated holes and 1.7 mm pads. KiCad boards embed pad geometry,
 nets and courtyards. The illustrative meshes are drawn inside CircuForge.
 The simulation's source-to-body tie is internal to the three-terminal MOSFET.
-The 20-part board limit still applies. U has no package yet.
+The 20-part board limit still applies. Powered op amps are available from 0.5.45.
 Check actual pinout, pad size, lead spacing, case clearance and electrical
 ratings against the part datasheet before fabrication. Local DFM and KiCad
 checks cannot establish a vendor match or optical brightness.

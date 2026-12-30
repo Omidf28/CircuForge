@@ -1,5 +1,64 @@
 # CircuForge — portable handoff
 
+## P8-C109 Powered op amps in 0.5.45
+
+Runtime 36f1b9f. [Pin mapping, usage and model limits](../docs/DESKTOP.md#powered-op-amps-in-0545).
+The old three-pin model stays available. The five-terminal model requires
+V− at J1.3 and V+ at P1. Both package choices preserve the same schematic
+terminal order. Physical pads 1, 5 and 8 remain isolated obstacles. Package
+changes clear routing and cross-package copper restores are rejected.
+
+### Reproduction
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python scripts/build_standalone.py --output rc49 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc49/CircuForge-0.5.45-x64-preview-Setup.exe --version 0.5.45 --previous rc48b/CircuForge-0.5.44-x64-preview-Setup.exe --previous-version 0.5.44 --transfer-dir Standalone-0.5.45-OpAmp
+python planning/render_plan.py --output-dir rendered49
+```
+
+443 tests passed in 184.04 s. GUI checks used withdrawn Tk widgets.
+The sample image uses the assembly renderer and captured data on Agg.
+No laptop screen inspection was performed.
+
+### Measurements and exports
+
+The **5 V buffer** uses a 10 kΩ load. ngspice 47 gave the same AC
+crossing of 999989.942 Hz for each package. With a 1 kHz, 4 V peak
+sine at 2.5 V offset, both outputs clipped at 0 and 5 V and sourced
+0.5 mA peak. A separate 100 kHz, 1 V peak sine centered at 2.5 V
+stayed within 1.77 µV of the analytical closed-loop waveform after
+the first period. The internal compensation RC was rescaled at fixed
+10 Hz pole after a long pulse simulation exceeded the sample limit.
+The 16-cycle LED regression passed without relaxing the limit.
+
+| Local sample | Copper mm | Vias | Captures |
+|---|---:|---:|---|
+| DIP-8 | 138.790 | 0 | AC, Transient, Meter |
+| SOIC-8 | 144.780 | 0 | AC, Transient, Meter |
+| SOIC-8 with red LED and 1 kΩ | 179.171 | 1 | Transient, Meter |
+
+Each reopened offline with identical copper and encoded measurements.
+The LED load drew 3.154 mA peak. Its 3D lamp was on at 0.3 ms and off
+at 0.8 ms. Separate rear-fill runs at the 100 mA width preset passed
+DFM with 1, 2 and 1 stitches respectively. OpAmp-boards.zip contains
+three portable projects, KiCad boards, fabrication archives and the
+preview. All ten members passed CRC checks. Archive SHA-256
+`4be1088792d175b739f2bae4cc956f91e449895b15033eb666b71114c25a0f1a`.
+
+[KiCad verification](https://github.com/Omidf28/CircuForge/actions/runs/52751849364)
+passed native DRC and pad checks before and after save for each package
+at 0° and 90°. [Windows verification](https://github.com/Omidf28/CircuForge/actions/runs/52751849334)
+also passed. Local isolated installation, upgrade from 0.5.44 and removal
+passed with project and layout preserved. Both local SHA-256 sidecars
+matched. All six ZIP members passed CRC and the Persian guide matched.
+The user's installation was left unchanged.
+
+| Local file | SHA-256 |
+|---|---|
+| Setup | `ccda67d18e242df674170d19a15c05804fb1f4084a94704aba2844dc01c24134` |
+| Transfer ZIP | `d6d6036d052d3d302a8cd244a75b6f2161f05582de2058b870f9f910085e2d47` |
+
 ## P8-C108 Radial inductor boards in 0.5.44
 
 Runtime 37a9176 and 0323e6e. [How to use the board](../docs/DESKTOP.md#radial-inductors-in-0544)

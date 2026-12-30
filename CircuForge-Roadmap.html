@@ -3884,6 +3884,21 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "37a9176 and 0323e6e. The compact RL sample measured 15915.2605 Hz and routed in 75.270 mm with zero vias. KiCad checked the rotated RL fixture before and after save. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C109",
+          "owner": "Codex",
+          "title": "Simulate and route a powered op amp in DIP-8 and SOIC-8",
+          "action": "Add explicit 5 V rails, a voltage follower example, package selection, rotated chip meshes and physical pad mapping.",
+          "deliverable": "A five-terminal schematic model with 8-pad footprints, rail-limited transient simulation and editable boards.",
+          "acceptance": "Verify linear gain, clipping, supply current, pad order, NC isolation, routing, DFM, native save and reload, and recovery of all measurements.",
+          "effort": 5,
+          "dependsOn": [
+            "P8-C108"
+          ],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "36f1b9f passed 443 local tests. Both 5 V buffers reached 0.5 mA peak load current and retained copper and measurements offline. See planning/HANDOFF.md."
         }
       ]
     }

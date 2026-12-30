@@ -700,7 +700,8 @@ For the amplifier, half power relative to the passband occurs near
 
 Drawings with D, L, M, P, Q or U use `circuforge-models-v2`.
 PCB, 3D, routing and fabrication support up to 20 parts drawn from
-J1/R/C/L/D/Q/M/P1. See [radial inductors](DESKTOP.md#radial-inductors-in-0544)
+J1/R/C/L/D/Q/M/P1 and [powered U packages](DESKTOP.md#powered-op-amps-in-0545).
+See [radial inductors](DESKTOP.md#radial-inductors-in-0544)
 and [semiconductor pin order](DESKTOP.md#semiconductor-boards-in-0543).
 J1/R/C drawings within board capacity retain `circuforge-passive-v1`.
 

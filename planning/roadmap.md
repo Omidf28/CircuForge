@@ -3358,6 +3358,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 37a9176 and 0323e6e. The compact RL sample measured 15915.2605 Hz and routed in 75.270 mm with zero vias. KiCad checked the rotated RL fixture before and after save. See planning/HANDOFF.md.
 
+#### P8-C109 · Codex · Simulate and route a powered op amp in DIP-8 and SOIC-8
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Add explicit 5 V rails, a voltage follower example, package selection, rotated chip meshes and physical pad mapping.
+
+**Deliverable:** A five-terminal schematic model with 8-pad footprints, rail-limited transient simulation and editable boards.
+
+**Acceptance:** Verify linear gain, clipping, supply current, pad order, NC isolation, routing, DFM, native save and reload, and recovery of all measurements.
+
+**Depends on:** P8-C108
+
+**Evidence:** 36f1b9f passed 443 local tests. Both 5 V buffers reached 0.5 mA peak load current and retained copper and measurements offline. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
