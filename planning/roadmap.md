@@ -3386,6 +3386,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 0371ff7 passed 456 local tests. The 11-position sweep measured 4.803 to 0.627 Hz with maximum relative error below 0.124%. See planning/HANDOFF.md.
 
+#### P8-C111 · Codex · Route and operate the NE555 flasher on the 3D board
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Map all timer and control pins to through-hole packages, render moving controls and drive the shared transient worker from 3D picks.
+
+**Deliverable:** Routable DIP-8 timer, trimmer, SPST slide and momentary button with 3D LED playback.
+
+**Acceptance:** Verify rotated pads, native KiCad save and DRC, wiper visibility, two blink rates, both resets, copper preservation and portable recovery.
+
+**Depends on:** P8-C110
+
+**Evidence:** 13acb83 and 130108c. 475 local tests passed. Native connectivity job 52835042414 checked 37 pads in two orientations. The 3D test measured 4.803 and 0.627 Hz. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

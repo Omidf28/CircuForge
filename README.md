@@ -6,10 +6,12 @@
 
 # CircuForge
 
-Try **Examples → NE555 LED flasher → Test → Live controls** on the
-[0.5.46 preview](docs/DESKTOP.md#ne555-led-flasher-in-0546).
-Drag W1 to change the blink rate, open S1 to stop or hold B1 to reset.
-Each adjustment runs a fresh transient in ngspice and replays the LED current.
+Try **Examples → NE555 LED flasher → PCB / 3D → 3D assembly** in the
+[0.5.47 preview](docs/DESKTOP.md#interactive-3d-flasher-in-0547).
+Choose **Run**, drag the blue W1 dial, click S1 or hold the red B1 button.
+Each adjustment runs a fresh ngspice transient. The 3D LED replays
+the measured current. **Test → Live controls** offers the same circuit
+with a slider and a voltage trace.
 
 Design a first-order RC filter, simulate its frequency response with ngspice
 and compare the measured cutoff with the analytical result. The desktop

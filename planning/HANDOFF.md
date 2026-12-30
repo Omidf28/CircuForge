@@ -1,5 +1,56 @@
 # CircuForge — portable handoff
 
+## P8-C111 Operate the 3D flasher in 0.5.47
+
+Runtime 13acb83 and 130108c. [Controls, footprints and limits](../docs/DESKTOP.md#interactive-3d-flasher-in-0547).
+The board uses educational through-hole patterns. No physical build was
+verified. Interactive meshes are rendered by CircuForge.
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python scripts/build_standalone.py --output rc51c --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc51c/CircuForge-0.5.47-x64-preview-Setup.exe --version 0.5.47 --previous rc50/CircuForge-0.5.46-x64-preview-Setup.exe --previous-version 0.5.46 --transfer-dir Standalone-0.5.47-Flasher3D
+python planning/render_plan.py --output-dir rendered51
+```
+
+475 local tests passed in 169.94 s. The Tk test dispatched Matplotlib
+mouse events to a withdrawn editor. Dragging W1 to both stops produced
+4.803 and 0.627 Hz in ngspice. Pressing B1 and opening S1 independently
+stopped D1. Releasing and closing restarted it. The panel measured
+LED current, using the same fresh capture policy as Live controls.
+Switching away stopped playback. The old 0.5.46 portable sample reopened
+and a new transient reproduced the stored LED samples. Peak was 3.138 mA.
+
+Separate hidden checks verified front picking at four angles, rear rejection,
+ON and OFF changes of the 3D lamp, release during a pending job and Undo
+after a 40% to 65% adjustment (1.310 to 0.901 Hz). Existing copper survived.
+Agg render checks confirmed a visible gold pointer at 0%, 40% and 100%
+after replacing a raised stripe which the dial lid could hide. No native
+screen capture or visible window testing was performed.
+
+The example has 37 pads on 15 parts. Default routing used 459.856 mm and
+three vias. Rotating T1, W1, S1 and B1 by 90° gave 477.606 mm and five vias.
+Local DFM and CRC checks passed for the 11-member fabrication ZIP after
+adding missing B, S, T and W silkscreen glyphs. NE555-3D.zip contains
+the routed portable sample, editable KiCad board, fabrication ZIP, renderer
+preview and two guides. Six entries passed CRC checks. SHA-256
+`c94d7fa79ea94c69be12635cd160dac81d38b91d3a7703fece3466dd241db55e`.
+
+The [native KiCad connectivity job](https://github.com/Omidf28/CircuForge/actions/runs/52835042414)
+passed pad and net checks plus DRC before and after native save at both angles.
+The Windows handoff in the same run and the separate
+[Windows standalone workflow](https://github.com/Omidf28/CircuForge/actions/runs/52835042411)
+also passed on 130108c.
+Two preliminary builds became stale during glyph and pointer changes and were
+rejected by the source checks. Only rc51c is accepted locally. Isolated fresh
+install, reinstall, upgrade from 0.5.46, project and layout retention and
+uninstall passed. Both SHA-256 sidecars matched and six ZIP entries passed CRC.
+
+```text
+EXE ae2ba2344713c4f8104ac40ab6f7c31e14573c89a5a2d6725818817682974a4c
+ZIP e2abc33e9088329ef64ce879d40a9c56334a544b441e226d7760bea00fcd7195
+```
+
 ## P8-C110 Live NE555 flasher in 0.5.46
 
 Runtime 0371ff7. [Controls and model limits](../docs/DESKTOP.md#ne555-led-flasher-in-0546).

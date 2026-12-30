@@ -1,5 +1,38 @@
 # Simple local desktop
 
+## Interactive 3D flasher in 0.5.47
+
+Open **Examples → NE555 LED flasher**, then **PCB / 3D → 3D assembly**.
+Choose **Run** for a new four-second trace. Previously captured results
+play when opening a saved project. Use **Top** for easier picking.
+
+* Drag the blue W1 dial horizontally. The gold pointer follows the mouse
+  over 300°. Release to apply one edit and recalculate. Two horizontal
+  pixels change the wiper by one percentage point. Left speeds up D1.
+* Click S1 to toggle the slide switch. The open position holds RESET low.
+* Hold the red B1 pushbutton for RESET. Release to restart if S1 is closed.
+  Allow the capture to finish while holding to measure the off state.
+* Drag elsewhere to orbit. The underside and parts blocking the view
+  prevent accidental clicks through the assembly.
+
+Wiper and switch edits preserve the existing copper and support Undo.
+A button press is temporary. Each new capture restarts the oscillator.
+The readout measures blink frequency from LED current. Frame rate depends
+on the host, so use the readout for timing.
+
+| Ref | Generic through-hole pattern | Pin order |
+| --- | --- | --- |
+| T1 | DIP-8, 7.62 mm row spacing, 2.54 mm pitch | GND, TRIG, OUT, RESET, CV, THR, DIS, VCC |
+| W1 | 100 kΩ linear trimmer, three inline pads at 2.54 mm pitch | A, wiper, B |
+| S1 | Two-terminal SPST slide, 5.08 mm pitch | 1, 2 |
+| B1 | Two-terminal normally open button, 5.08 mm pitch | 1, 2 |
+
+Each uses 1.7 mm pads with 1 mm holes. The generated component meshes
+and controls are local to CircuForge. KiCad receives the footprints,
+nets and any routed copper. Check a real part's dimensions and pinout
+before ordering a board, particularly for four-legged tactile switches
+and trimmers with staggered pins.
+
 ## NE555 LED flasher in 0.5.46
 
 Open **Examples → NE555 LED flasher** in the schematic editor, then
@@ -35,7 +68,8 @@ a 0.7 V reset threshold and 5 Ω switches for OUT and DIS. It omits
 vendor timing, output saturation, current limiting and temperature effects.
 W is a linear 100 kΩ track with 1 Ω minimum end resistance. S and B
 use 1 Ω closed and 1 GΩ open. These parts support transient and meter
-simulation only. They have no PCB footprints or thermal calibration.
+simulation. Their thermal behavior is uncalibrated. The PCB footprints
+listed above are available starting with 0.5.47.
 
 R1 is 10 kΩ. R2 adds 10 kΩ in series with the wiper and C1 is 10 µF.
 Estimate the steady period as `ln(2) × (R1 + 2 × (R2 + Rw)) × C1`.
