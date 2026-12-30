@@ -33,6 +33,45 @@ def test_zener_knee_and_forward_clamp(tmp_path, device_spice, volts):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("package", ["Op amp DIP-8", "Op amp SOIC-8"])
+def test_powered_amp_clips_and_recovers(tmp_path, device_spice, package):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic_examples import powered_amp
+    from circuforge.simulation.meter import measure_meter
+
+    sheet = powered_amp(package)
+    drive = Generator(amplitude_v=7., offset_v=1.)
+    wave = measure_transient(sheet, tmp_path / "wave", device_spice, drive=drive)
+    meter = measure_meter(sheet, tmp_path / "probe", device_spice, drive=drive)
+    assert wave.vout.min() == pytest.approx(0, abs=1e-8)
+    assert wave.vout.max() == pytest.approx(5, abs=1e-8)
+    # With a 1 MHz closed-loop bandwidth, the 1 kHz sine lags by ~1 mrad.
+    # Check recovery from both rails rather than just clamped extrema.
+    np.testing.assert_allclose(wave.vout, np.clip(wave.vin, 0, 5), atol=.01)
+    sampled = np.interp(wave.time_s, meter.time_s, meter.voltage("U1.3"))
+    np.testing.assert_allclose(wave.vout, sampled, atol=1e-5)
+
+
+@pytest.mark.integration
+def test_powered_amp_led_full_length_pulse(tmp_path, device_spice):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic_examples import powered_amp
+    from circuforge.simulation.meter import measure_meter
+
+    sheet = powered_amp().remove(("R1.2", "J1.3")).edit("R1", value="1k")
+    sheet = sheet.add("D", (4, 3)).edit("D1", value="Red LED")
+    sheet = sheet.connect("R1.2", "D1.1").connect("D1.2", "J1.3")
+    drive = Generator(waveform="Pulse", cycles=16, amplitude_v=2.5, offset_v=2.5)
+    wave = measure_transient(sheet, tmp_path / "scope", device_spice, drive=drive)
+    meter = measure_meter(sheet, tmp_path / "meter", device_spice, drive=drive)
+    assert wave.time_s[-1] == pytest.approx(.016)
+    lit = wave.led_amps["D1"] > .0001
+    assert np.count_nonzero(lit[1:] & ~lit[:-1]) == 16
+    assert max(wave.led_amps["D1"]) == pytest.approx(.003154, abs=1e-6)
+    np.testing.assert_allclose(meter.current("U1.5"), meter.current("D1.1"), atol=1e-11)
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("name", ["PNP switch", "NMOS switch", "PMOS switch"])
 def test_semiconductor_switches(tmp_path, device_spice, name):
     from circuforge.domain.schematic_examples import EXAMPLES

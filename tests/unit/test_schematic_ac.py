@@ -175,6 +175,77 @@ def test_device_board(tmp_path, name, ref, terminals, pitch):
     assert b"PASS" in files["DFM.csv"]
 
 
+def test_powered_amp_rail_guards_and_legacy_compatibility():
+    from circuforge.domain.schematic_examples import powered_amp
+
+    sheet = powered_amp()
+    legacy = noninverting_amp()
+    assert not legacy.supports_pcb
+    assert next(p.pins for p in legacy.parts if p.ref == "U1") == ("U1.1", "U1.2", "U1.3")
+    with pytest.raises(ValueError, match="Disconnect"):
+        sheet.edit("U1", value="Op amp")
+    with pytest.raises(ValueError, match="built-in"):
+        sheet.edit("U1", value="Custom pinout")
+    unplugged = sheet.remove(("U1.4", "J1.3")).remove(("U1.5", "P1.1"))
+    assert unplugged.validate_draft() == unplugged
+    with pytest.raises(ValueError, match="V−"):
+        unplugged.check_connection("U1.4", "P1.1")
+    with pytest.raises(ValueError, match="V−"):
+        unplugged.check_connection("U1.5", "J1.3")
+    with pytest.raises(ValueError, match="V−"):
+        sheet.remove("P1").nets()
+    with pytest.raises(ValueError, match="pins"):
+        sheet.connect("U1.8", "J1.3")
+    assert unplugged.remove("P1").edit("U1", value="Op amp").nets()["U1.3"] == "VOUT"
+
+
+@pytest.mark.parametrize("package,span,pitch,drill", [
+    ("Op amp DIP-8", 7.62, 2.54, 1.),
+    ("Op amp SOIC-8", 5.4, 1.27, 0.),
+])
+def test_powered_amp_routing_and_fabrication(tmp_path, package, span, pitch, drill):
+    from dataclasses import replace
+    from circuforge.domain.pcb_revisions import validate_copper
+    from circuforge.domain.schematic import Pose
+    from circuforge.domain.schematic_examples import powered_amp
+    from circuforge.domain.schematic_router import RoutingOptions, route_schematic, schematic_pads
+    from circuforge.synthesis.fabrication import schematic_files
+
+    sheet = powered_amp(package)
+    expected = ("", "VOUT", "VIN", "GND", "", "VOUT", "N1", "")
+    for angle in (0, 90, 180, 270):
+        moved = sheet.place("U1", Pose(x_mm=35., y_mm=21., rotation_deg=angle))
+        pads = schematic_pads(moved)
+        for i, net in enumerate(expected):
+            pad = pads[f"U1.{i+1}"]
+            assert pad.net == net and pad.drill_mm == drill
+            x = (-1 if i < 4 else 1)*span/2
+            y = (-1.5, -.5, .5, 1.5, 1.5, .5, -.5, -1.5)[i]*pitch
+            for _ in range(angle//90):
+                x, y = -y, x
+            assert (pad.x_mm, pad.y_mm) == pytest.approx((35+x, 21+y))
+        if angle not in (0, 90):
+            continue
+        route = route_schematic(moved)
+        assert {t.net for t in route.traces} == {"VIN", "VOUT", "GND", "N1"}
+        assert all(v.net for v in route.vias)
+        first, *others = route.traces
+        invalid = replace(route, traces=(replace(first, net=""), *others))
+        with pytest.raises(ValueError, match="Unknown net"):
+            validate_copper(moved, RoutingOptions(), invalid)
+        files = schematic_files(moved, route=route)
+        assert f"U1,1,{package},CircuForge:OpAmp_".encode() in files["BOM.csv"]
+        assert b"14 pads on 4 parts" in files["DFM.csv"]
+        assert b"C,0.320000" in files["rc-F.SilkS.gbr"]
+        assert (b"SOIC8" if not drill else b"DIP8") in files["PickPlace.csv"]
+        board = tmp_path / f"amp-{angle}.kicad_pcb"
+        export_schematic_board(moved, board, routed=True, route=route)
+        body = board.read_text()
+        assert body.count("thru_hole") == (12 if drill else 4)
+        assert body.count("smd roundrect") == (2 if drill else 10)
+        assert body.count("(fp_circle") == 1
+
+
 def test_model_pin_order_and_feedback_guards():
     assert "D1 out 0 CFSI" in schematic_netlist(diode_clamp())
     assert "Q1 in N1 out CFNPN" in schematic_netlist(emitter_follower())

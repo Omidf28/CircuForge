@@ -72,6 +72,13 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
         '      (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd")',
         f'      (uuid "{_uuid(ref + ".courtyard")}"))',
     ]
+    if footprint.pin_one_mark:
+        x, y = footprint.pin_one_mark
+        lines.extend((
+            f'    (fp_circle (center {_mm(x)} {_mm(y)}) (end {_mm(x+.11)} {_mm(y)})',
+            '      (stroke (width 0.1) (type default)) (fill solid) (layer "F.SilkS")',
+            f'      (uuid "{_uuid(ref + ".pin1")}"))',
+        ))
     if symbol_id is not None:
         lines.append(f'    (path "/{symbol_id}")')
     for number, pad in enumerate(footprint.pads, 1):
@@ -84,10 +91,11 @@ def _render_footprint(part: Placement, ref: str, value: str, nets: tuple[tuple[i
             ratio = .243902 if part.ref == "R1" else .25
             layers = f'(layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio {ratio:g})'
         net_id, name = nets[number - 1]
+        connection = f'(net {net_id} "{name}") ' if net_id else ""
         lines.extend((
             f'    (pad "{number}" {style} (at {_mm(pad.x_mm)} {_mm(pad.y_mm)} {angle})',
             f'      (size {_mm(pad.width_mm)} {_mm(pad.height_mm)}) {layers}',
-            f'      (net {net_id} "{name}") (uuid "{reference_pad_uuid(ref, number)}"))',
+            f'      {connection}(uuid "{reference_pad_uuid(ref, number)}"))',
         ))
     return "\n".join((*lines, "  )"))
 
@@ -109,7 +117,7 @@ def export_schematic_board(sheet: Schematic, path: Path, *, routed: bool = False
         *(f'  (net {number} "{name}")' for name, number in ids.items()),
     ]
     for part in sorted(sheet.parts, key=lambda p: p.ref):
-        pads = tuple((ids[nets[pin]], nets[pin]) for pin in part.pins)
+        pads = tuple((ids[nets[pin]], nets[pin]) if pin else (0, "") for pin in part.pad_pins)
         lines.append(_render_footprint(part.footprint, part.ref, part.value, pads, None))
     if routed:
         from circuforge.domain.pcb_revisions import validate_copper

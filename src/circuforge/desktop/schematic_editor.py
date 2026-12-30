@@ -27,6 +27,7 @@ from circuforge.domain.schematic_examples import EXAMPLES
 from circuforge.domain.schematic_router import RoutingOptions
 from circuforge.domain.pcb_revisions import BoardState, BoardVersion
 from circuforge.synthesis.kicad_board import export_schematic_board
+from circuforge.synthesis.schematic_ac import can_sweep
 
 
 class SchematicEditor(ttk.Frame):
@@ -337,8 +338,8 @@ class SchematicEditor(ttk.Frame):
             if len(self.sheet.parts) > BOARD_CAPACITY:
                 self.notice.set(self.sheet.placement_errors()[0])
                 return
-            if any(p.ref == "P1" for p in self.sheet.parts):
-                self.notice.set("Transient only   ·   +5 V rail   ·   Choose Pulse for switching")
+            if not can_sweep(self.sheet):
+                self.notice.set("Transient and Meter   ·   +5 V rail   ·   Choose Pulse for switching")
                 return
             if not self.sheet.supports_pcb:
                 self.notice.set(f"Simulation only   ·   {count} nets   ·   1 V small-signal AC"
@@ -348,6 +349,9 @@ class SchematicEditor(ttk.Frame):
                 self.notice.set(errors[0])
                 return
             mode = "Routed" if self.routed_sheet else "Unrouted"
+            if any(p.powered_amp for p in self.sheet.parts):
+                self.notice.set(f"{mode}   ·   5 V op amp   ·   AC uses linear gain   ·   Transient shows rail limits")
+                return
             self.notice.set(f"{len(self.sheet.parts)} parts    /    {count} nets    ·    {mode} 70 × 56 mm KiCad board")
         except ValueError as exc:
             self.notice.set(str(exc))
@@ -367,7 +371,7 @@ class SchematicEditor(ttk.Frame):
         self.value_title.configure(text=f"{part.ref}   {UNITS.get(kind, PARTS[kind][0])}"
                                    if part else "Select a part to edit")
         state = "normal" if kind in PRESETS else "disabled"
-        self.entry.configure(state="readonly" if kind in ("D", "Q", "M") else state)
+        self.entry.configure(state="readonly" if kind in ("D", "Q", "M", "U") else state)
         self.apply.configure(state=state)
         self.value.set(part.value if part else "")
         self.listing.selection_clear(0, "end")
@@ -464,12 +468,20 @@ class SchematicEditor(ttk.Frame):
         text = pin_summary(self.sheet, part)
         if part.ref[0] in PRESETS:
             try:
-                self.sheet.edit(part.ref, value=self.value.get().strip())
+                updated = self.sheet.edit(part.ref, value=self.value.get().strip())
             except ValueError:
-                text = ("Select a built-in model" if part.ref[0] in "DQM"
-                        else "Positive value, e.g. " + DEFAULTS[part.ref[0]])
+                if part.powered_amp and self.value.get() == DEFAULTS["U"]:
+                    text = ("Cancel with Esc. Use PCB → Follow schematic before disconnecting V− and V+."
+                            if part.pcb else "Disconnect V− and V+ before using the 3-pin model.")
+                elif part.ref[0] in "DQMU":
+                    text = "Select a built-in model"
+                else:
+                    text = "Positive value, e.g. " + DEFAULTS[part.ref[0]]
                 self.apply.state(["disabled"])
             else:
+                if part.ref.startswith("U") and updated != self.sheet:
+                    draft = next(p for p in updated.parts if p.ref == part.ref)
+                    text = pin_summary(updated, draft)
                 self.apply.state(["!disabled"])
         self.detail.configure(text=text)
 

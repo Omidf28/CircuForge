@@ -50,7 +50,7 @@ def review_schematic(sheet: Schematic, options: RoutingOptions = RoutingOptions(
     openings = [(pin, pad) for pin, pad in pads.items()]
     gaps = [(hypot(max(0, abs(a.x_mm-b.x_mm)-(a.width_mm+b.width_mm)/2),
                    max(0, abs(a.y_mm-b.y_mm)-(a.height_mm+b.height_mm)/2)), i, j)
-            for (i, a), (j, b) in combinations(openings, 2) if a.net != b.net]
+            for (i, a), (j, b) in combinations(openings, 2) if not a.net or a.net != b.net]
     gap, i, j = min(gaps)
     checks.append(Check("Pad clearance", gap >= DEFAULT_RULES.clearance_mm - 1e-9,
                         f"{i} / {j}  {gap:.3f} mm  (minimum {DEFAULT_RULES.clearance_mm:.3f} mm)"))

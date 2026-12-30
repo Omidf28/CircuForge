@@ -60,6 +60,30 @@ def test_diode_models_on_clamp_and_rectifier(tmp_path, spice, model, saturation,
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("package", ["Op amp DIP-8", "Op amp SOIC-8"])
+def test_powered_amp_linear_follower(tmp_path, spice, package):
+    from circuforge.domain.schematic_examples import powered_amp
+    from circuforge.synthesis.schematic_ac import can_sweep
+
+    sheet = powered_amp(package)
+    assert can_sweep(sheet)
+    measured = measure_sheet(sheet, tmp_path / "linear", spice)
+    frequency = measured.response.frequency_hz
+    expected = 1e5 / (1e5 + 1 + 1j * frequency / 10)
+    np.testing.assert_allclose(measured.response.transfer, expected, rtol=2e-5)
+    cutoff = 10 * math.sqrt(2 * 1e10 - (1e5 + 1)**2)
+    assert measured.crossings == pytest.approx((cutoff,), rel=3e-5)
+
+    # The AC shortcut is valid only for unloaded rails. P1 cannot silently
+    # disappear when it also biases a resistor or semiconductor.
+    biased = sheet.remove(("R1.2", "J1.3")).connect("R1.2", "P1.1")
+    assert not can_sweep(biased)
+    with pytest.raises(ValueError, match="Transient"):
+        measure_sheet(biased, tmp_path / "unsupported", spice)
+    assert not (tmp_path / "unsupported").exists()
+
+
+@pytest.mark.integration
 def test_partial_revision_restoration_matches_ladder_physics(spice, tmp_path):
     from circuforge.domain.revisions import compare, restore
     from circuforge.domain.schematic import two_stage

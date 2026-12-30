@@ -15,6 +15,8 @@ DRAW_COLS, DRAW_ROWS, MAX_PARTS = 10, 8, 32
 BOARD_CAPACITY = COLS * ROWS
 BOARD = BoardSize(width_mm=COLS * PITCH_MM, height_mm=ROWS * PITCH_MM)
 PCB_KINDS = "JRCLDQMP"
+OP_AMPS = ("Op amp", "Op amp DIP-8", "Op amp SOIC-8")
+AMP_PACKAGES = {"Op amp DIP-8": "DIP8", "Op amp SOIC-8": "SOIC8"}
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
             "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V"}
@@ -51,7 +53,7 @@ class Symbol(Model):
     @model_validator(mode="after")
     def check_value(self) -> Self:
         kind = self.ref[0]
-        if kind not in PCB_KINDS and self.pcb is not None:
+        if not self.supports_pcb and self.pcb is not None:
             raise ValueError("Simulation models have no PCB footprint")
         if kind == "D":
             if self.value not in DIODES:
@@ -59,7 +61,10 @@ class Symbol(Model):
         elif kind in TRANSISTORS:
             if self.value not in TRANSISTORS[kind]:
                 raise ValueError("Choose a built-in transistor model")
-        elif kind in "JUP":
+        elif kind == "U":
+            if self.value not in OP_AMPS:
+                raise ValueError("Choose a built-in op amp model")
+        elif kind in "JP":
             if self.value != DEFAULTS[kind]:
                 raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:
@@ -69,11 +74,32 @@ class Symbol(Model):
         return self
 
     @property
-    def pins(self) -> tuple[str, ...]:
+    def powered_amp(self) -> bool:
+        return self.ref.startswith("U") and self.value in AMP_PACKAGES
+
+    @property
+    def supports_pcb(self) -> bool:
+        return self.ref[0] in PCB_KINDS or self.powered_amp
+
+    @property
+    def terminals(self) -> tuple[str, ...]:
         if self.ref == "J1":
-            return tuple(PORTS)
-        count = len(TERMINALS.get(self.ref[0], ("1", "2")))
-        return tuple(f"{self.ref}.{i+1}" for i in range(count))
+            return tuple(PORTS.values())
+        if self.powered_amp:
+            return (*TERMINALS["U"], "V−", "V+")
+        return TERMINALS.get(self.ref[0], ("1", "2"))
+
+    @property
+    def pins(self) -> tuple[str, ...]:
+        return tuple(f"{self.ref}.{i+1}" for i in range(len(self.terminals)))
+
+    @property
+    def pad_pins(self) -> tuple[str | None, ...]:
+        """Logical node per physical pad, including isolated pads on single op amps."""
+        if self.powered_amp:
+            plus, minus, out, low, high = self.pins
+            return None, minus, plus, low, None, out, high, None
+        return self.pins
 
     @property
     def cell(self) -> Cell:
@@ -89,7 +115,7 @@ class Symbol(Model):
 
     def moved(self, cell: Cell) -> Self:
         pose = self.pcb
-        if (not pose and self.ref[0] in PCB_KINDS and self.col < COLS and self.row < ROWS
+        if (not pose and self.supports_pcb and self.col < COLS and self.row < ROWS
                 and (cell[0] >= COLS or cell[1] >= ROWS)):
             x, y = self.position_mm
             pose = Pose(x_mm=x, y_mm=y)
@@ -99,11 +125,13 @@ class Symbol(Model):
     @property
     def footprint(self) -> Placement:
         """Geometry template only. Electrical identity comes from ref and pins."""
-        if self.ref[0] not in PCB_KINDS:
+        if not self.supports_pcb:
             raise ValueError(f"{self.ref} is simulation only")
         x, y = self.position_mm
         key = self.ref[0] + "1"
-        if key == "D1" and DIODES[self.value].color:
+        if self.powered_amp:
+            key = AMP_PACKAGES[self.value]
+        elif key == "D1" and DIODES[self.value].color:
             key = "LED1"
         cls = Placement if key in ("J1", "R1", "C1") else PackagePlacement
         return cls(ref=key, x_mm=x, y_mm=y,
@@ -156,7 +184,7 @@ class Schematic(Model):
 
     @property
     def supports_pcb(self) -> bool:
-        return len(self.parts) <= BOARD_CAPACITY and all(p.ref[0] in PCB_KINDS for p in self.parts)
+        return len(self.parts) <= BOARD_CAPACITY and all(p.supports_pcb for p in self.parts)
 
     @property
     def bias_v(self) -> float:
@@ -229,6 +257,11 @@ class Schematic(Model):
         col, row = cell or original.cell
         part = original.moved((col, row))
         if value is not None:
+            if original.powered_amp and value == OP_AMPS[0]:
+                if any(set(wire).intersection(original.pins[3:]) for wire in self.wires):
+                    raise ValueError("Disconnect both op amp supply pins before switching to the three-pin model")
+                if original.pcb is not None:
+                    raise ValueError("Use Follow schematic before removing the op amp package")
             part = Symbol(**{**part.model_dump(), "value": value})
         parts = tuple(part if p.ref == ref else p for p in self.parts)
         return type(self)(styles=self.styles, parts=parts, wires=self.wires, bias_mv=self.bias_mv)
@@ -237,7 +270,7 @@ class Schematic(Model):
         if len(self.parts) > BOARD_CAPACITY:
             return ("Simulation only. This board supports up to 20 parts.",)
         if not self.supports_pcb:
-            return ("Simulation only. PCB supports up to 20 parts and excludes op-amps.",)
+            return ("Simulation only. Select a DIP-8 or SOIC-8 op amp and wire V− to GND and V+ to P1.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
         issues = []
         for i, (ref, box) in enumerate(boxes):
@@ -301,6 +334,8 @@ class Schematic(Model):
             if len(ports) > 1:
                 raise ValueError("Short between " + " and ".join(PORTS[p] for p in ports))
             if not partial and len(group) == 1:
+                if any(p.powered_amp and pin in p.pins[3:] for p in self.parts):
+                    raise ValueError("Connect op amp V− to J1.3 (GND) and V+ to P1 (+5 V)")
                 raise ValueError(f"Connect {pin} before exporting")
             if not ports:
                 count += 1
@@ -315,7 +350,13 @@ class Schematic(Model):
         for part in self.parts:
             nodes = tuple(result[p] for p in part.pins)
             if part.ref.startswith("U"):
-                plus, minus, output = nodes
+                plus, minus, output = nodes[:3]
+                if part.powered_amp:
+                    low, high = nodes[3:]
+                    if (low == high or low in {"VIN", "VOUT", result.get("P1.1")}
+                            or high in PORTS.values() or output in (low, high)
+                            or (not partial and (low != "GND" or high != result.get("P1.1")))):
+                        raise ValueError(f"Connect {part.ref} V− to J1.3 (GND) and V+ to P1 (+5 V)")
                 if output in {"GND", "VIN"} or output in outputs:
                     raise ValueError(f"{part.ref} has a conflicting output driver")
                 outputs.add(output)

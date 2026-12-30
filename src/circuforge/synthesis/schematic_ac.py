@@ -24,6 +24,21 @@ class Branch:
         return self.ref[0]
 
 
+def can_sweep(sheet: Schematic) -> bool:
+    """AC assumes the amplifier is in its linear region and its rails are fixed."""
+    if any(p.ref.startswith("M") for p in sheet.parts):
+        return False
+    if not any(p.ref == "P1" for p in sheet.parts):
+        return True
+    # P1 may feed the op-amp supply pins only. Other DC-powered circuits
+    # still need the nonlinear Transient or Meter templates.
+    allowed = {p.pins[4] for p in sheet.parts if p.powered_amp}
+    if not allowed:
+        return False
+    nets = sheet.nets()
+    return {pin for pin, net in nets.items() if net == nets["P1.1"]} == allowed | {"P1.1"}
+
+
 def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]:
     # Revalidate even if a caller bypassed Pydantic via model_copy/update.
     sheet = Schematic.model_validate(sheet.model_dump())
@@ -35,7 +50,13 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
             continue
         nodes = tuple(names.get(nets[pin], nets[pin]) for pin in part.pins)
         if part.ref == "P1" and not transient:
-            raise ValueError("Use Transient for the +5 V supply")
+            if not can_sweep(sheet):
+                raise ValueError("Use Transient for the +5 V supply")
+            # All rail terminals are supply-only, so their AC perturbation
+            # vanishes. Omit them from both SPICE and the independent solver.
+            continue
+        if part.powered_amp and not transient:
+            nodes = nodes[:3]
         if part.ref[0] == "D":
             elements.append(Branch(part.ref, nodes, diode=part.value))
             continue
@@ -70,6 +91,31 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
     return tuple(elements)
 
 
+def _powered_amplifier(part: Branch) -> tuple[str, ...]:
+    """Single-pole op amp with rail clamps and an ideal class-B output stage."""
+    ref = part.ref
+    plus, minus, out, low, high = part.nodes
+    pole = f"p{ref}"
+    limit = f"min(max(v({pole}),v({low})),v({high}))"
+    # The pole only drives controlled sources. A pF-scale compensation
+    # capacitor avoids excessive charge-driven steps in long LED captures,
+    # with the same 10 Hz pole and unchanged solver tolerances.
+    resistance = 1e10
+    capacitance = 1 / (2 * math.pi * 10 * resistance)
+    # Feedback of the clipping error keeps the pole from winding up when
+    # overdriven. Within the rails the gain and pole match the AC template.
+    # The output returns to V−. Sourced current is drawn from V+ instead,
+    # with no quiescent draw, finite output impedance or current limiting.
+    return (
+        f"B{ref}gain g{ref} 0 V=100000*(v({plus},{minus})+({limit}-v({pole})))",
+        f"R{ref}p g{ref} {pole} {resistance:.17g}",
+        f"C{ref}p {pole} 0 {capacitance:.17g}",
+        f"B{ref}out x{ref} {low} V={limit}-v({low})",
+        f"V{ref}s x{ref} {out} 0",
+        f"B{ref}rail {high} {low} I=max(0,i(V{ref}s))",
+    )
+
+
 def component_lines(elements: tuple[Branch, ...]) -> list[str]:
     lines = []
     kinds = {part.kind for part in elements}
@@ -92,6 +138,8 @@ def component_lines(elements: tuple[Branch, ...]) -> list[str]:
         nodes = " ".join(part.nodes)
         if part.kind == "P":
             lines.append(f"Vrail {nodes} 0 DC 5")
+        elif part.kind == "U" and len(part.nodes) == 5:
+            lines.extend(_powered_amplifier(part))
         elif part.kind == "U":
             plus, minus, out = part.nodes
             # 100 dB open loop, 10 Hz pole, ideal output buffer.

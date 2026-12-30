@@ -51,13 +51,27 @@ def test_editable_schematic_board(tmp_path):
     ("NMOS switch", "M1"), ("PMOS switch", "M1"),
 ])
 def test_native_device_routing(tmp_path, name, ref):
-    pcbnew = pytest.importorskip("pcbnew")
     from circuforge.domain.schematic_examples import EXAMPLES
-    from circuforge.domain.schematic_router import schematic_pads
 
     sheet = EXAMPLES[name]()
     x, y = next(p.position_mm for p in sheet.parts if p.ref == ref)
     sheet = sheet.place(ref, Pose(x_mm=x, y_mm=y, rotation_deg=270))
+    _check_native_devices(tmp_path, sheet)
+
+
+@pytest.mark.parametrize("package", ["Op amp DIP-8", "Op amp SOIC-8"])
+@pytest.mark.parametrize("angle", [0, 90])
+def test_native_powered_amp(tmp_path, package, angle):
+    from circuforge.domain.schematic_examples import powered_amp
+
+    sheet = powered_amp(package).place("U1", Pose(x_mm=35., y_mm=21., rotation_deg=angle))
+    _check_native_devices(tmp_path, sheet)
+
+
+def _check_native_devices(tmp_path, sheet):
+    pcbnew = pytest.importorskip("pcbnew")
+    from circuforge.domain.schematic_router import schematic_pads
+
     expected = schematic_pads(sheet)
     path = tmp_path / "devices.kicad_pcb"
     export_schematic_board(sheet, path, routed=True)
@@ -66,6 +80,10 @@ def test_native_device_routing(tmp_path, name, ref):
         pads = {f"{part.GetReference()}.{p.GetNumber()}": p
                 for part in board.GetFootprints() for p in part.Pads()}
         assert pads.keys() == expected.keys()
+        if "U1.1" in pads:
+            assert [pads[f"U1.{i}"].GetNetname() for i in range(1, 9)] == [
+                "", "VOUT", "VIN", "GND", "", "VOUT", "N1", ""]
+            assert all(pads[f"U1.{i}"].GetNetCode() == 0 for i in (1, 5, 8))
         for pin, pad in pads.items():
             spec = expected[pin]
             assert pad.GetNetname() == spec.net

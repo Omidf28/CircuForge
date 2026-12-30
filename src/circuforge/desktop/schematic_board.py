@@ -46,13 +46,15 @@ def draw_board(canvas, sheet, nets, selected=None, route=None):
         canvas.create_text((x+u)/2, y-10, text=part.ref, fill="white",
                            font=("Segoe UI", 10, "bold"), tags=tag)
         canvas.create_text((x+u)/2, v+10, text=part.value, fill="#bef1df", tags=tag)
-        for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
+        items = zip(part.pad_pins, placed_pads(footprint), strict=True)
+        for number, (pin, pad) in enumerate(items, 1):
             px, py = screen(pad.x_mm, pad.y_mm)
-            pads[pin] = (px, py)
+            if pin:
+                pads[pin] = (px, py)
             dx, dy = pad.width_mm*SCALE/2, pad.height_mm*SCALE/2
-            pad_shape = canvas.create_oval if pad.drill_mm and not pin.endswith(".1") else canvas.create_rectangle
-            pad_shape(px-dx, py-dy, px+dx, py+dy, tags=tag, outline="",
-                                    fill="#ffe097" if pin.endswith(".1") else "#d39650")
+            pad_shape = canvas.create_oval if pad.drill_mm and number != 1 else canvas.create_rectangle
+            fill = "#ffe097" if number == 1 else "#d39650" if pin else "#9da7ad"
+            pad_shape(px-dx, py-dy, px+dx, py+dy, tags=tag, outline="", fill=fill)
             if pad.drill_mm:
                 radius = pad.drill_mm*SCALE/2
                 canvas.create_oval(px-radius, py-radius, px+radius, py+radius, fill=INK, tags=tag)
@@ -104,7 +106,8 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
         footprint = part.footprint
         color = DIODES[part.value].color if footprint.ref == "LED1" else None
         package = _draw_package(axes, footprint, False, ref=part.ref, led_color=color)
-        for pin, pad in zip(part.pins, placed_pads(footprint), strict=True):
+        for number, pad in enumerate(placed_pads(footprint), 1):
+            pin = f"{part.ref}.{number}"
             x, y = pad.x_mm, pad.y_mm
             if pad.drill_mm:
                 for layer in ("F.Cu", "B.Cu"):
@@ -113,7 +116,8 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
                 dx, dy = pad.width_mm/2, pad.height_mm/2
                 _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
         x0, y0, x1, y1 = courtyard(footprint)
-        top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5, "L1": 8.2}
+        top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5,
+               "L1": 8.2, "DIP8": 4.25, "SOIC8": 1.7}
         height = max(label_height, top.get(footprint.ref, 0)+.5)
         label = _FrontLabel((x0+x1)/2, (y0+y1)/2, height,
                                     part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
@@ -414,9 +418,12 @@ class SheetBoard(ttk.Frame):
         except ValueError as exc:
             nets = {}
             self.status.set(str(exc))
-        names = TERMINALS.get(part.ref[0])
-        pins = "   ".join((f"{names[i]}=" if names else "") + nets.get(pin, "—")
-                          for i, pin in enumerate(part.pins))
+        if part.powered_amp:
+            pins = "2 −   3 +   6 OUT\n4 V−   7 V+\n1, 5, 8 NC"
+        else:
+            names = TERMINALS.get(part.ref[0])
+            pins = "   ".join((f"{names[i]}=" if names else "") + nets.get(pin, "—")
+                              for i, pin in enumerate(part.pins))
         self.info.configure(text=f"{part.value}\n{pins}")
         route = self.active_route()
         self.clear.configure(state="normal" if route else "disabled")

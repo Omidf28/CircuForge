@@ -30,6 +30,15 @@ def noninverting_amp() -> Schematic:
         ("R2.1", "U1.2"), ("U1.2", "R1.2"), ("R1.1", "J1.3")))
 
 
+def powered_amp(package: str = "Op amp DIP-8") -> Schematic:
+    """Unity-gain single-supply buffer with a 10 kΩ load."""
+    sheet = Schematic().add("J", (0, 1)).add("U", (2, 1)).add("P", (2, 0)).add("R", (3, 2))
+    sheet = sheet.edit("U1", value=package).edit("R1", value="10k")
+    return Schematic(parts=sheet.parts, wires=(
+        ("J1.1", "U1.1"), ("U1.2", "U1.3"), ("U1.3", "J1.2"),
+        ("J1.2", "R1.1"), ("R1.2", "J1.3"), ("U1.4", "J1.3"), ("U1.5", "P1.1")))
+
+
 def half_wave() -> Schematic:
     sheet = Schematic().add("J", (0, 1)).add("D", (2, 0)).add("R", (3, 2))
     return Schematic(parts=sheet.parts, wires=(
@@ -80,7 +89,7 @@ def resistor_overload() -> Schematic:
 
 
 EXAMPLES = {"Two-stage RC": two_stage, "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
-            "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp,
+            "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp, "5 V buffer": powered_amp,
             "Half-wave rectifier": half_wave, "NPN switch": npn_switch,
             "Resistor overload": resistor_overload, "Zener clamp": zener_clamp,
             "Alternating LEDs": alternating_leds, "PNP switch": pnp_switch,

@@ -136,7 +136,8 @@ class MeterCapture:
             "thermal": thermal_report(self).summary(),
             "integration": "Full capture. Linear voltage and current between samples.",
             "convention": "Current into pin. Positive terminal power absorbed. J1 represents VIN "
-                          "and the common ground return. U excludes internal supply losses.",
+                          "and the common ground return. Five-pin U includes load current at the "
+                          "rails and excludes quiescent draw. Three-pin U omits supply currents.",
         }
         (output / "measurement.json").write_text(
             json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")

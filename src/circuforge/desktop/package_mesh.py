@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-from math import cos, pi, sin
+from math import ceil, cos, hypot, pi, sin
 
 import numpy as np
 
-from circuforge.domain.board_placement import Placement, _point, placed_pads
+from circuforge.domain.board_placement import PACKAGES, Placement, _point, placed_pads
 
 BOARD_THICKNESS_MM = 1.6
 PIN_BOTTOM = -BOARD_THICKNESS_MM - 1.6
@@ -22,7 +22,7 @@ class Surface:
     faces: tuple[Face, ...]
 
 
-def _body(name, color, centre, size, bottom, top, corner, bevel, *, taper=0.) -> Surface:
+def _body(name, color, centre, size, bottom, top, corner, bevel, *, taper=0., steps=1) -> Surface:
     """Loft chamfered rectangular rings with sloping shoulders or a tapered tip."""
     cx, cy = centre
     width, depth = size
@@ -32,13 +32,21 @@ def _body(name, color, centre, size, bottom, top, corner, bevel, *, taper=0.) ->
         c = min(corner, x / 2, y / 2)
         offsets = ((-x + c, -y), (x - c, -y), (x, -y + c), (x, y - c),
                    (x - c, y), (-x + c, y), (-x, y - c), (-x, -y + c))
-        return tuple((cx + dx, cy + dy, z) for dx, dy in offsets)
+        if steps == 1:
+            return tuple((cx + dx, cy + dy, z) for dx, dy in offsets)
+        points = []
+        for i, (u, v) in enumerate(offsets):
+            a, b = offsets[(i+1) % 8]
+            # Preserve the short corner bevels and subdivide the long walls.
+            for j in range(steps if i % 2 == 0 else 1):
+                points.append((cx+u+(a-u)*j/steps, cy+v+(b-v)*j/steps, z))
+        return tuple(points)
 
     rings = (ring(bottom, bevel), ring(bottom + bevel, 0),
              ring(top - (taper or bevel), 0), ring(top, bevel))
     faces = [rings[0][::-1], rings[-1]]
     for lower, upper in zip(rings, rings[1:]):
-        for i in range(8):
+        for i in range(len(lower)):
             faces.append((lower[i - 1], lower[i], upper[i], upper[i - 1]))
     return Surface(name, color, tuple(faces))
 
@@ -91,8 +99,72 @@ def _winding():
     return Surface("copper winding", "#db7839", tuple(faces))
 
 
+def _chip_lead(index, pad):
+    """Loft a bent strip from the body to the pad, in local package coordinates."""
+    x, y = abs(pad.x_mm), pad.y_mm
+    # Each station specifies the inner and outer XZ edges plus the strip width.
+    if pad.drill_mm:
+        stations = (
+            (3.07, 2.28, 3.07, 2.56, 1.14),
+            (x-.28, 2.28, x-.28, 2.56, 1.14),
+            (x-.14, 2.14, x+.14, 2.35, 1.14),
+            (x-.14, 1.05, x+.14, 1.05, 1.14),
+            (x-.14, .73, x+.14, .73, .48),
+            (x-.14, .04, x+.14, .04, .48),
+        )
+    else:
+        stations = (
+            (1.89, .82, 1.89, .99, .42),
+            (2.10, .82, 2.16, .99, .42),
+            (2.21, .73, 2.36, .82, .42),
+            (x-.27, .16, x-.12, .26, .42),
+            (x-.11, .04, x-.05, .21, .42),
+            (x+.43, .04, x+.43, .21, .42),
+        )
+    side = -1 if pad.x_mm < 0 else 1
+    rings = [((side*a, y-width/2, z), (side*a, y+width/2, z),
+              (side*b, y+width/2, h), (side*b, y-width/2, h))
+             for a, z, b, h, width in stations]
+    faces = [rings[0][::-1], rings[-1]]
+    for a, b in zip(rings, rings[1:]):
+        faces.extend((a[i-1], a[i], b[i], b[i-1]) for i in range(4))
+    if side < 0:
+        faces = [face[::-1] for face in faces]
+    return Surface(f"lead {index}", "#cdd7df", tuple(faces))
+
+
+def _chip_case(size, bottom, top, bevel, cx, cy, radius):
+    """Inlay pin one in the cap. A single large lid can hide a raised dot
+    when the renderer sorts faces by their mean depth at an oblique angle.
+    """
+    case = _body("mould", "#353e4e", (0, 0), size, bottom, top, bevel, bevel,
+                 steps=ceil(max(size)/radius))
+    base, cap, *walls = case.faces
+    dot = []
+    for x, y, _ in cap:
+        scale = radius/hypot(x-cx, y-cy)
+        dot.append((cx+(x-cx)*scale, cy+(y-cy)*scale, top))
+    lid = [(cap[i-1], cap[i], dot[i], dot[i-1]) for i in range(len(cap))]
+    yield Surface(case.name, case.color, (base, *walls, *lid))
+    yield Surface("pin one", "#ecdfb9", (tuple(dot),))
+
+
+def _chip(key):
+    if key == "DIP8":
+        width, depth, bottom, top, bevel = 6.35, 9.6, .85, 4.25, .25
+        cx, cy, radius = -2.1, -3.75, .45
+    else:
+        width, depth, bottom, top, bevel = 3.9, 4.9, .18, 1.7, .14
+        cx, cy, radius = -1.25, -1.8, .28
+    yield from _chip_case((width, depth), bottom, top, bevel, cx, cy, radius)
+    for index, pad in enumerate(PACKAGES[key].pads, 1):
+        yield _chip_lead(index, pad)
+
+
 def _mould(key):
-    if key == "L1":
+    if key in ("DIP8", "SOIC8"):
+        yield from _chip(key)
+    elif key == "L1":
         # Keep axial facets shorter than one turn. Matplotlib sorts faces by
         # mean depth, so a single tall wall can occlude the near-side wire.
         core = tuple((2.97, 1.8 + i*.425) for i in range(13))
@@ -119,11 +191,13 @@ def _mould(key):
 
 def _device(part, rear):
     for i, pad in enumerate(placed_pads(part), 1):
+        if not pad.drill_mm:
+            continue
         centre = pad.x_mm, pad.y_mm
         if rear:
             yield _solder(centre, i)
             yield _body(f"tail {i}", "#b3bec8", centre, (.5, .5), PIN_BOTTOM, -BOARD_THICKNESS_MM, .04, .1)
-        else:
+        elif part.ref != "DIP8":
             height = {"D1": 1.56, "LED1": 1.1, "L1": .8}.get(part.ref, 2.3)
             yield _body(f"lead {i}", "#cdd7df", centre, (.5, .5), .02, height, .05, .04)
     if rear:

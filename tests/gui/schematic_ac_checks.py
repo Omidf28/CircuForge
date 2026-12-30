@@ -647,7 +647,7 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
         pytest.skip("ngspice is unavailable")
     editor.examples.invoke(name)
     editor.select(ref)
-    assert editor.entry.instate(["disabled"]) == (ref not in ("L1", "D1", "Q1"))
+    assert not editor.entry.instate(["disabled"])
     canvas = editor.canvas
     texts = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:" + ref)
              if canvas.type(i) == "text"}
@@ -665,6 +665,95 @@ def test_component_examples_and_ac_worker(desktop, tmp_path, name, ref, labels):
     assert json.loads(report.read_text())["samples"] == 1201
     editor.examples.invoke("Two-stage RC")
     assert not editor.export_button.instate(["disabled"])
+
+
+def test_legacy_amp_select_package_and_undo(desktop):
+    _, editor, _ = desktop
+    editor.examples.invoke("Op amp ×10")
+    editor.select("U1")
+    original = editor.sheet
+    assert editor.entry.instate(["readonly", "!disabled"])
+    assert tuple(editor.entry.cget("values")) == ("Op amp", "Op amp DIP-8", "Op amp SOIC-8")
+    assert "Sim only" in editor.detail.cget("text")
+    editor.entry.current(1)
+    assert "3/5 wired" in editor.detail.cget("text")
+    editor.apply.invoke()
+    assert editor.sheet.wires == original.wires
+    for pin in ("U1.4", "U1.5"):
+        assert editor.canvas.find_withtag("pin:" + pin)
+    editor.history(editor.undo, editor.redo)
+    assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
+
+
+def test_powered_amp_terminals_and_rotation(desktop):
+    app, editor, _ = desktop
+    editor.examples.invoke("5 V buffer")
+    editor.select("U1")
+    assert "AC uses linear gain" in editor.notice.get()
+    assert "2 −  3 +  4 V−  6 OUT  7 V+" in editor.detail.cget("text")
+    assert "5/5 wired" in editor.detail.cget("text")
+    initial = editor.sheet
+    editor.entry.current(0)
+    assert editor.apply.instate(["disabled"]) and "Disconnect" in editor.detail.cget("text")
+    editor.apply.invoke()
+    assert editor.sheet == initial
+    editor.entry.current(1)
+    canvas = editor.canvas
+    locations = set()
+    for _ in range(4):
+        app.root.update_idletasks()
+        positions = {}
+        for name in editor.current_part.pins:
+            x, y, u, v = canvas.coords("pin:" + name)
+            positions[name] = ((x+u)/2, (y+v)/2)
+        assert len(set(positions.values())) == 5
+        locations.add(positions["U1.5"])
+        labels = {canvas.itemcget(i, "text") for i in canvas.find_withtag("part:U1")
+                  if canvas.type(i) == "text"}
+        assert {"U1", "+", "−", "OUT", "V+", "V−", "DIP-8"} <= labels
+        for i, (a, b) in enumerate(editor.sheet.wires):
+            line = canvas.coords(f"wire:{i}")
+            for pin, tip in ((a, line[:2]), (b, line[-2:])):
+                if pin in positions:
+                    assert positions[pin] == pytest.approx(tip)
+        editor.view.rotate()
+    assert len(locations) == 4 and editor.sheet == initial
+
+
+def test_powered_amp_package_switch_and_route(desktop):
+    app, editor, _ = desktop
+    editor.examples.invoke("5 V buffer")
+    wires = editor.sheet.wires
+    for package in ("Op amp DIP-8", "Op amp SOIC-8"):
+        editor.select("U1")
+        if editor.value.get() != package:
+            editor.entry.current(2)
+            editor.apply.invoke()
+            assert editor.copper_route is None
+        assert not editor.board_button.instate(["disabled"])
+        assert editor.current_part.value == package and editor.sheet.wires == wires
+        editor.preview(0)
+        board = editor.board
+        board.auto.invoke()
+        deadline = time.monotonic() + 30
+        while board.job is not None and time.monotonic() < deadline:
+            app.root.update()
+            time.sleep(.01)
+        assert board.active_route(), board.status.get()
+        editor.preview(1)
+        app.root.update()
+        board.figure_canvas.draw()
+        assert "U1" in board.packages
+        editor.show_mode("Draw")
+    editor.select("U1")
+    editor.preview(0)
+    board.rotate()
+    editor.show_mode("Draw")
+    editor.select("U1")
+    assert editor.current_part.pcb is not None
+    editor.entry.current(0)
+    assert editor.apply.instate(["disabled"])
+    assert "Follow schematic" in editor.detail.cget("text")
 
 
 def test_place_and_wire_models_then_undo(desktop):
@@ -1480,6 +1569,7 @@ def test_library_categories_search_and_icons(desktop):
     assert picker.empty.winfo_manager()
     editor.clear_search()
     for query, key in (("coil", "L"), ("op-amp", "U"), ("آپ‌امپ", "U"), ("ترانزيستور", "Q"),
+                       ("DIP-8", "U"), ("SOIC8", "U"),
                        ("100n", "C"), ("connector", "J"), ("power", "P"),
                        ("زنر", "D"), ("blue LED", "D"), ("PNP", "Q"), ("ماسفت", "M"), ("PMOS", "M")):
         editor.query.set(query)

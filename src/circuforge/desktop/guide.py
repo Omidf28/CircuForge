@@ -17,8 +17,8 @@ TIPS = {
              "پاسخ فرکانسی را با ابزار اول، شکل موج را با اسیلوسکوپ و ولتاژ و جریان را با مولتی‌متر ببین."),
     "PCB": ("Place parts and run Autoroute. Return to Test, then Meter for a heat map of the routed board.",
             "قطعات را بچین و مسیرکشی خودکار را اجرا کن. سپس در بخش آزمایش، مولتی‌متر را برای بررسی دما باز کن."),
-    "unsupported": ("Boards support up to 20 parts, excluding op-amps. Use Test for this circuit.",
-                    "برد حداکثر ۲۰ قطعه می‌پذیرد. آپ‌امپ هنوز فوت‌پرینت ندارد. این مدار را در بخش آزمایش بررسی کن."),
+    "unsupported": ("For op-amps on the PCB, select DIP-8 or SOIC-8 in Draw. Wire V− to GND and V+ to P1.",
+                    "برای آپ‌امپ روی برد در بخش رسم DIP-8 یا SOIC-8 را انتخاب کن. پایهٔ منفی تغذیه را به زمین و مثبت را به P1 وصل کن."),
     "routed": ("Copper is ready. Run Meter in Test, then open Temperature and power limits → Heating / 3D.",
                "مسیرکشی انجام شد. در بخش آزمایش، مولتی‌متر را باز کن و از تنظیمات دما به نقشهٔ حرارتی برو."),
 }

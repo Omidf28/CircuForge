@@ -38,6 +38,7 @@ class Footprint:
     library_id: str
     courtyard: Bounds
     pads: tuple[Pad, ...]
+    pin_one_mark: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -65,9 +66,21 @@ def _inline(names: str, pitch: float = 2.54) -> tuple[Pad, ...]:
                  for i, name in enumerate(names))
 
 
-# Library-owned pin numbering follows the simulator terminals in order.
+def _dual_inline(pitch: float, span: float, width: float, height: float,
+                 drill: float = 0.) -> tuple[Pad, ...]:
+    """Counterclockwise top view, pad 1 at the upper left."""
+    labels = ("NC", "IN-", "IN+", "V-", "NC", "OUT", "V+", "NC")
+    return tuple(Pad(name, -span/2 if i < 4 else span/2,
+                     (i - 1.5 if i < 4 else 5.5 - i)*pitch, width, height, drill)
+                 for i, name in enumerate(labels))
+
+
 PACKAGES = MappingProxyType({
     **FOOTPRINTS,
+    "DIP8": Footprint("CircuForge:OpAmp_DIP8_W7.62", (-5.1, -5.6, 5.1, 5.6),
+                      _dual_inline(2.54, 7.62, 1.7, 1.7, 1), (-3.81, -5.15)),
+    "SOIC8": Footprint("CircuForge:OpAmp_SOIC8_P1.27", (-3.8, -2.85, 3.8, 2.85),
+                       _dual_inline(1.27, 5.4, 1.5, .6), (-2.7, -2.65)),
     "L1": Footprint("CircuForge:Radial_8mm_P5.08", (-4.5, -4.5, 4.5, 4.5), _inline("12", 5.08)),
     "D1": Footprint("CircuForge:Axial_AK_P7.62", (-5, -1.6, 5, 1.6), _inline("AK", 7.62)),
     "LED1": Footprint("CircuForge:LED_5mm_AK", (-3.2, -3.2, 3.2, 3.2), _inline("AK")),
@@ -92,7 +105,7 @@ class Placement(Model):
 
 
 class PackagePlacement(Placement):
-    ref: Literal["R1", "C1", "J1", "L1", "D1", "LED1", "Q1", "M1", "P1"]
+    ref: Literal["R1", "C1", "J1", "L1", "D1", "LED1", "Q1", "M1", "P1", "DIP8", "SOIC8"]
 
 
 Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=100, multiple_of=.001)]
@@ -503,6 +516,11 @@ def courtyard(part: Placement) -> Bounds:
     x1, y1, x2, y2 = PACKAGES[part.ref].courtyard
     a, b = _point(part, x1, y1), _point(part, x2, y2)
     return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+
+
+def pin_one_mark(part: Placement) -> tuple[float, float] | None:
+    mark = PACKAGES[part.ref].pin_one_mark
+    return _point(part, *mark) if mark else None
 
 
 def placed_pads(part: Placement) -> tuple[Pad, ...]:

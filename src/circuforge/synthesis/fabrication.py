@@ -7,7 +7,9 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 from circuforge.artifacts import require_new_path, write_new_bytes
-from circuforge.domain.board_placement import PACKAGES, BoardLayout, Placement, courtyard, geometry_issues, placed_pads
+from circuforge.domain.board_placement import (
+    PACKAGES, BoardLayout, Placement, courtyard, geometry_issues, pin_one_mark, placed_pads,
+)
 from circuforge.domain.ground_plane import fill
 from circuforge.domain.dfm import review, review_schematic
 from circuforge.domain.schematic import BOARD, Schematic
@@ -119,6 +121,7 @@ def _positions(parts):
 def _legend(parts, size, exclusions):
     """Place small vector references outside courtyards, skipping crowded sites."""
     glyphs = {
+        "U": ((0, 0), (0, .8), (.2, 1), (.4, 1), (.6, .8), (.6, 0)),
         "L": ((0, 0), (0, 1), (.6, 1)),
         "D": ((0, 0), (.35, 0), (.6, .25), (.6, .75), (.35, 1), (0, 1), (0, 0)),
         "P": ((0, 1), (0, 0), (.45, 0), (.6, .15), (.6, .35), (.45, .5), (0, .5)),
@@ -142,6 +145,8 @@ def _legend(parts, size, exclusions):
     occupied = [courtyard(p.placement) for p in parts]
     occupied.extend((*a.corners[0], *a.corners[2]) for a in exclusions)
     for part in parts:
+        if mark := pin_one_mark(part.placement):
+            film.flash(*mark, .32)
         l, t, r, b = courtyard(part.placement)
         cx, cy = (l+r)/2, (t+b)/2
         extra = len(part.ref)-2

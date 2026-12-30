@@ -54,7 +54,9 @@ def resistance_table(sheet: Schematic) -> dict[tuple[str, str], Resistance]:
         nodes = tuple(group[n] for n in pins[part.ref])
         if part.kind in "DQMU":
             active.update(nodes)
-            if part.kind == "U":
+            if part.kind == "U" and len(nodes) == 3:
+                # Legacy amplifiers have an implicit ground return. A
+                # powered amplifier already includes its explicit rails.
                 active.add(group["GND"])
         elif part.kind == "R":
             a, b = nodes

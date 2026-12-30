@@ -4,7 +4,7 @@ from tkinter import ttk
 from circuforge.desktop.guide import PARTS
 from circuforge.domain.diodes import DIODES
 from circuforge.desktop.studio_theme import icon_button
-from circuforge.domain.schematic import DEFAULTS, PCB_KINDS, PORTS, TERMINALS, TRANSISTORS
+from circuforge.domain.schematic import DEFAULTS, OP_AMPS, TRANSISTORS
 
 GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQMU",
           "Ports & power": "JP"}
@@ -13,12 +13,12 @@ ALIASES = {"R": "ohm resistance", "C": "capacitance", "L": "coil inductance",
            "M": "MOS FET n-channel p-channel ماس فت",
            "Q": "transistor", "U": "operational amplifier اپ امپ آپ امپ",
            "J": "connector vin vout gnd هدر", "P": "power supply منبع"}
-PRESETS = {"D": tuple(DIODES), **TRANSISTORS,
+PRESETS = {"D": tuple(DIODES), "U": OP_AMPS, **TRANSISTORS,
            "R": ("100", "220", "470", "1k", "4.7k", "10k", "100k", "1M"),
            "C": ("10p", "1n", "10n", "100n", "1u", "10u", "100u"),
            "L": ("10u", "100u", "1m", "10m", "100m")}
 UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)",
-         "D": "Diode model", "Q": "BJT model", "M": "MOSFET model"}
+         "D": "Diode model", "Q": "BJT model", "M": "MOSFET model", "U": "Op amp package"}
 
 
 def normalize(text):
@@ -35,12 +35,15 @@ def matches(kind, query):
 
 
 def pin_summary(sheet, part):
-    kind = part.ref[0]
-    labels = tuple(PORTS.values()) if kind == "J" else TERMINALS.get(kind, ("1", "2"))
     connected = {pin for wire in sheet.wires for pin in wire}
     count = sum(pin in connected for pin in part.pins)
-    scope = "PCB" if kind in PCB_KINDS else "Sim only"
-    return f"{' / '.join(labels)}   ·   {count}/{len(labels)} wired   ·   {scope}"
+    wired = f"{count}/{len(part.pins)} wired"
+    if part.powered_amp:
+        labels = dict(zip(part.pins, part.terminals, strict=True))
+        pads = "  ".join(f"{i} {labels[pin]}" for i, pin in enumerate(part.pad_pins, 1) if pin)
+        return f"PCB pads   {pads}\n{wired}   ·   V− to GND   ·   V+ to P1"
+    scope = "PCB" if part.supports_pcb else "Sim only"
+    return f"{' / '.join(part.terminals)}   ·   {wired}   ·   {scope}"
 
 
 class PartPicker(ttk.Frame):

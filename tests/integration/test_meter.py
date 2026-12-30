@@ -76,10 +76,38 @@ def test_all_parts_obey_kcl_and_conserve_power(tmp_path, spice, name):
         if part.ref.startswith(("C", "L")):
             assert m.watts[part.ref].min() < 0 < m.watts[part.ref].max()
         if part.ref == "U1":
-            assert m.power["U1"] < 0
+            if part.powered_amp:
+                assert m.power["P1"] < 0 < m.power["U1"]
+            else:
+                assert m.power["U1"] < 0
             np.testing.assert_allclose(m.current("U1.1"), 0, atol=1e-12)
         if part.ref == "D1":
             assert m.power["D1"] > 0
+
+
+@pytest.mark.parametrize("package", ["Op amp DIP-8", "Op amp SOIC-8"])
+@pytest.mark.parametrize("pull_up", [False, True])
+def test_powered_amp_sources_and_sinks_load_current(tmp_path, spice, package, pull_up):
+    from circuforge.domain.schematic_examples import powered_amp
+
+    sheet = powered_amp(package)
+    if pull_up:
+        sheet = sheet.remove(("R1.2", "J1.3")).connect("R1.2", "P1.1")
+    drive = Generator(amplitude_v=7., offset_v=1.)
+    m = measure_meter(sheet, tmp_path / "amp", spice, drive=drive)
+    vout = m.voltage("U1.3")
+    np.testing.assert_allclose(m.voltage("U1.4"), 0, atol=1e-12)
+    np.testing.assert_allclose(m.voltage("U1.5"), 5, atol=1e-12)
+    # Current into OUT is positive for a load connected to +5 V.
+    into_out = ((5 if pull_up else 0) - vout) / 10000
+    np.testing.assert_allclose(m.current("U1.3"), into_out, atol=1e-12)
+    np.testing.assert_allclose(m.current("U1.4"), -np.maximum(0, into_out), atol=1e-12)
+    np.testing.assert_allclose(m.current("U1.5"), np.maximum(0, -into_out), atol=1e-12)
+    np.testing.assert_allclose(sum(m.current(f"U1.{i}") for i in range(1, 6)), 0, atol=1e-12)
+    assert max(abs(into_out)) == pytest.approx(.0005)
+    assert m.power["U1"] > 0
+    assert sum(m.power.values()) == pytest.approx(0, abs=1e-12)
+    assert m.resistance("U1.4", "U1.5").status == "nonlinear"
 
 
 def test_npn_terminal_work_and_rail(tmp_path, spice):

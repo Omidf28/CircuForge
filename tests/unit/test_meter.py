@@ -107,7 +107,7 @@ def test_extreme_and_parallel_resistors():
     assert resistance_table(sheet)["N1", "VIN"].ohms == pytest.approx(1 / 1000.001, rel=1e-13)
 
 
-@pytest.mark.parametrize("name", ["Half-wave rectifier", "NPN switch", "Op amp ×10"])
+@pytest.mark.parametrize("name", ["Half-wave rectifier", "NPN switch", "Op amp ×10", "5 V buffer"])
 def test_active_circuit_does_not_report_false_open_or_resistor(name):
     from circuforge.domain.schematic_examples import EXAMPLES
     from circuforge.simulation.resistance import Resistance, resistance_table

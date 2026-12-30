@@ -209,12 +209,15 @@ def _route(pads, order, budget, search, options=RoutingOptions()):
 
 
 def schematic_pads(sheet: Schematic):
-    """Resolve actual pin nets before using the shared footprint templates."""
+    """Physical pad IDs. Unassigned pads block copper but are never routed."""
     nets = sheet.nets()
     if issues := sheet.placement_errors():
         raise ValueError("Resolve PCB placement: " + ". ".join(issues))
-    pads = {pin: replace(pad, net=nets[pin]) for part in sorted(sheet.parts, key=lambda p: p.ref)
-            for pin, pad in zip(part.pins, placed_pads(part.footprint), strict=True)}
+    pads = {}
+    for part in sorted(sheet.parts, key=lambda p: p.ref):
+        items = zip(part.pad_pins, placed_pads(part.footprint), strict=True)
+        for number, (pin, pad) in enumerate(items, 1):
+            pads[f"{part.ref}.{number}"] = replace(pad, net=nets[pin] if pin else "")
     return pads
 
 
@@ -283,7 +286,8 @@ def _refine(route, pads, order, options):
 def route_schematic(sheet: Schematic, options: RoutingOptions = RoutingOptions()) -> OptimizedRoute:
     """Compare checked alternatives without increasing either control metric."""
     pads = schematic_pads(sheet)
-    order = sorted({p.net for p in pads.values()}, key=lambda n: (sum(p.net == n for p in pads.values()), n))
+    order = sorted({p.net for p in pads.values() if p.net},
+                   key=lambda n: (sum(p.net == n for p in pads.values()), n))
     values = list(pads.values())
     budget = [_MAX_EXPANSIONS]
 

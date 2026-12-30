@@ -2,7 +2,7 @@
 from circuforge.desktop.wire_layout import draw_wires
 from circuforge.desktop.studio_theme import LIGHT
 from circuforge.domain.diodes import DIODES
-from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS, PORTS, TERMINALS
+from circuforge.domain.schematic import COLS, ROWS, DRAW_COLS, DRAW_ROWS
 
 INK, GREEN, ORANGE = "#132c3b", "#087868", "#c14b13"
 W, H = 144, 112
@@ -79,7 +79,7 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
             for i, pin in enumerate(part.pins):
                 py = y + (i-1)*28
                 pins[pin] = x+51, py
-                c.create_text(x+12, py, text=PORTS[pin], fill=color, tags=tag)
+                c.create_text(x+12, py, text=part.terminals[i], fill=color, tags=tag)
         elif part.ref == "P1":
             pins["P1.1"] = x+51, y
             c.create_text(x, y-15, text="P1", fill=color, tags=tag)
@@ -87,13 +87,21 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
         elif part.ref[0] in ("Q", "M", "U"):
             amp = part.ref.startswith("U")
             offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
-            c.create_text(x, y-32, text=part.ref, fill=color, tags=tag)
-            c.create_text(x, y+32, text=part.value, fill=wire_color, tags=tag)
-            for pin, label, (dx, dy) in zip(part.pins, TERMINALS[part.ref[0]], offsets):
+            if part.powered_amp:
+                # Keep both rail exits and labels clear of the output.
+                offsets += ((28, 45), (28, -45))
+            centre = x-17 if part.powered_amp else x
+            value = part.value.removeprefix("Op amp ") if part.powered_amp else part.value
+            c.create_text(centre, y-32, text=part.ref, fill=color, tags=tag)
+            c.create_text(centre, y+32, text=value, fill=wire_color, tags=tag)
+            for pin, label, (dx, dy) in zip(part.pins, part.terminals, offsets, strict=True):
                 pins[pin] = x+dx, y+dy
-                c.create_text(x+dx*.64, y+dy, text=label, fill=color, tags=tag)
+                tx, ty = (dx, dy*.64) if abs(dy) > abs(dx) else (dx*.64, dy)
+                if label == "OUT":
+                    tx = 29
+                c.create_text(x+tx, y+ty, text=label, fill=color, tags=tag)
             if amp:
-                c.create_polygon(x-18, y-21, x-18, y+21, x+18, y,
+                c.create_polygon(x-18, y-21, x-18, y+21, x+14, y,
                                  fill="", outline=color, width=2, tags=tag)
             elif part.ref.startswith("M"):
                 c.create_line(x-21, y, x-9, y, fill=color, width=2, tags=tag)
@@ -139,7 +147,7 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                     for sign in (-1, 1):
                         c.create_line(x+10, y+sign*12, x+10+sign*6, y+sign*12,
                                       x+10+sign*6, y+sign*8, fill=color, width=2, tags=tag)
-                for dx, label in zip((-34, 34), TERMINALS["D"]):
+                for dx, label in zip((-34, 34), part.terminals, strict=True):
                     c.create_text(x+dx, y-12, text=label, fill=color, tags=tag)
             elif part.ref.startswith("L"):
                 for dx in (-24, -12, 0, 12):

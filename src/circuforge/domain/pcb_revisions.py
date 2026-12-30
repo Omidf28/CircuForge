@@ -42,7 +42,7 @@ def _check_overlap(traces):
 def validate_copper(sheet, options, route, *, refill=False):
     """Check archived or combined geometry against the actual board, not an autoroute."""
     pads = schematic_pads(sheet)
-    nets = {p.net for p in pads.values()}
+    nets = {p.net for p in pads.values() if p.net}
     if route.stitches and not options.stitch:
         raise ValueError("Select the stitching option together with its GND vias.")
     if (route.error or not 1 <= len(route.traces) <= 512 or len(route.vias) > 96
@@ -143,6 +143,8 @@ def compare_boards(base, source):
     if old.keys() != new.keys():
         raise ValueError("Part lists differ. Compare the schematic first.")
     for ref in sorted(old):
+        if old[ref].footprint.ref != new[ref].footprint.ref:
+            raise ValueError(f"{ref} package differs. Restore the schematic model first.")
         a, b = _pose(old[ref]), _pose(new[ref])
         if (a.x_mm, a.y_mm) != (b.x_mm, b.y_mm):
             changes.append(BoardChange(("Position", ref), "XY mm", ref,
