@@ -84,6 +84,22 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
             pins["P1.1"] = x+51, y
             c.create_text(x, y-15, text="P1", fill=color, tags=tag)
             c.create_text(x, y+9, text="+5 V DC", fill=wire_color, tags=tag)
+        elif part.ref.startswith("T"):
+            c.create_text(x, y-10, text=part.ref, fill=color, tags=tag)
+            c.create_text(x, y+10, text="555", fill=wire_color, tags=tag)
+            for i, (pin, name) in enumerate(zip(part.pins, part.terminals, strict=True)):
+                side = -1 if i < 4 else 1
+                py = y + ((i if i < 4 else 7-i)-1.5)*21
+                pins[pin] = x+51*side, py
+                c.create_text(x+32*side, py, text=name, font=("Segoe UI", 8), fill=color, tags=tag)
+        elif part.ref.startswith("W"):
+            a, wiper, b = part.pins
+            pins[a], pins[wiper], pins[b] = (x-51,y), (x,y-45), (x+51,y)
+            c.create_line(x-51,y,x-22,y,x-16,y-8,x-8,y+8,x,y-8,x+8,y+8,x+16,y-8,x+22,y,x+51,y,
+                          fill=color, width=2, tags=tag)
+            c.create_line(x,y-45,x-20+.4*int(part.value[:-1]),y-6,arrow="last",fill=color,width=2,tags=tag)
+            c.create_text(x-29,y-26,text=part.ref,fill=color,tags=tag)
+            c.create_text(x,y+25,text="100k  "+part.value,fill=wire_color,tags=tag)
         elif part.ref[0] in ("Q", "M", "U"):
             amp = part.ref.startswith("U")
             offsets = ((-51, -11), (-51, 11), (51, 0)) if amp else ((51, -15), (-51, 0), (51, 15))
@@ -149,6 +165,16 @@ def draw_schematic(c, sheet, selection=None, pending=None, tool=None, *, palette
                                       x+10+sign*6, y+sign*8, fill=color, width=2, tags=tag)
                 for dx, label in zip((-34, 34), part.terminals, strict=True):
                     c.create_text(x+dx, y-12, text=label, fill=color, tags=tag)
+            elif part.ref[0] in "SB":
+                for sign in (-1, 1):
+                    c.create_line(x+sign*51,y,x+sign*16,y,fill=color,width=2,tags=tag)
+                if part.ref.startswith("S"):
+                    end = y if part.value == "Closed" else y-16
+                    c.create_line(x-16,y,x+16,end,fill=color,width=2,tags=tag)
+                else:
+                    bar = y if part.value == "Pressed" else y-9
+                    c.create_line(x-17,bar,x+17,bar,fill=color,width=2,tags=tag)
+                    c.create_line(x,bar-9,x,bar,fill=color,width=2,tags=tag)
             elif part.ref.startswith("L"):
                 for dx in (-24, -12, 0, 12):
                     c.create_arc(x+dx, y-10, x+dx+12, y+10, start=0, extent=180,

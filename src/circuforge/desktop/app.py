@@ -1707,7 +1707,7 @@ class DesktopApp:
     def _run_schematic(self, editor):
         if not self.output_root.get().strip():
             raise ValueError("Choose a results directory in the main window")
-        self.controller.start_schematic(editor.sheet, Path(self.output_root.get()),
+        self.controller.start_schematic(editor.run_sheet, Path(self.output_root.get()),
                                         self.executable.get().strip() or None, drive=editor.run_drive,
                                         meter=editor.run_meter)
         self._running_sheet = editor

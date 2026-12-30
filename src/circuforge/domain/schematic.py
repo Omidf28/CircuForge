@@ -19,10 +19,15 @@ OP_AMPS = ("Op amp", "Op amp DIP-8", "Op amp SOIC-8")
 AMP_PACKAGES = {"Op amp DIP-8": "DIP8", "Op amp SOIC-8": "SOIC8"}
 PORTS = {"J1.1": "VIN", "J1.2": "VOUT", "J1.3": "GND"}
 DEFAULTS = {"J": "Signal ports", "R": "1k", "C": "100n", "L": "10m",
-            "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V"}
+            "D": "Silicon", "Q": "NPN", "M": "NMOS", "U": "Op amp", "P": "+5 V",
+            "T": "NE555", "W": "40%", "S": "Closed", "B": "Released"}
+CONTROLS = {"S": ("Open", "Closed"), "B": ("Released", "Pressed"),
+            "W": tuple(f"{i}%" for i in range(101))}
 TRANSISTORS = {"Q": ("NPN", "PNP"), "M": ("NMOS", "PMOS")}
 TERMINALS = {"P": ("+5 V",), "D": ("A", "K"), "Q": ("C", "B", "E"),
-             "M": ("D", "G", "S"), "U": ("+", "−", "OUT")}
+             "M": ("D", "G", "S"), "U": ("+", "−", "OUT"),
+             "T": ("GND", "TRIG", "OUT", "RST", "CV", "THR", "DIS", "VCC"),
+             "W": ("A", "W", "B")}
 Wire = tuple[str, str]
 Cell = tuple[int, int]
 
@@ -42,7 +47,7 @@ class Pose(Model):
 
 
 class Symbol(Model):
-    ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQMU]([1-9]|1[0-9]))$")]
+    ref: Annotated[str, Field(pattern=r"^(J1|P1|[RCLDQMUTWSB]([1-9]|1[0-9]))$")]
     value: Annotated[str, Field(max_length=16)]
     col: Annotated[int, Field(strict=True, ge=0, lt=DRAW_COLS)]
     row: Annotated[int, Field(strict=True, ge=0, lt=DRAW_ROWS)]
@@ -64,7 +69,10 @@ class Symbol(Model):
         elif kind == "U":
             if self.value not in OP_AMPS:
                 raise ValueError("Choose a built-in op amp model")
-        elif kind in "JP":
+        elif kind in CONTROLS:
+            if self.value not in CONTROLS[kind]:
+                raise ValueError("Select a valid wiper position or contact state")
+        elif kind in "JPT":
             if self.value != DEFAULTS[kind]:
                 raise ValueError(f"{self.ref} requires the built-in {DEFAULTS[kind]} model")
         else:
@@ -269,6 +277,8 @@ class Schematic(Model):
     def placement_errors(self, only: str | None = None) -> tuple[str, ...]:
         if len(self.parts) > BOARD_CAPACITY:
             return ("Simulation only. This board supports up to 20 parts.",)
+        if any(p.ref[0] in "TWSB" for p in self.parts):
+            return ("Simulation only. Timer and controls are available in Test → Live controls.",)
         if not self.supports_pcb:
             return ("Simulation only. Select a DIP-8 or SOIC-8 op amp and wire V− to GND and V+ to P1.",)
         boxes = [(part.ref, courtyard(part.footprint)) for part in self.parts]
@@ -349,7 +359,20 @@ class Schematic(Model):
             outputs.add(supply)
         for part in self.parts:
             nodes = tuple(result[p] for p in part.pins)
-            if part.ref.startswith("U"):
+            if part.ref.startswith("T"):
+                ground, trigger, output, reset, control, threshold, discharge, high = nodes
+                if (ground == high or high in PORTS.values() or ground == result.get("P1.1")
+                        or (not partial and (ground != "GND" or high != result.get("P1.1")))):
+                    raise ValueError("Connect timer GND to J1.3 and VCC to P1")
+                if output in {"VIN", "GND", ground, high, discharge} or output in outputs:
+                    raise ValueError("Conflicting timer output")
+                if discharge == high:
+                    raise ValueError("Add a resistor between DIS and VCC")
+                outputs.add(output)
+            elif part.ref.startswith("W"):
+                if nodes[0] == nodes[2]:
+                    raise ValueError("Potentiometer ends are shorted")
+            elif part.ref.startswith("U"):
                 plus, minus, output = nodes[:3]
                 if part.powered_amp:
                     low, high = nodes[3:]

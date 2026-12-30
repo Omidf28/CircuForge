@@ -8,6 +8,39 @@ from circuforge.simulation.ngspice import SimulationError, executable_path
 from circuforge.simulation.transient import measure_transient
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("percent", [0, 40, 100])
+def test_555_frequency_and_led_current(tmp_path, device_spice, percent):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic_examples import led_flasher
+    from circuforge.simulation.meter import measure_meter
+
+    sheet = led_flasher().edit("W1", value=f"{percent}%")
+    drive = Generator(waveform="Sine", frequency_hz=1.)
+    trace = measure_transient(sheet, tmp_path / "scope", device_spice, drive=drive)
+    meter = measure_meter(sheet, tmp_path / "meter", device_spice, drive=drive)
+    rb = 10_000 + 1_000 * percent
+    expected = np.log(2) * (10_000 + 2 * rb) * 10e-6
+    for t, amps in ((trace.time_s, trace.led_amps["D1"]), (meter.time_s, meter.current("D1.1"))):
+        assert .003 < max(amps) < .0033
+        lit = amps > .0001
+        edges = t[1:][lit[1:] & ~lit[:-1]]
+        assert len(edges) >= 3
+        np.testing.assert_allclose(np.diff(edges[1:]), expected, rtol=.01)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("ref,value", [("S1", "Open"), ("B1", "Pressed")])
+def test_555_reset_stops_led(tmp_path, device_spice, ref, value):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic_examples import led_flasher
+
+    sheet = led_flasher().edit(ref, value=value)
+    trace = measure_transient(sheet, tmp_path / "scope", device_spice, drive=Generator(frequency_hz=1.))
+    assert max(trace.led_amps["D1"]) < 1e-8
+    assert max(trace.vout) < .01
+
+
 @pytest.fixture
 def device_spice():
     try:

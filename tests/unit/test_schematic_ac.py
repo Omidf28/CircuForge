@@ -12,6 +12,17 @@ from circuforge.simulation.schematic import check_response, crossings
 from circuforge.synthesis.schematic_ac import branches, schematic_netlist
 
 
+@pytest.mark.parametrize("ref,value", [
+    ("T1", "555"), ("S1", "ON"), ("B1", "Down"), ("W1", "-1%"),
+    ("W1", "101%"), ("W1", "5%\n.end"),
+])
+def test_flasher_rejects_unsupported_values(ref, value):
+    from circuforge.domain.schematic_examples import led_flasher
+
+    with pytest.raises(ValueError):
+        led_flasher().edit(ref, value=value)
+
+
 def test_only_numeric_values_and_derived_nodes_in_template():
     sheet = two_stage().edit("R1", value="2.2M").edit("C2", value="4.7u")
     text = schematic_netlist(sheet)

@@ -88,7 +88,27 @@ def resistor_overload() -> Schematic:
         ("J1.1", "R1.1"), ("R1.2", "R2.1"), ("J1.2", "R2.1"), ("J1.3", "R2.2")))
 
 
-EXAMPLES = {"Two-stage RC": two_stage, "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
+def led_flasher() -> Schematic:
+    """5 V astable. The switch enables RESET, the push button pulls it low."""
+    s = Schematic()
+    for kind, col, row in (("J",0,2), ("P",0,0), ("T",2,2), ("R",3,0), ("R",4,1),
+                           ("W",3,1), ("C",3,3), ("C",1,3), ("R",4,2), ("D",4,3),
+                           ("S",1,0), ("B",1,2), ("R",1,1), ("R",2,3), ("R",0,3)):
+        s = s.add(kind, (col, row))
+    for ref, value in (("R1","10k"), ("R2","10k"), ("C1","10u"), ("C2","10n"),
+                       ("D1","Red LED"), ("R5","10k"), ("R6","100M")):
+        s = s.edit(ref, value=value)
+    groups = (("P1.1","T1.8","R1.1","S1.1"), ("R1.2","T1.7","R2.1"),
+              ("R2.2","W1.1"), ("W1.2","W1.3","T1.2","T1.6","C1.1"),
+              ("T1.5","C2.1"), ("T1.3","J1.2","R3.1"), ("R3.2","D1.1"),
+              ("S1.2","R4.1"), ("R4.2","T1.4","B1.1","R5.1","R6.2"),
+              ("J1.1","R6.1"), ("J1.3","T1.1","C1.2","C2.2","D1.2","B1.2","R5.2"))
+    wires = tuple((a, b) for group in groups for a, b in zip(group, group[1:]))
+    return Schematic(parts=s.parts, wires=wires)
+
+
+EXAMPLES = {"Two-stage RC": two_stage, "NE555 LED flasher": led_flasher,
+            "Diode clamp": diode_clamp, "RL low-pass": rl_lowpass,
             "NPN follower": emitter_follower, "Op amp ×10": noninverting_amp, "5 V buffer": powered_amp,
             "Half-wave rectifier": half_wave, "NPN switch": npn_switch,
             "Resistor overload": resistor_overload, "Zener clamp": zener_clamp,

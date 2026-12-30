@@ -49,6 +49,7 @@ class SchematicEditor(ttk.Frame):
         self.routing_options = RoutingOptions()
         self.on_run = on_run
         self.run_drive = None
+        self.live = self.run_panel = None
         self.run_session = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
@@ -160,6 +161,7 @@ class SchematicEditor(ttk.Frame):
         self.meter = ttk.Button(test, text="Meter   /   Power & heat", style="Task.TButton",
                                 command=lambda: self.run_transient(meter=True))
         self.meter.pack(fill="x")
+        self.live_button = ttk.Button(test, text="Live controls", command=self.open_live)
         pcb = self.panels["PCB"]
         ttk.Label(pcb, text="BOARD LAYOUT", foreground=GREEN).pack(anchor="w")
         self.pcb_hint = ttk.Label(pcb, wraplength=210, justify="left")
@@ -283,7 +285,9 @@ class SchematicEditor(ttk.Frame):
     def update_tip(self):
         name = next(key for key, page in self.panels.items() if str(page) == self.tabs.select())
         if name == "PCB":
-            if not self.sheet.supports_pcb:
+            if any(p.ref[0] in "TWSB" for p in self.sheet.parts):
+                name = "controls"
+            elif not self.sheet.supports_pcb:
                 name = "capacity" if len(self.sheet.parts) > BOARD_CAPACITY else "unsupported"
             elif self.copper_route:
                 name = "routed"
@@ -292,6 +296,10 @@ class SchematicEditor(ttk.Frame):
                            justify="right" if fa else "left")
 
     def refresh(self, selected=None):
+        if any(p.ref[0] in "TWSB" for p in self.sheet.parts):
+            self.live_button.pack(fill="x", before=self.meter)
+        else:
+            self.live_button.pack_forget()
         self.library.cancel()
         self.listing.delete(0, "end")
         labels = {edge: style.label for style in self.sheet.styles or () if style.label
@@ -338,6 +346,9 @@ class SchematicEditor(ttk.Frame):
             if len(self.sheet.parts) > BOARD_CAPACITY:
                 self.notice.set(self.sheet.placement_errors()[0])
                 return
+            if any(p.ref[0] in "TWSB" for p in self.sheet.parts):
+                self.notice.set("Test → Live controls   ·   Adjust the wiper, switch or button")
+                return
             if not can_sweep(self.sheet):
                 self.notice.set("Transient and Meter   ·   +5 V rail   ·   Choose Pulse for switching")
                 return
@@ -371,7 +382,7 @@ class SchematicEditor(ttk.Frame):
         self.value_title.configure(text=f"{part.ref}   {UNITS.get(kind, PARTS[kind][0])}"
                                    if part else "Select a part to edit")
         state = "normal" if kind in PRESETS else "disabled"
-        self.entry.configure(state="readonly" if kind in ("D", "Q", "M", "U") else state)
+        self.entry.configure(state="readonly" if kind in ("D", "Q", "M", "U", "W", "S", "B") else state)
         self.apply.configure(state=state)
         self.value.set(part.value if part else "")
         self.listing.selection_clear(0, "end")
@@ -738,19 +749,29 @@ class SchematicEditor(ttk.Frame):
             self.change(transform, self.sheet, self.view.group, delta=(col-part.col, row-part.row),
                         select=self.view.group)
 
+    def open_live(self):
+        from circuforge.desktop.live_controls import LiveControls
+        if self.live:
+            self.live.window.lift()
+        else:
+            self.live = LiveControls(self)
+            self.live.queue()
+
     def run_transient(self, *, meter=False):
         try:
             self.simulate(self.generator.snapshot(), meter=meter)
         except ValueError as exc:
             self.notice.set(str(exc))
 
-    def simulate(self, drive=None, *, meter=False):
+    def simulate(self, drive=None, *, meter=False, panel=None, sheet=None):
         if self.on_run is None:
             return
         if self.has_pending_value():
             self.notice.set("Apply the edited value before running the sweep.")
             return
         self.run_drive = drive
+        self.run_sheet = sheet if sheet is not None else self.sheet
+        self.run_panel = panel
         self.run_session = self.session
         self.run_meter = meter
         self.run_options = self.routing_options
@@ -758,6 +779,7 @@ class SchematicEditor(ttk.Frame):
         try:
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
+            self.run_panel = None
             self.notice.set(str(exc).splitlines()[0][:108])
             return
         self.simulate_button.configure(state="disabled", text="Running…")
@@ -768,13 +790,18 @@ class SchematicEditor(ttk.Frame):
             return
         if drive:
             self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   {drive.cycles} cycles / {drive.cycles * drive.period:.5g} s   ·   AC bias ignored")
-            return
+            return True
         self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 
     def finish_run(self, event, open_path):
         self.simulate_button.configure(state="normal", text="Simulate AC")
         self.transient.configure(state="normal")
         self.meter.configure(state="normal")
+        panel, self.run_panel = self.run_panel, None
+        if panel is not None:
+            if panel is self.live:
+                panel.finish(event)
+            return
         mode = "Meter" if self.run_meter else "Transient" if self.run_drive else "AC"
         if event.error:
             self.notice.set(mode + " failed — " + " ".join(event.error.split())[:108])
@@ -867,6 +894,8 @@ class SchematicEditor(ttk.Frame):
 
     def replace(self, sheet, name=""):
         if self.confirm_leave():
+            if self.live:
+                self.live.window.destroy()
             self.close_board()
             self.clear_search()
             self.view.reset()

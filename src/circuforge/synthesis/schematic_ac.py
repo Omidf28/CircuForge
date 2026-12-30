@@ -26,7 +26,7 @@ class Branch:
 
 def can_sweep(sheet: Schematic) -> bool:
     """AC assumes the amplifier is in its linear region and its rails are fixed."""
-    if any(p.ref.startswith("M") for p in sheet.parts):
+    if any(p.ref[0] in "MTWSB" for p in sheet.parts):
         return False
     if not any(p.ref == "P1" for p in sheet.parts):
         return True
@@ -49,6 +49,15 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
         if part.ref == "J1":
             continue
         nodes = tuple(names.get(nets[pin], nets[pin]) for pin in part.pins)
+        if part.ref[0] in "TWSB":
+            if not transient:
+                raise ValueError("Use Transient or Meter for timers and controls")
+            if part.ref.startswith("W"):
+                value = float(part.value[:-1])/100
+            else:
+                value = 1. if part.value in ("Closed", "Pressed") else 1e9
+            elements.append(Branch(part.ref, nodes, value))
+            continue
         if part.ref == "P1" and not transient:
             if not can_sweep(sheet):
                 raise ValueError("Use Transient for the +5 V supply")
@@ -89,6 +98,29 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
     if "out" not in reached:
         raise ValueError("No signal path from VIN to VOUT without passing through GND")
     return tuple(elements)
+
+
+def _timer(part: Branch) -> tuple[str, ...]:
+    """Ideal 555 divider, reset-dominant latch, output and discharge switch."""
+    ref = part.ref
+    gnd, trig, out, reset, cv, threshold, dis, vcc = part.nodes
+    latch, state = f"cmp{ref}", f"q{ref}"
+    # Control voltage sets the upper threshold. The lower is half of CV.
+    # Hysteretic switch retains its state when neither comparator asserts.
+    return (
+        f"R{ref}top {vcc} {cv} 5k",
+        f"R{ref}bot {cv} {gnd} 10k",
+        f"B{ref}cmp {latch} 0 V=min(1,max(-1,min(1000*(v({reset},{gnd})-0.7),"
+        f"min(1e5*time-2,1000*(max(0,0.5*v({cv},{gnd})-v({trig},{gnd}))"
+        f"-max(0,v({threshold},{cv})))))))",
+        f".model latch{ref} SW(Ron=1 Roff=1e12 Vt=0 Vh=0.5)",
+        f"S{ref}set {vcc} {state} {latch} 0 latch{ref} OFF",
+        f"R{ref}pull {state} {gnd} 1Meg",
+        f".model drive{ref} SW(Ron=5 Roff=1e10 Vt=2.5 Vh=0.1)",
+        f"S{ref}high {vcc} {out} {state} {gnd} drive{ref}",
+        f"S{ref}low {out} {gnd} {vcc} {state} drive{ref}",
+        f"S{ref}dis {dis} {gnd} {vcc} {state} drive{ref}",
+    )
 
 
 def _powered_amplifier(part: Branch) -> tuple[str, ...]:
@@ -136,7 +168,16 @@ def component_lines(elements: tuple[Branch, ...]) -> list[str]:
     for part in elements:
         ref = part.ref
         nodes = " ".join(part.nodes)
-        if part.kind == "P":
+        if part.kind == "T":
+            lines.extend(_timer(part))
+        elif part.kind == "W":
+            a, w, b = part.nodes
+            # 100 kΩ linear track. Keep finite contacts at both stops.
+            left = max(1., min(99999., 100000*part.value))
+            lines.extend((f"R{ref}a {a} {w} {left:.12g}", f"R{ref}b {w} {b} {100000-left:.12g}"))
+        elif part.kind in "SB":
+            lines.append(f"R{ref} {nodes} {part.value:.12g}")
+        elif part.kind == "P":
             lines.append(f"Vrail {nodes} 0 DC 5")
         elif part.kind == "U" and len(part.nodes) == 5:
             lines.extend(_powered_amplifier(part))

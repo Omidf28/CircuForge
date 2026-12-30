@@ -76,6 +76,9 @@ def thermal_report(capture: "MeterCapture", *, ambient_c: float = 25.,
     rows = {}
     for ref, power in capture.power.items():
         kind = ref[0]
+        if kind in "TWSB":
+            rows[ref] = Estimate("No thermal model")
+            continue
         if ref not in supported:
             rows[ref] = Estimate("Unknown rail loss" if kind == "U" else "Source")
             continue

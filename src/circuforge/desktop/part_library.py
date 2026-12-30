@@ -4,21 +4,24 @@ from tkinter import ttk
 from circuforge.desktop.guide import PARTS
 from circuforge.domain.diodes import DIODES
 from circuforge.desktop.studio_theme import icon_button
-from circuforge.domain.schematic import DEFAULTS, OP_AMPS, TRANSISTORS
+from circuforge.domain.schematic import CONTROLS, DEFAULTS, OP_AMPS, TRANSISTORS
 
 GROUPS = {"All parts": "".join(PARTS), "Passives": "RCL", "Semiconductors & ICs": "DQMU",
-          "Ports & power": "JP"}
+          "Ports & power": "JP", "Timers & controls": "TWSB"}
 ALIASES = {"R": "ohm resistance", "C": "capacitance", "L": "coil inductance",
            "D": "زنر زینر شاتکی ال ای دی قرمز نارنجی زرد سبز آبی سفید",
            "M": "MOS FET n-channel p-channel ماس فت",
            "Q": "transistor", "U": "operational amplifier اپ امپ آپ امپ",
+           "T": "timer astable", "W": "potentiometer variable resistor ولوم",
+           "S": "SPST toggle", "B": "pushbutton momentary شستی",
            "J": "connector vin vout gnd هدر", "P": "power supply منبع"}
-PRESETS = {"D": tuple(DIODES), "U": OP_AMPS, **TRANSISTORS,
+PRESETS = {"D": tuple(DIODES), "U": OP_AMPS, **TRANSISTORS, **CONTROLS,
            "R": ("100", "220", "470", "1k", "4.7k", "10k", "100k", "1M"),
            "C": ("10p", "1n", "10n", "100n", "1u", "10u", "100u"),
            "L": ("10u", "100u", "1m", "10m", "100m")}
 UNITS = {"R": "Resistance (Ω)", "C": "Capacitance (F)", "L": "Inductance (H)",
-         "D": "Diode model", "Q": "BJT model", "M": "MOSFET model", "U": "Op amp package"}
+         "D": "Diode model", "Q": "BJT model", "M": "MOSFET model", "U": "Op amp package",
+         "W": "Wiper from A (100 kΩ)", "S": "Contact", "B": "Contact"}
 
 
 def normalize(text):
@@ -38,6 +41,8 @@ def pin_summary(sheet, part):
     connected = {pin for wire in sheet.wires for pin in wire}
     count = sum(pin in connected for pin in part.pins)
     wired = f"{count}/{len(part.pins)} wired"
+    if part.ref.startswith("T"):
+        return f"1 GND   2 TRIG   3 OUT   4 RST\n5 CV   6 THR   7 DIS   8 VCC\n{wired}   ·   5 V"
     if part.powered_amp:
         labels = dict(zip(part.pins, part.terminals, strict=True))
         pads = "  ".join(f"{i} {labels[pin]}" for i, pin in enumerate(part.pad_pins, 1) if pin)

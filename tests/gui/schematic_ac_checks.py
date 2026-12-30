@@ -685,6 +685,49 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_live_flasher_controls(desktop):
+    from circuforge.desktop.portable_files import snapshot
+
+    app, editor, windows = desktop
+    app.executable.set(executable_path())
+    editor.examples.invoke("NE555 LED flasher")
+    editor.show_mode("Test")
+    editor.live_button.invoke()
+    panel = editor.live
+
+    def settle():
+        end = time.monotonic() + 20
+        while (panel.pending or panel.busy) and time.monotonic() < end:
+            app.root.update()
+            time.sleep(.01)
+        assert not panel.busy and panel.data and panel.timer, panel.status.cget("text")
+        return panel.rate.cget("text")
+
+    def check_rate(expected):
+        label = settle()
+        assert label.endswith(" Hz")
+        assert float(label.split()[-2]) == pytest.approx(expected, rel=.01)
+        assert 0 < panel.loop_start < panel.loop_end <= panel.data.time_s[-1]
+
+    check_rate(1.31)
+    panel.controls["W1"].set(10)
+    panel.controls["W1"].set(0)
+    check_rate(4.80)
+    panel.controls["S1"].invoke()
+    assert "OFF" in settle()
+    panel.controls["S1"].invoke()
+    check_rate(4.80)
+    panel.controls["B1"].event_generate("<ButtonPress-1>")
+    assert "OFF" in settle()
+    assert next(p.value for p in snapshot(editor).sheet.parts if p.ref == "B1") == "Released"
+    panel.controls["B1"].event_generate("<ButtonRelease-1>")
+    check_rate(4.80)
+    panel.controls["W1"].set(100)
+    check_rate(.627)
+    panel.window.destroy()
+    assert editor.live is None and panel.timer is None
+
+
 def test_powered_amp_terminals_and_rotation(desktop):
     app, editor, _ = desktop
     editor.examples.invoke("5 V buffer")
@@ -1559,7 +1602,7 @@ def test_library_categories_search_and_icons(desktop):
     picker = editor.library
     width = editor.canvas.winfo_width()
     assert width >= 720
-    for index, expected in enumerate(("RCLDQMUJP", "RCL", "DQMU", "JP")):
+    for index, expected in enumerate(("RCLDQMUJPTWSB", "RCL", "DQMU", "JP", "TWSB")):
         picker.group.current(index)
         picker.group.event_generate("<<ComboboxSelected>>")
         app.root.update()
@@ -1576,7 +1619,7 @@ def test_library_categories_search_and_icons(desktop):
         assert [k for k, b in picker.buttons.items() if b.winfo_manager()] == [key]
     editor.clear_search()
     first = {str(b.cget("image")) for b in picker.buttons.values()}
-    assert len(first) == 9
+    assert len(first) == 13
     app.theme_button.invoke()
     assert first.isdisjoint(str(b.cget("image")) for b in picker.buttons.values())
 

@@ -63,7 +63,12 @@ def test_resistive_divider_signs_and_report(tmp_path, spice, shape):
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_all_parts_obey_kcl_and_conserve_power(tmp_path, spice, name):
     sheet = EXAMPLES[name]()
-    m = measure_meter(sheet, tmp_path / "run", spice, drive="Pulse" if name == "NPN switch" else "Sine")
+    from circuforge.domain.generator import Generator
+
+    drive = "Pulse" if name == "NPN switch" else "Sine"
+    if name == "NE555 LED flasher":
+        drive = Generator(waveform="Sine", frequency_hz=1.)
+    m = measure_meter(sheet, tmp_path / "run", spice, drive=drive)
     assert set(m.power) == {part.ref for part in sheet.parts}
     assert set(m.amps) == m.nets.keys()
     for net in m.volts:
@@ -71,7 +76,8 @@ def test_all_parts_obey_kcl_and_conserve_power(tmp_path, spice, name):
     np.testing.assert_allclose(sum(m.watts.values()), 0, atol=1e-10)
     for part in sheet.parts:
         if part.ref.startswith("R"):
-            r = float(part.value[:-1])*1000 if part.value.endswith("k") else float(part.value)
+            scale = {"k": 1e3, "M": 1e6}.get(part.value[-1])
+            r = float(part.value[:-1]) * scale if scale else float(part.value)
             np.testing.assert_allclose(m.watts[part.ref], r * m.current(part.pins[0])**2, atol=1e-12)
         if part.ref.startswith(("C", "L")):
             assert m.watts[part.ref].min() < 0 < m.watts[part.ref].max()
