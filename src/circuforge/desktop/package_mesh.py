@@ -167,8 +167,13 @@ def _mould(key, state):
     elif key == "W1":
         yield _body("trimmer", "#1866aa", (0, 0), (9, 9), .8, 4.5, .7, .25)
         yield _round("bezel", "#d4e3ee", ((3.9, 4.5), (3.9, 4.9), (3.65, 5.1)))
-        yield _round("dial", "#143558", ((3.4, 5.1), (3.4, 6.8), (3.1, 7.1)))
-        yield _body("pointer", "#ffdf77", (0, -1.65), (.64, 2.65), 7.1, 7.22, .12, .03)
+        dial = _round("dial", "#143558", ((3.4, 5.1), (3.4, 6.8), (3.1, 7.1)))
+        # Inlay two adjacent sectors. A single solid lid can sort in front
+        # of a raised pointer when the dial points away from the camera.
+        base, cap, *walls = dial.faces
+        sectors = [(cap[i-1], cap[i], (0., 0., 7.1)) for i in range(len(cap))]
+        yield Surface("dial", dial.color, (base, *walls, *sectors[:18], *sectors[20:]))
+        yield Surface("pointer", "#ffdf77", tuple(sectors[18:20]))
     elif key == "S1":
         yield _body("housing", "#a1adbc", (0, 0), (9, 5), .7, 3.9, .35, .15)
         yield _body("slide slot", "#202b36", (0, 0), (7.4, 3), 3.9, 4., .3, .02)
@@ -219,7 +224,7 @@ def _device(part, rear, state):
         return
     for surface in _mould(part.ref, state):
         def transform(x, y, z):
-            if surface.name == "pointer":
+            if surface.name in ("pointer", "dial"):
                 angle = (int((state or "40%")[:-1]) - 50) * pi / 60
                 x, y = x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)
             if part.ref == "Q1":

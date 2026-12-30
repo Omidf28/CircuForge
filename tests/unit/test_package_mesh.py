@@ -12,6 +12,31 @@ def extents(surface):
     return points.min(axis=0), points.max(axis=0)
 
 
+def test_dial_pointer_visible_and_moves_in_oblique_render():
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from circuforge.desktop.board_preview import _draw_package
+
+    fig = Figure(figsize=(2, 2), dpi=100)
+    canvas = FigureCanvasAgg(fig)
+    axes = fig.add_axes((0, 0, 1, 1), projection="3d")
+    part = PackagePlacement(ref="W1", x_mm=10., y_mm=10., rotation_deg=0)
+    centres = []
+    for value in ("0%", "40%", "100%"):
+        axes.clear()
+        axes.set_axis_off()
+        axes.set_proj_type("ortho")
+        axes.set(xlim=(4, 16), ylim=(16, 4), zlim=(-2, 10))
+        axes.view_init(57, -68)
+        _draw_package(axes, part, False, state=value)
+        canvas.draw()
+        r, g, b = np.asarray(canvas.buffer_rgba())[:, :, :3].transpose(2, 0, 1)
+        gold = (r > 160) & (g > 130) & (b < 145)
+        assert gold.sum() > 25
+        centres.append(np.argwhere(gold).mean(axis=0))
+    assert all(np.linalg.norm(a-b) > 5 for i, a in enumerate(centres) for b in centres[:i])
+
+
 def test_radial_turns_clear_core_and_sort_in_short_bands():
     from circuforge.domain.schematic_examples import rl_lowpass
 

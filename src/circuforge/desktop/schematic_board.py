@@ -119,7 +119,7 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
         x0, y0, x1, y1 = courtyard(footprint)
         top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5,
               "L1": 8.2, "DIP8": 4.25, "SOIC8": 1.7, "T1": 4.25,
-              "W1": 7.22, "B1": 6.2, "S1": 6.6}
+              "W1": 7.1, "B1": 6.2, "S1": 6.6}
         height = max(label_height, top.get(footprint.ref, 0)+.5)
         label_y = y0 - .6 if state else (y0+y1)/2
         label = _FrontLabel((x0+x1)/2, label_y, height,
