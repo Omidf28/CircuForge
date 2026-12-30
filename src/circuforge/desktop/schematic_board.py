@@ -105,7 +105,8 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
     for part in sheet.parts:
         footprint = part.footprint
         color = DIODES[part.value].color if footprint.ref == "LED1" else None
-        package = _draw_package(axes, footprint, False, ref=part.ref, led_color=color)
+        state = part.value if part.ref[0] in "WSB" else None
+        package = _draw_package(axes, footprint, False, ref=part.ref, led_color=color, state=state)
         for number, pad in enumerate(placed_pads(footprint), 1):
             pin = f"{part.ref}.{number}"
             x, y = pad.x_mm, pad.y_mm
@@ -117,9 +118,11 @@ def draw_assembly(axes, sheet, selected, route=None, *, label_height=1.5):
                 _prism(axes, (x-dx, y-dy, x+dx, y+dy), 0, .04, "#e8b763")
         x0, y0, x1, y1 = courtyard(footprint)
         top = {"J1": PIN_TOP, "P1": PIN_TOP, "LED1": 8.5, "M1": 10, "Q1": 6.9, "D1": 2.5,
-               "L1": 8.2, "DIP8": 4.25, "SOIC8": 1.7}
+              "L1": 8.2, "DIP8": 4.25, "SOIC8": 1.7, "T1": 4.25,
+              "W1": 7.22, "B1": 6.2, "S1": 6.6}
         height = max(label_height, top.get(footprint.ref, 0)+.5)
-        label = _FrontLabel((x0+x1)/2, (y0+y1)/2, height,
+        label_y = y0 - .6 if state else (y0+y1)/2
+        label = _FrontLabel((x0+x1)/2, label_y, height,
                                     part.ref, zdir=None, ha="center", va="bottom", clip_on=True,
                                     fontsize=9, zorder=1000, color=INK,
                                     bbox=dict(boxstyle="round,pad=0.2", ec="none",
@@ -141,6 +144,7 @@ class SheetBoard(ttk.Frame):
         self.zoom = 1.
         self.drag = self.figure_canvas = None
         self.player = None
+        self.controls3d = None
         self.packages = {}
         self.job = None
         self.job_sheet = None
@@ -489,10 +493,22 @@ class SheetBoard(ttk.Frame):
                 self.paint_hint()
         sheet = self.editor.sheet
         self.packages = draw_assembly(self.axes, sheet, self.ref.get(), self.active_route())
-        self.start_lights()
+        if any(p.ref[0] in "WSB" for p in sheet.parts):
+            from circuforge.desktop.board_controls import BoardControls
+            if self.controls3d is None or self.controls3d.sheet != sheet:
+                self.stop_lights()
+                self.controls3d = BoardControls(self)
+            self.controls3d.repaint()
+        else:
+            if self.controls3d:
+                self.stop_lights()
+            self.start_lights()
         self.figure_canvas.draw_idle()
 
     def stop_lights(self):
+        if self.controls3d:
+            self.controls3d.close()
+            self.controls3d = None
         if self.player is not None:
             self.player.listener = None
             self.player = None

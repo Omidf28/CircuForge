@@ -150,7 +150,7 @@ def _chip_case(size, bottom, top, bevel, cx, cy, radius):
 
 
 def _chip(key):
-    if key == "DIP8":
+    if key in ("DIP8", "T1"):
         width, depth, bottom, top, bevel = 6.35, 9.6, .85, 4.25, .25
         cx, cy, radius = -2.1, -3.75, .45
     else:
@@ -161,9 +161,24 @@ def _chip(key):
         yield _chip_lead(index, pad)
 
 
-def _mould(key):
-    if key in ("DIP8", "SOIC8"):
+def _mould(key, state):
+    if key in ("DIP8", "SOIC8", "T1"):
         yield from _chip(key)
+    elif key == "W1":
+        yield _body("trimmer", "#1866aa", (0, 0), (9, 9), .8, 4.5, .7, .25)
+        yield _round("bezel", "#d4e3ee", ((3.9, 4.5), (3.9, 4.9), (3.65, 5.1)))
+        yield _round("dial", "#143558", ((3.4, 5.1), (3.4, 6.8), (3.1, 7.1)))
+        yield _body("pointer", "#ffdf77", (0, -1.65), (.64, 2.65), 7.1, 7.22, .12, .03)
+    elif key == "S1":
+        yield _body("housing", "#a1adbc", (0, 0), (9, 5), .7, 3.9, .35, .15)
+        yield _body("slide slot", "#202b36", (0, 0), (7.4, 3), 3.9, 4., .3, .02)
+        x = -2 if state == "Open" else 2
+        yield _body("slider", "#f3ba55", (x, 0), (2.7, 2.6), 4., 6.6, .22, .12)
+    elif key == "B1":
+        yield _body("switch base", "#242f3c", (0, 0), (6.4, 6), .7, 3.4, .42, .16)
+        yield _body("plate", "#c5cbd0", (0, 0), (6.3, 5.9), 3.4, 3.8, .4, .08)
+        z = 4.4 if state == "Pressed" else 6.2
+        yield _round("plunger", "#e7483b", ((2, 3.8), (2, z-.2), (1.8, z)))
     elif key == "L1":
         # Keep axial facets shorter than one turn. Matplotlib sorts faces by
         # mean depth, so a single tall wall can occlude the near-side wire.
@@ -189,7 +204,7 @@ def _mould(key):
         yield _body("pin one", "#ece6cd", (-2, 0), (.55, .55), top, top+.08, .17, .02)
 
 
-def _device(part, rear):
+def _device(part, rear, state):
     for i, pad in enumerate(placed_pads(part), 1):
         if not pad.drill_mm:
             continue
@@ -197,13 +212,16 @@ def _device(part, rear):
         if rear:
             yield _solder(centre, i)
             yield _body(f"tail {i}", "#b3bec8", centre, (.5, .5), PIN_BOTTOM, -BOARD_THICKNESS_MM, .04, .1)
-        elif part.ref != "DIP8":
+        elif part.ref not in ("DIP8", "T1"):
             height = {"D1": 1.56, "LED1": 1.1, "L1": .8}.get(part.ref, 2.3)
             yield _body(f"lead {i}", "#cdd7df", centre, (.5, .5), .02, height, .05, .04)
     if rear:
         return
-    for surface in _mould(part.ref):
+    for surface in _mould(part.ref, state):
         def transform(x, y, z):
+            if surface.name == "pointer":
+                angle = (int((state or "40%")[:-1]) - 50) * pi / 60
+                x, y = x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)
             if part.ref == "Q1":
                 y = min(y*.68, 1.2)
             return (*_point(part, x, y), z)
@@ -212,12 +230,12 @@ def _device(part, rear):
 
 
 @lru_cache(maxsize=64)
-def package_surfaces(part: Placement, *, rear: bool = False) -> tuple[Surface, ...]:
+def package_surfaces(part: Placement, *, rear: bool = False, state=None) -> tuple[Surface, ...]:
     """Return separate front and rear geometry so the substrate hides the far side."""
     pads = placed_pads(part)
     surfaces = []
     if part.ref not in ("R1", "C1", "J1", "P1"):
-        return tuple(_device(part, rear))
+        return tuple(_device(part, rear, state))
     if part.ref in ("J1", "P1"):
         for index, pad in enumerate(pads, 1):
             centre = (pad.x_mm, pad.y_mm)
@@ -254,11 +272,11 @@ def package_surfaces(part: Placement, *, rear: bool = False) -> tuple[Surface, .
     return tuple(surfaces)
 
 
-def hit_height(part: Placement, origin: np.ndarray, slope: np.ndarray) -> float:
+def hit_height(part: Placement, origin: np.ndarray, slope: np.ndarray, *, state=None) -> float:
     """Highest intersection with the actual convex faces on a ray XY = origin + slope * Z."""
     # Shear along the ray so picking reduces to a 2D point-in-triangle test.
     triangles = np.array([(face[0], face[i], face[i + 1])
-                          for surface in package_surfaces(part) for face in surface.faces
+                          for surface in package_surfaces(part, state=state) for face in surface.faces
                           for i in range(1, len(face) - 1)])
     xy = triangles[:, :, :2] - triangles[:, :, 2:] * slope - origin
     a, b, c = xy.transpose(1, 2, 0)

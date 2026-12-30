@@ -285,10 +285,10 @@ class SchematicEditor(ttk.Frame):
     def update_tip(self):
         name = next(key for key, page in self.panels.items() if str(page) == self.tabs.select())
         if name == "PCB":
-            if any(p.ref[0] in "TWSB" for p in self.sheet.parts):
-                name = "controls"
-            elif not self.sheet.supports_pcb:
+            if not self.sheet.supports_pcb:
                 name = "capacity" if len(self.sheet.parts) > BOARD_CAPACITY else "unsupported"
+            elif any(p.ref[0] in "WSB" for p in self.sheet.parts):
+                name = "controls"
             elif self.copper_route:
                 name = "routed"
         fa = self.persian.get()
@@ -799,7 +799,7 @@ class SchematicEditor(ttk.Frame):
         self.meter.configure(state="normal")
         panel, self.run_panel = self.run_panel, None
         if panel is not None:
-            if panel is self.live:
+            if panel is self.live or (self.board and panel is self.board.controls3d):
                 panel.finish(event)
             return
         mode = "Meter" if self.run_meter else "Transient" if self.run_drive else "AC"
@@ -856,6 +856,8 @@ class SchematicEditor(ttk.Frame):
             return
         if self.board is None:
             self.board = SheetBoard(self)
+        if self.live:
+            self.live.window.destroy()
         if selected:
             self.board.ref.set(selected.ref)
         self.pending = self.tool = self.drag = None

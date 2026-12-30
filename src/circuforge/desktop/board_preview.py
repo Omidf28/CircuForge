@@ -124,10 +124,11 @@ class LedPackage(Poly3DCollection):
         return True
 
 
-def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None, led_color=None):
+def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None,
+                  led_color=None, state=None):
     front = None
     for rear in (False, True):
-        surfaces = package_surfaces(part, rear=rear)
+        surfaces = package_surfaces(part, rear=rear, state=state)
         if not surfaces:
             continue
         faces = [face for surface in surfaces for face in surface.faces]

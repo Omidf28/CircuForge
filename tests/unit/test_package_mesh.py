@@ -29,8 +29,8 @@ def test_radial_turns_clear_core_and_sort_in_short_bands():
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
-@pytest.mark.parametrize("ref,top", [("DIP8", 4.25), ("SOIC8", 1.7)])
-def test_op_amp_pin_one_leads_and_rear_solder(ref, top, angle):
+@pytest.mark.parametrize("ref,top", [("DIP8", 4.25), ("SOIC8", 1.7), ("T1", 4.25)])
+def test_ic_pin_one_leads_and_rear_solder(ref, top, angle):
     part = PackagePlacement(ref=ref, x_mm=21.25, y_mm=18., rotation_deg=angle)
     front = {s.name: s for s in package_surfaces(part)}
     rear = {s.name: s for s in package_surfaces(part, rear=True)}
@@ -48,7 +48,7 @@ def test_op_amp_pin_one_leads_and_rear_solder(ref, top, angle):
     assert lo[2] == hi[2] == extents(front["mould"])[1][2] == top
     assert np.argmin([np.linalg.norm(marker - [p.x_mm, p.y_mm]) for p in pads]) == 0
     assert hit_height(part, marker, np.zeros(2)) == pytest.approx(top)
-    assert len(rear) == (16 if ref == "DIP8" else 0)
+    assert len(rear) == (0 if ref == "SOIC8" else 16)
     for i, pad in enumerate(pads, 1):
         centre = np.array([pad.x_mm, pad.y_mm])
         lead = front[f"lead {i}"]
@@ -56,11 +56,36 @@ def test_op_amp_pin_one_leads_and_rear_solder(ref, top, angle):
         assert np.all(centre > feet.min(axis=0)) and np.all(centre < feet.max(axis=0))
         assert np.all(np.abs(feet-centre) <= np.array([pad.width_mm, pad.height_mm])/2)
         assert hit_height(part, centre, np.zeros(2)) > .04
-        if ref == "DIP8":
+        if ref != "SOIC8":
             for name in ("solder", "tail"):
                 low, high = extents(rear[f"{name} {i}"])
                 assert (low[:2]+high[:2])/2 == pytest.approx(centre)
                 assert high[2] <= -BOARD_THICKNESS_MM
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+@pytest.mark.parametrize("ref,name,states,count", [
+    ("W1", "pointer", ("0%", "50%", "100%"), 3),
+    ("S1", "slider", ("Open", "Closed"), 2),
+    ("B1", "plunger", ("Pressed", "Released"), 2),
+])
+def test_moving_control_parts(angle, ref, name, states, count):
+    part = PackagePlacement(ref=ref, x_mm=21., y_mm=21., rotation_deg=angle)
+    left, upper, right, lower = courtyard(part)
+    pads = placed_pads(part)
+    assert len(pads) == count
+    assert len(package_surfaces(part, rear=True)) == 2 * count
+    positions = set()
+    for state in states:
+        front = {s.name: s for s in package_surfaces(part, state=state)}
+        for surface in front.values():
+            lo, hi = extents(surface)
+            assert left <= lo[0] < hi[0] <= right and upper <= lo[1] < hi[1] <= lower
+        for i, pad in enumerate(pads, 1):
+            lo, hi = extents(front[f"lead {i}"])
+            assert (lo[:2] + hi[:2])/2 == pytest.approx((pad.x_mm, pad.y_mm))
+        positions.add(tuple(extents(front[name])[1]))
+    assert len(positions) == len(states)
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])

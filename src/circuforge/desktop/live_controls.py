@@ -19,6 +19,16 @@ def pulse_window(t, signal, threshold):
     return 1/float(np.median(np.diff(edges[1:]))), float(edges[1]), float(edges[-1])
 
 
+def live_drive(editor):
+    if any(p.ref.startswith("T") for p in editor.sheet.parts):
+        return Generator(waveform="Sine", frequency_hz=1.)
+    return editor.generator.snapshot()
+
+
+def playback_time(elapsed, start, end):
+    return elapsed if elapsed < end else start + (elapsed - end) % (end - start)
+
+
 class LiveControls:
     def __init__(self, editor):
         self.editor, self.sheet = editor, editor.sheet
@@ -111,14 +121,13 @@ class LiveControls:
             updated = updated.edit(ref, value=value)
         if updated != self.sheet:
             self.sheet = updated
-            editor.change(lambda: updated)
+            editor.commit_board(editor.snapshot().board.route, sheet=updated)
         # Presses are temporary and never overwrite the released drawing.
         for ref in self.controls:
             if ref.startswith("B"):
                 updated = updated.edit(ref, value="Pressed" if ref in self.pressed else "Released")
         try:
-            drive = (Generator(waveform="Sine", frequency_hz=1.)
-                     if any(p.ref.startswith("T") for p in updated.parts) else editor.generator.snapshot())
+            drive = live_drive(editor)
             self.busy = bool(editor.simulate(drive, panel=self, sheet=updated))
             if not self.busy:
                 self.status.configure(text=editor.notice.get())
@@ -162,9 +171,7 @@ class LiveControls:
             self.status.configure(text="Drawing changed. Reopen Live controls.")
             return
         t = self.data.time_s
-        now = time.monotonic() - self.origin
-        if now >= self.loop_end:
-            now = self.loop_start + (now - self.loop_end) % (self.loop_end - self.loop_start)
+        now = playback_time(time.monotonic() - self.origin, self.loop_start, self.loop_end)
         x = 8+396*now/t[-1]
         self.scope.coords(self.cursor, x, 10, x, 140)
         out = np.interp(now, t, self.data.vout)

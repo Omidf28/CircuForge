@@ -67,9 +67,11 @@ def _inline(names: str, pitch: float = 2.54) -> tuple[Pad, ...]:
 
 
 def _dual_inline(pitch: float, span: float, width: float, height: float,
-                 drill: float = 0.) -> tuple[Pad, ...]:
+                 drill: float = 0., *, timer=False) -> tuple[Pad, ...]:
     """Counterclockwise top view, pad 1 at the upper left."""
     labels = ("NC", "IN-", "IN+", "V-", "NC", "OUT", "V+", "NC")
+    if timer:
+        labels = ("GND", "TRIG", "OUT", "RESET", "CV", "THR", "DIS", "VCC")
     return tuple(Pad(name, -span/2 if i < 4 else span/2,
                      (i - 1.5 if i < 4 else 5.5 - i)*pitch, width, height, drill)
                  for i, name in enumerate(labels))
@@ -77,6 +79,12 @@ def _dual_inline(pitch: float, span: float, width: float, height: float,
 
 PACKAGES = MappingProxyType({
     **FOOTPRINTS,
+    "T1": Footprint("CircuForge:NE555_DIP8_W7.62", (-5.1, -5.6, 5.1, 5.6),
+                    _dual_inline(2.54, 7.62, 1.7, 1.7, 1, timer=True), (-3.81, -5.15)),
+    "W1": Footprint("CircuForge:Trimmer_100k_P2.54", (-5, -5, 5, 5),
+                    _inline("AWB", 2.54), (-3.9, 0)),
+    "S1": Footprint("CircuForge:Slide_SPST_P5.08", (-5, -3, 5, 3), _inline("12", 5.08)),
+    "B1": Footprint("CircuForge:Push_NO_P5.08", (-3.9, -3.5, 3.9, 3.5), _inline("12", 5.08)),
     "DIP8": Footprint("CircuForge:OpAmp_DIP8_W7.62", (-5.1, -5.6, 5.1, 5.6),
                       _dual_inline(2.54, 7.62, 1.7, 1.7, 1), (-3.81, -5.15)),
     "SOIC8": Footprint("CircuForge:OpAmp_SOIC8_P1.27", (-3.8, -2.85, 3.8, 2.85),
@@ -105,7 +113,8 @@ class Placement(Model):
 
 
 class PackagePlacement(Placement):
-    ref: Literal["R1", "C1", "J1", "L1", "D1", "LED1", "Q1", "M1", "P1", "DIP8", "SOIC8"]
+    ref: Literal["R1", "C1", "J1", "L1", "D1", "LED1", "Q1", "M1", "P1", "DIP8", "SOIC8",
+                 "T1", "W1", "S1", "B1"]
 
 
 Dimension = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=10, le=100, multiple_of=.001)]

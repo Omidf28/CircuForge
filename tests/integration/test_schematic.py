@@ -68,6 +68,18 @@ def test_native_powered_amp(tmp_path, package, angle):
     _check_native_devices(tmp_path, sheet)
 
 
+@pytest.mark.parametrize("angle", [0, 90])
+def test_native_timer_and_controls(tmp_path, angle):
+    from circuforge.domain.schematic_examples import led_flasher
+
+    sheet = led_flasher()
+    for part in sheet.parts:
+        if part.ref[0] in "TWSB":
+            x, y = part.position_mm
+            sheet = sheet.place(part.ref, Pose(x_mm=x, y_mm=y, rotation_deg=angle))
+    _check_native_devices(tmp_path, sheet)
+
+
 def _check_native_devices(tmp_path, sheet):
     pcbnew = pytest.importorskip("pcbnew")
     from circuforge.domain.schematic_router import schematic_pads
@@ -80,6 +92,13 @@ def _check_native_devices(tmp_path, sheet):
         pads = {f"{part.GetReference()}.{p.GetNumber()}": p
                 for part in board.GetFootprints() for p in part.Pads()}
         assert pads.keys() == expected.keys()
+        if "T1.1" in pads:
+            assert len(pads) == 37
+            nets = {pin: pad.GetNetname() for pin, pad in pads.items()}
+            assert nets["T1.1"] == "GND" and nets["T1.3"] == "VOUT"
+            assert nets["T1.2"] == nets["T1.6"] == nets["W1.2"] == nets["W1.3"]
+            assert nets["T1.4"] == nets["B1.1"] == nets["R4.2"]
+            assert nets["T1.8"] == nets["P1.1"] == nets["S1.1"]
         if "U1.1" in pads:
             assert [pads[f"U1.{i}"].GetNetname() for i in range(1, 9)] == [
                 "", "VOUT", "VIN", "GND", "", "VOUT", "N1", ""]

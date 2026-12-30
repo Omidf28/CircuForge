@@ -15,6 +15,22 @@ from circuforge.synthesis.fabrication import export_schematic_fabrication, schem
 
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+
+
+def test_flasher_manufacturing_layers_and_bom():
+    from circuforge.domain.schematic_examples import led_flasher
+
+    files = schematic_files(led_flasher())
+    assert b"37 pads on 15 parts" in files["DFM.csv"]
+    assert b"FAIL" not in files["DFM.csv"]
+    assert files["rc-F.SilkS.gbr"].count(b"D01*") > 50
+    for table in ("BOM.csv", "PickPlace.csv"):
+        rows = {r["Reference"]: r for r in csv.DictReader(files[table].decode().splitlines())}
+        for ref, name in (("T1", "NE555"), ("W1", "Trimmer"), ("S1", "Slide"), ("B1", "Push")):
+            assert name in rows[ref]["Footprint"]
+            assert rows[ref]["Mount"] == "THT"
+
+
 LAYERS = ("F.Cu", "B.Cu", "F.Mask", "B.Mask", "F.Paste", "Edge.Cuts", "F.SilkS")
 
 

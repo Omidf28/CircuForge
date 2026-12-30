@@ -299,7 +299,7 @@ def load_project(path: Path) -> Project:
     if (not header.board and sheet.supports_pcb and sheet.schema_version == "circuforge-models-v2"
             and not any(p.powered_amp for p in sheet.parts)):
         original = json.loads(payload[4:4+size])["sheet"]["parts"]
-        legacy = all(p.get("pcb") is None for p in original if p["ref"][0] in "LDQMP")
+        legacy = all(p.get("pcb") is None for p in original if p["ref"][0] in "LDQMPTWSB")
     if header.timeline_bytes:
         end = offset + header.timeline_bytes
         if end > len(payload):

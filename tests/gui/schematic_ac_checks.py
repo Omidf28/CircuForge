@@ -685,6 +685,78 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_3d_flasher_controls(desktop, tmp_path):
+    from matplotlib.backend_bases import MouseEvent
+    from mpl_toolkits.mplot3d import proj3d
+    from circuforge.domain.schematic_router import route_schematic
+    from circuforge.desktop.portable_files import snapshot
+    from circuforge.portable import load_project, save_project
+
+    app, editor, _ = desktop
+    app.executable.set(executable_path())
+    editor.examples.invoke("NE555 LED flasher")
+    route = route_schematic(editor.sheet)
+    editor.commit_board(route)
+    editor.preview(1)
+    app.root.update()
+    board = editor.board
+    panel = board.controls3d
+    canvas = board.figure_canvas
+    axes = board.axes
+
+    def send(name, xy):
+        event = MouseEvent(name, canvas, *xy, button=1)
+        canvas.callbacks.process(name, event)
+
+    def press(ref, z):
+        canvas.draw()
+        part = next(p for p in editor.sheet.parts if p.ref == ref)
+        point = proj3d.proj_transform(*part.position_mm, z, axes.get_proj())
+        xy = axes.transData.transform(point[:2])
+        send("button_press_event", xy)
+        return xy
+
+    def settle(expected):
+        end = time.monotonic() + 20
+        while panel.data is None and time.monotonic() < end:
+            app.root.update()
+            time.sleep(.01)
+        label = panel.rate.cget("text")
+        assert panel.data is not None, (label, panel.status.cget("text"))
+        assert board.active_route() == route
+        if expected:
+            assert float(label.split()[-2]) == pytest.approx(expected, rel=.01)
+        else:
+            assert "OFF" in label
+            assert not panel.levels["D1"]
+
+    angle = axes.azim, axes.elev
+    for dx, hz in [(-90, 4.803), (210, .627)]:
+        xy = press("W1", 7.1)
+        assert panel.drag.ref == "W1"
+        send("motion_notify_event", xy + [dx, 0])
+        send("button_release_event", xy + [dx, 0])
+        settle(hz)
+        assert (axes.azim, axes.elev) == angle
+    xy = press("B1", 6.2)
+    settle(None)
+    assert next(p.value for p in editor.sheet.parts if p.ref == "B1") == "Released"
+    send("button_release_event", xy)
+    settle(.627)
+    board.view((90, -90))
+    for expected in (None, .627):
+        xy = press("S1", 4)
+        send("button_release_event", xy)
+        settle(expected)
+    path = tmp_path / "3d.cforge"
+    save_project(snapshot(editor), path)
+    project = load_project(path)
+    assert project.sheet == editor.sheet and project.copper == route
+    assert project.results["Transient"].sheet == project.sheet
+    editor.show_mode("Draw")
+    assert panel.timer is None and board.controls3d is None
+
+
 def test_live_flasher_controls(desktop):
     from circuforge.desktop.portable_files import snapshot
 

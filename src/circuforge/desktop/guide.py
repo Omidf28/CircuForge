@@ -11,8 +11,8 @@ PARTS = {
 }
 
 TIPS = {
-    "controls": ("Use Test → Live controls for switches, buttons and pots. No PCB package yet.",
-                 "در بخش آزمایش کنترل زنده را باز کن. این قطعات هنوز فوت‌پرینت ندارند."),
+    "controls": ("3D view · Drag W left or right, click S or hold B to simulate.",
+                 "در نمای سه‌بعدی پتانسیومتر را به چپ یا راست بکش، کلید را بزن یا دکمه را نگه دار."),
     "Draw": ("F full sheet   ·   Drag a wire up or down   ·   N name network   ·   W arrange wires   ·   Orange ring = open pin",
              "برای دیدن کل صفحه F را بزن. سیم را بالا یا پایین بکش. نام شبکه با N و مرتب‌سازی با W انجام می‌شود."),
     "capacity": ("Simulation only. This board supports up to 20 parts.",
