@@ -698,7 +698,8 @@ def test_led_summary_uses_elapsed_time_and_complete_pulses():
     assert led_summary(t, amps * 0) == "Peak 0.00 mA"
 
 
-def test_3d_flasher_controls(desktop, tmp_path):
+def test_3d_flasher_controls(desktop, tmp_path, monkeypatch):
+    from threading import Event
     from matplotlib.backend_bases import MouseEvent
     from mpl_toolkits.mplot3d import proj3d
     from circuforge.domain.schematic_router import route_schematic
@@ -803,6 +804,55 @@ def test_3d_flasher_controls(desktop, tmp_path):
     project = load_project(path)
     assert project.sheet == editor.sheet and project.copper == route
     assert project.results["Transient"].sheet == project.sheet
+
+    # Hold a real worker so cancellation and release are deterministic even
+    # when ngspice finishes faster than Tk processes the next mouse event.
+    from circuforge.simulation import transient
+    original_measure = transient.measure_transient
+    started, resume = Event(), Event()
+    paths = []
+
+    def delayed(sheet, output, *args, **kwargs):
+        paths.append(output)
+        started.set()
+        assert resume.wait(15)
+        return original_measure(sheet, output, *args, **kwargs)
+
+    def wait_for(condition):
+        deadline = time.monotonic() + 15
+        while not condition() and time.monotonic() < deadline:
+            app.root.update()
+            time.sleep(.01)
+        assert condition()
+
+    monkeypatch.setattr(transient, "measure_transient", delayed)
+    saved = panel.data
+    for action in ("cancel", "supersede", "release"):
+        started.clear()
+        resume.clear()
+        xy = press("W1", 7.1)
+        send("motion_notify_event", xy + [-40, 0])
+        try:
+            wait_for(started.is_set)
+            if action == "cancel":
+                editor.cancel()
+            elif action == "supersede":
+                send("motion_notify_event", xy + [-120, 0])
+            else:
+                send("button_release_event", xy + [-40, 0])
+        finally:
+            resume.set()
+        wait_for(lambda: not app.controller.busy)
+        if action == "cancel":
+            assert panel.data is saved
+        elif action == "supersede":
+            settle(1.31)
+            send("button_release_event", xy + [-120, 0])
+        else:
+            settle(2.059)
+        assert panel.data is editor.measurements["Transient"]
+        assert panel.data.sheet == editor.sheet
+    assert len(paths) == 4 and all(not p.parent.exists() for p in paths)
     editor.show_mode("Draw")
     assert panel.timer is None and board.controls3d is None
 

@@ -7,9 +7,11 @@
 # CircuForge
 
 Try **Examples → NE555 LED flasher → PCB / 3D → 3D assembly** in the
-[0.5.47 preview](docs/DESKTOP.md#interactive-3d-flasher-in-0547).
-Choose **Run**, drag the blue W1 dial, click S1 or hold the red B1 button.
-Each adjustment runs a fresh ngspice transient. The 3D LED replays
+[0.5.48 preview](docs/DESKTOP.md#live-dial-preview-in-0548).
+Choose **Run**, drag the blue W1 dial and pause while holding it.
+Read the frequency, on-time, duty and peak LED current. Release to keep
+the change or press **Esc** to cancel. Click S1 or hold B1 for reset.
+Each preview runs a fresh ngspice transient. The 3D LED replays
 the measured current. **Test → Live controls** offers the same circuit
 with a slider and a voltage trace.
 

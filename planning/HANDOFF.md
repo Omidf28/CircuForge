@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## P8-C112 Live wiper preview in 0.5.48
+
+Runtime 448be37. [Usage and measurement definitions](../docs/DESKTOP.md#live-dial-preview-in-0548).
+The preview runs on the existing single worker. Release can reuse the
+capture, including an in-flight result. Use Run to retain raw files.
+The [KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/52917888145)
+and [standalone installer](https://github.com/Omidf28/CircuForge/actions/runs/52917888176)
+workflows both passed on 448be37. The subsequent changes cover tests and documentation.
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python scripts/build_standalone.py --output rc52 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc52/CircuForge-0.5.48-x64-preview-Setup.exe --version 0.5.48 --previous rc51c/CircuForge-0.5.47-x64-preview-Setup.exe --previous-version 0.5.47 --transfer-dir Standalone-0.5.48-Live
+python planning/render_plan.py --output-dir rendered52
+```
+
+500 tests passed in 147.37 s including the delayed worker test. Withdrawn
+Tk widgets received Matplotlib events. Esc restored the earlier trace and
+left history unchanged. A superseded capture never replaced the latest
+setting. Releasing mid-run committed the requested value once and retained
+copper. A separate check with the 0.5.47 portable sample closed the board
+while a capture was pending. All five temporary run directories were removed.
+The injected failure test checked partial-file cleanup. No visible UI QA.
+
+The first GUI assertion expected the ideal 52.2% after rounding at W1=100%.
+ngspice measured 52.1%. The regression now compares with 120/230 within
+0.2 percentage points and checks on-time independently. For W1=0 to 100%
+in 1% increments use measure_transient with a four-cycle 1 Hz sine generator
+on the saved flasher, then pulse_window and led_summary on D1 at 0.1 mA.
+Frequency decreased monotonically and on-time increased monotonically.
+Across all 101 actual ngspice 47 runs, maximum displayed duty error versus
+100 × (20 + W1)/(30 + 2 × W1) was 0.07895 percentage points. Maximum
+displayed on-time error versus ln(2) × (20 + W1) × 10 ms was 0.09556%.
+These are software comparisons with an ideal astable, without bench data.
+
+Fresh install, reinstall, upgrade from 0.5.47 with layout and project
+preserved, and uninstall passed in isolation. Both sidecars matched.
+All six ZIP entries passed CRC checks. Local SHA-256 values follow.
+
+```text
+CSV 3c2b4c4b5d275c000cd4a97c43497c4c1bd092f1f042ae291151d1067da33fc2
+EXE 2dd7153202774d3fd600d641df999aac2e9331885b73f08658ce940701cb9788
+ZIP cdfee8bf5164047a61ca6dee0dc6d35729f833e9e698691edd14d707c5625913
+```
+
 ## P8-C111 Operate the 3D flasher in 0.5.47
 
 Runtime 13acb83 and 130108c. [Controls, footprints and limits](../docs/DESKTOP.md#interactive-3d-flasher-in-0547).

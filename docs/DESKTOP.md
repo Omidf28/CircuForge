@@ -1,5 +1,32 @@
 # Simple local desktop
 
+## Live dial preview in 0.5.48
+
+In the 3D flasher, drag W1 horizontally and pause for 180 ms without
+releasing the mouse. The shared worker starts a fresh transient once free.
+Moving again replaces the pending value. Only the latest requested trace
+can update the LED. Each run starts with a fresh oscillator state.
+
+* Release to keep one edit in History. If the matching preview is ready
+  or running, the editor reuses it. A quick drag with no preview runs on release.
+* Press **Esc** while holding the dial to restore its starting value and
+  any previously displayed trace. A cancelled job can finish in the background.
+* Preview files are temporary. Saved projects retain the committed capture.
+  Choose **Run** after release to retain raw results in the results folder.
+
+Both **3D assembly** and **Test → Live controls** measure the first LED.
+**On** is the median time above 0.1 mA. **Duty** is the median percentage
+of each period above that threshold. Crossings use linear interpolation
+on the actual sample times. The first interval and incomplete cycles are
+excluded. With fewer than three rising edges, the panel omits both numbers.
+**Peak** includes startup and reports the highest forward current.
+
+| W1 | Frequency | On | Duty | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| 0% | 4.803 Hz | 138.7 ms | 66.6% | 3.14 mA |
+| 40% | 1.310 Hz | 416.2 ms | 54.5% | 3.14 mA |
+| 100% | 0.627 Hz | 832.3 ms | 52.1% | 3.14 mA |
+
 ## Interactive 3D flasher in 0.5.47
 
 Open **Examples → NE555 LED flasher**, then **PCB / 3D → 3D assembly**.
@@ -7,7 +34,7 @@ Choose **Run** for a new four-second trace. Previously captured results
 play when opening a saved project. Use **Top** for easier picking.
 
 * Drag the blue W1 dial horizontally. The gold pointer follows the mouse
-  over 300°. Release to apply one edit and recalculate. Two horizontal
+  over 300°. Release to apply one edit. Two horizontal
   pixels change the wiper by one percentage point. Left speeds up D1.
 * Click S1 to toggle the slide switch. The open position holds RESET low.
 * Hold the red B1 pushbutton for RESET. Release to restart if S1 is closed.

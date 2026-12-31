@@ -3400,6 +3400,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 13acb83 and 130108c. 475 local tests passed. Native connectivity job 52835042414 checked 37 pads in two orientations. The 3D test measured 4.803 and 0.627 Hz. See planning/HANDOFF.md.
 
+#### P8-C112 · Codex · Preview the wiper before release and measure LED pulses
+
+Status: done · Estimate: 3 active hours
+
+**Action:** Debounce transient previews on the existing worker, discard stale results and display measured on-time, duty and peak current.
+
+**Deliverable:** Temporary captures during a 3D drag, Esc cancellation and one committed edit on release.
+
+**Acceptance:** Check rapid changes, cancellation during a run, preview cleanup, release with an active worker, copper retention and a sweep of all 101 positions.
+
+**Depends on:** P8-C111
+
+**Evidence:** 448be37 and the delayed-worker regression. 500 local tests passed. Displayed duty differed from the ideal astable by less than 0.079 percentage points across the sweep. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
