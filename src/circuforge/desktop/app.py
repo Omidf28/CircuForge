@@ -1434,7 +1434,9 @@ class DesktopApp:
                 if editor is not None and editor.winfo_exists():
                     editor.finish_run(event, _open_path)
                 else:
-                    self.details.set(event.error or f"Schematic data saved in {event.output}")
+                    message = ("Preview finished" if editor is not None and editor.run_preview
+                               else f"Schematic data saved in {event.output}")
+                    self.details.set(event.error or message)
             elif event.kind == "comparison":
                 if event.error:
                     message = " ".join(event.error.split())
@@ -1709,7 +1711,7 @@ class DesktopApp:
             raise ValueError("Choose a results directory in the main window")
         self.controller.start_schematic(editor.run_sheet, Path(self.output_root.get()),
                                         self.executable.get().strip() or None, drive=editor.run_drive,
-                                        meter=editor.run_meter)
+                                        meter=editor.run_meter, preview=editor.run_preview)
         self._running_sheet = editor
         self._enable(False)
         self.progress.start(12)

@@ -398,6 +398,8 @@ class SchematicEditor(ttk.Frame):
             self.select(self.sheet.wires[indices[0]])
 
     def cancel(self):
+        if self.on_board and self.board.controls3d and self.board.controls3d.cancel_wiper():
+            return
         if self.library.gesture:
             self.library.cancel()
             return
@@ -763,7 +765,7 @@ class SchematicEditor(ttk.Frame):
         except ValueError as exc:
             self.notice.set(str(exc))
 
-    def simulate(self, drive=None, *, meter=False, panel=None, sheet=None):
+    def simulate(self, drive=None, *, meter=False, panel=None, sheet=None, preview=False):
         if self.on_run is None:
             return
         if self.has_pending_value():
@@ -772,6 +774,7 @@ class SchematicEditor(ttk.Frame):
         self.run_drive = drive
         self.run_sheet = sheet if sheet is not None else self.sheet
         self.run_panel = panel
+        self.run_preview = preview
         self.run_session = self.session
         self.run_meter = meter
         self.run_options = self.routing_options

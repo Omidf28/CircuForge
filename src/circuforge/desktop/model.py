@@ -7,6 +7,7 @@ from decimal import Decimal
 import math
 from pathlib import Path
 from queue import Empty, Queue
+from tempfile import TemporaryDirectory
 from threading import Thread
 from typing import TYPE_CHECKING, Callable, Literal
 from uuid import uuid4
@@ -206,7 +207,8 @@ class RunController:
         return output
 
     def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None,
-                        *, drive: Generator | str | None = None, meter: bool = False) -> Path:
+                        *, drive: Generator | str | None = None, meter: bool = False,
+                        preview: bool = False) -> Path:
         if self.busy:
             raise RuntimeError("A desktop job is already running")
         from circuforge.simulation.meter import measure_meter, meter_netlist
@@ -214,6 +216,8 @@ class RunController:
         from circuforge.simulation.transient import measure_transient, transient_netlist
         from circuforge.synthesis.schematic_ac import branches
 
+        if preview and (meter or drive is None):
+            raise ValueError("A live preview requires a transient drive")
         if meter:
             if drive is None:
                 raise ValueError("Select a generator waveform for the meter")
@@ -225,7 +229,10 @@ class RunController:
         output = root.expanduser().resolve() / f"schematic-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:10]}"
 
         def run():
-            if drive is None:
+            if preview:
+                with TemporaryDirectory(prefix="cf-wiper-") as folder:
+                    result = measure_transient(sheet, Path(folder) / "trace", executable, drive=drive)
+            elif drive is None:
                 result = measure_sheet(sheet, output, executable)
             else:
                 measure = measure_meter if meter else measure_transient

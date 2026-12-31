@@ -685,6 +685,19 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_led_summary_uses_elapsed_time_and_complete_pulses():
+    import numpy as np
+    from circuforge.desktop.led_playback import ON_AMPS
+    from circuforge.desktop.live_controls import led_summary
+
+    # Interpolated rising edges at 0.1, 1 and 3 s. First pulse is startup.
+    t = np.array([0., .2, .6, .7, .9, 1.1, 1.4, 1.6, 2.9, 3.1, 3.2])
+    amps = np.array([0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1]) * 2 * ON_AMPS
+    assert led_summary(t, amps).startswith("On 500.0 ms   ·   Duty 25.0%")
+    assert "Duty" not in led_summary(t[:-2], amps[:-2])
+    assert led_summary(t, amps * 0) == "Peak 0.00 mA"
+
+
 def test_3d_flasher_controls(desktop, tmp_path):
     from matplotlib.backend_bases import MouseEvent
     from mpl_toolkits.mplot3d import proj3d
@@ -731,13 +744,50 @@ def test_3d_flasher_controls(desktop, tmp_path):
             assert not panel.levels["D1"]
 
     angle = axes.azim, axes.elev
+    original = editor.sheet
+    history_size = len(editor.undo)
+    xy = press("W1", 7.1)
+    for dx in (10, 20, 40, 80, 120):
+        send("motion_notify_event", xy + [dx, 0])
+    settle(.627)
+    summary = panel.metrics.cget("text")
+    # Ideal astable with RA=10k, RB=110k. Check measured LED crossings.
+    duty = float(summary.split("Duty ")[1].split("%")[0]) / 100
+    assert duty == pytest.approx(120/230, abs=.002)
+    assert float(summary.split()[1]) == pytest.approx(831.78, rel=.005)
+    assert "3.14 mA" in summary
+    assert editor.sheet == original and panel.data.sheet != original
+    assert not list(tmp_path.glob("schematic-*"))
+    assert len(editor.undo) == history_size
+    editor.cancel()
+    send("button_release_event", xy)
+    assert panel.drag is None and panel.data is None and editor.sheet == original
+    assert not panel.metrics.cget("text")
+
     for dx, hz in [(-90, 4.803), (210, .627)]:
         xy = press("W1", 7.1)
         assert panel.drag.ref == "W1"
         send("motion_notify_event", xy + [dx, 0])
+        settle(hz)
+        capture = panel.data
         send("button_release_event", xy + [dx, 0])
         settle(hz)
+        assert panel.data is capture is editor.measurements["Transient"]
+        assert panel.pending is None and panel.running is None
+        history_size += 1
+        assert len(editor.undo) == history_size
         assert (axes.azim, axes.elev) == angle
+    assert not list(tmp_path.glob("schematic-*"))
+    previous = panel.data
+    xy = press("W1", 7.1)
+    send("motion_notify_event", xy + [-120, 0])
+    settle(1.31)
+    editor.cancel()
+    send("button_release_event", xy)
+    settle(.627)
+    assert panel.data is previous
+    assert editor.measurements["Transient"] is previous
+    assert len(editor.undo) == history_size
     xy = press("B1", 6.2)
     settle(None)
     assert next(p.value for p in editor.sheet.parts if p.ref == "B1") == "Released"

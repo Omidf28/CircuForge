@@ -10,13 +10,30 @@ from circuforge.domain.diodes import DIODES, led_refs
 from circuforge.domain.generator import Generator
 
 
+def _edges(t, signal, threshold, *, rising):
+    high = signal >= threshold
+    i = np.flatnonzero(~high[:-1] & high[1:] if rising else high[:-1] & ~high[1:])
+    return t[i] + (threshold - signal[i]) * (t[i+1] - t[i]) / (signal[i+1] - signal[i])
+
+
 def pulse_window(t, signal, threshold):
     """Skip startup while the empty timing capacitor charges."""
-    i = np.flatnonzero((signal[:-1] < threshold) & (signal[1:] >= threshold))
-    if len(i) < 3:
+    edges = _edges(t, signal, threshold, rising=True)
+    if len(edges) < 3:
         return None, 0., float(t[-1])
-    edges = t[i] + (threshold-signal[i])*(t[i+1]-t[i])/(signal[i+1]-signal[i])
     return 1/float(np.median(np.diff(edges[1:]))), float(edges[1]), float(edges[-1])
+
+
+def led_summary(t, amps):
+    """Median on-time and duty from complete pulses after startup."""
+    peak = f"Peak {max(0., float(np.max(amps)) * 1000):.2f} mA"
+    starts = _edges(t, amps, ON_AMPS, rising=True)[1:]
+    if len(starts) < 2:
+        return peak
+    ends = _edges(t, amps, ON_AMPS, rising=False)
+    widths = ends[np.searchsorted(ends, starts[:-1])] - starts[:-1]
+    duty = np.median(widths / np.diff(starts))
+    return f"On {np.median(widths)*1000:.1f} ms   ·   Duty {duty:.1%}   ·   {peak}"
 
 
 def live_drive(editor):
@@ -155,7 +172,8 @@ class LiveControls:
         label = self.refs[0] if self.refs else "OUT"
         state = "OFF" if max(signal) < threshold else "No steady pulse"
         self.rate.configure(text=f"{label}    {hz:.3f} Hz" if hz else f"{label}    {state}")
-        self.status.configure(text=f"Recorded {t[-1]:g} s    ·    {len(t):,} samples    ·    VOUT")
+        details = led_summary(t, signal) if self.refs else f"{len(t):,} samples"
+        self.status.configure(text=f"VOUT   ·   {t[-1]:g} s   ·   {details}")
         low, high = min(0., min(data.vout)), max(5., max(data.vout))
         x = np.linspace(0, t[-1], 961)
         y = 128 - 104*(np.interp(x, t, data.vout)-low)/(high-low)

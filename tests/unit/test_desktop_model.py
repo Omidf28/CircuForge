@@ -20,6 +20,28 @@ def completed(controller, timeout=3):
     raise AssertionError("worker did not publish a completion")
 
 
+def test_preview_worker_discards_files_even_on_failure(tmp_path, monkeypatch):
+    from circuforge.domain.generator import Generator
+    from circuforge.domain.schematic_examples import led_flasher
+    from circuforge.simulation import transient
+
+    controller = RunController()
+    paths = []
+
+    def fail(sheet, output, executable, *, drive):
+        output.mkdir()
+        (output / "partial.txt").write_text("partial")
+        paths.append(output)
+        raise RuntimeError("preview interrupted")
+
+    monkeypatch.setattr(transient, "measure_transient", fail)
+    target = controller.start_schematic(led_flasher(), tmp_path, drive=Generator(), preview=True)
+    event = completed(controller)
+    assert "preview interrupted" in event.error
+    assert not controller.busy and not target.exists()
+    assert len(paths) == 1 and not paths[0].parent.exists()
+
+
 def test_desktop_request_file_preserves_the_exact_typed_request(tmp_path):
     request = build_request(FormValues(topology="High-pass", mode="Simulate R/C", capacitance_nf="47"))
     request = request.model_copy(update={"seed": 7})

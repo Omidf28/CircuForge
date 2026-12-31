@@ -5,7 +5,7 @@ from tkinter import ttk
 import numpy as np
 
 from circuforge.desktop.led_playback import ON_AMPS
-from circuforge.desktop.live_controls import live_drive, playback_time, pulse_window
+from circuforge.desktop.live_controls import led_summary, live_drive, playback_time, pulse_window
 from circuforge.desktop.package_mesh import hit_height, package_surfaces
 from circuforge.desktop.portable_files import matching_results
 
@@ -42,6 +42,8 @@ class BoardControls:
             ("button_release_event", self.release))]
         self.focus = self.canvas.get_tk_widget().bind("<FocusOut>", self.release, add="+")
         bar = board.light_bar
+        self.metrics = ttk.Label(bar, anchor="center")
+        self.metrics.pack(side="bottom", fill="x")
         ttk.Button(bar, text="Run", command=self.queue).pack(side="left")
         self.status = ttk.Label(bar, text="Drag W left/right   ·   Click S   ·   Hold B")
         self.status.pack(side="left", padx=6)
@@ -71,6 +73,7 @@ class BoardControls:
             self.drag = part
             self.start_x = event.x
             self.value = part.value
+            self.original = self.data
 
     def move(self, event):
         if not self.drag or not self.drag.ref.startswith("W") or event.x is None:
@@ -80,6 +83,24 @@ class BoardControls:
         if value != self.value:
             self.value = value
             self.animate(self.drag, value)
+            self.status.configure(text=f"{self.drag.ref}   {value}   ·   Release to set   ·   Esc to cancel")
+            self.queue(delay=180)
+
+    def cancel_wiper(self):
+        if not self.drag or not self.drag.ref.startswith("W"):
+            return False
+        part, self.drag = self.drag, None
+        self.request += 1
+        if self.pending is not None:
+            self.board.after_cancel(self.pending)
+            self.pending = None
+        self.stop_trace()
+        self.animate(part, part.value)
+        self.rate.configure(text="")
+        if self.original is not None:
+            self.play(self.original)
+        self.original = None
+        return True
 
     def release(self, event):
         if not self.drag or getattr(event, "button", 1) != 1:
@@ -89,6 +110,7 @@ class BoardControls:
             self.animate(part, "Released")
             self.queue()
         else:
+            self.original = None
             self.commit(part, self.value)
 
     def commit(self, part, value):
@@ -96,7 +118,11 @@ class BoardControls:
         if value != part.value:
             self.sheet = self.sheet.edit(part.ref, value=value)
             self.editor.commit_board(self.board.active_route(), sheet=self.sheet)
-        self.queue()
+        # A completed preview can be committed without resetting the oscillator.
+        if part.ref.startswith("W") and self.data is not None and self.data.sheet == self.sheet:
+            self.save_capture(self.data)
+        elif self.running != self.request or not part.ref.startswith("W"):
+            self.queue()
 
     def animate(self, part, state):
         surfaces = package_surfaces(part.footprint, state=state)
@@ -110,13 +136,13 @@ class BoardControls:
             self.animate(self.drag, "Pressed" if self.drag.ref.startswith("B") else self.value)
         self.board.illuminate(self.levels)
 
-    def queue(self):
+    def queue(self, delay=1):
         self.request += 1
         self.stop_trace()
         self.rate.configure(text="Measuring…")
         if self.pending is not None:
             self.board.after_cancel(self.pending)
-        self.pending = self.board.after(1, self.start)
+        self.pending = self.board.after(delay, self.start)
 
     def start(self):
         self.pending = None
@@ -124,13 +150,16 @@ class BoardControls:
             self.pending = self.board.after(60, self.start)
             return
         sheet = self.sheet
+        preview = self.drag is not None and self.drag.ref.startswith("W")
+        if preview:
+            sheet = sheet.edit(self.drag.ref, value=self.value)
         for part in self.sheet.parts:
             if part.ref.startswith("B"):
                 state = "Pressed" if self.drag == part else "Released"
                 if part.value != state:
                     sheet = sheet.edit(part.ref, value=state)
         try:
-            if self.editor.simulate(live_drive(self.editor), panel=self, sheet=sheet):
+            if self.editor.simulate(live_drive(self.editor), panel=self, sheet=sheet, preview=preview):
                 self.running = self.request
                 return
             message = self.editor.notice.get()
@@ -140,17 +169,21 @@ class BoardControls:
         self.status.configure(text=message[:75])
 
     def finish(self, event):
-        if self.running != self.request or self.sheet != self.editor.sheet:
+        running, self.running = self.running, None
+        if running != self.request or self.sheet != self.editor.sheet:
             return
         if event.error:
             self.rate.configure(text="No capture")
             self.status.configure(text=str(event.error)[:75])
             return
         data = event.measurement
-        if data.sheet == self.sheet:
-            self.editor.measurements["Transient"] = data
-            self.editor.record()
+        if data.sheet == self.sheet and self.drag is None:
+            self.save_capture(data)
         self.play(data)
+
+    def save_capture(self, data):
+        self.editor.measurements["Transient"] = data
+        self.editor.record()
 
     def play(self, data):
         self.data = data
@@ -161,6 +194,7 @@ class BoardControls:
         hz, self.begin, self.end = pulse_window(data.time_s, signal, threshold)
         state = "OFF" if max(signal) < threshold else "No steady pulse"
         self.rate.configure(text=f"{ref}   {hz:.3f} Hz" if hz else f"{ref}   {state}")
+        self.metrics.configure(text=led_summary(data.time_s, signal) if amps else "")
         self.origin = time.monotonic()
         if amps:
             self.tick()
@@ -175,6 +209,7 @@ class BoardControls:
         self.timer = self.board.after(25, self.tick)
 
     def stop_trace(self, *, clear=True):
+        self.metrics.configure(text="")
         if self.timer is not None:
             self.board.after_cancel(self.timer)
             self.timer = None
