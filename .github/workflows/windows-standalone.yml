@@ -12,6 +12,7 @@ on:
       - scripts/windows_setup.nsi
       - examples/rc-ground-plane.json
       - tests/unit/test_standalone.py
+      - tests/unit/test_breadboard.py
       - tests/**/test_schematic_ac.py
       - tests/**/test_transient.py
       - tests/**/test_meter.py
@@ -109,7 +110,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Source simulator checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/unit/test_board_heat.py tests/integration/test_board_heat.py
           if ($LASTEXITCODE) { throw 'PCB heat transfer checks failed' }
-          ./.venv/Scripts/python -m pytest -q tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
+          ./.venv/Scripts/python -m pytest -q tests/unit/test_breadboard.py tests/gui/schematic_ac_checks.py tests/gui/scope_checks.py
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py tests/gui/backup_checks.py
           if ($LASTEXITCODE) { throw 'Crash recovery checks failed' }

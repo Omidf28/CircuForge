@@ -1,0 +1,282 @@
+"""Editable jumper sandbox for the active schematic."""
+import time
+import tkinter as tk
+from tkinter import ttk
+
+import numpy as np
+from matplotlib.figure import Figure
+
+from circuforge.desktop.breadboard_scene import draw_breadboard, fit, socket_at
+from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
+from circuforge.desktop.led_playback import ON_AMPS
+from circuforge.desktop.live_controls import led_summary, live_drive, playback_time, pulse_window
+from circuforge.domain.breadboard import Breadboard
+
+
+class BreadboardView:
+    def __init__(self, editor):
+        self.editor = editor
+        self.session = editor.session
+        self.board = Breadboard(editor.sheet)
+        self.values = {part.ref: part.value for part in editor.sheet.parts}
+        self.pending = self.selected = self.timer = self.capture = None
+        self.generation = 0
+        self.window = window = tk.Toplevel(editor.window)
+        window.title("CircuForge   /   Breadboard")
+        window.geometry("1070x610")
+        bar = ttk.Frame(window, padding=8)
+        bar.pack(fill="x")
+        for title, action in (("Top", lambda: self.view(90)), ("3D", lambda: self.view(58)),
+                              ("Undo", self.undo), ("Redo", self.redo), ("Clear wires", self.clear)):
+            ttk.Button(bar, text=title, command=action).pack(side="left", padx=2)
+        self.run = ttk.Button(bar, text="Run ngspice", command=self.simulate)
+        self.run.pack(side="right")
+        self.apply = ttk.Button(bar, text="Apply wiring", command=self.commit)
+        self.apply.pack(side="right", padx=6)
+        self.status = tk.StringVar(window)
+        self.reading = tk.StringVar(window)
+        ttk.Label(window, textvariable=self.status, padding=6).pack(side="bottom", fill="x")
+        ttk.Label(window, textvariable=self.reading, padding=6).pack(side="bottom", fill="x")
+        side = ttk.Frame(window, padding=6)
+        side.pack(side="right", fill="y")
+        ttk.Label(side, text="JUMPERS", anchor="w").pack(fill="x")
+        box = ttk.Frame(side)
+        box.pack(fill="both", expand=True)
+        scroll = ttk.Scrollbar(box)
+        scroll.pack(side="right", fill="y")
+        self.listing = tk.Listbox(box, width=24, exportselection=False, font=("Consolas", 10),
+                                  yscrollcommand=scroll.set)
+        self.listing.pack(fill="both", expand=True)
+        scroll.configure(command=self.listing.yview)
+        self.listing.bind("<<ListboxSelect>>", self.select)
+        ttk.Button(side, text="Remove selected", command=self.remove).pack(fill="x")
+        ttk.Label(side, wraplength=190, text="Click two free sockets in dark columns. "
+                  "A–E and F–J are separate. Drag between sockets or click twice. "
+                  "Right-click a wire end to unplug. "
+                  "Drag empty space to orbit.").pack(fill="x", pady=8)
+        ttk.Label(side, wraplength=190, text="Apply wiring replaces schematic wires and clears "
+                  "changed routing. Close to discard unapplied edits.").pack(fill="x")
+        self.hint = tk.StringVar(window, "Hover over a socket to identify its terminal.")
+        ttk.Label(window, textvariable=self.hint, padding=6).pack(fill="x")
+        fig = Figure(figsize=(8, 4.5), facecolor="#e4eef3")
+        self.axes = fig.add_axes((0, 0, 1, 1), projection="3d", facecolor="#e4eef3")
+        self.axes.view_init(65, -90)
+        self.canvas = EmbeddedFigureCanvas(fig, master=window)
+        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        self.canvas.mpl_connect("motion_notify_event", self.hover)
+        self.canvas.mpl_connect("button_press_event", self.press)
+        self.canvas.mpl_connect("button_release_event", self.release)
+        self.canvas.mpl_connect("resize_event", lambda _: fit(self.axes))
+        self.drag = None
+        window.bind("<Escape>", lambda _: self.reset_selection())
+        window.bind("<Delete>", lambda _: self.remove())
+        window.bind("<Control-z>", lambda _: self.undo())
+        window.bind("<Control-y>", lambda _: self.redo())
+        window.bind("<Destroy>", self.cleanup)
+        self.refresh()
+
+    def view(self, elevation):
+        self.axes.view_init(elevation, -90)
+        self.canvas.draw_idle()
+
+    def hover(self, event):
+        # Orthographic artists can extend beyond Matplotlib's square axes
+        # rectangle on a wide canvas. Pick against the projected board.
+        if event.canvas is self.canvas:
+            hole = socket_at(self.axes, event.x, event.y)
+            if hole:
+                pin = self.board.strips.get(hole.strip, "Unused strip")
+                state = "Covered" if hole in self.board.covered else "Free"
+                if any(hole in link for link in self.board.links):
+                    state = "Jumper"
+                value = self.values.get(pin.split(".")[0], "")
+                bank = "A–E" if hole.row < 5 else "F–J"
+                self.hint.set(f"{hole}    ·    {pin}  {value}    ·    {bank}    ·    {state}")
+
+    def release(self, event):
+        start, self.drag = self.drag, None
+        if event.button != 1 or not start or self.pending != start:
+            return
+        end = socket_at(self.axes, event.x, event.y)
+        if end and end != start:
+            self.connect(end)
+
+    def connect(self, hole):
+        try:
+            self.board.insert(self.pending, hole)
+        except ValueError as exc:
+            self.status.set(str(exc).splitlines()[0])
+        else:
+            self.refresh()
+
+    def press(self, event):
+        self.drag = None
+        if event.button not in (1, 3):
+            return
+        hole = socket_at(self.axes, event.x, event.y)
+        if not hole:
+            return
+        self.axes.button_pressed = None
+        link = next((w for w in self.board.links if hole in w), None)
+        if link:
+            self.selected, self.pending = link, None
+            if event.button == 3:
+                self.remove()
+            else:
+                self.listing.selection_clear(0, "end")
+                index = self.board.links.index(link)
+                self.listing.selection_set(index)
+                self.listing.see(index)
+                self.select()
+            return
+        if event.button == 3:
+            self.reset_selection()
+            return
+        try:
+            pin = self.board.pin(hole)
+            if hole in self.board.covered:
+                raise ValueError(f"{hole} is covered. Use a free socket in the {pin} strip.")
+            if self.pending == hole:
+                self.reset_selection()
+            elif self.pending is None:
+                self.pending, self.selected = hole, None
+                self.drag = hole
+                self.listing.selection_clear(0, "end")
+                self.status.set(f"From {hole} ({pin})   ·   Choose another strip or press Esc")
+                self.draw()
+            else:
+                self.connect(hole)
+        except ValueError as exc:
+            self.status.set(str(exc).splitlines()[0])
+
+    def select(self, _event=None):
+        if self.listing.curselection():
+            index = self.listing.curselection()[0]
+            self.selected, self.pending = self.board.links[index], None
+            self.status.set(self.listing.get(index) + "   ·   Delete to remove")
+            self.draw()
+
+    def reset_selection(self):
+        self.pending = self.selected = None
+        self.listing.selection_clear(0, "end")
+        self.check()
+        self.draw()
+
+    def remove(self):
+        if self.selected:
+            self.board.unplug(self.selected)
+            self.refresh()
+
+    def clear(self):
+        self.board.clear()
+        self.refresh()
+
+    def undo(self):
+        self.board.step()
+        self.refresh()
+
+    def redo(self):
+        self.board.step(redo=True)
+        self.refresh()
+
+    def check(self):
+        try:
+            nets = self.board.drawing().nets()
+        except ValueError as exc:
+            self.status.set(str(exc).replace("before exporting", "before simulation"))
+            self.run.configure(state="disabled")
+            self.apply.configure(state="disabled")
+            return False
+        self.run.configure(state="normal")
+        self.apply.configure(state="normal" if self.board.drawing() != self.board.source else "disabled")
+        self.status.set(f"{len(self.board.links)} jumpers   ·   {len(set(nets.values()))} nets   ·   Ready")
+        return True
+
+    def refresh(self):
+        self.generation += 1
+        self.stop()
+        self.pending = self.selected = None
+        self.listing.delete(0, "end")
+        for a, b in self.board.links:
+            self.listing.insert("end", f"{a!s:3} {self.board.pin(a):5} {b!s:3} {self.board.pin(b)}")
+        self.check()
+        self.draw()
+
+    def draw(self):
+        self.lamps = draw_breadboard(self.axes, self.board, selected=self.selected, pending=self.pending)
+        self.canvas.draw_idle()
+
+    def current(self):
+        if (self.editor.sheet != self.board.source or self.editor.session is not self.session
+                or self.editor.has_pending_value()):
+            self.status.set("The drawing changed. Reopen Breadboard to avoid overwriting edits.")
+            return False
+        return self.check()
+
+    def commit(self):
+        if not self.current():
+            return
+        sheet = self.board.drawing()
+        self.editor.change(lambda: sheet)
+        self.board.source = sheet
+        self.check()
+        self.status.set("Wiring applied. Save the project to keep it.")
+
+    def simulate(self):
+        if not self.current():
+            return
+        self.stop()
+        try:
+            if self.editor.simulate(live_drive(self.editor), panel=self,
+                                    sheet=self.board.drawing(), preview=True):
+                self.running = self.generation
+                self.run.configure(state="disabled")
+                self.reading.set("Running ngspice…")
+            else:
+                self.status.set(self.editor.notice.get())
+        except ValueError as exc:
+            self.status.set(str(exc))
+
+    def finish(self, event):
+        if self.running != self.generation:
+            return
+        self.check()
+        if event.error:
+            self.reading.set(str(event.error)[:120])
+            return
+        self.capture = data = event.measurement
+        self.origin = time.monotonic()
+        amps = data.led_amps or {}
+        ref = next(iter(amps), "OUT")
+        hz, self.start, self.end = pulse_window(data.time_s, amps.get(ref, data.vout),
+                                                 ON_AMPS if amps else 2.5)
+        rate = f"{hz:.3f} Hz" if hz else "No steady pulses"
+        detail = led_summary(data.time_s, amps[ref]) if amps else (
+            f"OUT   {min(data.vout):.3f} to {max(data.vout):.3f} V")
+        self.reading.set(f"{ref}   {rate}    ·    {detail}")
+        if amps:
+            self.tick()
+
+    def tick(self):
+        t = playback_time(time.monotonic()-self.origin, self.start, self.end)
+        for ref, amps in self.capture.led_amps.items():
+            if self.lamps[ref].illuminate(np.interp(t, self.capture.time_s, amps) >= ON_AMPS):
+                self.canvas.draw_idle()
+        self.timer = self.window.after(30, self.tick)
+
+    def stop(self):
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer = None
+        self.capture = None
+        self.reading.set("")
+        for lamp in getattr(self, "lamps", {}).values():
+            if lamp.illuminate(False):
+                self.canvas.draw_idle()
+
+    def cleanup(self, event):
+        if event.widget is self.window:
+            if self.timer is not None:
+                self.window.after_cancel(self.timer)
+            self.canvas._cancel_pending_draw(None)
+            self.editor.breadboard = None

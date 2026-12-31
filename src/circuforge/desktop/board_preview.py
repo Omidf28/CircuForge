@@ -125,9 +125,9 @@ class LedPackage(Poly3DCollection):
 
 
 def _draw_package(axes, part: Placement, warning: bool, *, ref: str | None = None,
-                  led_color=None, state=None):
+                  led_color=None, state=None, front_only=False):
     front = None
-    for rear in (False, True):
+    for rear in ((False,) if front_only else (False, True)):
         surfaces = package_surfaces(part, rear=rear, state=state)
         if not surfaces:
             continue

@@ -685,6 +685,87 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_breadboard_unplug_and_reconnect(desktop, tmp_path):
+    from matplotlib.backend_bases import MouseEvent
+    from mpl_toolkits.mplot3d import proj3d
+    from circuforge.desktop.breadboard_scene import SOCKETS, socket_at
+
+    app, editor, _ = desktop
+    app.executable.set(executable_path())
+    editor.examples.invoke("NE555 LED flasher")
+    original = editor.sheet
+    editor.breadboard_button.invoke()
+    view = editor.breadboard
+    board = view.board
+    assert len(board.links) == 26
+
+    def xy(hole):
+        point = proj3d.proj_transform(*hole.xy, 0, view.axes.get_proj())
+        return view.axes.transData.transform(point[:2])
+
+    def click(hole, button=1):
+        event = MouseEvent("button_press_event", view.canvas, *xy(hole), button=button)
+        view.canvas.callbacks.process(event.name, event)
+
+    def wait(predicate):
+        end = time.monotonic() + 20
+        while not predicate() and time.monotonic() < end:
+            app.root.update()
+            time.sleep(.01)
+        assert predicate(), (view.status.get(), view.reading.get())
+
+    def measure():
+        view.run.invoke()
+        wait(lambda: view.capture is not None)
+        assert "1.310 Hz" in view.reading.get()
+        wait(lambda: view.lamps["D1"].lit)
+        wait(lambda: not view.lamps["D1"].lit)
+
+    for angle in (90, 58):
+        view.view(angle)
+        view.canvas.draw()
+        assert all(socket_at(view.axes, *xy(h)) == h for h in SOCKETS)
+        assert all(not artist.get_clip_on() for artist in view.axes.collections)
+        assert all(view.canvas.figure.bbox.contains(*xy(h)) for h in SOCKETS)
+    measure()
+    link = next(w for w in board.links if board.pin(w[1]) == "D1.1")
+    click(link[1], 3)
+    assert len(board.links) == 25
+    assert view.run.instate(["disabled"]) and view.apply.instate(["disabled"])
+    assert view.capture is None and view.timer is None
+    assert not view.lamps["D1"].lit and editor.sheet == original
+    click(link[1])
+    click(link[0])
+    assert board.drawing() == original and view.run.instate(["!disabled"])
+    measure()
+    view.clear()
+    view.undo()
+    assert board.drawing() == original
+    view.redo()
+    assert not board.links
+    view.undo()
+    click(link[1], 3)
+    click(link[0])
+    release = MouseEvent("button_release_event", view.canvas, *xy(link[1]), button=1)
+    view.canvas.callbacks.process(release.name, release)
+    assert board.drawing() == original
+    # Move the LED return to another socket in the same net.
+    ground = next(w for w in board.links if board.pin(w[1]) == "D1.2")
+    click(ground[1], 3)
+    click(ground[1])
+    click(board.sockets("J1.3")[1])
+    assert board.drawing().nets() == original.nets()
+    assert editor.sheet == original and view.apply.instate(["!disabled"])
+    view.apply.invoke()
+    assert editor.sheet == board.drawing() != original
+    assert editor.jump_history(len(editor.undo)-1) is None
+    assert editor.sheet == original
+    view.commit()
+    assert "changed" in view.status.get()
+    view.window.destroy()
+    assert editor.breadboard is None and not list(tmp_path.glob("schematic-*"))
+
+
 def test_led_summary_uses_elapsed_time_and_complete_pulses():
     import numpy as np
     from circuforge.desktop.led_playback import ON_AMPS

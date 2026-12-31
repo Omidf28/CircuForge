@@ -50,6 +50,7 @@ class SchematicEditor(ttk.Frame):
         self.on_run = on_run
         self.run_drive = None
         self.live = self.run_panel = None
+        self.breadboard = None
         self.run_session = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
@@ -161,6 +162,8 @@ class SchematicEditor(ttk.Frame):
         self.meter = ttk.Button(test, text="Meter   /   Power & heat", style="Task.TButton",
                                 command=lambda: self.run_transient(meter=True))
         self.meter.pack(fill="x")
+        self.breadboard_button = ttk.Button(test, text="3D breadboard", command=self.open_breadboard)
+        self.breadboard_button.pack(fill="x", pady=3)
         self.live_button = ttk.Button(test, text="Live controls", command=self.open_live)
         pcb = self.panels["PCB"]
         ttk.Label(pcb, text="BOARD LAYOUT", foreground=GREEN).pack(anchor="w")
@@ -751,6 +754,18 @@ class SchematicEditor(ttk.Frame):
             self.change(transform, self.sheet, self.view.group, delta=(col-part.col, row-part.row),
                         select=self.view.group)
 
+    def open_breadboard(self):
+        from circuforge.desktop.breadboard import BreadboardView
+        if self.breadboard:
+            self.breadboard.window.lift()
+        elif self.has_pending_value():
+            self.notice.set("Apply the edited value before opening the breadboard.")
+        else:
+            try:
+                self.breadboard = BreadboardView(self)
+            except ValueError as exc:
+                self.notice.set(str(exc))
+
     def open_live(self):
         from circuforge.desktop.live_controls import LiveControls
         if self.live:
@@ -802,7 +817,7 @@ class SchematicEditor(ttk.Frame):
         self.meter.configure(state="normal")
         panel, self.run_panel = self.run_panel, None
         if panel is not None:
-            if panel is self.live or (self.board and panel is self.board.controls3d):
+            if panel is self.live or panel is self.breadboard or (self.board and panel is self.board.controls3d):
                 panel.finish(event)
             return
         mode = "Meter" if self.run_meter else "Transient" if self.run_drive else "AC"
