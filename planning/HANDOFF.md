@@ -1,5 +1,55 @@
 # CircuForge — portable handoff
 
+## P8-C113 Solderless breadboard in 0.5.49
+
+Runtime ad33751. [Lab exercise and scope](../docs/DESKTOP.md#breadboard-in-0549).
+The two banks use five contacts per strip. Pin pairs persist through
+Apply wiring and project save. Automatic placement, virtual R/C adapters
+and jumper arcs are educational. No physical prototype was built.
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_breadboard.py tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python -m pytest -q --tb=short -p no:cacheprovider tests/integration/test_breadboard.py
+python scripts/build_standalone.py --output rc53 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc53/CircuForge-0.5.49-x64-preview-Setup.exe --version 0.5.49 --previous rc52/CircuForge-0.5.48-x64-preview-Setup.exe --previous-version 0.5.48 --transfer-dir Standalone-0.5.49-Breadboard
+python planning/render_plan.py --output-dir rendered53
+```
+
+510 grouped tests passed in 193.66 s. The additional reversed-trimmer
+integration test passed in 0.97 s. The withdrawn Tk check picked every
+socket in two views. A wide canvas initially clipped the outer columns
+and excluded J26 from mouse input. The final projection and unclipped
+artists passed the check. Agg render review used no desktop screenshots.
+
+The flasher maps 15 parts to 37 strips with 26 jumpers and 11 nets.
+Removing A20–J26 disabled simulation with an open D1.1. Reconnecting it
+restored 1.310 Hz. Rebuilding in reverse insertion order reproduced
+all 2359 ngspice time, OUT and LED samples exactly. The 40% wiper
+measured 416.2 ms on, 54.5% duty, 3.14 mA peak. D1 was still on at
+0.65 s during startup. The saved ON and OFF renders use actual
+measurements at 0.10 and 0.85 s. Reversing the two ends of W1 changed
+the timing resistance from 40 to 60 kΩ and gave 0.961 Hz, 554.9 ms on
+and 53.3% duty. A two-stage RC drawing also ran with seven jumpers.
+
+A separate clean profile followed the lab using Matplotlib mouse events,
+applied the reversed connections, saved and reopened the project without
+retaining stale traces and closed the view during another capture.
+Breadboard-Lab.zip includes both portable samples, two renders, a socket
+list and two guides. All seven files passed ZIP integrity checks.
+SHA-256 `a571b7b45068480a0536a86a7d303c80875c0ce1fddf54c0e28c05abcf672ae3`.
+
+The [Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/53017965135)
+and [KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/53017965093)
+workflows passed on ad33751. The additional reversed-wiper test ran locally.
+Isolated fresh install, reinstall, upgrade from 0.5.48 and uninstall passed,
+preserving project and layout. Both local SHA-256 sidecars matched and all
+six entries of the transfer archive passed CRC checks.
+
+```text
+EXE 156982ec7f3c7e5afafeebbf8c961d8828a86b524ea503b7cb909688b4ea6023
+ZIP f02e9b07c6cc4b92a224ca05346d7acb5da7c78d0195f8053bbbe6dbf9883ec9
+```
+
 ## P8-C112 Live wiper preview in 0.5.48
 
 Runtime 448be37. [Usage and measurement definitions](../docs/DESKTOP.md#live-dial-preview-in-0548).

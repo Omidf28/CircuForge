@@ -3414,6 +3414,20 @@ Status: done · Estimate: 3 active hours
 
 **Evidence:** 448be37 and the delayed-worker regression. 500 local tests passed. Displayed duty differed from the ideal astable by less than 0.079 percentage points across the sweep. See planning/HANDOFF.md.
 
+#### P8-C113 · Codex · Prototype wiring on a 3D solderless breadboard
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Map schematic terminals to strips, stage jumper edits and simulate the rewired circuit with ngspice.
+
+**Deliverable:** A 300-socket desktop view with mouse wiring, temporary LED playback and explicit schematic transfer.
+
+**Acceptance:** Check strip isolation, socket picking, conflicts, undo, open LED detection, restored timing, reverse wiper timing and project persistence.
+
+**Depends on:** P8-C112
+
+**Evidence:** ad33751. 510 grouped checks and the additional reversed-trimmer integration test passed. At the same 40% setting ngspice measured 1.310 and 0.961 Hz. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

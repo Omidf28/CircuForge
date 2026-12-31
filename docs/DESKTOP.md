@@ -1,5 +1,46 @@
 # Simple local desktop
 
+## Breadboard in 0.5.49
+
+Open **Examples → NE555 LED flasher → Test → 3D breadboard**.
+Use **Top** to wire from above or **3D** for an angled view. Hover
+over a socket to see its pin, value and availability. Each numbered
+column contains two independent terminal strips. A–E share one connection
+and F–J share another. The timer bridges the gap, with pin 1 at F14.
+
+1. Choose **Run ngspice**. W1 starts at 40% and D1 blinks at 1.310 Hz.
+2. Right-click the jumper end at A20. The open D1.1 terminal prevents
+   simulation. Click A20 and J26 or drag between them. Run again.
+3. To try a slower blink without turning W1, remove A24–A2, A3–A4 and
+   B4–J15. Add A24–A4, A3–A2 and B2–J15. Run again. The opposite
+   end of the potentiometer now sets the resistance, giving 0.961 Hz.
+4. **Apply wiring** copies the valid connections to the schematic as one
+   undoable edit. Save the project to keep them. Changes to wiring clear
+   existing PCB routing. Close the window to discard unapplied work.
+
+Select a jumper from the list to highlight it and use **Delete** to
+unplug it. **Esc** drops a pending endpoint. **Clear wires** lets you
+start with the same components and no jumpers. The breadboard has its own
+100-step undo and redo history. If you change the underlying schematic,
+reopen the breadboard before applying edits.
+
+### Scope
+
+Add parts in the schematic editor. Placement on this 300-socket board
+is automatic. Supported adapters cover J1, P1, R, C, diodes including
+LEDs, W, S, B and one DIP-8 NE555. The board needs space for each
+adapter and a free socket for every jumper endpoint. Wire between
+populated strips. Unused columns cannot act as intermediate junctions.
+There are no separate supply rails. R and C use virtual carriers.
+
+The simulator uses the typed schematic, with ideal connections and no
+breadboard parasitics. Timer captures restart with a four-second window.
+Other circuits use the generator settings. The temporary result drives
+the lamp and readout. To save new instrument traces, apply the wiring
+and use the schematic instruments. A reopened project recreates socket
+locations from the saved pin pairs. Exact jumper shapes, individual
+socket choices and breadboard history stay local to the window.
+
 ## Live dial preview in 0.5.48
 
 In the 3D flasher, drag W1 horizontally and pause for 180 ms without
