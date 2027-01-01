@@ -1,5 +1,37 @@
 # Simple local desktop
 
+## Breadboard tools in 0.5.50
+
+Choose **Examples → NE555 LED flasher → Test → 3D breadboard → Top**.
+Start with the default placement for these socket numbers.
+
+1. Choose **Move** and drag R1 from G22 to H22. Green markers show a
+   valid drop. Red markers warn of conflicts. Jumpers follow the part's
+   connected strips. Slide the timer along the center gap.
+2. Choose **Wire**. Right-click A29 to unplug the positive jumper.
+   Click +6 then A14. Right-click J21 and connect −6 to J14.
+   Every upper rail contact shares P1.1 (+5 V in this example).
+   Every lower rail contact shares J1.3 (ground). The positive rail
+   needs P1. These ideal rails have no breaks. Check any physical board
+   separately.
+3. Select the J26–A20 jumper and set **Wire color** to Green.
+   The next jumper uses that color too. Undo and redo cover both
+   moves and color edits within the 100-step breadboard history.
+4. Run ngspice. Choose **V+** and click J16 for timer output relative
+   to ground. Use **V−** to choose a different reference. Try +6 as
+   the positive probe to check the steady 5 V supply.
+5. Choose **Current** and click A20 for current entering LED pin D1.1.
+   The reading belongs to the component terminal on the strip. It
+   cannot isolate current in an individual jumper. Move over the trace
+   to inspect samples. The meter reports mean, RMS and peak-to-peak
+   values for the capture. Switching probes reuses the same simulation.
+   **Clear probes** returns to wiring mode.
+
+The default four-second capture gave 3.799 V RMS at J16 and 2.392 mA
+RMS at A20. Only **Apply wiring** followed by a project save keeps
+electrical changes. Socket choices, positions, colors, probe selections
+and breadboard history stay in the open window.
+
 ## Breadboard in 0.5.49
 
 Open **Examples → NE555 LED flasher → Test → 3D breadboard**.
@@ -31,7 +63,7 @@ is automatic. Supported adapters cover J1, P1, R, C, diodes including
 LEDs, W, S, B and one DIP-8 NE555. The board needs space for each
 adapter and a free socket for every jumper endpoint. Wire between
 populated strips. Unused columns cannot act as intermediate junctions.
-There are no separate supply rails. R and C use virtual carriers.
+Version 0.5.49 predates the separate supply rails. R and C use virtual carriers.
 
 The simulator uses the typed schematic, with ideal connections and no
 breadboard parasitics. Timer captures restart with a four-second window.

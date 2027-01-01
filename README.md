@@ -6,10 +6,10 @@
 
 # CircuForge
 
-Try the [3D breadboard in 0.5.49](docs/DESKTOP.md#breadboard-in-0549).
+Try the [interactive breadboard in 0.5.50](docs/DESKTOP.md#breadboard-tools-in-0550).
 Choose **Examples → NE555 LED flasher → Test → 3D breadboard**.
-Remove a jumper, wire the LED back up and run ngspice before
-committing the changes to your schematic.
+Move parts, color jumpers and connect the supply rails. Probe the timer
+output at J16 and LED current at A20 before applying wiring to the schematic.
 
 Try **Examples → NE555 LED flasher → PCB / 3D → 3D assembly** in the
 [0.5.48 preview](docs/DESKTOP.md#live-dial-preview-in-0548).

@@ -1,5 +1,50 @@
 # CircuForge — portable handoff
 
+## P8-C114 Interactive breadboard tools in 0.5.50
+
+Runtime 9f1fa07. [Lab steps and persistence](../docs/DESKTOP.md#breadboard-tools-in-0550).
+The 300 main contacts now have 60 additional rail contacts. Each rail is
+one ideal node. Moves preserve connected jumper ends. Temporary probes
+read differential voltage or current entering the chosen component pin.
+Only applied connectivity persists in the saved schematic.
+
+Commands with local build and transfer paths abbreviated
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_breadboard.py tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_breadboard.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python scripts/build_standalone.py --output rc54 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc54/CircuForge-0.5.50-x64-preview-Setup.exe --version 0.5.50 --previous rc53/CircuForge-0.5.49-x64-preview-Setup.exe --previous-version 0.5.49 --transfer-dir Standalone-0.5.50-Bench
+python planning/render_plan.py --output-dir rendered54
+```
+
+518 grouped tests passed in 191.65 s. Tk widgets stayed withdrawn.
+The probe cursor check called the motion handler directly. No visible
+window inspection was performed. Roadmap generation validated 231 tasks.
+
+The local Probe-Lab.zip includes a project, CSV, combined offscreen
+render, Persian guide and exercise. SHA-256
+`bb5fcdc4a769d719be8a19f0766ba86403858b9cbb4a3e05e76fee5502a4dba5`.
+Reopening in a fresh profile, moving R1, rewiring both rails and coloring
+the LED jumper preserved the schematic with 26 jumpers. All three traces
+matched the CSV at 2362 samples each (rtol 1e-8, atol 1e-9).
+The four-second ngspice 47 capture measured 1.310 Hz. J16 relative to
+ground gave 2.89549 V mean, 3.79895 V RMS and 4.98431 V peak-to-peak.
+A20 gave 1.82320 mA mean, 2.39207 mA RMS and 3.13846 mA peak-to-peak.
+The upper rail stayed at 5 V. The live panel shows one signal at a time.
+
+Isolated Windows fresh install, reinstall, upgrade from 0.5.49 and
+uninstall passed. The test project and layout survived. All four
+installed checks measured 1591.487746 Hz using the bundled simulator.
+Local installer SHA-256
+`4af9089a6738a0b6463a649918935123e62f868753215d6af1ebde1bbf12ebdb`.
+Transfer ZIP SHA-256
+`a71699cf77b941160e57eb2b35d391cceb3ff91c52b1f5ed7e9c8462108d9050`.
+Both matched their sidecars and all six ZIP entries passed CRC checks.
+
+Both GitHub checks passed on 9f1fa07,
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/53135040269)
+and [KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/53135040375).
+
 ## P8-C113 Solderless breadboard in 0.5.49
 
 Runtime ad33751. [Lab exercise and scope](../docs/DESKTOP.md#breadboard-in-0549).

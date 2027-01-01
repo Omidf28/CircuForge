@@ -3228,6 +3228,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "ad33751. 510 grouped checks and the additional reversed-trimmer integration test passed. At the same 40% setting ngspice measured 1.310 and 0.961 Hz. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C114",
+          "owner": "Codex",
+          "title": "Move and probe parts on the interactive breadboard",
+          "action": "Drag adapters with connected wires, color jumpers and probe terminal strips and supply rails.",
+          "deliverable": "Two ideal rails, reversible placement and wire colors, differential voltage and terminal-current traces.",
+          "acceptance": "Check invalid drops, supply conflicts, undo, probe reuse and NE555 voltage and current against ngspice.",
+          "effort": 5,
+          "dependsOn": ["P8-C113"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "9f1fa07. 518 checks passed. Three signals matched across 2362 samples each in the reopened lab. See planning/HANDOFF.md."
         }
       ]
     }

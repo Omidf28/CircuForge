@@ -3428,6 +3428,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** ad33751. 510 grouped checks and the additional reversed-trimmer integration test passed. At the same 40% setting ngspice measured 1.310 and 0.961 Hz. See planning/HANDOFF.md.
 
+#### P8-C114 · Codex · Move and probe parts on the interactive breadboard
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Drag adapters with connected wires, color jumpers and probe terminal strips and supply rails.
+
+**Deliverable:** Two ideal rails, reversible placement and wire colors, differential voltage and terminal-current traces.
+
+**Acceptance:** Check invalid drops, supply conflicts, undo, probe reuse and NE555 voltage and current against ngspice.
+
+**Depends on:** P8-C113
+
+**Evidence:** 9f1fa07. 518 checks passed. Three signals matched across 2362 samples each in the reopened lab. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
