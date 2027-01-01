@@ -10,6 +10,7 @@ from mpl_toolkits.mplot3d import proj3d
 from circuforge.desktop.breadboard_probe import ProbeStrip
 from circuforge.desktop.breadboard_controls import BenchControls
 from circuforge.desktop.breadboard_parts import PartBar
+from circuforge.desktop.breadboard_stream import BenchStream
 from circuforge.desktop.breadboard_scene import draw_breadboard, drop_anchor, fit, pick_mount, socket_at
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.desktop.led_playback import ON_AMPS
@@ -39,6 +40,7 @@ class BreadboardView:
         self.run = ttk.Button(bar, text="Run ngspice", command=self.simulate)
         ttk.Button(bar, text="From schematic", command=self.reload).pack(side="left")
         self.run.pack(side="right")
+        self.stream = BenchStream(self, bar)
         self.apply = ttk.Button(bar, text="Apply to schematic", command=self.commit)
         self.apply.pack(side="right", padx=6)
         self.part_bar = PartBar(self)
@@ -80,7 +82,8 @@ class BreadboardView:
         ttk.Button(side, text="Remove selected", command=self.remove).pack(fill="x")
         ttk.Label(side, wraplength=190, text="A–E and F–J are separate. "
                   "Drag a wire or click two sockets. Right-click to unplug. "
-                  "Live: drag W, click S, hold B. Probe a strip with V+ or Current.").pack(fill="x", pady=8)
+                  "Continuous keeps time while you drag W, click S or hold B. "
+                  "Use V+ or Current to probe.").pack(fill="x", pady=8)
         ttk.Label(side, wraplength=190, text="Apply replaces schematic parts and wires and clears "
                   "changed routing. Save .cforge to keep unfinished work.").pack(fill="x")
         self.hint = tk.StringVar(window, "Hover over a socket to identify its terminal.")
@@ -200,6 +203,10 @@ class BreadboardView:
         self.probe.select(self.mode.get(), hole)
         self.draw()
         self.autosave()
+        if self.stream.active:
+            if self.stream.last is not None:
+                self.probe.display(self.board, self.stream.last)
+            return
         if self.probe.positive is None:
             self.status.set(f"Reference {hole}   ·   Select V+ and click the signal strip.")
         elif self.capture is None:
@@ -403,6 +410,8 @@ class BreadboardView:
 
     def refresh(self, *, autosave=True, keep_probes=False):
         self.controls.discard()
+        if self.stream.active:
+            self.stream.change()
         self.values = {p.ref: p.value for p in self.board.source.parts}
         self.part_bar.refresh()
         self.canvas.get_tk_widget().delete("drop-preview")
@@ -445,6 +454,8 @@ class BreadboardView:
         self.status.set("Parts and wiring applied. Save .cforge for a portable copy.")
 
     def simulate(self):
+        if self.stream.active:
+            return
         self.controls.cancel_pending()
         if not self.current():
             self.reading.set("")
@@ -467,6 +478,9 @@ class BreadboardView:
             self.status.set(str(exc))
 
     def finish(self, event):
+        if self.stream.active:
+            self.stream.finish(event)
+            return
         if self.running != self.generation:
             self.check()
             return
@@ -527,6 +541,7 @@ class BreadboardView:
 
     def cleanup(self, event):
         if event.widget is self.window:
+            self.stream.detach()
             self.controls.discard()
             if self.timer is not None:
                 self.window.after_cancel(self.timer)

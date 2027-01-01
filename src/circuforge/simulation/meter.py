@@ -25,12 +25,15 @@ def _voltage(net: str) -> str:
     return "v(" + {"VIN": "in", "VOUT": "out"}.get(net, net.lower()) + ")"
 
 
-def meter_netlist(sheet: Schematic, drive: Generator | str) -> tuple[str, set[str]]:
+CONTINUOUS_PERIODS = 300
+
+
+def meter_netlist(sheet: Schematic, drive: Generator | str, *, continuous=False) -> tuple[str, set[str]]:
     g = validated_generator(drive)
     elements = branches(sheet, transient=True)
     vectors = {_voltage(net) for net in sheet.nets().values() if net != "GND"}
     vectors.add("i(v1)")
-    lines = ["CircuForge probes", f"V1 in 0 {_source(g)}"]
+    lines = ["CircuForge probes", f"V1 in 0 {_source(g, continuous=continuous)}"]
     instrumented = []
     for part in elements:
         terminals = []
@@ -42,9 +45,10 @@ def meter_netlist(sheet: Schematic, drive: Generator | str) -> tuple[str, set[st
             vectors.add(f"i({sensor})")
             terminals.append(internal)
         instrumented.append(replace(part, nodes=tuple(terminals)))
-    lines.extend(component_lines(tuple(instrumented)))
+    lines.extend(component_lines(tuple(instrumented), contact_ramp=.005*g.period if continuous else None))
     step = g.period / 500
-    lines.append(f".tran {step:.15g} {g.cycles*g.period:.15g} 0 {step:.15g}")
+    periods = CONTINUOUS_PERIODS + 1 if continuous else g.cycles
+    lines.append(f".tran {step:.15g} {periods*g.period:.15g} 0 {step:.15g}")
     lines.extend(".save " + name for name in sorted(vectors))
     return "\n".join([*lines, ".end", ""]), vectors
 

@@ -206,6 +206,16 @@ class RunController:
         self._launch(output, lambda: RunEvent(output, result=self._runner(request, output, executable)), "design")
         return output
 
+    def start_continuous(self, stream, executable: str | None = None):
+        if self.busy:
+            raise RuntimeError("A desktop job is already running")
+
+        def run():
+            stream.run(executable)
+            return RunEvent(Path(), kind="schematic")
+
+        self._launch(Path(), run, "schematic")
+
     def start_schematic(self, sheet: Schematic, root: Path, executable: str | None = None,
                         *, drive: Generator | str | None = None, meter: bool = False,
                         preview: bool = False) -> Path:

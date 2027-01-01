@@ -72,6 +72,10 @@ class BenchControls:
         self.value = view.values[self.held.ref]
         self.paint()
         self.discard()
+        if view.stream.active:
+            view.stream.change()
+            view.check()
+            return
         view.generation += 1
         view.stop(keep_capture=True)
         if view.capture is not None:
@@ -82,7 +86,7 @@ class BenchControls:
         ref = self.held.ref
         if ref.startswith("B") or self.value == self.view.values[ref]:
             self.cancel()
-            if ref.startswith("B") and self.view.capture is None:
+            if ref.startswith("B") and self.view.capture is None and not self.view.stream.active:
                 self.queue()
             return
         self.commit(ref, self.value)
@@ -94,6 +98,9 @@ class BenchControls:
         except ValueError as exc:
             self.cancel()
             view.status.set(str(exc).splitlines()[0])
+            return
+        if view.stream.active:
+            view.refresh(keep_probes=True)
             return
         trace = view.playing
         reuse = trace is not None and trace.sheet == view.board.drawing()
@@ -109,6 +116,9 @@ class BenchControls:
 
     def queue(self, delay=1):
         view = self.view
+        if view.stream.active:
+            view.stream.change()
+            return
         self.cancel_pending()
         if not view.check():
             return

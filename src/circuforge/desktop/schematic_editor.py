@@ -50,6 +50,7 @@ class SchematicEditor(ttk.Frame):
         self.on_run = on_run
         self.run_drive = None
         self.live = self.run_panel = None
+        self.run_stream = None
         self.breadboard = None
         self.breadboard_file = None
         self.breadboard_baseline = None
@@ -815,8 +816,11 @@ class SchematicEditor(ttk.Frame):
         except ValueError as exc:
             self.notice.set(str(exc))
 
-    def simulate(self, drive=None, *, meter=False, panel=None, sheet=None, preview=False):
+    def simulate(self, drive=None, *, meter=False, panel=None, sheet=None, preview=False, stream=None):
         if self.on_run is None:
+            return
+        if self.run_stream is not None:
+            self.notice.set("Stop continuous simulation before starting another run.")
             return
         if self.has_pending_value():
             self.notice.set("Apply the edited value before running the sweep.")
@@ -824,6 +828,7 @@ class SchematicEditor(ttk.Frame):
         self.run_drive = drive
         self.run_sheet = sheet if sheet is not None else self.sheet
         self.run_panel = panel
+        self.run_stream = stream
         self.run_preview = preview
         self.run_session = self.session
         self.run_meter = meter
@@ -833,6 +838,7 @@ class SchematicEditor(ttk.Frame):
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
             self.run_panel = None
+            self.run_stream = None
             self.notice.set(str(exc).splitlines()[0][:108])
             return
         self.simulate_button.configure(state="disabled", text="Running…")
@@ -847,6 +853,7 @@ class SchematicEditor(ttk.Frame):
         self.notice.set(f"Running ngspice   ·   1 Hz – 1 MHz   ·   1 V AC on {self.sheet.bias_v} V DC, no load")
 
     def finish_run(self, event, open_path):
+        self.run_stream = None
         self.simulate_button.configure(state="normal", text="Simulate AC")
         self.transient.configure(state="normal")
         self.meter.configure(state="normal")

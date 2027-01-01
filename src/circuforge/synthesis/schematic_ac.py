@@ -148,7 +148,13 @@ def _powered_amplifier(part: Branch) -> tuple[str, ...]:
     )
 
 
-def component_lines(elements: tuple[Branch, ...]) -> list[str]:
+def track_resistances(fraction: float) -> tuple[float, float]:
+    """100 kΩ linear track with finite contacts at both stops."""
+    left = max(1., min(99999., 100000*fraction))
+    return left, 100000-left
+
+
+def component_lines(elements: tuple[Branch, ...], *, contact_ramp: float | None = None) -> list[str]:
     lines = []
     kinds = {part.kind for part in elements}
     used = {part.diode for part in elements if part.kind == "D"}
@@ -172,9 +178,19 @@ def component_lines(elements: tuple[Branch, ...]) -> list[str]:
             lines.extend(_timer(part))
         elif part.kind == "W":
             a, w, b = part.nodes
-            # 100 kΩ linear track. Keep finite contacts at both stops.
-            left = max(1., min(99999., 100000*part.value))
-            lines.extend((f"R{ref}a {a} {w} {left:.12g}", f"R{ref}b {w} {b} {100000-left:.12g}"))
+            left, right = track_resistances(part.value)
+            lines.extend((f"R{ref}a {a} {w} {left:.12g}", f"R{ref}b {w} {b} {right:.12g}"))
+        elif part.kind in "SB" and contact_ramp is not None:
+            # An ideal resistance jump at a paused solution can abort the
+            # comparator's next timestep. Slew log(R) between 1 Ω and 1 GΩ.
+            # The command and timestamp sources have no galvanic connection
+            # to the measured circuit. Consecutive updates are a frame apart.
+            command, stamp = f"cmd{ref}", f"stamp{ref}"
+            remaining = f"min(1,max(0,1-(time-v({stamp}))/{contact_ramp:.15g}))"
+            state = f"v({command})+(1-2*v({command}))*{remaining}"
+            lines.extend((f"Vc{ref} {command} 0 {int(part.value > 1)}",
+                          f"Vt{ref} {stamp} 0 -1",
+                          f"R{ref} {nodes} R=exp({math.log(1e9):.16g}*({state}))"))
         elif part.kind in "SB":
             lines.append(f"R{ref} {nodes} {part.value:.12g}")
         elif part.kind == "P":

@@ -1642,6 +1642,8 @@ class DesktopApp:
 
     def close(self):
         if self.controller.busy:
+            if self._running_sheet is not None and self._running_sheet.run_stream is not None:
+                self._running_sheet.run_stream.stopped.set()
             self.closing = True
             self._enable(False)
             self.status.set("Finishing the current job before closing…")
@@ -1708,11 +1710,15 @@ class DesktopApp:
         return editor
 
     def _run_schematic(self, editor):
-        if not self.output_root.get().strip():
-            raise ValueError("Choose a results directory in the main window")
-        self.controller.start_schematic(editor.run_sheet, Path(self.output_root.get()),
-                                        self.executable.get().strip() or None, drive=editor.run_drive,
-                                        meter=editor.run_meter, preview=editor.run_preview)
+        executable = self.executable.get().strip() or None
+        if editor.run_stream is not None:
+            self.controller.start_continuous(editor.run_stream, executable)
+        else:
+            if not self.output_root.get().strip():
+                raise ValueError("Choose a results directory in the main window")
+            self.controller.start_schematic(editor.run_sheet, Path(self.output_root.get()),
+                                            executable, drive=editor.run_drive,
+                                            meter=editor.run_meter, preview=editor.run_preview)
         self._running_sheet = editor
         self._enable(False)
         self.progress.start(12)

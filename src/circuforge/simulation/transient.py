@@ -14,7 +14,7 @@ from circuforge.simulation.ngspice import SimulationError, _execute, preflight
 from circuforge.synthesis.schematic_ac import branches, component_lines
 
 
-def _source(g: Generator) -> str:
+def _source(g: Generator, *, continuous=False) -> str:
     a, o = g.amplitude_v, g.offset_v
     if g.waveform == "Sine":
         return f"SIN({o:.15g} {a:.15g} {g.frequency_hz:.15g})"
@@ -23,10 +23,10 @@ def _source(g: Generator) -> str:
         # Explicit breakpoints guarantee a finite return ramp and exact peaks.
         rise = .5 if g.waveform == "Triangle" else .995
         points = [f"0 {o-a:.15g}"]
-        for cycle in range(g.cycles):
+        for cycle in range(1 if continuous else g.cycles):
             points.append(f"{(cycle+rise)*period:.15g} {o+a:.15g}")
             points.append(f"{(cycle+1)*period:.15g} {o-a:.15g}")
-        return "PWL(" + " ".join(points) + ")"
+        return "PWL(" + " ".join(points) + (") r=0" if continuous else ")")
     edge = .005 * period
     # Duty is defined between the two half-height crossings.
     width = period * g.duty_percent / 100 - edge
@@ -127,6 +127,12 @@ def _check_input(t: np.ndarray, vin: np.ndarray, g: Generator) -> None:
     if (t[0] != 0 or abs(phase[-1] - g.cycles) > g.cycles * 6e-7 or np.any(np.diff(t) <= 0)
             or np.max(np.diff(phase)) > .00202):
         raise ValueError("Unexpected transient time grid")
+    check_drive(t, vin, g)
+
+
+def check_drive(t: np.ndarray, vin: np.ndarray, g: Generator) -> None:
+    """Check absolute-phase input samples, including resumed time spans."""
+    phase = t * g.frequency_hz
     if g.waveform == "Sine":
         normalized = np.sin(2 * np.pi * phase)
         tolerance = 2e-5

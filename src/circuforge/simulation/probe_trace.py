@@ -8,6 +8,13 @@ from circuforge.simulation.transient import _check_input
 
 def read_trace(data: bytes, vectors: set[str], drive: Generator) -> dict[str, np.ndarray]:
     """Require an exact typed column set. The producer runs on this same host."""
+    result = read_plot(data, vectors, "Transient Analysis", drive.cycles * 500 + 1)
+    _check_input(result["time"], result["v(in)"], drive)
+    return result
+
+
+def read_plot(data: bytes, vectors: set[str], plot: str, minimum: int) -> dict[str, np.ndarray]:
+    """Check a real binary plot, including the scale, labels and units."""
     if len(data) > MAX_OUTPUT_BYTES:
         raise ValueError("Excessive probe data")
     header, marker, payload = data.partition(b"Binary:\n")
@@ -23,11 +30,11 @@ def read_trace(data: bytes, vectors: set[str], drive: Generator) -> dict[str, np
             if name in fields:
                 raise ValueError("Duplicate probe metadata")
             fields[name] = value.strip()
-    if (fields.get("Plotname") != "Transient Analysis" or fields.get("Flags") != "real"
+    if (fields.get("Plotname") != plot or fields.get("Flags") != "real"
             or int(fields.get("No. Variables", "0")) != 1 + len(vectors)):
         raise ValueError("Unexpected probe plot")
     count = int(fields.get("No. Points", "0"))
-    if not drive.cycles * 500 + 1 <= count <= 50000:
+    if not minimum <= count <= 50000:
         raise ValueError("Incomplete or excessive probe recording")
     labels = []
     for index, line in enumerate(lines):
@@ -42,6 +49,4 @@ def read_trace(data: bytes, vectors: set[str], drive: Generator) -> dict[str, np
     samples = np.frombuffer(payload, dtype="=f8").reshape(count, len(labels))
     if not np.isfinite(samples).all():
         raise ValueError("Nonfinite probe data")
-    result = dict(zip(labels, samples.T))
-    _check_input(result["time"], result["v(in)"], drive)
-    return result
+    return dict(zip(labels, samples.T))
