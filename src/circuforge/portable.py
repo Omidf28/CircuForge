@@ -16,6 +16,7 @@ from circuforge.simulation.board_heat import BoardMaterial
 from circuforge.simulation.copper_heat import STACKS
 
 from circuforge.artifacts import write_new_bytes
+from circuforge.domain.breadboard_file import BreadboardFile
 from circuforge.domain.generator import Generator, WAVEFORMS, Waveform
 from circuforge.domain.schematic import Schematic, BOARD
 from circuforge.domain.pcb_revisions import BoardState, BoardVersion
@@ -129,6 +130,8 @@ class EditTimeline(Model):
 
 class Header(Model):
     sheet: Schematic
+    breadboard: BreadboardFile | None = None
+    breadboard_samples: Samples | None = None
     options: RoutingOptions
     board: str
     active: Waveform
@@ -155,6 +158,8 @@ class Project:
     history: tuple[Version, ...] = ()
     thermal: ThermalSettings = field(default_factory=ThermalSettings)
     timeline: EditTimeline | None = None
+    breadboard: BreadboardFile | None = None
+    breadboard_capture: MeterCapture | None = None
 
 
 def _board(sheet, route):
@@ -209,10 +214,22 @@ def save_project(project: Project, path: Path):
             raise ValueError("Outdated measurement")
         results[mode], block = encode_samples(mode, item)
         blocks.append(block)
-    header = Header(sheet=project.sheet, options=project.options, active=project.active,
+    samples = None
+    if project.breadboard_capture is not None:
+        if (project.breadboard is None or
+                project.breadboard_capture.sheet != project.breadboard.restore().drawing()):
+            raise ValueError("Outdated breadboard measurement")
+        samples, block = encode_samples("Meter", project.breadboard_capture)
+        blocks.append(block)
+    header = Header(sheet=project.sheet, breadboard=project.breadboard, breadboard_samples=samples,
+                    options=project.options, active=project.active,
                     settings=project.settings, results=results, board=_board(project.sheet, project.copper),
                     history=project.history, thermal=project.thermal, timeline_bytes=len(timeline))
     omit = set()
+    if header.breadboard is None:
+        omit.add("breadboard")
+    if samples is None:
+        omit.add("breadboard_samples")
     if not timeline:
         omit.add("timeline_bytes")
     if not header.history:
@@ -325,9 +342,15 @@ def load_project(path: Path) -> Project:
     results = {}
     for mode, spec in sorted(header.results.items()):
         results[mode], offset = decode_samples(sheet, mode, spec, payload, offset)
+    capture = None
+    if header.breadboard_samples:
+        if not header.breadboard:
+            raise ValueError("Missing breadboard for measurement")
+        drawing = header.breadboard.restore().drawing()
+        capture, offset = decode_samples(drawing, "Meter", header.breadboard_samples, payload, offset)
     if offset != len(payload):
         raise ValueError("Unexpected bytes after project data")
     if "Meter" in results:
         thermal_report(results["Meter"], ambient_c=header.thermal.ambient_c, overrides=header.thermal.overrides)
     return Project(sheet, header.options, route, header.active, header.settings, results,
-                   header.history, header.thermal, timeline)
+                   header.history, header.thermal, timeline, header.breadboard, capture)

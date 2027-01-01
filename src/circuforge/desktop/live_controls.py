@@ -36,8 +36,8 @@ def led_summary(t, amps):
     return f"On {np.median(widths)*1000:.1f} ms   ·   Duty {duty:.1%}   ·   {peak}"
 
 
-def live_drive(editor):
-    if any(p.ref.startswith("T") for p in editor.sheet.parts):
+def live_drive(editor, sheet=None):
+    if any(p.ref.startswith("T") for p in (sheet if sheet is not None else editor.sheet).parts):
         return Generator(waveform="Sine", frequency_hz=1.)
     return editor.generator.snapshot()
 

@@ -8,11 +8,13 @@ from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d import proj3d
 
 from circuforge.desktop.breadboard_probe import ProbeStrip
+from circuforge.desktop.breadboard_parts import PartBar
 from circuforge.desktop.breadboard_scene import draw_breadboard, drop_anchor, fit, pick_mount, socket_at
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.desktop.led_playback import ON_AMPS
 from circuforge.desktop.live_controls import led_summary, live_drive, playback_time, pulse_window
 from circuforge.domain.breadboard import Breadboard, PALETTE, Rail
+from circuforge.domain.breadboard_file import BreadboardFile, socket
 from circuforge.domain.diodes import led_refs
 
 
@@ -20,8 +22,9 @@ class BreadboardView:
     def __init__(self, editor):
         self.editor = editor
         self.session = editor.session
-        self.board = Breadboard(editor.sheet)
-        self.values = {part.ref: part.value for part in editor.sheet.parts}
+        saved = editor.breadboard_file
+        self.origin_sheet = (editor.breadboard_origin or editor.sheet) if saved else editor.sheet
+        self.board = saved.restore() if saved else Breadboard(editor.sheet, empty=True)
         self.pending = self.selected = self.timer = self.capture = None
         self.generation = 0
         self.window = window = tk.Toplevel(editor.window)
@@ -33,9 +36,12 @@ class BreadboardView:
                               ("Undo", self.undo), ("Redo", self.redo), ("Clear wires", self.clear)):
             ttk.Button(bar, text=title, command=action).pack(side="left", padx=2)
         self.run = ttk.Button(bar, text="Run ngspice", command=self.simulate)
+        ttk.Button(bar, text="From schematic", command=self.reload).pack(side="left")
         self.run.pack(side="right")
-        self.apply = ttk.Button(bar, text="Apply wiring", command=self.commit)
+        self.apply = ttk.Button(bar, text="Apply to schematic", command=self.commit)
         self.apply.pack(side="right", padx=6)
+        self.part_bar = PartBar(self)
+        self.part_bar.pack(fill="x")
         tools = ttk.Frame(window, padding=(8, 0))
         tools.pack(fill="x")
         self.moving = None
@@ -44,7 +50,9 @@ class BreadboardView:
             ttk.Radiobutton(tools, text=name, variable=self.mode, value=name,
                             command=self.change_mode).pack(side="left", padx=5)
         ttk.Button(tools, text="Clear probes", command=self.clear_probes).pack(side="left")
-        self.color = ttk.Combobox(tools, values=("Auto", *PALETTE), width=9, state="readonly")
+        self.color_name = tk.StringVar(window)
+        self.color = ttk.Combobox(tools, values=("Auto", *PALETTE), width=9, state="readonly",
+                                  textvariable=self.color_name)
         self.color.current(0)
         self.color.pack(side="right")
         self.color.bind("<<ComboboxSelected>>", self.recolor)
@@ -69,8 +77,8 @@ class BreadboardView:
         ttk.Label(side, wraplength=190, text="A–E and F–J are separate. "
                   "Drag a wire or click two sockets. Right-click to unplug. "
                   "Use Move to drag parts. Probe a strip with V+ or Current.").pack(fill="x", pady=8)
-        ttk.Label(side, wraplength=190, text="Apply wiring replaces schematic wires and clears "
-                  "changed routing. Close to discard unapplied edits.").pack(fill="x")
+        ttk.Label(side, wraplength=190, text="Apply replaces schematic parts and wires and clears "
+                  "changed routing. Save .cforge to keep unfinished work.").pack(fill="x")
         self.hint = tk.StringVar(window, "Hover over a socket to identify its terminal.")
         ttk.Label(window, textvariable=self.hint, padding=6).pack(fill="x")
         self.probe = ProbeStrip(ttk.Frame(window))
@@ -85,12 +93,58 @@ class BreadboardView:
         self.canvas.mpl_connect("button_release_event", self.release)
         self.canvas.mpl_connect("resize_event", lambda _: fit(self.axes))
         self.drag = None
-        window.bind("<Escape>", lambda _: self.reset_selection())
+        window.bind("<Escape>", lambda _: self.cancel())
         window.bind("<Delete>", lambda _: self.remove())
         window.bind("<Control-z>", lambda _: self.undo())
         window.bind("<Control-y>", lambda _: self.redo())
         window.bind("<Destroy>", self.cleanup)
         self.refresh()
+        if not saved:
+            editor.breadboard_baseline = self.snapshot()
+        if saved:
+            self.color.set(saved.color)
+            self.probe.positive = socket(saved.positive) if saved.positive else None
+            self.probe.negative = socket(saved.negative)
+            self.probe.current = saved.current
+            self.axes.view_init(saved.elevation, saved.azimuth)
+            self.draw()
+            if editor.breadboard_capture is not None:
+                self.show_capture(editor.breadboard_capture)
+                self.status.set("Saved capture   ·   Run ngspice for a fresh measurement")
+
+    def reload(self):
+        try:
+            board = Breadboard(self.editor.sheet, empty=True)
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.origin_sheet = self.editor.sheet
+        self.session = self.editor.session
+        self.board._replace(board.links, board.colors, board.mounts, board.source)
+        self.refresh()
+
+    def snapshot(self):
+        return BreadboardFile.capture(
+            self.board, origin=self.origin_sheet,
+            positive=str(self.probe.positive) if self.probe.positive else None,
+            negative=str(self.probe.negative), current=self.probe.current,
+            color=self.color_name.get(), elevation=float(self.axes.elev), azimuth=float(self.axes.azim))
+
+    def save(self):
+        from circuforge.desktop.portable_files import export
+        if export(self.editor) is not None:
+            self.status.set(self.editor.notice.get())
+
+    def blank(self):
+        self.mode.set("Wire")
+        self.board.start_over()
+        self.refresh()
+        self.status.set("Choose J1 → Place part → click a socket for pin 1. Undo restores the old board.")
+
+    def cancel(self):
+        if self.mode.get() == "Place":
+            self.mode.set("Wire")
+        self.reset_selection()
 
     def change_mode(self):
         self.reset_selection()
@@ -217,6 +271,13 @@ class BreadboardView:
         if not hole:
             return
         self.axes.button_pressed = None
+        if self.mode.get() == "Place":
+            if event.button == 1:
+                self.part_bar.place(hole)
+            else:
+                self.mode.set("Wire")
+                self.reset_selection()
+            return
         if self.mode.get() != "Wire":
             if event.button == 1:
                 self.sample(hole)
@@ -295,11 +356,13 @@ class BreadboardView:
             self.apply.configure(state="disabled")
             return False
         self.run.configure(state="disabled" if self.editor.run_panel is self else "normal")
-        self.apply.configure(state="normal" if self.board.drawing() != self.board.source else "disabled")
+        self.apply.configure(state="normal" if self.board.drawing() != self.origin_sheet else "disabled")
         self.status.set(f"{len(self.board.links)} jumpers   ·   {len(set(nets.values()))} nets   ·   Ready")
         return True
 
     def refresh(self):
+        self.values = {p.ref: p.value for p in self.board.source.parts}
+        self.part_bar.refresh()
         self.canvas.get_tk_widget().delete("drop-preview")
         self.moving = self.drag = None
         self.generation += 1
@@ -318,9 +381,9 @@ class BreadboardView:
         self.canvas.draw_idle()
 
     def current(self):
-        if (self.editor.sheet != self.board.source or self.editor.session is not self.session
+        if (self.editor.sheet != self.origin_sheet or self.editor.session is not self.session
                 or self.editor.has_pending_value()):
-            self.status.set("The drawing changed. Reopen Breadboard to avoid overwriting edits.")
+            self.status.set("The drawing changed. Choose From schematic to reload it, then Undo to recover the draft.")
             return False
         return self.check()
 
@@ -329,17 +392,18 @@ class BreadboardView:
             return
         sheet = self.board.drawing()
         self.editor.change(lambda: sheet)
-        self.board.source = sheet
+        self.origin_sheet = self.board.source = sheet
         self.check()
-        self.status.set("Wiring applied. Save the project to keep it.")
+        self.status.set("Parts and wiring applied. Save .cforge to keep the board.")
 
     def simulate(self):
         if not self.current():
             return
         self.stop()
         try:
-            if self.editor.simulate(live_drive(self.editor), panel=self, meter=True,
-                                    sheet=self.board.drawing(), preview=True):
+            drawing = self.board.drawing()
+            if self.editor.simulate(live_drive(self.editor, drawing), panel=self, meter=True,
+                                    sheet=drawing, preview=True):
                 self.running = self.generation
                 self.run.configure(state="disabled")
                 self.reading.set("Running ngspice…")
@@ -356,7 +420,10 @@ class BreadboardView:
         if event.error:
             self.reading.set(str(event.error)[:120])
             return
-        self.capture = data = event.measurement
+        self.show_capture(event.measurement)
+
+    def show_capture(self, data):
+        self.capture = data
         self.origin = time.monotonic()
         amps = {ref: data.current(ref + ".1") for ref in led_refs(data.sheet)}
         out = data.voltage("J1.2")
@@ -396,3 +463,6 @@ class BreadboardView:
                 self.window.after_cancel(self.timer)
             self.canvas._cancel_pending_draw(None)
             self.editor.breadboard = None
+            self.editor.breadboard_file = self.snapshot()
+            self.editor.breadboard_capture = self.capture
+            self.editor.breadboard_origin = self.origin_sheet

@@ -49,10 +49,16 @@ def snapshot(editor):
     bar = editor.generator
     data = matching_results(editor)
     current = editor.snapshot()
+    draft = getattr(editor, "breadboard_file", None)
+    capture = getattr(editor, "breadboard_capture", None)
+    if getattr(editor, "breadboard", None):
+        draft = editor.breadboard.snapshot()
+        capture = editor.breadboard.capture
     return Project(current.sheet, current.board.options, current.board.route,
                    bar.drive.get(), tuple(bar.snapshot(k) for k in WAVEFORMS), data,
                    editor.session.versions() if editor.session else (),
-                   editor.thermal_settings.for_sheet(editor.sheet), timeline=editor.edit_timeline(current))
+                   editor.thermal_settings.for_sheet(editor.sheet), timeline=editor.edit_timeline(current),
+                   breadboard=draft, breadboard_capture=capture)
 
 
 def _counts(project):
@@ -70,16 +76,23 @@ def export(editor):
                                             filetypes=[("CircuForge project", "*.cforge")])
         if path:
             save_project(project, Path(path))
+            editor.breadboard_baseline = project.breadboard
             editor.notice.set(f"Saved {Path(path).name}   ·   {len(project.history)} versions"
                               f"   ·   {len(project.results)} measurements" + _counts(project))
+            return True
     except (ValueError, OSError, sqlite3.Error) as exc:
         editor.notice.set("Cannot save project. " + str(exc).splitlines()[0][:100])
+        return False
 
 
 def restore(editor, project, name):
     from circuforge.domain.pcb_revisions import BoardState
 
     editor.replace(project.sheet)
+    editor.breadboard_file = project.breadboard
+    editor.breadboard_baseline = project.breadboard
+    editor.breadboard_capture = project.breadboard_capture
+    editor.breadboard_origin = project.breadboard.origin if project.breadboard else None
     data = Instruments(InstrumentSettings(active=project.active, presets=project.settings,
                                            thermal=project.thermal), project.results)
     if project.history:
@@ -95,6 +108,8 @@ def restore(editor, project, name):
     if not project.history:
         editor.record("Opened", name[:80])
     editor.notice.set(f"Opened {name}" + _counts(project) + f"   ·   Edit → Saved results ({len(project.results)})")
+    if project.breadboard:
+        editor.notice.set(f"Opened {name}   ·   Test → 3D breadboard to resume your draft")
 
 
 def show(editor, app, mode):

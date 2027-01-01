@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from itertools import chain
 
 from circuforge.domain.board_placement import PackagePlacement, courtyard
-from circuforge.domain.schematic import Schematic
+from circuforge.domain.schematic import COLS, ROWS as PCB_ROWS, DRAW_COLS, DRAW_ROWS, Schematic
 
 PITCH = 2.54
 COLUMNS = 30
@@ -72,6 +72,48 @@ class Layout:
     mounts: tuple[Mount, ...]
     links: tuple[Link, ...]
     colors: tuple[str, ...]
+    source: Schematic
+
+
+WIDTHS = {"R1": 3, "C1": 3, "W1": 5, "S1": 5, "B1": 3, "J1": 3,
+          "P1": 2, "LED1": 4, "D1": 6}
+STEPS = {"S1": 2, "B1": 2, "D1": 3}
+
+
+def adapter(part, anchor: Hole) -> Mount:
+    """Rebuild geometry from a typed part and its first lead."""
+    if not isinstance(anchor, Hole):
+        raise ValueError("Use a terminal socket, not a supply rail")
+    key = part.footprint.ref
+    if key == "T1":
+        if anchor.row != 5:
+            raise ValueError("Place pin 1 on row F across the central gap")
+        cols = range(anchor.column, anchor.column + 4)
+        holes = tuple(Hole(c, 5) for c in cols) + tuple(Hole(c, 4) for c in reversed(cols))
+        x, y, angle = (anchor.column + 1.5) * PITCH, 5.5 * PITCH, 270
+    else:
+        if key not in WIDTHS:
+            raise ValueError(f"No breadboard adapter for {part.ref}")
+        step = STEPS.get(key, 1)
+        holes = tuple(Hole(anchor.column + i*step, anchor.row) for i in range(len(part.pins)))
+        x, y = anchor.xy
+        if key != "J1":
+            x += (len(holes)-1) * step * PITCH / 2
+        angle = 270 if key == "J1" else 0
+    body = PackagePlacement(ref=key, x_mm=round(x, 3), y_mm=round(y, 3), rotation_deg=angle)
+    return Mount(part.ref, body, holes)
+
+
+def check_space(mount, others):
+    left, top, right, bottom = courtyard(mount.body)
+    if left < -1.5 or right > 80 or top < -3.8 or bottom > 31.7:
+        raise ValueError("Body extends past the terminal area")
+    for other in others:
+        if other.ref == mount.ref:
+            continue
+        a, b, c, d = courtyard(other.body)
+        if left < c and right > a and top < d and bottom > b:
+            raise ValueError(f"Overlaps {other.ref}")
 
 
 def mounts(sheet: Schematic):
@@ -85,42 +127,33 @@ def mounts(sheet: Schematic):
     bins = [[a, b, side] for a, b in groups for side in (0, 1)]
     result = {}
     # Each adapter reserves space around its leads, independent of PCB poses.
-    widths = {"R1": 3, "C1": 3, "W1": 5, "S1": 5, "B1": 3, "J1": 3,
-              "P1": 2, "LED1": 4, "D1": 6}
-    for part in sorted(sheet.parts, key=lambda p: -widths.get(p.footprint.ref, 0)):
+    for part in sorted(sheet.parts, key=lambda p: -WIDTHS.get(p.footprint.ref, 0)):
         key = part.footprint.ref
         if key == "T1":
-            holes = tuple(Hole(c, 5) for c in range(14, 18)) + tuple(Hole(c, 4) for c in range(17, 13, -1))
-            x, y, angle = 15.5 * PITCH, 5.5 * PITCH, 270
+            anchor = Hole(14, 5)
         else:
-            if key not in widths:
+            if key not in WIDTHS:
                 raise ValueError(f"No breadboard adapter for {part.ref}")
             slot = max(bins, key=lambda item: item[1] - item[0])
             first, last, side = slot
-            width = widths[key]
+            width = WIDTHS[key]
             if first + width - 1 > last:
                 raise ValueError("No free strips left for this layout")
             slot[0] += width
-            step = {"S1": 2, "B1": 2, "D1": 3}.get(key, 1)
-            span = step * (len(part.pins) - 1)
+            span = STEPS.get(key, 1) * (len(part.pins) - 1)
             start = first + (width - 1 - span)//2
-            holes = tuple(Hole(start + i*step, 6 if side else 3) for i in range(len(part.pins)))
-            x = (start + span/2) * PITCH
-            y = holes[0].xy[1]
-            angle = 270 if key == "J1" else 0
-            if key == "J1":
-                x = holes[0].xy[0]
-        body = PackagePlacement(ref=key, x_mm=round(x, 3), y_mm=round(y, 3), rotation_deg=angle)
-        result[part.ref] = Mount(part.ref, body, holes)
+            anchor = Hole(start + int(key == "P1"), 6 if side else 3)
+        result[part.ref] = adapter(part, anchor)
+        check_space(result[part.ref], result.values())
     return tuple(result[part.ref] for part in sheet.parts)
 
 
 class Breadboard:
     """Stage socket edits independently of schematic history and routed copper."""
 
-    def __init__(self, sheet: Schematic):
+    def __init__(self, sheet: Schematic, *, empty=False):
         self.source = sheet
-        self._index(mounts(sheet))
+        self._index(() if empty and not sheet.parts else mounts(sheet))
         free = {pin: list(self.sockets(pin)) for pin in self.pins}
         for pin in ("P1.1", "J1.3"):
             if pin in free:
@@ -179,14 +212,15 @@ class Breadboard:
                          bias_mv=self.source.bias_mv)
 
     def snapshot(self):
-        return Layout(self.mounts, self.links, self.colors)
+        return Layout(self.mounts, self.links, self.colors, self.source)
 
     def _restore(self, state):
+        self.source = state.source
         self._index(state.mounts)
         self.links, self.colors = state.links, state.colors
 
-    def _replace(self, links, colors, positions=None):
-        state = Layout(self.mounts if positions is None else positions, links, colors)
+    def _replace(self, links, colors, positions=None, source=None):
+        state = Layout(self.mounts if positions is None else positions, links, colors, source or self.source)
         if state != self.snapshot():
             self.undo.append(self.snapshot())
             del self.undo[:-100]
@@ -224,24 +258,9 @@ class Breadboard:
         first = mount.holes[0]
         if first == anchor:
             return self.snapshot()
-        if mount.body.ref == "T1" and anchor.row != 5:
-            raise ValueError("Keep the timer across the central gap")
-        dc = anchor.column - first.column
-        dr = anchor.row - first.row
-        holes = tuple(Hole(h.column + dc, h.row + dr) for h in mount.holes)
-        dx, dy = (a-b for a, b in zip(anchor.xy, first.xy))
-        body = PackagePlacement(ref=mount.body.ref, x_mm=round(mount.body.x_mm+dx, 3),
-                                y_mm=round(mount.body.y_mm+dy, 3),
-                                rotation_deg=mount.body.rotation_deg)
-        left, top, right, bottom = courtyard(body)
-        if left < -1.5 or right > 80 or top < -3.8 or bottom > 31.7:
-            raise ValueError("Body extends past the terminal area")
-        for other in self.mounts:
-            if other != mount:
-                a, b, c, d = courtyard(other.body)
-                if left < c and right > a and top < d and bottom > b:
-                    raise ValueError(f"Overlaps {other.ref}")
-        moved = replace(mount, body=body, holes=holes)
+        part = next(p for p in self.source.parts if p.ref == ref)
+        moved = adapter(part, anchor)
+        check_space(moved, self.mounts)
         positions = tuple(moved if m == mount else m for m in self.mounts)
         candidate = copy(self)
         candidate._index(positions)
@@ -261,7 +280,59 @@ class Breadboard:
             return target
 
         links = tuple((relocate(a), relocate(b)) for a, b in self.links)
-        return Layout(positions, links, self.colors)
+        return Layout(positions, links, self.colors, self.source)
+
+    @classmethod
+    def blank(cls):
+        return cls(Schematic(), empty=True)
+
+    def start_over(self):
+        self._replace((), (), (), Schematic())
+
+    def _parts(self, sheet, positions, pairs):
+        candidate = copy(self)
+        candidate.source = sheet
+        candidate._index(positions)
+        links, colors = [], []
+        for link, color in pairs:
+            if candidate.covered.intersection(link):
+                raise ValueError("Adapter would cover a jumper")
+            links.append(link)
+            colors.append(color)
+        candidate.drawing(links).validate_draft()
+        self._replace(tuple(links), tuple(colors), positions, sheet)
+
+    def add_part(self, kind, anchor, value=None):
+        if kind not in ("J", "P", "T", "R", "C", "W", "D", "S", "B"):
+            raise ValueError("Choose a breadboard component")
+        if kind == "T" and any(p.ref.startswith("T") for p in self.source.parts):
+            raise ValueError("This breadboard fits one NE555")
+        occupied = {p.cell for p in self.source.parts}
+        cells = sorted(((x, y) for y in range(DRAW_ROWS) for x in range(DRAW_COLS)),
+                       key=lambda c: c[0] >= COLS or c[1] >= PCB_ROWS)
+        sheet = self.source.add(kind, next(c for c in cells if c not in occupied))
+        ref = sheet.parts[-1].ref
+        if value is not None:
+            sheet = sheet.edit(ref, value=value)
+        mount = adapter(sheet.parts[-1], anchor)
+        check_space(mount, self.mounts)
+        self._parts(sheet, (*self.mounts, mount), zip(self.links, self.colors))
+        return ref
+
+    def set_value(self, ref, value):
+        sheet = self.source.edit(ref, value=value)
+        part = next(p for p in sheet.parts if p.ref == ref)
+        if adapter(part, self.pins[ref + ".1"]) != next(m for m in self.mounts if m.ref == ref):
+            raise ValueError("Remove and place the part again to change its adapter")
+        self._parts(sheet, self.mounts, zip(self.links, self.colors))
+
+    def remove_part(self, ref):
+        if ref + ".1" not in self.pins:
+            raise ValueError("Choose a placed component")
+        remaining = tuple(m for m in self.mounts if m.ref != ref)
+        pairs = ((link, color) for link, color in zip(self.links, self.colors)
+                 if all(not self.pin(h).startswith(ref + ".") for h in link))
+        self._parts(self.source.remove(ref), remaining, pairs)
 
     def unplug(self, link: Link):
         index = self.links.index(link)

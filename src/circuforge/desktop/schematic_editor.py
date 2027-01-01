@@ -51,6 +51,10 @@ class SchematicEditor(ttk.Frame):
         self.run_drive = None
         self.live = self.run_panel = None
         self.breadboard = None
+        self.breadboard_file = None
+        self.breadboard_baseline = None
+        self.breadboard_capture = None
+        self.breadboard_origin = None
         self.run_session = None
         self.run_meter = False
         self.sheet = self.saved = two_stage()
@@ -793,7 +797,7 @@ class SchematicEditor(ttk.Frame):
         self.run_session = self.session
         self.run_meter = meter
         self.run_options = self.routing_options
-        self.run_route = self.copper_route if meter and self.routed_sheet == self.sheet else None
+        self.run_route = self.copper_route if meter and self.routed_sheet == self.run_sheet else None
         try:
             self.on_run(self)
         except (ValueError, RuntimeError, OSError) as exc:
@@ -903,6 +907,12 @@ class SchematicEditor(ttk.Frame):
 
     def confirm_leave(self):
         self.generator.flush()
+        draft = self.breadboard.snapshot() if self.breadboard else self.breadboard_file
+        if draft is not None and draft != self.breadboard_baseline:
+            if not messagebox.askyesno("Unsaved breadboard",
+                                        "Discard breadboard edits? Choose No to save a .cforge first.",
+                                        parent=self.window):
+                return False
         if self.session and self.has_pending_value():
             if not messagebox.askyesno("Unapplied value", "Discard the uncommitted component value?",
                                         parent=self.window):
@@ -914,6 +924,11 @@ class SchematicEditor(ttk.Frame):
 
     def replace(self, sheet, name=""):
         if self.confirm_leave():
+            if self.breadboard:
+                self.breadboard.window.destroy()
+            self.breadboard_file = self.breadboard_origin = None
+            self.breadboard_baseline = None
+            self.breadboard_capture = None
             if self.live:
                 self.live.window.destroy()
             self.close_board()

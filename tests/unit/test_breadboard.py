@@ -117,3 +117,52 @@ def test_move_and_color_failures_are_atomic():
     with pytest.raises(ValueError):
         board.recolor(board.links[0], "unknown")
     assert board.snapshot() == before and not board.undo
+
+
+def test_build_on_blank_board_and_reject_invalid_edits():
+    board = Breadboard.blank()
+    board.add_part("J", Hole(3, 3))
+    board.add_part("P", Hole(12, 3))
+    board.add_part("R", Hole(15, 3), "4.7k")
+    board.insert(Rail(5, True), Hole(15, 1), "Red")
+    before = board.snapshot()
+    for kind, anchor in (("J", Hole(8, 0)), ("R", Hole(15, 0)), ("P", Hole(20, 8)),
+                         ("T", Hole(18, 4)), ("C", Rail(1, False)), ("U", Hole(7, 3))):
+        with pytest.raises(ValueError):
+            board.add_part(kind, anchor)
+    with pytest.raises(ValueError):
+        board.set_value("R1", ".control")
+    assert board.snapshot() == before
+    board.remove_part("P1")
+    assert not board.links and not board.colors
+    board.step()
+    assert board.snapshot() == before
+    board.start_over()
+    assert not board.pins and not board.source.parts
+    board.step()
+    assert board.snapshot() == before
+
+
+def test_breadboard_history_is_bounded_and_validated_even_off_cursor():
+    from circuforge.domain.breadboard_file import BreadboardFile
+
+    board = Breadboard(led_flasher())
+    for i in range(110):
+        board.recolor(board.links[0], "Red" if i % 2 else "Blue")
+    board.step()
+    draft = BreadboardFile.capture(board, positive="J16", negative="-6")
+    assert len(draft.frames) == 101 and draft.cursor == 99
+    assert draft.restore().redo == board.redo
+    for key, value in (("positive", "Z1"), ("negative", "A0"), ("cursor", 101)):
+        with pytest.raises(ValueError):
+            BreadboardFile.model_validate({**draft.model_dump(), key: value})
+    for bad in (["A30", "A30", "Red"], ["+1", "-2", "Red"], ["A30", "A14", "Pink"],
+                ["D30", "A14", "Blue"], ["A13", "J14", "Black"]):
+        data = draft.model_dump(mode="json")
+        data["frames"][0]["wires"][0] = bad
+        with pytest.raises(ValueError):
+            BreadboardFile.model_validate(data)
+    data = draft.model_dump(mode="json")
+    data["frames"][-1]["anchors"][1] = "G19"
+    with pytest.raises(ValueError):
+        BreadboardFile.model_validate(data)

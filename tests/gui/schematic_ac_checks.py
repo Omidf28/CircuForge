@@ -685,6 +685,90 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_breadboard_from_scratch(desktop, tmp_path, monkeypatch):
+    from pathlib import Path
+    import numpy as np
+    from matplotlib.backend_bases import MouseEvent
+    from mpl_toolkits.mplot3d import proj3d
+    from circuforge.desktop.breadboard_parts import LIBRARY
+    from circuforge.domain.breadboard_file import socket
+    from circuforge.domain.schematic import Schematic
+    from circuforge.domain.schematic_examples import led_flasher
+    from circuforge.portable import load_project
+
+    app, editor, _ = desktop
+    app.executable.set(executable_path())
+    editor.replace(Schematic())
+    editor.breadboard_button.invoke()
+    view = editor.breadboard
+    bar = view.part_bar
+    assert not view.board.pins
+    view.view(90)
+    view.canvas.draw()
+
+    def click(name):
+        point = proj3d.proj_transform(*socket(name).xy, 0, view.axes.get_proj())
+        xy = view.axes.transData.transform(point[:2])
+        event = MouseEvent("button_press_event", view.canvas, *xy, button=1)
+        view.canvas.callbacks.process(event.name, event)
+
+    recipe = json.loads((Path(__file__).parents[2] / "examples/breadboard-flasher.json").read_text())
+    for ref, hole, value in recipe["parts"]:
+        bar.part.set(next(name for name, kind in LIBRARY.items() if kind == ref[0]))
+        bar.choose()
+        bar.value.set(value)
+        bar.action.invoke()
+        click(hole)
+        assert view.values.get(ref) == value, view.status.get()
+    bar.value.set("10M")
+    bar.action.invoke()
+    assert view.values["R6"] == "10M"
+    bar.remove.invoke()
+    assert "R6" not in view.values
+    view.undo()
+    view.undo()
+    assert view.values["R6"] == "100M"
+    for a, b, color in recipe["jumpers"]:
+        view.color.set(color)
+        click(a)
+        click(b)
+        assert view.board.links[-1] == (socket(a), socket(b)), view.status.get()
+    assert view.board.drawing().nets() == led_flasher().nets()
+    assert editor.sheet == Schematic()
+    view.mode.set("Current")
+    view.change_mode()
+    click("A20")
+    wait_for_run(app)
+    assert "1.310 Hz" in view.reading.get(), view.reading.get()
+    signal = view.probe.signal.copy()
+    draft = view.snapshot()
+    path = tmp_path / "draft.cforge"
+    monkeypatch.setattr("tkinter.filedialog.asksaveasfilename", lambda **kw: str(path))
+    view.save()
+    assert path.exists(), view.status.get()
+    assert load_project(path).breadboard == draft
+    view.window.destroy()
+    editor.breadboard_button.invoke()
+    assert editor.breadboard.snapshot() == draft
+    assert app.open_portable(path, pytest.fail)
+    other = app._board_editors[-1]
+    other.breadboard_button.invoke()
+    view = other.breadboard
+    assert view.snapshot() == draft
+    np.testing.assert_array_equal(view.probe.signal, signal)
+    assert not app.controller.busy
+    view.apply.invoke()
+    assert other.sheet.nets() == led_flasher().nets()
+    view.window.destroy()
+    path = tmp_path / "applied.cforge"
+    from circuforge.desktop.portable_files import export
+    assert export(other), other.notice.get()
+    loaded = load_project(path)
+    assert loaded.sheet == loaded.breadboard.restore().drawing() == other.sheet
+    assert loaded.breadboard_capture.sheet == other.sheet
+    np.testing.assert_array_equal(loaded.breadboard_capture.current("D1.1")*1000, signal)
+
+
 def test_breadboard_tools(desktop, tmp_path):
     import numpy as np
     from matplotlib.backend_bases import MouseEvent
