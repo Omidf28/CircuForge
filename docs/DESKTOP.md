@@ -1,5 +1,29 @@
 # Simple local desktop
 
+## Live breadboard controls in 0.5.53
+
+Open **Examples → NE555 LED flasher → Test → 3D breadboard**.
+Select **Current** and click A20 to see LED current, then choose **Live**.
+Controls work in both the angled and top views.
+
+* Drag the W1 dial horizontally. Each two display pixels change the
+  setting by one percentage point. Pause for 180 ms to request an
+  ngspice preview. Release to keep the new value as one undoable edit.
+  Esc or losing focus cancels a drag. At 40% the reference flashes at
+  1.310 Hz. Drag 50 pixels right to reach 65% and about 0.901 Hz.
+* Click S1 to open or close it. Opening it disables the flasher.
+  Click again to restart it. The switch setting persists in the draft.
+* Hold B1 to press it. Wait for **Preview** and **OFF**. Releasing
+  restores the saved button setting and the previous measurement.
+  The momentary press never enters the undo history or autosave.
+
+These measurements use separate transient runs from initial conditions.
+Each timer run covers four seconds. Pausing a drag requests the latest
+setting, and late results from superseded settings are ignored. The
+panel can reuse a completed preview on release. The simulation worker
+handles one job at a time. Unfinished circuits can be edited before
+simulation. **Apply to schematic** remains a separate action.
+
 ## Breadboard recovery in 0.5.52
 
 1. Finish an edit in **Test → 3D breadboard**. **Autosaved** means the

@@ -1,5 +1,49 @@
 # CircuForge — portable handoff
 
+## P8-C117 Live breadboard controls in 0.5.53
+
+Runtime cc9769d. [Usage and simulation limits](../docs/DESKTOP.md#live-breadboard-controls-in-0553).
+Live mode uses the projected adapter geometry. Dial previews and held
+buttons affect only the displayed capture. One dial release commits a
+single edit. Switches persist. Measurements restart from initial conditions.
+
+Commands with local build and transfer paths abbreviated
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_breadboard.py tests/unit/test_breadboard_store.py tests/unit/test_backups.py tests/unit/test_project_store.py tests/unit/test_measurement_store.py tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_breadboard.py tests/integration/test_breadboard_project.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py tests/gui/edit_history_checks.py tests/gui/autosave_checks.py tests/gui/breadboard_recovery_checks.py tests/gui/breadboard_control_checks.py tests/gui/measurement_recovery_checks.py tests/gui/backup_checks.py
+python scripts/build_standalone.py --output rc57 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc57/CircuForge-0.5.53-x64-preview-Setup.exe --version 0.5.53 --previous rc56/CircuForge-0.5.52-x64-preview-Setup.exe --previous-version 0.5.52 --transfer-dir Standalone-0.5.53-Live
+python planning/render_plan.py --output-dir rendered57
+```
+
+600 tests passed in 351.25 s. The withdrawn Tk checks covered top and
+angled picks, immediate release, preview cancellation, a late button
+response, a disconnected circuit and saved state. Synthetic FocusOut
+did not fire in the withdrawn widget. The test invokes the registered
+Tcl callback directly. No native visual or focus inspection was performed.
+The plan renderer validated dependencies for 234 tasks.
+
+A separate fresh-profile run opened NE555-Recovered.cforge with W1
+at 65% and 0.901 Hz. Dragging 50 pixels left gave 40% and 1.310 Hz.
+S1 open and B1 held both measured below the 0.1 mA LED threshold.
+Closing the test window with B1 held left the saved button released.
+All 2362 LED current samples matched a new run after recovery. The
+original project hash stayed unchanged. NE555-Live.cforge reopened with
+46 undo steps and SHA-256
+`bdf700ef4bf967b7af1b287c00b3cb73138bb3effa64a3669b4a103b3b5704ff`.
+
+Isolated fresh installation, reinstallation, upgrade from 0.5.52 and
+removal passed on Windows. The layout and project fixtures survived.
+Installer SHA-256
+`3bf1c2332bbbb0371335c55342a624e9d12f95f2dc866761625a558f9e405edc`.
+Transfer ZIP SHA-256
+`cc1e1a85c2c79615af1e1d5995030a0f28fb7901a52adbc3196649fc817dd142`.
+Both hashes matched their sidecars and all six ZIP entries passed CRC checks.
+
+Both GitHub jobs passed on cc9769d,
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/53185888110)
+and [KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/53185888121).
+
 ## P8-C116 Local breadboard recovery in 0.5.52
 
 Runtime 0c92fb6. [Recovery steps](../docs/DESKTOP.md#breadboard-recovery-in-0552).

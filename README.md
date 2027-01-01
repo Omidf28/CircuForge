@@ -6,10 +6,14 @@
 
 # CircuForge
 
+Try [live breadboard controls in 0.5.53](docs/DESKTOP.md#live-breadboard-controls-in-0553).
+Open **Examples → NE555 LED flasher → Test → 3D breadboard → Live**.
+Drag W1, click S1 or hold B1 to see the simulated LED respond.
+
 Build a [breadboard project](docs/DESKTOP.md#breadboard-projects-in-0551).
 Choose **Test → 3D breadboard → Blank board**. Follow the
 [NE555 socket list](examples/breadboard-flasher.json) or place your own parts.
-Version 0.5.52 [autosaves the board locally](docs/DESKTOP.md#breadboard-recovery-in-0552).
+CircuForge [autosaves the board locally](docs/DESKTOP.md#breadboard-recovery-in-0552).
 After an interruption choose **Projects & recovery → Resume breadboard**.
 Use **Save .cforge** for a separate portable copy.
 

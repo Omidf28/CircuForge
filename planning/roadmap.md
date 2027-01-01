@@ -3470,6 +3470,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 0c92fb6 and 1be99f7. 588 grouped checks and 9 additional checks passed. The recovered 65% NE555 board matched all 2245 LED current samples from a fresh ngspice run. See planning/HANDOFF.md.
 
+#### P8-C117 · Codex · Operate mounted controls directly on the breadboard
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Drag a potentiometer, toggle a switch and hold a button with ngspice feedback.
+
+**Deliverable:** Live mode with temporary previews, retained probes and undoable dial and switch edits.
+
+**Acceptance:** Check both views, preview cancellation, incomplete wiring, stale results, OFF current and recovery after a momentary press.
+
+**Depends on:** P8-C116
+
+**Evidence:** cc9769d. 600 checks passed. The recovered board changed from 0.901 to 1.310 Hz and retained all 2362 LED current samples after closing with B1 held. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json
