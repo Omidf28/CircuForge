@@ -3456,6 +3456,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** ed609c7. 523 checks passed. The 15-part and 26-jumper lab matched all reference voltage and current samples. All 41 edits reversed and replayed. See planning/HANDOFF.md.
 
+#### P8-C116 · Codex · Autosave and recover breadboard projects
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Commit breadboard state with each local revision and resume the selected draft after interruption.
+
+**Deliverable:** Local recovery with history, meter traces, partial wiring, a retry control and a direct project browser action.
+
+**Acceptance:** Terminate disposable editors before and after commit, recover an unplugged LED and a measured flasher, and check retry, pruning and backup restoration.
+
+**Depends on:** P8-C115
+
+**Evidence:** 0c92fb6 and 1be99f7. 588 grouped checks and 9 additional checks passed. The recovered 65% NE555 board matched all 2245 LED current samples from a fresh ngspice run. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

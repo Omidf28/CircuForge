@@ -3254,6 +3254,19 @@
           "status": "done",
           "acceptanceMode": "automated",
           "evidence": "ed609c7. 523 checks passed. The 15-part and 26-jumper lab matched all reference voltage and current samples. All 41 edits reversed and replayed. See planning/HANDOFF.md."
+        },
+        {
+          "id": "P8-C116",
+          "owner": "Codex",
+          "title": "Autosave and recover breadboard projects",
+          "action": "Commit breadboard state with each local revision and resume the selected draft after interruption.",
+          "deliverable": "Local recovery with history, meter traces, partial wiring, a retry control and a direct project browser action.",
+          "acceptance": "Terminate disposable editors before and after commit, recover an unplugged LED and a measured flasher, and check retry, pruning and backup restoration.",
+          "effort": 5,
+          "dependsOn": ["P8-C115"],
+          "status": "done",
+          "acceptanceMode": "automated",
+          "evidence": "0c92fb6 and 1be99f7. 588 grouped checks and 9 additional checks passed. The recovered 65% NE555 board matched all 2245 LED current samples from a fresh ngspice run. See planning/HANDOFF.md."
         }
       ]
     }

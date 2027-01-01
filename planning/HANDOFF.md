@@ -1,5 +1,65 @@
 # CircuForge — portable handoff
 
+## P8-C116 Local breadboard recovery in 0.5.52
+
+Runtime 0c92fb6. [Recovery steps](../docs/DESKTOP.md#breadboard-recovery-in-0552).
+Completed edits, probes, view changes and completed meter captures use the
+same SQLite transaction as the project revision. The board can differ
+from the schematic. Captures share payloads by digest. A broken trace
+does not hide the board and a broken draft does not hide the schematic.
+The existing 50 automatic revisions per project and 100 reversible board
+edits apply. Uncommitted text and unfinished jumper gestures are excluded.
+Opening a revision does not write a new one or run ngspice.
+
+Commands with local build and transfer paths abbreviated
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_breadboard.py tests/unit/test_breadboard_store.py tests/unit/test_backups.py tests/unit/test_project_store.py tests/unit/test_measurement_store.py tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_breadboard.py tests/integration/test_breadboard_project.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py tests/gui/edit_history_checks.py tests/gui/autosave_checks.py tests/gui/breadboard_recovery_checks.py
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/gui/measurement_recovery_checks.py tests/gui/backup_checks.py
+python scripts/build_standalone.py --output rc56 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc56/CircuForge-0.5.52-x64-preview-Setup.exe --version 0.5.52 --previous rc55/CircuForge-0.5.51-x64-preview-Setup.exe --previous-version 0.5.51 --transfer-dir Standalone-0.5.52-Recovery
+python planning/render_plan.py --output-dir rendered56
+```
+
+The first group had 587 passes and one failure. The disk-full test
+double rejected the new bench argument before raising the intended
+OSError. 1be99f7 accepts it, asserts it is absent for the schematic-only
+case, and adds the board recovery suite to Windows CI. The isolated
+regression passed. The full rerun passed 588 checks in 280.75 s.
+The separate measurement and backup group passed
+9 checks in 13.69 s. All UI checks used withdrawn widgets.
+
+Three disposable processes terminated without cleanup after a measured
+edit, inside a subsequent uncommitted transaction and with the LED
+unplugged. SQLite integrity and foreign keys passed after each restart.
+Resume breadboard restored the board, probe and redo state even with a
+blank schematic. Undo restored the missing 26th wire in the incomplete
+case. A separate test forced a write failure and retried in the same
+window. Backup restoration recovered an intentionally damaged trace.
+
+In a fresh profile the local NE555-Bench.cforge ran at 1.310 Hz.
+Changing W1 from 40% to 65% and jumper 14 to Blue left the schematic
+at 40%. With no portable save, the process exited via os._exit(78).
+Reopening revision 5 restored the 43-step board, current probe at A20
+and 0.901 Hz capture. All 2245 LED samples matched a fresh ngspice 47
+run exactly. The source file hash was unchanged. The post-recovery
+export NE555-Recovered.cforge reopened with SHA-256
+`d3d687adfd5294a586cbbf08b133bcb715d74246d3b42dc146385c2fd8fe82d1`.
+
+Isolated Windows fresh install, reinstall, upgrade from 0.5.51 and
+uninstall passed. Project and layout fixtures survived. Installer SHA-256
+`afbce20eba4627cd8d585047be0c15e479dbdfc2e7aa2c8a31bf53b9bcf0750c`.
+Transfer ZIP SHA-256
+`28ffcdaca86d2ecf9b24c105be7ab3e81390790e067caa16c70c7aa18aafb9a6`.
+Both matched their sidecars and all six ZIP entries passed CRC checks.
+
+The [original Windows run](https://github.com/Omidf28/CircuForge/actions/runs/53140132195)
+reproduced the disk-full test double failure. The
+[updated Windows run](https://github.com/Omidf28/CircuForge/actions/runs/53140634095)
+passed with the additional breadboard checks.
+[KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/53140132194)
+passed on the runtime commit. Roadmap generation validated 233 tasks.
+
 ## P8-C115 Breadboard projects in 0.5.51
 
 Runtime ed609c7. [Build instructions](../docs/DESKTOP.md#breadboard-projects-in-0551)

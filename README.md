@@ -6,11 +6,12 @@
 
 # CircuForge
 
-Build a [breadboard project in 0.5.51](docs/DESKTOP.md#breadboard-projects-in-0551).
+Build a [breadboard project](docs/DESKTOP.md#breadboard-projects-in-0551).
 Choose **Test → 3D breadboard → Blank board**. Follow the
 [NE555 socket list](examples/breadboard-flasher.json) or place your own parts.
-Use **Save .cforge** at any point to keep the draft, jumper colors, probes,
-edit history and latest measurement alongside your schematic.
+Version 0.5.52 [autosaves the board locally](docs/DESKTOP.md#breadboard-recovery-in-0552).
+After an interruption choose **Projects & recovery → Resume breadboard**.
+Use **Save .cforge** for a separate portable copy.
 
 Try **Examples → NE555 LED flasher → PCB / 3D → 3D assembly** in the
 [0.5.48 preview](docs/DESKTOP.md#live-dial-preview-in-0548).

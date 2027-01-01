@@ -1,5 +1,31 @@
 # Simple local desktop
 
+## Breadboard recovery in 0.5.52
+
+1. Finish an edit in **Test → 3D breadboard**. **Autosaved** means the
+   local project library committed it. This works before applying the
+   board to the schematic, even with empty or incomplete drawings.
+   Choose **Set value** to commit typed values. Connect both endpoints
+   to finish a jumper.
+2. After an interruption, open **Projects & recovery**. Select the project
+   and version, then **Resume breadboard**. Alternatively choose **Recover
+   draft** and return to **Test → 3D breadboard**. Earlier versions open
+   independently and further edits start a copy.
+3. Check the placement, wiring, colors, probe contacts, camera angles,
+   undo/redo cursor and last valid measurement. Replaying saved data does
+   not start ngspice. Run it again to check the current circuit.
+
+An interrupted write leaves the previous committed version available.
+If **Save failed · retry** appears, check free space and click that button.
+Save a portable copy if the local library remains unavailable. A damaged
+trace can be recalculated. If the draft itself is unreadable, the schematic
+remains available and you can select an earlier version.
+
+The last 50 automatic revisions per project share the existing retention
+limit with schematic edits. Each board retains up to 100 undo/redo edits.
+Use a named checkpoint for a milestone. Library backups include these
+drafts. Autosave leaves the original .cforge file untouched.
+
 ## Breadboard projects in 0.5.51
 
 **Test → 3D breadboard → Top** opens the saved draft when available.
@@ -42,8 +68,8 @@ Editing the circuit clears the old capture. Saving never runs a simulator.
 one schematic edit and invalidates changed copper routing. If the schematic
 changed during editing, **From schematic** reloads it. Breadboard Undo
 can recover the previous draft. Closing just the board keeps it available
-in the editor. Local schematic autosave and drawing JSON do not include the
-breadboard. Use a portable file to keep it across application sessions.
+in the editor. Version 0.5.51 needs a portable file across sessions.
+Local autosave includes the board from 0.5.52. Drawing JSON omits it.
 Files without breadboards retain the earlier format. Open files containing
 the new fields in version 0.5.51 or newer.
 
