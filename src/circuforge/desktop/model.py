@@ -216,7 +216,7 @@ class RunController:
         from circuforge.simulation.transient import measure_transient, transient_netlist
         from circuforge.synthesis.schematic_ac import branches
 
-        if preview and (meter or drive is None):
+        if preview and drive is None:
             raise ValueError("A live preview requires a transient drive")
         if meter:
             if drive is None:
@@ -230,8 +230,9 @@ class RunController:
 
         def run():
             if preview:
-                with TemporaryDirectory(prefix="cf-wiper-") as folder:
-                    result = measure_transient(sheet, Path(folder) / "trace", executable, drive=drive)
+                with TemporaryDirectory(prefix="cf-preview-") as folder:
+                    measure = measure_meter if meter else measure_transient
+                    result = measure(sheet, Path(folder) / "trace", executable, drive=drive)
             elif drive is None:
                 result = measure_sheet(sheet, output, executable)
             else:

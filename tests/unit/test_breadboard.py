@@ -1,7 +1,7 @@
 import pytest
 
 from circuforge.domain.board_placement import placed_pads
-from circuforge.domain.breadboard import Breadboard, Hole
+from circuforge.domain.breadboard import Breadboard, Hole, Rail
 from circuforge.domain.schematic import Schematic, two_stage
 from circuforge.domain.schematic_examples import led_flasher
 
@@ -63,3 +63,57 @@ def test_capacity_and_empty():
         Breadboard(Schematic())
     with pytest.raises(ValueError, match="one NE555"):
         Breadboard(Schematic().add("T", (0, 0)).add("T", (1, 0)))
+
+
+def test_power_rails_use_existing_ports_and_reject_shorts():
+    board = Breadboard(led_flasher())
+    assert board.pin(Rail(30, True)) == "P1.1"
+    assert board.pin(Rail(1, False)) == "J1.3"
+    with pytest.raises(ValueError):
+        board.insert(Rail(2, True), Rail(3, False))
+    with pytest.raises(ValueError, match="same|strip"):
+        board.insert(Rail(1, False), Rail(30, False))
+    with pytest.raises(ValueError, match="P1"):
+        Breadboard(two_stage()).pin(Rail(2, True))
+    # Route the timer's positive terminal via the bank instead of the header.
+    link = next(w for w in board.links if board.pin(w[0]) == "P1.1")
+    board.unplug(link)
+    board.insert(Rail(17, True), link[1], "Red")
+    assert board.drawing() == board.source
+    assert board.colors[-1] == "Red"
+    with pytest.raises(ValueError, match="occupied"):
+        board.insert(Rail(17, True), Rail(12, False))
+
+
+@pytest.mark.parametrize("ref,hole", [
+    ("R1", Hole(22, 7)), ("T1", Hole(13, 5)), ("D1", Hole(20, 2)), ("W1", Hole(1, 3)),
+])
+def test_move_tracks_jumpers_and_undo_redo(ref, hole):
+    board = Breadboard(led_flasher())
+    before = board.snapshot()
+    board.recolor(board.links[0], "Green")
+    board.move(ref, hole)
+    after = board.snapshot()
+    assert board.pins[ref + ".1"] == hole
+    assert board.drawing() == board.source and after.colors[0] == "Green"
+    ends = [h for link in board.links for h in link]
+    assert not set(ends) & board.covered
+    assert len(ends) == len(set(ends))
+    board.step()
+    board.step()
+    assert board.snapshot() == before
+    board.step(redo=True)
+    board.step(redo=True)
+    assert board.snapshot() == after
+
+
+def test_move_and_color_failures_are_atomic():
+    board = Breadboard(led_flasher())
+    before = board.snapshot()
+    for ref, hole in (("T1", Hole(14, 4)), ("T1", Hole(15, 5)), ("R1", Hole(30, 7)),
+                      ("W1", Hole(3, 3)), ("R1", Hole(25, 9))):
+        with pytest.raises(ValueError):
+            board.move(ref, hole)
+    with pytest.raises(ValueError):
+        board.recolor(board.links[0], "unknown")
+    assert board.snapshot() == before and not board.undo

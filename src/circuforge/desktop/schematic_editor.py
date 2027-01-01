@@ -805,7 +805,7 @@ class SchematicEditor(ttk.Frame):
         self.meter.configure(state="disabled")
         if meter:
             self.notice.set(f"Measuring all pins   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   AC bias ignored")
-            return
+            return True
         if drive:
             self.notice.set(f"Transient   ·   {drive.waveform} at {drive.frequency_hz:g} Hz   ·   {drive.cycles} cycles / {drive.cycles * drive.period:.5g} s   ·   AC bias ignored")
             return True

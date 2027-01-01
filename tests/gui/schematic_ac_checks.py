@@ -685,6 +685,90 @@ def test_legacy_amp_select_package_and_undo(desktop):
     assert editor.sheet == original and not editor.canvas.find_withtag("pin:U1.5")
 
 
+def test_breadboard_tools(desktop, tmp_path):
+    import numpy as np
+    from matplotlib.backend_bases import MouseEvent
+    from mpl_toolkits.mplot3d import proj3d
+    from circuforge.domain.breadboard import Hole, Rail
+    from circuforge.simulation.transient import measure_transient
+
+    app, editor, _ = desktop
+    app.executable.set(executable_path())
+    editor.examples.invoke("NE555 LED flasher")
+    editor.breadboard_button.invoke()
+    view = editor.breadboard
+    board = view.board
+    view.view(90)
+    view.canvas.draw()
+
+    def send(hole, name="button_press_event", button=1):
+        point = proj3d.proj_transform(*hole.xy, 0, view.axes.get_proj())
+        event = MouseEvent(name, view.canvas, *view.axes.transData.transform(point[:2]), button=button)
+        view.canvas.callbacks.process(name, event)
+
+    def mode(name):
+        view.mode.set(name)
+        view.change_mode()
+
+    mode("Move")
+    send(Hole(22, 6))
+    assert view.moving.ref == "R1"
+    send(Hole(25, 6), "motion_notify_event")
+    screen = view.canvas.get_tk_widget()
+    assert len(screen.find_withtag("drop-preview")) == 1
+    send(Hole(22, 7), "motion_notify_event")
+    assert len(screen.find_withtag("drop-preview")) == 2
+    send(Hole(22, 7), "button_release_event")
+    assert not screen.find_withtag("drop-preview")
+    assert board.pins["R1.1"] == Hole(22, 7)
+    assert board.drawing() == editor.sheet
+    view.undo()
+    assert board.pins["R1.1"] == Hole(22, 6)
+    view.redo()
+    mode("Wire")
+    lead, timer = board.links[0]
+    send(lead, button=3)
+    send(Rail(6, True))
+    send(timer)
+    assert board.drawing() == editor.sheet and board.links[-1][0] == Rail(6, True)
+    send(timer)
+    view.color.set("Purple")
+    view.recolor()
+    assert board.colors[-1] == "Purple"
+    mode("V+")
+    send(Hole(16, 9))
+    end = time.monotonic() + 20
+    while view.capture is None and time.monotonic() < end:
+        app.root.update()
+        time.sleep(.01)
+    probe, data = view.probe, view.capture
+    assert data and "RMS" in probe.summary.get(), view.reading.get()
+    assert probe.plot.find_all()
+    # Withdrawn Tk canvases do not receive native motion events.
+    cursor = tk.Event()
+    cursor.x = 110
+    probe.inspect(cursor)
+    assert probe.plot.find_withtag("cursor")
+    assert not list(tmp_path.glob("schematic-*"))
+    reference = measure_transient(editor.sheet, tmp_path / "reference",
+                                  executable_path(), drive=data.generator)
+    assert probe.stats["max"] == pytest.approx(max(reference.vout), abs=.002)
+    assert probe.stats["min"] == pytest.approx(min(reference.vout), abs=.002)
+    send(Rail(8, True))
+    np.testing.assert_allclose(probe.signal, 5., atol=1e-6)
+    send(Hole(20, 0))
+    mode("V−")
+    send(Hole(21, 0))
+    np.testing.assert_allclose(probe.signal, data.voltage("D1.1", "D1.2"))
+    mode("Current")
+    send(Hole(20, 0))
+    assert probe.stats["max"] == pytest.approx(max(reference.led_amps["D1"])*1000, abs=.002)
+    assert probe.unit == "mA" and view.capture is data
+    view.clear_probes()
+    assert probe.signal is None and view.mode.get() == "Wire"
+    view.window.destroy()
+
+
 def test_breadboard_unplug_and_reconnect(desktop, tmp_path):
     from matplotlib.backend_bases import MouseEvent
     from mpl_toolkits.mplot3d import proj3d

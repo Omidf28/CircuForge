@@ -5,12 +5,15 @@ from tkinter import ttk
 
 import numpy as np
 from matplotlib.figure import Figure
+from mpl_toolkits.mplot3d import proj3d
 
-from circuforge.desktop.breadboard_scene import draw_breadboard, fit, socket_at
+from circuforge.desktop.breadboard_probe import ProbeStrip
+from circuforge.desktop.breadboard_scene import draw_breadboard, drop_anchor, fit, pick_mount, socket_at
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
 from circuforge.desktop.led_playback import ON_AMPS
 from circuforge.desktop.live_controls import led_summary, live_drive, playback_time, pulse_window
-from circuforge.domain.breadboard import Breadboard
+from circuforge.domain.breadboard import Breadboard, PALETTE, Rail
+from circuforge.domain.diodes import led_refs
 
 
 class BreadboardView:
@@ -23,7 +26,7 @@ class BreadboardView:
         self.generation = 0
         self.window = window = tk.Toplevel(editor.window)
         window.title("CircuForge   /   Breadboard")
-        window.geometry("1070x610")
+        window.geometry("1100x710")
         bar = ttk.Frame(window, padding=8)
         bar.pack(fill="x")
         for title, action in (("Top", lambda: self.view(90)), ("3D", lambda: self.view(58)),
@@ -33,6 +36,19 @@ class BreadboardView:
         self.run.pack(side="right")
         self.apply = ttk.Button(bar, text="Apply wiring", command=self.commit)
         self.apply.pack(side="right", padx=6)
+        tools = ttk.Frame(window, padding=(8, 0))
+        tools.pack(fill="x")
+        self.moving = None
+        self.mode = tk.StringVar(window, "Wire")
+        for name in ("Wire", "Move", "V+", "V−", "Current"):
+            ttk.Radiobutton(tools, text=name, variable=self.mode, value=name,
+                            command=self.change_mode).pack(side="left", padx=5)
+        ttk.Button(tools, text="Clear probes", command=self.clear_probes).pack(side="left")
+        self.color = ttk.Combobox(tools, values=("Auto", *PALETTE), width=9, state="readonly")
+        self.color.current(0)
+        self.color.pack(side="right")
+        self.color.bind("<<ComboboxSelected>>", self.recolor)
+        ttk.Label(tools, text="Wire color  ").pack(side="right")
         self.status = tk.StringVar(window)
         self.reading = tk.StringVar(window)
         ttk.Label(window, textvariable=self.status, padding=6).pack(side="bottom", fill="x")
@@ -50,14 +66,15 @@ class BreadboardView:
         scroll.configure(command=self.listing.yview)
         self.listing.bind("<<ListboxSelect>>", self.select)
         ttk.Button(side, text="Remove selected", command=self.remove).pack(fill="x")
-        ttk.Label(side, wraplength=190, text="Click two free sockets in dark columns. "
-                  "A–E and F–J are separate. Drag between sockets or click twice. "
-                  "Right-click a wire end to unplug. "
-                  "Drag empty space to orbit.").pack(fill="x", pady=8)
+        ttk.Label(side, wraplength=190, text="A–E and F–J are separate. "
+                  "Drag a wire or click two sockets. Right-click to unplug. "
+                  "Use Move to drag parts. Probe a strip with V+ or Current.").pack(fill="x", pady=8)
         ttk.Label(side, wraplength=190, text="Apply wiring replaces schematic wires and clears "
                   "changed routing. Close to discard unapplied edits.").pack(fill="x")
         self.hint = tk.StringVar(window, "Hover over a socket to identify its terminal.")
         ttk.Label(window, textvariable=self.hint, padding=6).pack(fill="x")
+        self.probe = ProbeStrip(ttk.Frame(window))
+        self.probe.master.pack(side="bottom", fill="x")
         fig = Figure(figsize=(8, 4.5), facecolor="#e4eef3")
         self.axes = fig.add_axes((0, 0, 1, 1), projection="3d", facecolor="#e4eef3")
         self.axes.view_init(65, -90)
@@ -75,11 +92,68 @@ class BreadboardView:
         window.bind("<Destroy>", self.cleanup)
         self.refresh()
 
+    def change_mode(self):
+        self.reset_selection()
+        self.status.set({
+            "Wire": "Select a jumper to change its color or connect two free sockets.",
+            "Move": "Drag a component. Connected wires travel with it.",
+            "V+": "Click a strip to measure its voltage relative to V− (default GND).",
+            "V−": "Click a reference strip, then select V+ for the signal.",
+            "Current": "Pick a terminal strip to measure current into that component pin.",
+        }[self.mode.get()])
+
+    def clear_probes(self):
+        self.probe.reset()
+        self.mode.set("Wire")
+        self.reset_selection()
+
+    def recolor(self, _event=None):
+        if self.selected:
+            self.board.recolor(self.selected, self.color.get())
+            self.draw()
+
+    def sample(self, hole):
+        try:
+            self.board.pin(hole)
+        except ValueError as exc:
+            self.status.set(str(exc))
+            return
+        self.probe.select(self.mode.get(), hole)
+        self.draw()
+        if self.probe.positive is None:
+            self.status.set(f"Reference {hole}   ·   Select V+ and click the signal strip.")
+        elif self.capture is None:
+            if self.editor.simulate_button.instate(["!disabled"]):
+                self.simulate()
+        else:
+            self.probe.display(self.board, self.capture)
+
     def view(self, elevation):
         self.axes.view_init(elevation, -90)
         self.canvas.draw_idle()
 
     def hover(self, event):
+        if self.moving:
+            widget = self.canvas.get_tk_widget()
+            widget.delete("drop-preview")
+            try:
+                anchor = self.anchor(event)
+                layout = self.board.proposed_move(self.moving.ref, anchor)
+                target = next(m for m in layout.mounts if m.ref == self.moving.ref)
+                projection = self.axes.get_proj()
+                for hole in target.holes:
+                    point = proj3d.proj_transform(*hole.xy, 0, projection)
+                    x, y = self.axes.transData.transform(point[:2])
+                    y = self.canvas.figure.bbox.height - y
+                    widget.create_oval(x-7, y-7, x+7, y+7, outline="#00cd89", width=3,
+                                       tags="drop-preview")
+                self.hint.set(f"{self.moving.ref}    ·    Place first lead at {anchor}")
+            except ValueError as exc:
+                x, y = event.x, self.canvas.figure.bbox.height - event.y
+                widget.create_oval(x-7, y-7, x+7, y+7, outline="#ee4040", width=3,
+                                   tags="drop-preview")
+                self.hint.set(str(exc))
+            return
         # Orthographic artists can extend beyond Matplotlib's square axes
         # rectangle on a wide canvas. Pick against the projected board.
         if event.canvas is self.canvas:
@@ -90,10 +164,30 @@ class BreadboardView:
                 if any(hole in link for link in self.board.links):
                     state = "Jumper"
                 value = self.values.get(pin.split(".")[0], "")
-                bank = "A–E" if hole.row < 5 else "F–J"
+                if isinstance(hole, Rail):
+                    bank = "+5 V" if hole.positive else "GND"
+                    pin = ("P1.1" if hole.positive else "J1.3")
+                    if pin not in self.board.pins:
+                        bank, pin = "Disconnected", "NC"
+                else:
+                    bank = "A–E" if hole.row < 5 else "F–J"
                 self.hint.set(f"{hole}    ·    {pin}  {value}    ·    {bank}    ·    {state}")
 
+    def anchor(self, event):
+        return drop_anchor(self.axes, self.moving.holes[0],
+                           event.x - self.origin_x, event.y - self.origin_y)
+
     def release(self, event):
+        if self.moving and event.button == 1:
+            try:
+                self.board.move(self.moving.ref, self.anchor(event))
+                self.refresh()
+            except ValueError as exc:
+                self.status.set(str(exc))
+            finally:
+                self.moving = None
+                self.canvas.get_tk_widget().delete("drop-preview")
+            return
         start, self.drag = self.drag, None
         if event.button != 1 or not start or self.pending != start:
             return
@@ -103,7 +197,7 @@ class BreadboardView:
 
     def connect(self, hole):
         try:
-            self.board.insert(self.pending, hole)
+            self.board.insert(self.pending, hole, self.color.get())
         except ValueError as exc:
             self.status.set(str(exc).splitlines()[0])
         else:
@@ -113,10 +207,20 @@ class BreadboardView:
         self.drag = None
         if event.button not in (1, 3):
             return
+        if self.mode.get() == "Move" and event.button == 1:
+            self.moving = pick_mount(self.axes, self.board, event.x, event.y)
+            if self.moving:
+                self.axes.button_pressed = None
+                self.origin_x, self.origin_y = event.x, event.y
+            return
         hole = socket_at(self.axes, event.x, event.y)
         if not hole:
             return
         self.axes.button_pressed = None
+        if self.mode.get() != "Wire":
+            if event.button == 1:
+                self.sample(hole)
+            return
         link = next((w for w in self.board.links if hole in w), None)
         if link:
             self.selected, self.pending = link, None
@@ -153,10 +257,13 @@ class BreadboardView:
         if self.listing.curselection():
             index = self.listing.curselection()[0]
             self.selected, self.pending = self.board.links[index], None
+            self.color.set(self.board.colors[index])
             self.status.set(self.listing.get(index) + "   ·   Delete to remove")
             self.draw()
 
     def reset_selection(self):
+        self.canvas.get_tk_widget().delete("drop-preview")
+        self.moving = self.drag = None
         self.pending = self.selected = None
         self.listing.selection_clear(0, "end")
         self.check()
@@ -187,14 +294,17 @@ class BreadboardView:
             self.run.configure(state="disabled")
             self.apply.configure(state="disabled")
             return False
-        self.run.configure(state="normal")
+        self.run.configure(state="disabled" if self.editor.run_panel is self else "normal")
         self.apply.configure(state="normal" if self.board.drawing() != self.board.source else "disabled")
         self.status.set(f"{len(self.board.links)} jumpers   ·   {len(set(nets.values()))} nets   ·   Ready")
         return True
 
     def refresh(self):
+        self.canvas.get_tk_widget().delete("drop-preview")
+        self.moving = self.drag = None
         self.generation += 1
         self.stop()
+        self.probe.reset()
         self.pending = self.selected = None
         self.listing.delete(0, "end")
         for a, b in self.board.links:
@@ -203,7 +313,8 @@ class BreadboardView:
         self.draw()
 
     def draw(self):
-        self.lamps = draw_breadboard(self.axes, self.board, selected=self.selected, pending=self.pending)
+        self.lamps = draw_breadboard(self.axes, self.board, selected=self.selected,
+                                     pending=self.pending, probes=self.probe.markers)
         self.canvas.draw_idle()
 
     def current(self):
@@ -227,7 +338,7 @@ class BreadboardView:
             return
         self.stop()
         try:
-            if self.editor.simulate(live_drive(self.editor), panel=self,
+            if self.editor.simulate(live_drive(self.editor), panel=self, meter=True,
                                     sheet=self.board.drawing(), preview=True):
                 self.running = self.generation
                 self.run.configure(state="disabled")
@@ -239,6 +350,7 @@ class BreadboardView:
 
     def finish(self, event):
         if self.running != self.generation:
+            self.check()
             return
         self.check()
         if event.error:
@@ -246,25 +358,29 @@ class BreadboardView:
             return
         self.capture = data = event.measurement
         self.origin = time.monotonic()
-        amps = data.led_amps or {}
+        amps = {ref: data.current(ref + ".1") for ref in led_refs(data.sheet)}
+        out = data.voltage("J1.2")
         ref = next(iter(amps), "OUT")
-        hz, self.start, self.end = pulse_window(data.time_s, amps.get(ref, data.vout),
+        hz, self.start, self.end = pulse_window(data.time_s, amps.get(ref, out),
                                                  ON_AMPS if amps else 2.5)
         rate = f"{hz:.3f} Hz" if hz else "No steady pulses"
         detail = led_summary(data.time_s, amps[ref]) if amps else (
-            f"OUT   {min(data.vout):.3f} to {max(data.vout):.3f} V")
+            f"OUT   {min(out):.3f} to {max(out):.3f} V")
         self.reading.set(f"{ref}   {rate}    ·    {detail}")
+        self.probe.display(self.board, data)
         if amps:
             self.tick()
 
     def tick(self):
         t = playback_time(time.monotonic()-self.origin, self.start, self.end)
-        for ref, amps in self.capture.led_amps.items():
-            if self.lamps[ref].illuminate(np.interp(t, self.capture.time_s, amps) >= ON_AMPS):
+        for ref, lamp in self.lamps.items():
+            amps = self.capture.current(ref + ".1")
+            if lamp.illuminate(np.interp(t, self.capture.time_s, amps) >= ON_AMPS):
                 self.canvas.draw_idle()
         self.timer = self.window.after(30, self.tick)
 
     def stop(self):
+        self.probe.hide_signal()
         if self.timer is not None:
             self.window.after_cancel(self.timer)
             self.timer = None
