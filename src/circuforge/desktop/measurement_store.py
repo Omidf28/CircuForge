@@ -56,11 +56,16 @@ def create_tables(db: sqlite3.Connection) -> None:
                   digest BLOB NOT NULL REFERENCES captures(digest),
                   PRIMARY KEY (revision,mode))""")
     db.execute("CREATE INDEX IF NOT EXISTS shared_captures ON revision_captures(digest)")
+    db.execute("""CREATE TABLE IF NOT EXISTS breadboards (
+                  revision INTEGER PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
+                  draft BLOB NOT NULL, digest BLOB REFERENCES captures(digest))""")
+    db.execute("CREATE INDEX IF NOT EXISTS breadboard_captures ON breadboards(digest)")
 
 
 def prune_captures(db: sqlite3.Connection) -> None:
     db.execute("""DELETE FROM captures WHERE NOT EXISTS (
-                  SELECT 1 FROM revision_captures WHERE digest=captures.digest)""")
+                  SELECT 1 FROM revision_captures WHERE digest=captures.digest)
+                  AND NOT EXISTS (SELECT 1 FROM breadboards WHERE digest=captures.digest)""")
 
 
 def _encode(mode, item):
@@ -71,7 +76,7 @@ def _encode(mode, item):
     return len(description).to_bytes(4, "big") + description + data
 
 
-def _decode(mode, digest, payload):
+def decode_capture(mode, digest, payload):
     if not isinstance(payload, bytes) or sha256(payload).digest() != digest:
         raise ValueError("Missing or damaged capture")
     size = int.from_bytes(payload[:4], "big")
@@ -101,22 +106,28 @@ class CaptureWriter:
             raise ValueError("Oversized instrument settings")
         db.execute("INSERT INTO instruments VALUES(?,?)", (number, settings))
         for mode, item in instruments.results.items():
-            known = self._known.get(mode)
-            # A rollback, pruning or a write from another window can remove a
-            # cached row. Always check its presence inside the same transaction.
-            if known and known[0] is item and db.execute(
-                    "SELECT 1 FROM captures WHERE digest=?", (known[1],)).fetchone():
-                digest = known[1]
-            else:
-                payload = _encode(mode, item)
-                digest = sha256(payload).digest()
-                # A fresh measurement can repair a damaged copy with the same
-                # key. Do not rewrite a healthy recording shared by revisions.
-                db.execute("""INSERT INTO captures VALUES(?,?) ON CONFLICT(digest)
-                              DO UPDATE SET payload=excluded.payload
-                              WHERE captures.payload!=excluded.payload""", (digest, payload))
-                self._known[mode] = (item, digest)
+            digest = self.store(db, mode, item)
             db.execute("INSERT INTO revision_captures VALUES(?,?,?)", (number, mode, digest))
+
+    def store(self, db, mode, item, *, slot=None):
+        """Share immutable payloads while caching the two meter streams separately."""
+        key = slot or mode
+        known = self._known.get(key)
+        # A rollback, pruning or a write from another window can remove a
+        # cached row. Always check its presence inside the same transaction.
+        if known and known[0] is item and db.execute(
+                "SELECT 1 FROM captures WHERE digest=?", (known[1],)).fetchone():
+            digest = known[1]
+        else:
+            payload = _encode(mode, item)
+            digest = sha256(payload).digest()
+            # A fresh measurement can repair a damaged copy with the same
+            # key. Do not rewrite a healthy recording shared by revisions.
+            db.execute("""INSERT INTO captures VALUES(?,?) ON CONFLICT(digest)
+                          DO UPDATE SET payload=excluded.payload
+                          WHERE captures.payload!=excluded.payload""", (digest, payload))
+            self._known[key] = (item, digest)
+        return digest
 
 
 def load_instruments(db, number: int, sheet: Schematic):
@@ -141,7 +152,7 @@ def load_instruments(db, number: int, sheet: Schematic):
                                WHERE link.revision=? AND link.mode=?""", (MAX_SIZE, number, mode)).fetchone()
         if record is not None:
             try:
-                results[mode] = _decode(mode, *record)
+                results[mode] = decode_capture(mode, *record)
             except (ValueError, TypeError, KeyError, ArithmeticError, RuntimeError):
                 damaged.append(mode)
     return Instruments(settings, results), tuple(damaged)

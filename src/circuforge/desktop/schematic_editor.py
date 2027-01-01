@@ -540,19 +540,50 @@ class SchematicEditor(ttk.Frame):
                 label = f"Edit → Saved results ({len(available)})"
                 self.notice.set("   ·   ".join(filter(None, (self.notice.get(), label))))
 
+    def bench_state(self):
+        from circuforge.desktop.breadboard_store import Bench
+
+        if self.breadboard:
+            return Bench(self.breadboard.snapshot(), self.breadboard.capture)
+        if self.breadboard_file is not None:
+            return Bench(self.breadboard_file, self.breadboard_capture)
+        return None
+
+    def recover_bench(self, number):
+        try:
+            bench, lost_trace = self.session.store.load_bench(number)
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, ArithmeticError):
+            label = "Breadboard unreadable. Try an earlier version."
+        else:
+            if bench is None:
+                return
+            self.breadboard_file = self.breadboard_baseline = bench.draft
+            self.breadboard_origin = bench.draft.origin
+            self.breadboard_capture = bench.capture
+            label = "Test → 3D breadboard to resume"
+            if lost_trace:
+                label += "   ·   Missing measurement. Run ngspice again."
+        self.notice.set("   ·   ".join(filter(None, (self.notice.get(), label))))
+
     def record(self, kind="Autosave", name=None):
         if not self.session:
             return
         try:
             current = self.snapshot()
             instruments = Instruments(self.instrument_settings(), self.measurements)
-            self.session.record(current.sheet, kind, name, current.board, self.edit_timeline(current), instruments)
+            bench = self.bench_state()
+            self.session.record(current.sheet, kind, name, current.board, self.edit_timeline(current),
+                                instruments, bench=bench)
         except (sqlite3.Error, OSError, ValueError):
             self.save_error = True
             self.notice.set("Project save failed. Check the name and free space. Try Ctrl+Shift+S for a .cforge copy.")
         else:
             self.save_error = False
             self._saved_settings = instruments.settings
+            if bench is not None:
+                self.breadboard_baseline = bench.draft
+        if self.breadboard:
+            self.breadboard.saved(self.save_error)
         self.title()
 
     def checkpoint(self, _event=None):

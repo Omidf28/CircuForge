@@ -58,6 +58,9 @@ class BreadboardView:
         self.color.bind("<<ComboboxSelected>>", self.recolor)
         ttk.Label(tools, text="Wire color  ").pack(side="right")
         self.status = tk.StringVar(window)
+        self.save_status = tk.StringVar(window)
+        self.retry = ttk.Button(tools, textvariable=self.save_status, command=self.autosave)
+        self.retry.pack(side="right", padx=6)
         self.reading = tk.StringVar(window)
         ttk.Label(window, textvariable=self.status, padding=6).pack(side="bottom", fill="x")
         ttk.Label(window, textvariable=self.reading, padding=6).pack(side="bottom", fill="x")
@@ -98,7 +101,7 @@ class BreadboardView:
         window.bind("<Control-z>", lambda _: self.undo())
         window.bind("<Control-y>", lambda _: self.redo())
         window.bind("<Destroy>", self.cleanup)
-        self.refresh()
+        self.refresh(autosave=False)
         if not saved:
             editor.breadboard_baseline = self.snapshot()
         if saved:
@@ -111,6 +114,20 @@ class BreadboardView:
             if editor.breadboard_capture is not None:
                 self.show_capture(editor.breadboard_capture)
                 self.status.set("Saved capture   ·   Run ngspice for a fresh measurement")
+        self.saved(editor.save_error, initial=True)
+
+    def saved(self, error, *, initial=False):
+        self.camera = self.axes.elev, self.axes.azim
+        if self.session:
+            self.retry.configure(state="normal" if error else "disabled")
+            self.save_status.set("Save failed · retry" if error else
+                                 "Autosave on" if initial else "Autosaved")
+        else:
+            self.retry.pack_forget()
+
+    def autosave(self):
+        if self.session and self.editor.breadboard is self:
+            self.editor.record()
 
     def reload(self):
         try:
@@ -160,11 +177,13 @@ class BreadboardView:
         self.probe.reset()
         self.mode.set("Wire")
         self.reset_selection()
+        self.autosave()
 
     def recolor(self, _event=None):
         if self.selected:
             self.board.recolor(self.selected, self.color.get())
             self.draw()
+        self.autosave()
 
     def sample(self, hole):
         try:
@@ -174,6 +193,7 @@ class BreadboardView:
             return
         self.probe.select(self.mode.get(), hole)
         self.draw()
+        self.autosave()
         if self.probe.positive is None:
             self.status.set(f"Reference {hole}   ·   Select V+ and click the signal strip.")
         elif self.capture is None:
@@ -185,6 +205,7 @@ class BreadboardView:
     def view(self, elevation):
         self.axes.view_init(elevation, -90)
         self.canvas.draw_idle()
+        self.autosave()
 
     def hover(self, event):
         if self.moving:
@@ -232,6 +253,8 @@ class BreadboardView:
                            event.x - self.origin_x, event.y - self.origin_y)
 
     def release(self, event):
+        if self.camera != (self.axes.elev, self.axes.azim):
+            self.autosave()
         if self.moving and event.button == 1:
             try:
                 self.board.move(self.moving.ref, self.anchor(event))
@@ -318,9 +341,12 @@ class BreadboardView:
         if self.listing.curselection():
             index = self.listing.curselection()[0]
             self.selected, self.pending = self.board.links[index], None
+            changed = self.color.get() != self.board.colors[index]
             self.color.set(self.board.colors[index])
             self.status.set(self.listing.get(index) + "   ·   Delete to remove")
             self.draw()
+            if changed:
+                self.autosave()
 
     def reset_selection(self):
         self.canvas.get_tk_widget().delete("drop-preview")
@@ -360,7 +386,7 @@ class BreadboardView:
         self.status.set(f"{len(self.board.links)} jumpers   ·   {len(set(nets.values()))} nets   ·   Ready")
         return True
 
-    def refresh(self):
+    def refresh(self, *, autosave=True):
         self.values = {p.ref: p.value for p in self.board.source.parts}
         self.part_bar.refresh()
         self.canvas.get_tk_widget().delete("drop-preview")
@@ -374,6 +400,8 @@ class BreadboardView:
             self.listing.insert("end", f"{a!s:3} {self.board.pin(a):5} {b!s:3} {self.board.pin(b)}")
         self.check()
         self.draw()
+        if autosave:
+            self.autosave()
 
     def draw(self):
         self.lamps = draw_breadboard(self.axes, self.board, selected=self.selected,
@@ -391,10 +419,10 @@ class BreadboardView:
         if not self.current():
             return
         sheet = self.board.drawing()
-        self.editor.change(lambda: sheet)
         self.origin_sheet = self.board.source = sheet
+        self.editor.change(lambda: sheet)
         self.check()
-        self.status.set("Parts and wiring applied. Save .cforge to keep the board.")
+        self.status.set("Parts and wiring applied. Save .cforge for a portable copy.")
 
     def simulate(self):
         if not self.current():
@@ -421,6 +449,7 @@ class BreadboardView:
             self.reading.set(str(event.error)[:120])
             return
         self.show_capture(event.measurement)
+        self.autosave()
 
     def show_capture(self, data):
         self.capture = data

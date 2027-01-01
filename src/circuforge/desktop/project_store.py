@@ -6,6 +6,7 @@ import sqlite3
 from uuid import uuid4
 import zlib
 
+from circuforge.desktop.breadboard_store import Bench, load_bench
 from circuforge.desktop.measurement_store import (
     CaptureWriter, Instruments, create_tables, load_instruments, prune_captures,
 )
@@ -80,6 +81,14 @@ class ProjectStore:
     def load(self, number: int) -> Schematic:
         return self.load_board(number).sheet
 
+    def load_bench(self, number: int):
+        with self.connection() as db:
+            return load_bench(db, number)
+
+    def has_bench(self, number: int) -> bool:
+        with self.connection() as db:
+            return db.execute("SELECT 1 FROM breadboards WHERE revision=?", (number,)).fetchone() is not None
+
     def load_instruments(self, number: int, sheet: Schematic):
         with self.connection() as db:
             db.execute("BEGIN")
@@ -150,7 +159,7 @@ class ProjectSession:
         return tuple(history)
 
     def import_versions(self, history, active=None, *, timeline: EditTimeline | None = None,
-                        instruments: Instruments | None = None):
+                        instruments: Instruments | None = None, bench: Bench | None = None):
         """Populate a fresh project atomically, preserving UTC order and labels."""
         if self.last is not None or not history:
             raise ValueError("Expected a new project and nonempty history")
@@ -176,11 +185,14 @@ class ProjectSession:
             if packed is not None:
                 db.execute("UPDATE versions SET timeline=? WHERE id=?", (packed, number))
             self._captures.save(db, number, self.initial, instruments)
+            if bench is not None:
+                bench.save(db, number, self._captures)
         self.initial_board = current
         self.project, self.last, self.name = project, number, history[-1].name
 
     def record(self, sheet: Schematic, kind="Autosave", name=None, board=None,
-               timeline: EditTimeline | None = None, instruments: Instruments | None = None) -> Revision:
+               timeline: EditTimeline | None = None, instruments: Instruments | None = None,
+               bench: Bench | None = None) -> Revision:
         title = (self.name if name is None else name).strip()
         if not 1 <= len(title) <= 80 or not title.isprintable():
             raise ValueError("Enter a project name of 1 to 80 printable characters")
@@ -204,6 +216,8 @@ class ProjectSession:
                 insert(self.initial, "Original", self.initial_board)
             number = insert(sheet, kind, board, packed)
             self._captures.save(db, number, sheet, instruments)
+            if bench is not None:
+                bench.save(db, number, self._captures)
             created, = db.execute("SELECT datetime(created,'localtime') FROM versions WHERE id=?",
                                   (number,)).fetchone()
             deleted = db.execute("""DELETE FROM versions WHERE id IN (

@@ -97,7 +97,8 @@ def restore(editor, project, name):
                                            thermal=project.thermal), project.results)
     if project.history:
         active = BoardState(options=project.options, route=project.copper)
-        editor.session.import_versions(project.history, active, timeline=project.timeline, instruments=data)
+        editor.session.import_versions(project.history, active, timeline=project.timeline,
+                                       instruments=data, bench=editor.bench_state())
     editor.routing_options = project.options
     editor.copper_route = project.copper
     editor.routed_sheet = project.sheet if project.copper else None

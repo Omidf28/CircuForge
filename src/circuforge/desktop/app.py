@@ -1693,6 +1693,7 @@ class DesktopApp:
         if revision is not None:
             editor.recover_history(revision.number)
             editor.recover_instruments(revision.number)
+            editor.recover_bench(revision.number)
         editor.view.menu.insert_command(0, label="Projects & recovery…", command=self.open_projects)
         editor.view.menu.insert_command(1, label="Save project version…", accelerator="Ctrl+S",
                                         command=editor.checkpoint)

@@ -29,8 +29,11 @@ class ProjectBrowser(ttk.Frame):
         self.canvas = tk.Canvas(self, width=510, height=320, highlightthickness=0)
         self.canvas.grid(row=1, column=1, rowspan=3, sticky="nsew", padx=(14, 0))
         self.canvas.bind("<Configure>", self.render)
-        self.status = ttk.Label(self, wraplength=480)
+        self.status = ttk.Label(self, wraplength=335)
         self.status.grid(row=4, column=1, sticky="w", padx=14, pady=8)
+        self.bench_button = ttk.Button(self, text="Resume breadboard",
+                                       command=lambda: self.open(bench=True))
+        self.bench_button.grid(row=4, column=1, sticky="e")
         ttk.Button(self, text="Refresh", command=self.reload).grid(row=4, column=0, sticky="ew")
         compare_bar = ttk.Frame(self)
         compare_bar.grid(row=5, column=1, sticky="w", padx=14)
@@ -76,6 +79,7 @@ class ProjectBrowser(ttk.Frame):
         self.heading.configure(text="Circuit preview")
         self.status.configure(text=message)
         self.open_button.state(["disabled"])
+        self.bench_button.grid_remove()
         self.compare_button.state(["disabled"])
         self.pcb_button.state(["disabled"])
 
@@ -120,13 +124,19 @@ class ProjectBrowser(ttk.Frame):
         row = self.versions[index]
         try:
             snapshot = self.store.load_board(row.number)
+            self.has_bench = self.store.has_bench(row.number)
             self.sheet, self.board = snapshot.sheet, snapshot.board
         except (sqlite3.Error, OSError, ValueError, TypeError):
             self.clear("Unreadable revision. Select another version.")
             return
         self.revision = row
+        if self.has_bench:
+            self.bench_button.grid()
+        else:
+            self.bench_button.grid_remove()
         self.heading.configure(text=row.name[:36])
         self.status.configure(text=f"{len(self.sheet.parts)} parts   ·   {len(self.sheet.wires)} wires"
+                              + ("   ·   3D breadboard" if self.has_bench else "")
                               + (f"   ·   {len(self.board.route.traces)} tracks · {len(self.board.route.vias)} vias"
                                  if self.board.route else "")
                               + ("   ·   Edits will start a copy." if index else ""))
@@ -154,7 +164,8 @@ class ProjectBrowser(ttk.Frame):
             if not c.gettags(item):
                 c.delete(item)
         if not self.sheet.parts:
-            c.create_text(140, 60, text="Blank schematic", fill=self.app.theme.colors.text)
+            text = "Board saved · Test → 3D breadboard" if self.has_bench else "Blank schematic"
+            c.create_text(140, 60, text=text, fill=self.app.theme.colors.text)
             return
         x, y, u, v = c.bbox("all")
         w, h = max(50, c.winfo_width()), max(50, c.winfo_height())
@@ -165,9 +176,12 @@ class ProjectBrowser(ttk.Frame):
             if c.type(item) == "text":
                 c.itemconfigure(item, font=("Segoe UI", max(5, round(10*scale))))
 
-    def open(self, _event=None):
+    def open(self, _event=None, *, bench=False):
         if self.sheet is not None:
-            self.app.open_schematic(revision=self.revision, drawing=self.sheet, board=self.board)
+            editor = self.app.open_schematic(revision=self.revision, drawing=self.sheet, board=self.board)
+            if bench and editor.breadboard_file is not None:
+                editor.show_mode("Test")
+                editor.open_breadboard()
             self.winfo_toplevel().destroy()
 
 
