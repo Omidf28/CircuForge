@@ -3442,6 +3442,20 @@ Status: done · Estimate: 5 active hours
 
 **Evidence:** 9f1fa07. 518 checks passed. Three signals matched across 2362 samples each in the reopened lab. See planning/HANDOFF.md.
 
+#### P8-C115 · Codex · Build and save independent breadboard projects
+
+Status: done · Estimate: 5 active hours
+
+**Action:** Place and edit adapters on an empty board and persist complete or partial drafts in .cforge.
+
+**Deliverable:** A socket-based part editor and a portable draft with validated geometry, history, probes and measured samples.
+
+**Acceptance:** Build the NE555 from scratch, reopen with undo and redo, compare fresh ngspice channels to the reference and reject invalid layouts.
+
+**Depends on:** P8-C114
+
+**Evidence:** ed609c7. 523 checks passed. The 15-part and 26-jumper lab matched all reference voltage and current samples. All 41 edits reversed and replayed. See planning/HANDOFF.md.
+
 ## Codex and Freebuff collaboration
 
 **Policy:** planning/agent-workflow-verification-2026-11-22.json

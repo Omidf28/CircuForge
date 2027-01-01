@@ -6,10 +6,11 @@
 
 # CircuForge
 
-Try the [interactive breadboard in 0.5.50](docs/DESKTOP.md#breadboard-tools-in-0550).
-Choose **Examples → NE555 LED flasher → Test → 3D breadboard**.
-Move parts, color jumpers and connect the supply rails. Probe the timer
-output at J16 and LED current at A20 before applying wiring to the schematic.
+Build a [breadboard project in 0.5.51](docs/DESKTOP.md#breadboard-projects-in-0551).
+Choose **Test → 3D breadboard → Blank board**. Follow the
+[NE555 socket list](examples/breadboard-flasher.json) or place your own parts.
+Use **Save .cforge** at any point to keep the draft, jumper colors, probes,
+edit history and latest measurement alongside your schematic.
 
 Try **Examples → NE555 LED flasher → PCB / 3D → 3D assembly** in the
 [0.5.48 preview](docs/DESKTOP.md#live-dial-preview-in-0548).

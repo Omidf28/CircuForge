@@ -1,5 +1,59 @@
 # CircuForge — portable handoff
 
+## P8-C115 Breadboard projects in 0.5.51
+
+Runtime ed609c7. [Build instructions](../docs/DESKTOP.md#breadboard-projects-in-0551)
+and [physical socket list](../examples/breadboard-flasher.json).
+The CFORGE/1 manifest optionally stores an independent board draft,
+its schematic of origin, up to 101 states including the current one,
+orientation and probe selections. The optional meter block follows the
+schematic measurements. The reader reconstructs the adapter geometry and
+checks every history state. Older projects omit these fields. Schematic
+autosave and JSON do not store this draft. Use Save .cforge.
+
+Commands with local build and transfer paths abbreviated
+
+```powershell
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/unit/test_breadboard.py tests/unit/test_desktop_model.py tests/unit/test_schematic.py tests/unit/test_schematic_ac.py tests/unit/test_package_mesh.py tests/unit/test_portable.py tests/unit/test_pcb_revisions.py tests/unit/test_fabrication.py tests/unit/test_schematic_plane.py tests/unit/test_meter.py tests/unit/test_transient.py tests/integration/test_breadboard.py tests/integration/test_breadboard_project.py tests/integration/test_schematic_ac.py tests/integration/test_meter.py tests/integration/test_transient.py tests/gui/schematic_ac_checks.py tests/gui/schematic_checks.py
+python -m pytest -q --tb=short --capture=sys -p no:cacheprovider tests/gui/edit_history_checks.py tests/gui/autosave_checks.py
+python scripts/build_standalone.py --output rc55 --makensis nsis-compiler/Bin/makensis.exe --spice ngspice-47_64.7z
+python scripts/check_standalone.py rc55/CircuForge-0.5.51-x64-preview-Setup.exe --version 0.5.51 --previous rc54/CircuForge-0.5.50-x64-preview-Setup.exe --previous-version 0.5.50 --transfer-dir Standalone-0.5.51-Breadboard
+python planning/render_plan.py --output-dir rendered55
+```
+
+523 grouped checks passed in 204.17 s. The withdrawn Tk test placed
+15 parts and 26 jumpers, edited and removed R6, undid both edits,
+opened the saved draft with an empty schematic, then applied and
+exported it. An unfinished board with redo survived transfer as well.
+The separate schematic edit history and crash recovery group passed
+11 checks in 24.64 s. No visible-window QA. The plan renderer validated
+232 tasks.
+
+The project integration test ran ngspice 47 for the reference, new
+board and reopened board. Time, all net voltages and all pin currents
+matched exactly, including the decoded saved measurement. P1 at D30
+clears the button courtyard. The local NE555-Bench.cforge example
+restored 41 undo steps to blank and 41 redo steps back to the same
+board. In a clean profile, the saved A20 current appeared before a
+fresh run. A20, J16 and +6 then matched all 2362 CSV samples each
+(rtol 1e-8, atol 1e-9). At 40% wiper the LED gave 1.310 Hz, 54.5%
+duty, 2.392 mA RMS and 3.138 mA peak. J16 measured 3.799 V RMS.
+Local Breadboard-Lab.zip passed CRC with SHA-256
+`c9a3d49001be6d7b6bc54ea6ee4c81622a524daa4c6fe2494635fc8d70ed3291`.
+
+Isolated Windows fresh install, reinstall, upgrade from 0.5.50 and
+uninstall passed. Both the fixture layout and portable project survived.
+Bundled RC checks measured 1591.49 Hz across all four installations.
+Installer SHA-256
+`23165f0b531e5a47b8ae757fe5648f395fcaa3279e793e264f4a7d7050549cc3`.
+Transfer ZIP SHA-256
+`4b97bc56be6d04490a49994e764478e06e481fb629f89d733c65e74a354adfd0`.
+Both matched their sidecars. All six ZIP entries passed CRC.
+
+GitHub checks passed on ed609c7,
+[Windows standalone](https://github.com/Omidf28/CircuForge/actions/runs/53137897464)
+and [KiCad and Windows handoff](https://github.com/Omidf28/CircuForge/actions/runs/53137897286).
+
 ## P8-C114 Interactive breadboard tools in 0.5.50
 
 Runtime 9f1fa07. [Lab steps and persistence](../docs/DESKTOP.md#breadboard-tools-in-0550).

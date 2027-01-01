@@ -1,5 +1,52 @@
 # Simple local desktop
 
+## Breadboard projects in 0.5.51
+
+**Test → 3D breadboard → Top** opens the saved draft when available.
+Otherwise CircuForge lays out the current schematic. An empty schematic
+opens an empty board. To start over on a populated board, click **Blank
+board**. Undo restores the previous layout. The underlying schematic
+stays unchanged until you choose **Apply to schematic**.
+
+### Build a flasher
+
+1. Follow the [socket list](../examples/breadboard-flasher.json) in order.
+   The first list gives reference, first lead and value. Choose **Signal
+   ports J1 → Place part** and click G19. Place the supply at D30.
+   Place pin 1 of the NE555 at F14. Its eight leads straddle the gap.
+2. Choose the part type and set the value before clicking **Place part**.
+   Use 10k for R1 at H22 and R2 at D23. Complete all 15 parts in order.
+   Each click assigns the next available reference. To edit a placed
+   part, select its reference at the end of the same list and use
+   **Set value** or **Remove part**. Removing a part unplugs its jumpers.
+   To change between a diode and an LED adapter, remove and replace it.
+3. In **Wire** mode, each jumper entry gives two sockets and a color.
+   Select Red and connect +6 to A14. Finish the remaining 25 jumpers.
+   The first contact on a rail is numbered 1. Strips with no component
+   lead cannot serve as intermediate junctions. Each strip takes one lead.
+4. **Run ngspice** should show about 1.31 Hz with W1 at 40%, S1 closed
+   and B1 released. Choose **Current** and click A20 for LED current.
+   Choose **V+** and click J16 for the output relative to ground.
+
+### Save and resume
+
+**Save .cforge** or the editor's **Save portable project** writes both
+the schematic and an independent board, including unfinished wiring.
+Choose a new filename. Open that file and return to **Test → 3D
+breadboard**. The same terminal locations, jumper endpoints and colors,
+component values, viewing angles, probes and up to 100 undo/redo edits
+return. A saved measurement replays locally. Run ngspice to recalculate.
+Editing the circuit clears the old capture. Saving never runs a simulator.
+
+**Apply to schematic** transfers complete, validated parts and wires in
+one schematic edit and invalidates changed copper routing. If the schematic
+changed during editing, **From schematic** reloads it. Breadboard Undo
+can recover the previous draft. Closing just the board keeps it available
+in the editor. Local schematic autosave and drawing JSON do not include the
+breadboard. Use a portable file to keep it across application sessions.
+Files without breadboards retain the earlier format. Open files containing
+the new fields in version 0.5.51 or newer.
+
 ## Breadboard tools in 0.5.50
 
 Choose **Examples → NE555 LED flasher → Test → 3D breadboard → Top**.
@@ -8,7 +55,7 @@ Start with the default placement for these socket numbers.
 1. Choose **Move** and drag R1 from G22 to H22. Green markers show a
    valid drop. Red markers warn of conflicts. Jumpers follow the part's
    connected strips. Slide the timer along the center gap.
-2. Choose **Wire**. Right-click A29 to unplug the positive jumper.
+2. Choose **Wire**. Right-click A29 (A30 from 0.5.51) to unplug the positive jumper.
    Click +6 then A14. Right-click J21 and connect −6 to J14.
    Every upper rail contact shares P1.1 (+5 V in this example).
    Every lower rail contact shares J1.3 (ground). The positive rail
@@ -28,7 +75,7 @@ Start with the default placement for these socket numbers.
    **Clear probes** returns to wiring mode.
 
 The default four-second capture gave 3.799 V RMS at J16 and 2.392 mA
-RMS at A20. Only **Apply wiring** followed by a project save keeps
+RMS at A20. In 0.5.50 only **Apply wiring** followed by a project save keeps
 electrical changes. Socket choices, positions, colors, probe selections
 and breadboard history stay in the open window.
 
