@@ -8,6 +8,7 @@ from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d import proj3d
 
 from circuforge.desktop.breadboard_probe import ProbeStrip
+from circuforge.desktop.breadboard_controls import BenchControls
 from circuforge.desktop.breadboard_parts import PartBar
 from circuforge.desktop.breadboard_scene import draw_breadboard, drop_anchor, fit, pick_mount, socket_at
 from circuforge.desktop.figure_canvas import EmbeddedFigureCanvas
@@ -46,7 +47,7 @@ class BreadboardView:
         tools.pack(fill="x")
         self.moving = None
         self.mode = tk.StringVar(window, "Wire")
-        for name in ("Wire", "Move", "V+", "V−", "Current"):
+        for name in ("Wire", "Move", "Live", "V+", "V−", "Current"):
             ttk.Radiobutton(tools, text=name, variable=self.mode, value=name,
                             command=self.change_mode).pack(side="left", padx=5)
         ttk.Button(tools, text="Clear probes", command=self.clear_probes).pack(side="left")
@@ -79,7 +80,7 @@ class BreadboardView:
         ttk.Button(side, text="Remove selected", command=self.remove).pack(fill="x")
         ttk.Label(side, wraplength=190, text="A–E and F–J are separate. "
                   "Drag a wire or click two sockets. Right-click to unplug. "
-                  "Use Move to drag parts. Probe a strip with V+ or Current.").pack(fill="x", pady=8)
+                  "Live: drag W, click S, hold B. Probe a strip with V+ or Current.").pack(fill="x", pady=8)
         ttk.Label(side, wraplength=190, text="Apply replaces schematic parts and wires and clears "
                   "changed routing. Save .cforge to keep unfinished work.").pack(fill="x")
         self.hint = tk.StringVar(window, "Hover over a socket to identify its terminal.")
@@ -90,6 +91,7 @@ class BreadboardView:
         self.axes = fig.add_axes((0, 0, 1, 1), projection="3d", facecolor="#e4eef3")
         self.axes.view_init(65, -90)
         self.canvas = EmbeddedFigureCanvas(fig, master=window)
+        self.controls = BenchControls(self)
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
         self.canvas.mpl_connect("motion_notify_event", self.hover)
         self.canvas.mpl_connect("button_press_event", self.press)
@@ -159,21 +161,25 @@ class BreadboardView:
         self.status.set("Choose J1 → Place part → click a socket for pin 1. Undo restores the old board.")
 
     def cancel(self):
+        self.controls.cancel()
         if self.mode.get() == "Place":
             self.mode.set("Wire")
         self.reset_selection()
 
     def change_mode(self):
+        self.controls.cancel()
         self.reset_selection()
         self.status.set({
             "Wire": "Select a jumper to change its color or connect two free sockets.",
             "Move": "Drag a component. Connected wires travel with it.",
+            "Live": "Drag W left or right · Click S to toggle · Hold B to press · Esc cancels a drag",
             "V+": "Click a strip to measure its voltage relative to V− (default GND).",
             "V−": "Click a reference strip, then select V+ for the signal.",
             "Current": "Pick a terminal strip to measure current into that component pin.",
         }[self.mode.get()])
 
     def clear_probes(self):
+        self.controls.cancel()
         self.probe.reset()
         self.mode.set("Wire")
         self.reset_selection()
@@ -208,6 +214,9 @@ class BreadboardView:
         self.autosave()
 
     def hover(self, event):
+        if self.controls.held:
+            self.controls.move(event)
+            return
         if self.moving:
             widget = self.canvas.get_tk_widget()
             widget.delete("drop-preview")
@@ -253,6 +262,9 @@ class BreadboardView:
                            event.x - self.origin_x, event.y - self.origin_y)
 
     def release(self, event):
+        if self.controls.held and event.button == 1:
+            self.controls.release()
+            return
         if self.camera != (self.axes.elev, self.axes.azim):
             self.autosave()
         if self.moving and event.button == 1:
@@ -283,6 +295,9 @@ class BreadboardView:
     def press(self, event):
         self.drag = None
         if event.button not in (1, 3):
+            return
+        if self.mode.get() == "Live":
+            self.controls.press(event)
             return
         if self.mode.get() == "Move" and event.button == 1:
             self.moving = pick_mount(self.axes, self.board, event.x, event.y)
@@ -386,14 +401,16 @@ class BreadboardView:
         self.status.set(f"{len(self.board.links)} jumpers   ·   {len(set(nets.values()))} nets   ·   Ready")
         return True
 
-    def refresh(self, *, autosave=True):
+    def refresh(self, *, autosave=True, keep_probes=False):
+        self.controls.discard()
         self.values = {p.ref: p.value for p in self.board.source.parts}
         self.part_bar.refresh()
         self.canvas.get_tk_widget().delete("drop-preview")
         self.moving = self.drag = None
         self.generation += 1
         self.stop()
-        self.probe.reset()
+        if not keep_probes:
+            self.probe.reset()
         self.pending = self.selected = None
         self.listing.delete(0, "end")
         for a, b in self.board.links:
@@ -404,8 +421,11 @@ class BreadboardView:
             self.autosave()
 
     def draw(self):
+        self.controls.artists.clear()
         self.lamps = draw_breadboard(self.axes, self.board, selected=self.selected,
-                                     pending=self.pending, probes=self.probe.markers)
+                                     pending=self.pending, probes=self.probe.markers,
+                                     controls=self.controls.artists)
+        self.controls.paint()
         self.canvas.draw_idle()
 
     def current(self):
@@ -425,14 +445,20 @@ class BreadboardView:
         self.status.set("Parts and wiring applied. Save .cforge for a portable copy.")
 
     def simulate(self):
+        self.controls.cancel_pending()
         if not self.current():
+            self.reading.set("")
             return
-        self.stop()
+        held = self.controls.held
+        self.stop(keep_capture=held is not None)
         try:
             drawing = self.board.drawing()
+            if held:
+                drawing = drawing.edit(held.ref, value=self.controls.value)
             if self.editor.simulate(live_drive(self.editor, drawing), panel=self, meter=True,
                                     sheet=drawing, preview=True):
                 self.running = self.generation
+                self.running_preview = held is not None
                 self.run.configure(state="disabled")
                 self.reading.set("Running ngspice…")
             else:
@@ -448,11 +474,15 @@ class BreadboardView:
         if event.error:
             self.reading.set(str(event.error)[:120])
             return
-        self.show_capture(event.measurement)
-        self.autosave()
+        preview = self.running_preview
+        self.show_capture(event.measurement, preview=preview)
+        if not preview:
+            self.autosave()
 
-    def show_capture(self, data):
-        self.capture = data
+    def show_capture(self, data, *, preview=False):
+        self.playing = data
+        if not preview:
+            self.capture = data
         self.origin = time.monotonic()
         amps = {ref: data.current(ref + ".1") for ref in led_refs(data.sheet)}
         out = data.voltage("J1.2")
@@ -460,9 +490,16 @@ class BreadboardView:
         hz, self.start, self.end = pulse_window(data.time_s, amps.get(ref, out),
                                                  ON_AMPS if amps else 2.5)
         rate = f"{hz:.3f} Hz" if hz else "No steady pulses"
+        if amps and np.max(amps[ref]) < ON_AMPS:
+            rate = "OFF"
         detail = led_summary(data.time_s, amps[ref]) if amps else (
             f"OUT   {min(out):.3f} to {max(out):.3f} V")
-        self.reading.set(f"{ref}   {rate}    ·    {detail}")
+        prefix = "Preview   ·   " if preview else ""
+        if self.mode.get() == "Live":
+            settings = "   ".join(f"{p.ref} {p.value}" for p in data.sheet.parts if p.ref[0] in "WSB")
+            if settings:
+                prefix += settings[:54] + "   ·   "
+        self.reading.set(f"{prefix}{ref}   {rate}    ·    {detail}")
         self.probe.display(self.board, data)
         if amps:
             self.tick()
@@ -470,17 +507,19 @@ class BreadboardView:
     def tick(self):
         t = playback_time(time.monotonic()-self.origin, self.start, self.end)
         for ref, lamp in self.lamps.items():
-            amps = self.capture.current(ref + ".1")
-            if lamp.illuminate(np.interp(t, self.capture.time_s, amps) >= ON_AMPS):
+            amps = self.playing.current(ref + ".1")
+            if lamp.illuminate(np.interp(t, self.playing.time_s, amps) >= ON_AMPS):
                 self.canvas.draw_idle()
         self.timer = self.window.after(30, self.tick)
 
-    def stop(self):
+    def stop(self, *, keep_capture=False):
         self.probe.hide_signal()
         if self.timer is not None:
             self.window.after_cancel(self.timer)
             self.timer = None
-        self.capture = None
+        self.playing = None
+        if not keep_capture:
+            self.capture = None
         self.reading.set("")
         for lamp in getattr(self, "lamps", {}).values():
             if lamp.illuminate(False):
@@ -488,6 +527,7 @@ class BreadboardView:
 
     def cleanup(self, event):
         if event.widget is self.window:
+            self.controls.discard()
             if self.timer is not None:
                 self.window.after_cancel(self.timer)
             self.canvas._cancel_pending_draw(None)

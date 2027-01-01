@@ -79,7 +79,7 @@ def _wires(ax, board, selected):
                    linewidths=.6, depthshade=False, zorder=6)
 
 
-def draw_breadboard(ax, board, *, selected=None, pending=None, probes=()):
+def draw_breadboard(ax, board, *, selected=None, pending=None, probes=(), controls=None):
     angle = ax.elev, ax.azim
     ax.clear()
     ax.computed_zorder = False
@@ -126,6 +126,8 @@ def draw_breadboard(ax, board, *, selected=None, pending=None, probes=()):
         artist = _draw_package(ax, body, False, ref=part.ref, led_color=color,
                                state=part.value, front_only=True)
         artist.set_zorder(5)
+        if controls is not None and part.ref[0] in "WSB":
+            controls[part.ref] = artist
         if color:
             lamps[part.ref] = artist
         height = {"T1": 4.5, "W1": 7.3, "B1": 6.4, "S1": 6.8, "LED1": 8.6}.get(body.ref, 1.6)
