@@ -530,7 +530,8 @@ def test_compare_short_and_unreadable_history(desktop):
 
 def test_project_write_failure_preserves_edit(desktop, monkeypatch):
     app, editor, _ = desktop
-    def fail(*args):
+    def fail(*args, bench=None):
+        assert bench is None
         raise OSError("full")
     monkeypatch.setattr(editor.session, "record", fail)
     editor.change(editor.sheet.edit, "R1", value="220", select="R1")

@@ -13,6 +13,10 @@ on:
       - examples/rc-ground-plane.json
       - tests/unit/test_standalone.py
       - tests/unit/test_breadboard.py
+      - tests/unit/test_breadboard_store.py
+      - tests/gui/breadboard_recovery_checks.py
+      - tests/integration/test_breadboard_project.py
+      - examples/breadboard-flasher.json
       - tests/**/test_schematic_ac.py
       - tests/**/test_transient.py
       - tests/**/test_meter.py
@@ -114,6 +118,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Schematic UI checks failed' }
           ./.venv/Scripts/python -m pytest -q tests/gui/autosave_checks.py tests/gui/measurement_recovery_checks.py tests/gui/backup_checks.py
           if ($LASTEXITCODE) { throw 'Crash recovery checks failed' }
+          ./.venv/Scripts/python -m pytest -q tests/unit/test_breadboard_store.py tests/integration/test_breadboard_project.py tests/gui/breadboard_recovery_checks.py
+          if ($LASTEXITCODE) { throw 'Breadboard storage and crash recovery checks failed' }
           ./.venv/Scripts/python scripts/check_standalone.py $setup.FullName --version $version --previous $previous.FullName --previous-version 0.5.0 --transfer-dir build | Tee-Object -FilePath build/receipt.json
           if ($LASTEXITCODE) { throw 'Installer checks failed' }
           Get-Content build/*.sha256 >> $env:GITHUB_STEP_SUMMARY
