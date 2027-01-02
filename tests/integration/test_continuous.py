@@ -104,6 +104,27 @@ def test_repeated_contact_changes_during_dial_sweep(spice):
 
 
 @pytest.mark.integration
+def test_contact_changes_at_both_ends_of_the_track(spice):
+    # Reproducer for a stalled reset comparator at 2.50234 s when closing
+    # S1 with the dial at the high stop after overlapping contact changes.
+    settings = (40, 100, 0, 0, 71, 0, 0, 100, 24, 24, 100, 100, 100,
+                0, 0, 0, 100, 0, 0, 0, 100, 100, 76, 100, 100, 100)
+    sheet = led_flasher()
+    with open_transient(sheet, Generator(frequency_hz=1.), spice) as sim:
+        for i, percent in enumerate(settings):
+            opened = i % 10 < 5
+            held = i % 14 < 7
+            sheet = sheet.edit("W1", value=f"{percent}%")
+            sheet = sheet.edit("S1", value="Open" if opened else "Closed")
+            sheet = sheet.edit("B1", value="Pressed" if held else "Released")
+            data = sim.advance(sheet)
+            if opened or held:
+                assert data.current("D1.1")[-1] < .0001
+        assert sim.elapsed == pytest.approx(2.6, abs=.0021)
+        assert data.current("D1.1")[-1] > .003
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("wave", WAVEFORMS)
 def test_generator_and_rolling_window_beyond_original_capture(spice, wave):
     sheet = two_stage()

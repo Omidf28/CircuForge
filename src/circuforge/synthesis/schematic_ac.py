@@ -100,20 +100,25 @@ def branches(sheet: Schematic, *, transient: bool = False) -> tuple[Branch, ...]
     return tuple(elements)
 
 
-def _timer(part: Branch) -> tuple[str, ...]:
+def _timer(part: Branch, *, continuous: bool = False) -> tuple[str, ...]:
     """Ideal 555 divider, reset-dominant latch, output and discharge switch."""
     ref = part.ref
     gnd, trig, out, reset, cv, threshold, dis, vcc = part.nodes
     latch, state = f"cmp{ref}", f"q{ref}"
+    # During a live reset ramp the 1000x comparator gain can amplify
+    # roundoff enough to stall Newton iteration. Express the isolated
+    # comparator output and its switch hysteresis on the same mV scale.
+    # Pin thresholds and solver tolerances are unchanged.
+    scale, hysteresis = ("0.001*", "0.0005") if continuous else ("", "0.5")
     # Control voltage sets the upper threshold. The lower is half of CV.
     # Hysteretic switch retains its state when neither comparator asserts.
     return (
         f"R{ref}top {vcc} {cv} 5k",
         f"R{ref}bot {cv} {gnd} 10k",
-        f"B{ref}cmp {latch} 0 V=min(1,max(-1,min(1000*(v({reset},{gnd})-0.7),"
+        f"B{ref}cmp {latch} 0 V={scale}min(1,max(-1,min(1000*(v({reset},{gnd})-0.7),"
         f"min(1e5*time-2,1000*(max(0,0.5*v({cv},{gnd})-v({trig},{gnd}))"
         f"-max(0,v({threshold},{cv})))))))",
-        f".model latch{ref} SW(Ron=1 Roff=1e12 Vt=0 Vh=0.5)",
+        f".model latch{ref} SW(Ron=1 Roff=1e12 Vt=0 Vh={hysteresis})",
         f"S{ref}set {vcc} {state} {latch} 0 latch{ref} OFF",
         f"R{ref}pull {state} {gnd} 1Meg",
         f".model drive{ref} SW(Ron=5 Roff=1e10 Vt=2.5 Vh=0.1)",
@@ -175,7 +180,7 @@ def component_lines(elements: tuple[Branch, ...], *, contact_ramp: float | None 
         ref = part.ref
         nodes = " ".join(part.nodes)
         if part.kind == "T":
-            lines.extend(_timer(part))
+            lines.extend(_timer(part, continuous=contact_ramp is not None))
         elif part.kind == "W":
             a, w, b = part.nodes
             left, right = track_resistances(part.value)
